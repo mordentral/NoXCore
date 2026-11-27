@@ -28,6 +28,7 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -78,6 +79,8 @@ struct StringEntry {
     std::vector<StringVariant> variants;
 };
 
+struct CsfFallback; // csf_fallback.hpp
+
 class StringTable {
 public:
     /// Parses a whole .csf file. Throws FormatError.
@@ -97,7 +100,7 @@ public:
     std::uint32_t headerVariantCount() const { return headerVariantCount_; }
 
     /// Entry with this label, compared case-insensitively like the game; nullptr if missing.
-    /// With duplicate labels the first wins.
+    /// With duplicate labels the first wins. The overlay's comes first, the fallback's last.
     const StringEntry* find(std::string_view label) const;
 
     /// The first variant's text, or nullopt if the label is missing or has no variants.
@@ -113,6 +116,15 @@ public:
     /// fromWire's), for a file read as stored: the program then holds the real Cyrillic. Latin1:
     /// nothing.
     void decodeLegacy(LegacyText text);
+
+    // ---- (noxcpp) the fallback: NoX Core's text for labels the file lacks (csf_fallback.hpp)
+    //
+    // In the player's language, which find() and text() give for a label neither the overlay nor
+    // the file has (the file's own text always wins). Set once at load, before any other thread
+    // reads the table; a copy shares it. entries() never lists it.
+
+    void setFallback(std::shared_ptr<const CsfFallback> fallback) { fallback_ = std::move(fallback); }
+    const CsfFallback* fallback() const { return fallback_.get(); }
 
     // ---- the text overlay (a script mode's nox.setText: ui_proto.hpp's kTextSet and kTextClear)
     //
@@ -148,6 +160,7 @@ private:
         const StringEntry* find(std::string_view label) const;
     };
     Overlay overlay_;
+    std::shared_ptr<const CsfFallback> fallback_;
     std::uint32_t version_ = 0;
     std::uint32_t language_ = 0;
     bool tagsSwapped_ = false;

@@ -1,0 +1,632 @@
+# The game's text where the player's nox.csf lacks it: Русский (Russian)
+# Status: machine translation, not yet reviewed by a native speaker.
+# Shown only for a label the csf in use lacks (the csf's own text always wins). Written by
+# noxsdl/l10n/csf_fallback.py (missing / apply; hand fixes are kept). Each entry is
+# "label = text" after a "#@ <hash> [mt]: <codes>" line: <hash> is the English text's, <codes>
+# its format codes, new lines and tabs, which the text must keep. "mt" marks a machine
+# translation (drop it once a native speaker has checked it). \n is a new line, \t a tab, \s
+# a space at either end.
+
+#@ 972c6732 mt:
+_aTest2.map:ShopkeeperDialog = Здесь тестовый диалог!
+
+#@ 296b2fbc mt: %s %s
+ability.c:AwardAbilityOther = %s получил умение %s
+#@ 26a4f2b7 mt: %s
+ability.c:AwardAbilitySelf = Вы получили умение %s
+
+#@ 6a49be95 mt:
+chklimit.c:AutoExitToNextMap = Время вышло, переход к следующему приключению.
+
+#@ 15dccc56 mt:
+demo:Demo = Демо
+#@ 11339767 mt:
+demo:ResolutionLimit = В демоверсии доступно только разрешение 640x480.
+#@ 379ce530 mt:
+demo:SummonLimit = В демоверсии можно вызывать только Ежа, Горгулью и Каменного Голема.
+
+#@ 61456030 mt:
+Gauntlet.c:WarpRestrictedMulti = Переход не удался: никто в вашем отряде еще не проходил этап назначения.
+#@ 27116d4a mt:
+Gauntlet.c:WarpRestrictedSolo = Переход не удался: вы еще не проходили этап назначения.
+
+#@ 065a67c2 mt: %d
+GeneralPrint:AdvanceToStage1 = Этот Портал ведет на этап %d. Для перехода в него должны войти все игроки.
+#@ 51412c9d mt:
+GeneralPrint:AdvanceToStage2 = Для перехода хотя бы один активный игрок должен ранее пройти этап назначения или более поздний.
+#@ 25f46701 mt:
+GeneralPrint:AllKeysDropped = Все Серебряные Ключи упали на пол. В следующий раз делитесь!
+#@ a69c8ef9 mt:
+GeneralPrint:AllSilverDoorsOpen = Все серебряные замки на дверях открыты!
+#@ ac1729e0 mt:
+GeneralPrint:BadCoOpPenalize[0] = Вы оштрафованы за нежелание действовать сообща!
+GeneralPrint:BadCoOpPenalize[1] = Вы наказаны за нежелание действовать сообща!
+#@ 2f3e14ff mt:
+GeneralPrint:CantJoinGetExpansion = Чтобы присоединиться к Квесту Nox, загрузите БЕСПЛАТНОЕ дополнение Nox с сайта www.westwood.com.
+#@ 378fd29c mt:
+GeneralPrint:ConjureNoSpellWarning1 = Нельзя произносить заклинания, наблюдая за своими существами.
+#@ 43914845 mt:
+GeneralPrint:EliminationCantJoin = Игроки уже выбывали, дождитесь следующей карты, чтобы присоединиться.
+#@ 4b09b93f mt:
+GeneralPrint:FunctionNotAvailable = Эта функция недоступна в этом режиме игры.
+#@ 4610b1d0 mt:
+GeneralPrint:IllegalItem = У вашего персонажа обнаружены запрещенные предметы; они удалены.
+#@ 9ab9c674 mt: %s
+GeneralPrint:IllegalItemOther = У %s обнаружены запрещенные предметы; они удалены.
+#@ 09ad3a29 mt:
+GeneralPrint:InformExpansion = Чтобы играть в Квест Nox, загрузите БЕСПЛАТНОЕ дополнение Nox с сайта www.westwood.com.
+#@ 37f93e15 mt:
+GeneralPrint:InvalidCharKick = Вас выкинули из-за неверного файла персонажа.
+#@ 49a62af6 mt:
+GeneralPrint:KeyShared1 = Другой игрок открыл дверь одним из ваших Серебряных Ключей.
+#@ 117d93da mt:
+GeneralPrint:KeyShared2 = Теперь Серебряные Ключи общие для всего отряда.
+#@ 6f03f0e1 mt:
+GeneralPrint:KeySharingOff = Режим общих ключей ВЫКЛЮЧЕН - у игроков больше нет общих Серебряных Ключей.
+#@ 00dab309 mt:
+GeneralPrint:KeySharingOn = Из-за бездействия включен режим общих ключей. Теперь у игроков общие Серебряные Ключи. Дверь с Серебряным Замком откроется, если Серебряный Ключ есть у ЛЮБОГО игрока. На сундуки с сокровищами и Золотые Замки это не распространяется.
+#@ 6194fbb7 mt:
+GeneralPrint:LockBroken1 = Замок сломан!
+#@ 1adab0be mt:
+GeneralPrint:LockBroken2 = Вы сломали замок!
+#@ eec4d583 mt: %s
+GeneralPrint:LockBroken3 = %s сломал замок!
+#@ 9efd9d8a mt:
+GeneralPrint:MapNameAncientFortress = Древняя Крепость
+#@ 2cdddf03 mt:
+GeneralPrint:MapNameAncientRuins = Древние Руины
+#@ bebe7a7b mt:
+GeneralPrint:MapNameCitadel = Цитадель Огненного Рыцаря
+#@ 7c15b832 mt:
+GeneralPrint:MapNameDarkCaves = Темные Пещеры
+#@ f85d8f20 mt:
+GeneralPrint:MapNameFrozenLands = Ледяные Земли
+#@ ae479ab4 mt:
+GeneralPrint:MapNameGuilds = Гильдии
+#@ 190fab16 mt:
+GeneralPrint:MapNameHauntedRuins = Проклятые Руины
+#@ 2960564d mt:
+GeneralPrint:MapNameHecubahLair = Логово Гекубы
+#@ 36de5aa5 mt:
+GeneralPrint:MapNameIceCaves = Ледяные Пещеры
+#@ a67e82de mt:
+GeneralPrint:MapNameLab = Лаборатория Волшебника
+#@ e54469a0 mt:
+GeneralPrint:MapNameLostTomb = Затерянная Гробница
+#@ 759b7ff5 mt:
+GeneralPrint:MapNameMarkets = Рынки
+#@ 15337509 mt:
+GeneralPrint:MapNameOasis = Оазис
+#@ 658a7486 mt:
+GeneralPrint:MapNameRivers = Река
+#@ 081ac8c5 mt:
+GeneralPrint:MapNameSanturary = Святилище Заклинателя
+#@ 0e24e14f mt:
+GeneralPrint:MapNameSewers = Канализация
+#@ b817dfbe mt:
+GeneralPrint:MapNameStockade = Острог
+#@ 969644ba mt:
+GeneralPrint:MapNameStronghold = Твердыня
+#@ 73152a12 mt:
+GeneralPrint:MapNameTowerIllusion = Башни Иллюзий
+#@ f1b90262 mt:
+GeneralPrint:MiscMaxStageCompleted = Высший пройденный этап
+#@ 6efff187 mt:
+GeneralPrint:MiscMonstersKilled = Убито монстров
+#@ 8df7a5a8 mt:
+GeneralPrint:MiscObelisksDestroyed = Уничтожено обелисков
+#@ 2c1b87fb mt: %d %d
+GeneralPrint:MiscPenality = Ваш счет обнулен, потеряно золота: %d, предметов: %d.
+#@ 8120215d mt:
+GeneralPrint:MiscQContPenalized = Вы оштрафованы за воскрешение без анкха...
+#@ 4521a701 mt:
+GeneralPrint:MiscQuestionQDeath = У вас нет анкхов дополнительной жизни! Заплатить штраф и продолжить или выйти из игры?
+#@ b1155bfe mt:
+GeneralPrint:MiscSecretsFound = Найдено секретов
+#@ ba2564c3 mt:
+GeneralPrint:MiscStagesCompleted = Пройдено этапов
+#@ be97d89f mt:
+GeneralPrint:MiscThisStage = Этот этап
+#@ ad066d9d mt:
+GeneralPrint:MiscTotal = Всего
+#@ 42bb0882 mt:
+GeneralPrint:MsgDoorLock = Дверь заперта.
+#@ a6fb1fb7 mt:
+GeneralPrint:MsgDoorUnlock = Дверь отперта.
+#@ c86cf252 mt:
+GeneralPrint:MsgElevOff = Подъемник отключен.
+#@ c13a9ce3 mt:
+GeneralPrint:MsgElevOn = Подъемник включен.
+#@ 1a3bcbb5 mt:
+GeneralPrint:MsgFarWallClosed = Где-то закрылась тайная стена.
+#@ 3efd2bb6 mt:
+GeneralPrint:MsgFarWallOpen = Где-то открылась тайная стена.
+#@ 331a3a73 mt:
+GeneralPrint:MsgPitClose = Яма закрылась.
+#@ 40a33228 mt:
+GeneralPrint:MsgPitOpen = Яма открылась.
+#@ ca409fcb mt:
+GeneralPrint:MsgScrollQuest = В Квесте Свитки Зверя могут использовать только Заклинатели.
+#@ 46caf3c4 mt:
+GeneralPrint:MsgSeWallClose = Тайная стена закрылась.
+#@ f4ab359b mt:
+GeneralPrint:MsgSeWallOpen = Тайная стена открылась.
+#@ 175d9ab8 mt:
+GeneralPrint:MsgTrapOff = Ловушка обезврежена.
+#@ 3b0bc826 mt:
+GeneralPrint:MsgTrapOn = Ловушка взведена.
+#@ 2fbd87a0 mt:
+GeneralPrint:MsgWallLowered = Стена опустилась.
+#@ 65f9ae48 mt:
+GeneralPrint:MsgWallRaised = Стена поднялась.
+#@ 833752c4 mt:
+GeneralPrint:NoSpellWarningGeneral = В этом режиме нельзя произносить заклинания.
+#@ a436031b mt: %s
+GeneralPrint:PlayerJoinQuest = %s присоединился к Квесту.
+#@ 0aaf9507 mt:
+GeneralPrint:PlayerQuitConfirmQuest = Если выйдете сейчас, вы потеряете ключи и очки текущего этапа. Выйти?
+#@ edc52ee9 mt: %s
+GeneralPrint:PlayerQuitQuest = %s покинул Квест.
+#@ 4eca241e mt:
+GeneralPrint:QuestAllExit = Чтобы продолжить, все игроки должны дойти до Выхода.
+#@ 81bcb143 mt:
+GeneralPrint:QuestDeath = У вас нет анкхов дополнительной жизни! Ваш счет сброшен, а персонаж оштрафован. Продолжить или выйти из игры?
+#@ d404cdf1 mt:
+GeneralPrint:QuestGameFull = Извините, этот Квест заполнен. Вы не сможете присоединиться к приключению, пока кто-нибудь не выйдет из игры.
+#@ 27248fc2 mt:
+GeneralPrint:QuestResetGame = Перезапустить игру
+#@ 824828a6 mt:
+GeneralPrint:QuestShop1 = Лавка Лопрока
+#@ 4b4dd336 mt:
+GeneralPrint:QuestShop2 = Болотная лавка Лопрока
+#@ ca91dc17 mt:
+GeneralPrint:QuestShop3 = Лавка Огненной Погибели Лопрока
+#@ 75ac8bf7 mt:
+GeneralPrint:QuestShop4 = Лавка Чудес Лопрока
+#@ 957d95f2 mt:
+GeneralPrint:QuestShop5 = Торговый дом диковин Лопрока
+#@ 3816b974 mt:
+GeneralPrint:QuestShop6 = Сувенирная лавка Лопрока
+#@ 382802a8 mt:
+GeneralPrint:QuestShop7 = Застава Лопрока
+#@ 6ad376a4 mt:
+GeneralPrint:QuestShop8 = Ломбард Лопрока
+#@ 62584c0d mt:
+GeneralPrint:QuestShop9 = Оружейный Дом Лопрока
+#@ 4b6096d8 mt:
+GeneralPrint:QuestSplash1 = КАК ИГРАТЬ
+#@ 76410083 mt:
+GeneralPrint:QuestSplash10a = ДЕЙСТВУЙТЕ ВМЕСТЕ С ДРУЗЬЯМИ
+#@ 7cd1fe7a mt:
+GeneralPrint:QuestSplash10b = ради большей огневой мощи.
+#@ bacfc45a mt:
+GeneralPrint:QuestSplash11a = НАБЕРИТЕ ВЫСОКИЙ СЧЕТ
+#@ 796250de mt:
+GeneralPrint:QuestSplash11b = очистив больше всех карт от монстров и Обелисков Призыва.
+#@ 129b0905 mt:
+GeneralPrint:QuestSplash12 = Щелкните, чтобы продолжить
+#@ 312d1869 mt:
+GeneralPrint:QuestSplash13 = Чтобы продолжить, должны щелкнуть все игроки.
+#@ de24fb22 mt:
+GeneralPrint:QuestSplash2a = УНИЧТОЖАЙТЕ ОБЕЛИСКИ ПРИЗЫВА
+#@ 5e390519 mt:
+GeneralPrint:QuestSplash2b = чтобы остановить орду монстров.
+#@ f52d9b0f mt:
+GeneralPrint:QuestSplash3a = НАЙДИТЕ ВЫХОД
+#@ c4739199 mt:
+GeneralPrint:QuestSplash3b = чтобы пройти карту и вернуться в безопасное место.
+#@ 058f1047 mt:
+GeneralPrint:QuestSplash4a = КАСАЙТЕСЬ ВРАТ ДУШ
+#@ 7b722ead mt:
+GeneralPrint:QuestSplash4b = и, погибнув, вы появитесь там снова, если у вас есть анкх.
+#@ 578eeef5 mt:
+GeneralPrint:QuestSplash5a = СОБИРАЙТЕ ПРЕДМЕТЫ
+#@ 7bdbb530 mt:
+GeneralPrint:QuestSplash5b = чтобы стать сильнее.
+#@ 57bcaa4f mt:
+GeneralPrint:QuestSplash6a = СОБИРАЙТЕ СОКРОВИЩА
+#@ ed9642f2 mt:
+GeneralPrint:QuestSplash6b = чтобы стать богаче.
+#@ ea83667d mt:
+GeneralPrint:QuestSplash7a = КАСАЙТЕСЬ АНКХОВ
+#@ 618c95d8 mt:
+GeneralPrint:QuestSplash7b = чтобы получить дополнительные жизни.
+#@ 27832b72 mt:
+GeneralPrint:QuestSplash8a = ИЩИТЕ КЛЮЧИ
+#@ 64aad316 mt:
+GeneralPrint:QuestSplash8b = чтобы открывать запертые двери и сундуки.
+#@ 85e3c84c mt:
+GeneralPrint:QuestSplash9a = ИЩИТЕ ТАЙНЫЕ МЕСТА
+#@ e02b0eae mt:
+GeneralPrint:QuestSplash9b = ради лишних сокровищ и большего счета.
+#@ 5dbc76e0 mt:
+GeneralPrint:QuestVote = Голосовать за перезапуск игры
+#@ f89bc513 mt:
+GeneralPrint:QuestVoteInProgress = Идет голосование...
+#@ 4998ff56 mt:
+GeneralPrint:Respawn = Ваша душа возвращена в мир Нокса. Вы только что израсходовали один из своих анкхов.
+#@ 1f92ca73 mt: %s
+GeneralPrint:SecretFoundOther = %s обнаружил секретную область!
+#@ d4a721b6 mt: %d
+GeneralPrint:SecretsFound = Вы нашли из них: %d.
+#@ 8b53f2b5 mt: %d
+GeneralPrint:SecretsFoundByFriends = Ваши друзья нашли из них: %d.
+#@ 49c9f65f mt:
+GeneralPrint:SecretsNoneFound = Вы не нашли ни одной.
+#@ 9d7cbc7c mt:
+GeneralPrint:SecretsNoneFoundByFriends = Ваши друзья не нашли ни одной.
+#@ cde8072d mt: %d
+GeneralPrint:SecretsTotal = Секретных областей на карте: %d.
+#@ 61aa4532 mt:
+GeneralPrint:ShopHints[0] = Сражаться с ордами монстров в одиночку бывает не под силу. Держитесь рядом с друзьями и бейтесь вместе. Сообща вы будете гораздо сильнее.
+GeneralPrint:ShopHints[1] = Не жадничайте с добычей! Если поделитесь богатством с друзьями, они смогут купить снаряжение получше, и весь отряд станет сильнее.
+GeneralPrint:ShopHints[2] = Продайте мне все вещи, которые вам не нужны или которыми вы не можете пользоваться. На вырученное золото купите себе снаряжение получше.
+GeneralPrint:ShopHints[3] = Покупайте столько зелий, сколько унесете! Приключения бывают долгими, а помощь найти нелегко.
+GeneralPrint:ShopHints[4] = Обелиски Призыва нужно уничтожать, иначе они породят орды злобных монстров и задавят вас числом! Сразу уничтожайте Обелиски Призыва, а потом добивайте оставшихся монстров. Иначе Обелиски могут создать новых монстров прежде, чем вы одолеете первых!
+GeneralPrint:ShopHints[5] = Подбирайте атаки под врага. Некоторые монстры невосприимчивы к определенным атакам, например к огню.
+GeneralPrint:ShopHints[6] = Если вы умны, сражайтесь издалека. Воинам не стоит забывать о сюрикенах и чакрах.
+GeneralPrint:ShopHints[7] = Секретные области спрятаны повсюду! Одни скрыты за разрушаемыми участками стен, другие - за опасной местностью, а для третьих нужна смекалка...
+GeneralPrint:ShopHints[8] = Если вас одолевают злобные монстры, отступите, чтобы сразиться в другой раз. И никогда не забегайте в незнакомые места - там могут оказаться враги еще опаснее!
+GeneralPrint:ShopHints[9] = Ищите волшебные анкхи! Найдя анкх, вы получите дополнительную жизнь. Когда израсходован последний анкх, ваше приключение окончено.
+GeneralPrint:ShopHints[10] = Мудро защищать друзей - тогда и они защитят вас.
+GeneralPrint:ShopHints[11] = Используйте ключи с умом. Золотые ключи очень редки, ими открывают особые места. Но за золотыми дверями вас ждут и богатства, и опасности.
+GeneralPrint:ShopHints[12] = Следите по автокарте за друзьями и ищите на ней ману. Она также помогает найти места, где вы еще не бывали.
+GeneralPrint:ShopHints[13] = Иногда я продаю разным игрокам разные вещи. Ходите за покупками вместе с друзьями - может, найдете больше, чем ожидали.
+GeneralPrint:ShopHints[14] = Остерегайтесь Гекубы и ее приспешников-Некромантов!
+GeneralPrint:ShopHints[15] = Ешьте пищу и пейте красные зелья, чтобы всегда оставаться здоровым и сильным. Никогда не знаешь, что поджидает за следующим углом...
+GeneralPrint:ShopHints[16] = В приключениях обыскивайте все. Если идти только очевидным путем, можно упустить великие сокровища!
+GeneralPrint:ShopHints[17] = Всегда пейте из волшебных колодцев. Они дают множество чудесных сил.
+GeneralPrint:ShopHints[18] = А вы знали, что большинство Обелисков Призыва порождают монстров, только если видят вас?
+GeneralPrint:ShopHints[19] = Обязательно касайтесь всех Врат Душ, которые найдете. Тогда, погибнув, вы воскреснете у последних Врат, которых коснулись. Заклинание Мерцание тоже перенесет вас к последним Вратам Душ.
+GeneralPrint:ShopHints[20] = Если нужно передать золото друзьям, покупайте и продавайте Торговые Самоцветы.
+GeneralPrint:ShopHints[21] = Если вам нужен высокий счет, уничтожайте как можно больше Обелисков Призыва!
+GeneralPrint:ShopHints[22] = Берегитесь фиолетовых часовых лучей! Малейшее касание несет мгновенную смерть!
+GeneralPrint:ShopHints[23] = А вы знали, что некоторые кнопки можно нажать, выстрелив в них?
+GeneralPrint:ShopHints[24] = Волшебными зельями может пользоваться каждый! Эти особые зелья дают очень долгие чары, например Невидимость и Ускорение.
+GeneralPrint:ShopHints[25] = Если вы уже бывали на карте, это не значит, что она осталась такой, как вы помните. Там могут встретиться другие монстры, другие Обелиски Призыва, и даже выход может оказаться в новом месте!
+GeneralPrint:ShopHints[26] = Множество книг заклинаний ждут, когда их найдут. Синие книги содержат заклинания Волшебников, зеленые - Заклинателей, а оранжевые подходят обоим классам.
+GeneralPrint:ShopHints[27] = Чем больше приключений вы пройдете, тем сложнее становится. Зато и награды растут в цене и силе. Как далеко вы сможете зайти?
+GeneralPrint:ShopHints[28] = Помогайте друзьям своими умениями. Если вы владеете магией, лечите раненых друзей. Чары вроде Силового Щита и Вампиризма тоже очень полезны.
+GeneralPrint:ShopHints[29] = За механизмами некоторых опасных ловушек скрыты тайные места. Если хватит смелости, найдете там великие сокровища!
+#@ a431e9f8 mt:
+GeneralPrint:SoloQuest = Одиночный Квест
+#@ c3594cc5 mt:
+GeneralPrint:StageCompleteMessageQuest = Поздравляем! Вы пережили этот этап! Очки этапа сохранены.
+#@ 4cd2b473 mt:
+GeneralPrint:TooltipKeyIcon = Теперь у игроков общие Серебряные Ключи для дверей с серебряным замком.
+#@ ee984843 mt:
+GeneralPrint:UnofficialMap = Это НЕОФИЦИАЛЬНАЯ карта, созданная не Westwood Studios. Westwood Studios не отвечает за содержание и качество этой неофициальной карты и не может оказать по ней техническую поддержку.
+#@ 7cae05b7 mt:
+GeneralPrint:VoteInProgress = Идет голосование
+#@ daf765f9 mt:
+GeneralPrint:VoteQuestGo = Все активные игроки проголосовали за перезапуск. Игра начнется заново с первого этапа.
+#@ afd4deef mt:
+GeneralPrint:VoteQuestNoGo = Все активные игроки проголосовали... Голосов за перезапуск игры недостаточно.
+#@ 951525f1 mt:
+GeneralPrint:WarpClosed = Портал закрыт.
+#@ e6755120 mt:
+GeneralPrint:WOLQLadder1 = Игра Nox
+#@ 50f97d9f mt:
+GeneralPrint:WOLQLadder10 = Класс
+#@ 1877f070 mt:
+GeneralPrint:WOLQLadder11 = Итоговое место
+#@ 3dfd0175 mt:
+GeneralPrint:WOLQLadder12 = Очки за игру
+#@ 8a4edf2c mt:
+GeneralPrint:WOLQLadder13 = Всего убийств
+#@ 4f0f78e8 mt:
+GeneralPrint:WOLQLadder14 = Всего смертей
+#@ f5d92fbd mt:
+GeneralPrint:WOLQLadder15 = Всего самоубийств
+#@ 64f4a01b mt:
+GeneralPrint:WOLQLadder16 = Волшебники
+#@ 5d3846ec mt:
+GeneralPrint:WOLQLadder17 = Заклинатели
+#@ 5847192e mt:
+GeneralPrint:WOLQLadder18 = Воины
+#@ 3b6c4b03 mt:
+GeneralPrint:WOLQLadder19 = Убито Волшебников
+#@ 0fe07306 mt:
+GeneralPrint:WOLQLadder2 = Имя
+#@ c8bbcece mt:
+GeneralPrint:WOLQLadder20 = Убито Заклинателей
+#@ cb841928 mt:
+GeneralPrint:WOLQLadder21 = Убито Воинов
+#@ 2be79960 mt:
+GeneralPrint:WOLQLadder22 = Очки рейтинга
+#@ d857b189 mt:
+GeneralPrint:WOLQLadder23 = Изменение очков рейтинга
+#@ f24546af mt:
+GeneralPrint:WOLQLadder24 = Статус завершения
+#@ c21f35f3 mt:
+GeneralPrint:WOLQLadder25 = Время в игре
+#@ c151467d mt:
+GeneralPrint:WOLQLadder26 = Клан
+#@ 6ae90adc mt:
+GeneralPrint:WOLQLadder27 = IP
+#@ c2762327 mt:
+GeneralPrint:WOLQLadder28 = Игра
+#@ 44a7f051 mt:
+GeneralPrint:WOLQLadder29 = Карта
+#@ 3b527379 mt:
+GeneralPrint:WOLQLadder3 = Дата
+#@ d4c7492d mt:
+GeneralPrint:WOLQLadder30 = Длительность
+#@ 77eb0235 mt:
+GeneralPrint:WOLQLadder31 = Очки
+#@ f30591fe mt:
+GeneralPrint:WOLQLadder32 = Убийства
+#@ dbaad9ba mt:
+GeneralPrint:WOLQLadder33 = Смерти
+#@ 4049362e mt:
+GeneralPrint:WOLQLadder34 = Самоубийства
+#@ 6ae90adc mt:
+GeneralPrint:WOLQLadder35 = IP
+#@ b0cb6485 mt:
+GeneralPrint:WOLQLadder36 = Подробности игры
+#@ 9e2a4568 mt:
+GeneralPrint:WOLQLadder37 = Список игроков
+#@ 67cc6036 mt:
+GeneralPrint:WOLQLadder38 = Подробности игрока
+#@ 31fb3b4f mt:
+GeneralPrint:WOLQLadder39 = Список кланов
+#@ bb09864f mt:
+GeneralPrint:WOLQLadder4 = Сценарий
+#@ 17a1d24f mt:
+GeneralPrint:WOLQLadder40 = Подробности клана
+#@ f0fb8280 mt:
+GeneralPrint:WOLQLadder41 = Nox Gold
+#@ e37ee1cc mt:
+GeneralPrint:WOLQLadder42 = Дополнение Nox
+#@ d1751dcd mt:
+GeneralPrint:WOLQLadder43 = Игра Квест
+#@ 3242ad09 mt:
+GeneralPrint:WOLQLadder44 = Кооператив
+#@ 17fdefb6 mt:
+GeneralPrint:WOLQLadder5 = Стиль игры
+#@ 3745317b mt:
+GeneralPrint:WOLQLadder6 = Макс. игроков
+#@ f2994caf mt:
+GeneralPrint:WOLQLadder7 = Число игроков
+#@ 3c5eb86d mt:
+GeneralPrint:WOLQLadder8 = Длительность игры
+#@ b55f8aa2 mt:
+GeneralPrint:WOLQLadder9 = ХОСТ ИГРЫ ОТКЛЮЧИЛСЯ
+
+#@ bd106e9c mt: %d
+GGOver.wnd:AnkhsUsed = Использовано анкхов: %d
+#@ fe9fbbbf mt: %d
+GGOver.wnd:ConsecutiveStages = Этапов подряд: %d
+#@ 83e86de5 mt:
+GGOver.wnd:ContinueOrQuit = Продолжить новым персонажем или выйти?
+#@ 31d5296f mt:
+GGOver.wnd:GameOver = Игра окончена
+#@ f1b89bbb mt: %d
+GGOver.wnd:GeneratorsDestroyed = Обелисков Призыва: %d
+#@ 96851386 mt: %d
+GGOver.wnd:HighStage = Высший этап: %d
+#@ 1f0c69f5 mt: %d
+GGOver.wnd:Kills = Убито: %d
+#@ 58ced3f5 mt: %d
+GGOver.wnd:NumSecretsFound = Найдено секретов: %d
+#@ c7b3d356 mt:
+GGOver.wnd:Quit = Выйти
+#@ 2f44ed8c mt:
+GGOver.wnd:Restart = Заново
+#@ 51cdf39d mt:
+GGOver.wnd:SessionInfo = Итоги сеанса:
+
+#@ c0f65cd7 mt:
+GUIBrief.c:AnkhsUsed = Анкхов исп.
+#@ 4ab47c1a mt:
+GUIBrief.c:ConsecutiveStages = Этапы
+#@ 5ac9f9d5 mt:
+GUIBrief.c:GauntletStatTitle = Итоги игры
+#@ dbce4483 mt:
+GUIBrief.c:GeneratorsDestroyed = Обелиски
+#@ 266161e6 mt:
+GUIBrief.c:Kills = Монстры
+#@ ff64f0d7 mt:
+GUIBrief.c:MaxStage = Макс. этап
+#@ e882c0e6 mt:
+GUIBrief.c:numSecretsFound = Секреты
+#@ 77eb0235 mt:
+GUIBrief.c:TotalScore = Очки
+
+#@ ebae1a35 mt:
+guiquit.c:Vote = Голосование
+
+#@ 986145af mt:
+GUIRank.c:HealthHeading = Здоровье
+#@ 602b32ed mt:
+GUIRank.c:KeyHeading = Ключи
+#@ 00b100f4 mt:
+GUIRank.c:LivesHeading = Жизни
+#@ 2cc97d47 mt:
+guirank.c:Rank = Ранг
+#@ 9b67c269 mt:
+guirank.c:WolRank = Рейтинг Westwood Online
+
+#@ af8c40dd mt:
+guiserv.c:Quest = Квест
+
+#@ 07b07ff7 mt:
+GUIVote.c:NotAllowedVote = Голосовать могут только активные игроки.
+#@ 8958354b mt:
+GUIVote.c:SelectVoteTopic = Выберите тему голосования:
+#@ 2efaa6cb mt:
+GUIVote.c:VoteBanPlayer = Изгнать игрока
+#@ ffd13f08 mt:
+GUIVote.c:VoteKickPlayer = Выкинуть игрока
+#@ fe57834b mt:
+GUIVote.c:VoteResetServer = Перезапуск сервера
+#@ 941b14fa mt:
+GUIVote.c:VoteTopicLabel = Тема:
+
+#@ a370f184 mt: %S
+main.c:Version = V:%S Демо
+
+#@ 1c8b9473 mt:
+Multi:KingRealm05 = Защитите нового Короля!
+
+#@ 73fbc32d mt:
+NoxDemo:BuyNox = Купите Nox прямо сейчас!
+#@ 94f7efd3 mt:
+NoxDemo:NotAvailable = Недоступно в демоверсии
+#@ ad62a497 mt: \n \t
+NoxDemo:Quote1 = "Стремительный бой Nox держится на боевой системе, простой в освоении, но дающей игрокам огромную глубину и бесконечные возможности."\n\t- Gamer's Source
+#@ 477ba6a0 mt: \n \t
+NoxDemo:Quote2 = "Одна из самых новаторских сетевых игр, что мы видели. Мы не можем от нее оторваться!"\n\t- IGN PC
+#@ bf8e56c7 mt: \n \n \n
+NoxDemo:Quote3 = Столько действия, сколько вы сможете выдержать!\n\nПодробнее о Nox читайте на сайте:\nwww.westwood.com
+#@ b0efc9ed mt:
+NoxDemo:WWLogoLegalText = Westwood Studios - компания Electronic Arts.
+
+#@ 26ddbccb mt:
+Noxworld.c:KickedDemo = Время вашего игрового сеанса истекло.
+#@ 83b4d5d5 mt:
+Noxworld.c:Stage = Этап:
+
+#@ 2588f365 mt:
+NoxWorld.wnd:HostQuest = Создать Квест
+
+#@ 80bf6678 mt:
+objcoll.c:AlreadyHaveGuide = Вы уже знаете все, чему может научить этот свиток.
+#@ 36076cac mt:
+objcoll.c:AwardExtraLife = Вы получили дополнительную жизнь!
+#@ ed1c1182 mt:
+objcoll.c:ChestLockedSilver[0] = Чтобы открыть этот сундук, нужен серебряный ключ.
+objcoll.c:ChestLockedSilver[1] = Этот сундук открывается только серебряным ключом.
+#@ 0ce68f85 mt:
+objcoll.c:ExitCountdown = Скорее к выходу, пока не истекло время!
+#@ 450f81bf mt:
+objcoll.c:ExtraLifeAlreadyAwarded = Этот анкх не даст вам больше одной дополнительной жизни.
+#@ aca7e961 mt:
+objcoll.c:PlayerEntersWarp = Вы вошли в Портал. Щелкните, чтобы выйти.
+#@ 99230093 mt: %s
+objcoll.c:PlayerExited[0] = %s покинул карту.
+objcoll.c:PlayerExited[1] = %s добрался до выхода.
+#@ 5132e71a mt: %s
+objcoll.c:PlayerExitedWarp = %s вошел в Портал.
+#@ ee4ebf34 mt:
+objcoll.c:SoulGateCollide = Вы связали себя с этими Вратами Душ. Если вы погибнете, то начнете отсюда.
+
+#@ 5497649c mt:
+Options.wnd:1024X576 = 1024 X 576
+
+#@ fd0f15ec mt:
+Penalty.wnd:Destroyed = Уничтожено
+#@ 64db285b mt:
+Penalty.wnd:Lost = Потеряно
+#@ 61a64d0a mt:
+Penalty.wnd:YouHaveLost = Вы потеряли:
+
+#@ f391df26 mt:
+pickup.c:MaxTradableAnkhsReached = Вы не можете унести больше анкхов.
+
+#@ 70f57b80 mt:
+QIntro.dat:GauntletCastleText = Замок
+#@ fd31fd01 mt:
+QIntro.dat:GauntletCryptsText = Склепы
+#@ dd44fe71 mt:
+QIntro.dat:GauntletForestText = Темный Лес
+#@ 31db0405 mt:
+QIntro.dat:GauntletLandOfTheDead = Земля Мертвых
+#@ 9e35840e mt:
+QIntro.dat:GauntletLavaText = Подземный Мир
+#@ de10d42c mt:
+QIntro.dat:GauntletMinesText = Шахты
+#@ e53701f6 mt:
+QIntro.dat:GauntletSwampText = Мрачное Болото
+#@ 46cf7117 mt:
+QIntro.dat:GauntletTempleOfIx = Храм Айкса
+
+#@ 210d9b6c mt:
+thing.db:AbilityBookDescription = Прочитав эту книгу, воин получит новое умение.
+#@ 40f26965 mt:
+thing.db:AnkhDescription = Анкхи дают вам дополнительные жизни.
+#@ 196b645b mt:
+thing.db:AnkhGUI = Сколько у вас осталось дополнительных жизней
+#@ 61c3e23b mt:
+thing.db:AnkhPrettyName = Анкх Жизни
+#@ b687c75c mt:
+thing.db:BChargeBookPrettyName = Книга Ярости Берсерка
+#@ 483db91b mt:
+thing.db:ConjurerOnlyBookDescription = Заклинатели могут добавить заклинание из этой книги в свою Книгу Знаний.
+#@ 55e1d69c mt:
+thing.db:DiamondGemPrettyName = Бриллиант
+#@ 60867f93 mt:
+thing.db:DiscDiamond = Ослепительный самоцвет, который можно купить, продать или обменять. Легкий и ценный. Собирать самоцветы - отличный способ накопить богатство.
+#@ 856039d4 mt:
+thing.db:DiscEmerald = Драгоценный самоцвет, который можно купить, продать или обменять. Легкий и ценный. Собирать самоцветы - отличный способ накопить богатство.
+#@ 88ce3f2e mt:
+thing.db:DiscRuby = Красивый самоцвет, который можно купить, продать или обменять. Легкий и ценный. Собирать самоцветы - отличный способ накопить богатство.
+#@ 664d2155 mt:
+thing.db:DiscTradeGem = С помощью этого самоцвета удобно обмениваться деньгами с друзьями.
+#@ 9ce19424 mt:
+thing.db:EmeraldGemPrettyName = Изумруд
+#@ ab65191a mt:
+thing.db:EyeOWolfBookPrettyName = Книга Глаза Волка
+#@ c5a6910f mt:
+thing.db:FireProtectPotionDescription = Выпив это зелье, вы ненадолго станете устойчивее к повреждениям от огня.
+#@ 416e8fa2 mt:
+thing.db:FireProtectPotionPrettyName = Зелье Защиты от Огня
+#@ 09a5923a mt:
+thing.db:HarpoonBookPrettyName = Книга Гарпуна
+#@ 3865b8d4 mt:
+thing.db:HastePotionDescription = Это зелье ненадолго позволяет вам двигаться быстрее.
+#@ d0be829f mt:
+thing.db:HastePotionPrettyName = Зелье Ускорения
+#@ 25895327 mt:
+thing.db:InfravisionPotionDescription = Выпив это зелье, вы ненадолго сможете видеть невидимых врагов.
+#@ 7f967bd9 mt:
+thing.db:InfravisionPotionPrettyName = Зелье Инфразрения
+#@ 8c7cd5ca mt:
+thing.db:InvisibilityPotionDescription = Это зелье ненадолго делает вас невидимым.
+#@ 428c8a4d mt:
+thing.db:InvisibilityPotionPrettyName = Зелье Невидимости
+#@ 99a0748f mt:
+thing.db:InvulnerabilityPotionDescription = Это зелье делает вас неуязвимым на короткое время или пока вы не нападете.
+#@ a812d9f3 mt:
+thing.db:InvulnerabilityPotionPrettyName = Зелье Неуязвимости
+#@ 071f7999 mt:
+thing.db:PoisonProtectPotionDescription = Это зелье ненадолго усиливает вашу сопротивляемость яду.
+#@ f5cd4dba mt:
+thing.db:PoisonProtectPotionPrettyName = Зелье Защиты от Яда
+#@ 9c00c8c4 mt:
+thing.db:QuestExitPrettyName = Выход
+#@ 739da926 mt:
+thing.db:RubyGemPrettyName = Рубин
+#@ 92c49800 mt:
+thing.db:ShieldPotionDescription = Это зелье ненадолго окутывает вас защитным магическим силовым полем.
+#@ 9c482c38 mt:
+thing.db:ShieldPotionPrettyName = Зелье Силового Щита
+#@ 7e432c70 mt:
+thing.db:ShockProtectPotionDescription = Это зелье ненадолго усиливает вашу природную сопротивляемость электрическим повреждениям.
+#@ 891a4f9c mt:
+thing.db:ShockProtectPotionPrettyName = Зелье Защиты от Электричества
+#@ 542c2915 mt:
+thing.db:SoulGatePrettyName = Врата Душ
+#@ c15668b3 mt:
+thing.db:SummoningObeliskPrettyName = Обелиск Призыва
+#@ 26af51ca mt:
+thing.db:TradeGemPrettyName = Торговый Самоцвет
+#@ d234ea2a mt:
+thing.db:TreadLightlyBookPrettyName = Книга умения Легко Ступать
+#@ 3ae2e9da mt:
+thing.db:VampirismPotionDescription = Это зелье на время позволяет вам вытягивать жизнь из врагов, нанося им удары.
+#@ 8eefebf1 mt:
+thing.db:VampirismPotionPrettyName = Зелье Вампиризма
+#@ 4d4ca74b mt:
+thing.db:WarCryBookPrettyName = Книга Военного Клича
+#@ b5e2767a mt:
+thing.db:WizardOnlyBookDescription = Волшебники могут добавить заклинание из этой книги в свою Книгу Знаний.
+
+#@ d50b2ce8 mt:
+use.c:HadAbility = Вы уже владеете этим умением.
+
+#@ 8d42c93c mt:
+Vote:ResetQuest = Голосовать за перезапуск Квеста с 1-го этапа.
+
+#@ dc23ac1b mt:
+wol.c:TooSkilled = Вы слишком опытны для этого сервера. Выберите другой.

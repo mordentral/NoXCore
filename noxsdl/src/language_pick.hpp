@@ -23,4 +23,9 @@ nox::l10n::LoadReport pickLanguage(std::string_view configured, const nox::strin
 /// folder's noxcore.cfg (Language, CsfText) and nox.csf read for it.
 nox::l10n::LoadReport pickLanguageFor(const std::filesystem::path& gameDir);
 
+/// (noxcpp) Gives `csf` NoX Core's text for the labels it lacks in the language in use
+/// (lang/csf_<code>.txt, nox::strings::loadCsfFallback; none for English or without a file), once,
+/// after pickLanguage and before anything else reads the table. Logged.
+void attachCsfFallback(nox::strings::StringTable& csf);
+
 } // namespace noxsdl

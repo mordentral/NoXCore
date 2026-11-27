@@ -570,10 +570,14 @@ void applyTextCodepage(App& app)
 
 /// NoX Core's own text's language, once at start after applyTextCodepage (language_pick.hpp):
 /// noxcore.cfg's Language, else nox.csf's, else the system's, else English. Before the menus and
-/// windows are built, so they are built in it.
+/// windows are built, so they are built in it. (noxcpp) Then nox.csf's fallback in that language
+/// for the labels it lacks (attachCsfFallback).
 void applyLanguage(App& app)
 {
     pickLanguage(app.language, app.strings.get(), nox::strings::wireCodepage());
+    if (app.strings) {
+        attachCsfFallback(*app.strings);
+    }
 }
 
 /// Opens the Options window on the current settings (in a game the resolution stays).

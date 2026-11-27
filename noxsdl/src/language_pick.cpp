@@ -1,6 +1,7 @@
 // NoX Core's own text's language, once at start (language_pick.hpp).
 #include "language_pick.hpp"
 
+#include "noxcore/strings/csf_fallback.hpp"
 #include "noxcore/strings/csf_language.hpp"
 #include "noxcore/util/text.hpp"
 
@@ -90,6 +91,25 @@ nox::l10n::LoadReport pickLanguageFor(const std::filesystem::path& gameDir)
         codepage = nox::strings::guessLegacyCodepage(*table).codepage;
     }
     return pickLanguage(configured, table ? &*table : nullptr, codepage);
+}
+
+void attachCsfFallback(nox::strings::StringTable& csf)
+{
+    const std::string language(nox::l10n::language());
+    auto fallback = nox::strings::loadCsfFallback(languageDirectory(), language);
+    if (!fallback) {
+        return;
+    }
+    std::size_t lacking = 0;
+    for (const auto& [label, entry] : fallback->entries) {
+        lacking += csf.find(label) == nullptr ? 1 : 0;
+    }
+    SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu errors",
+            language.c_str(), fallback->entries.size(), lacking, fallback->errors.size());
+    for (std::size_t i = 0; i < fallback->errors.size() && i < 10; ++i) {
+        SDL_Log("lang/csf_%s.txt:%s", language.c_str(), fallback->errors[i].c_str());
+    }
+    csf.setFallback(std::move(fallback));
 }
 
 } // namespace noxsdl

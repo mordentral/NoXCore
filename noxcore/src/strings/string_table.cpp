@@ -3,6 +3,7 @@
 #include "noxcore/strings/string_table.hpp"
 
 #include "noxcore/content/content_pack.hpp"
+#include "noxcore/strings/csf_fallback.hpp"
 #include "noxcore/io/byte_reader.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/util/text.hpp"
@@ -182,8 +183,16 @@ const StringEntry* StringTable::find(std::string_view label) const
     if (const StringEntry* over = overlay_.find(label)) {
         return over;
     }
-    const auto it = byLabel_.find(label);
-    return it == byLabel_.end() ? nullptr : &entries_[it->second];
+    if (const auto it = byLabel_.find(label); it != byLabel_.end()) {
+        return &entries_[it->second];
+    }
+    if (fallback_) {
+        // (noxcpp) A label the file lacks: NoX Core's text in the player's language.
+        if (const auto it = fallback_->entries.find(label); it != fallback_->entries.end()) {
+            return &it->second;
+        }
+    }
+    return nullptr;
 }
 
 const StringEntry* StringTable::Overlay::find(std::string_view label) const

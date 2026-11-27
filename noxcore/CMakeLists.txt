@@ -173,6 +173,7 @@ add_library(noxcore
     src/server/update_writer.cpp
     src/server/world.cpp
     src/server/xfer.cpp
+    src/strings/csf_fallback.cpp
     src/strings/csf_language.cpp
     src/strings/l10n.cpp
     src/strings/string_table.cpp

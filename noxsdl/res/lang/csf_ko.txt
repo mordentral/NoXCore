@@ -1,0 +1,11 @@
+# The game's text where the player's nox.csf lacks it: 한국어 (Korean)
+# Status: machine translation, not yet reviewed by a native speaker.
+# Shown only for a label the csf in use lacks (the csf's own text always wins). Written by
+# noxsdl/l10n/csf_fallback.py (missing / apply; hand fixes are kept). Each entry is
+# "label = text" after a "#@ <hash> [mt]: <codes>" line: <hash> is the English text's, <codes>
+# its format codes, new lines and tabs, which the text must keep. "mt" marks a machine
+# translation (drop it once a native speaker has checked it). \n is a new line, \t a tab, \s
+# a space at either end.
+
+#@ 5497649c mt:
+Options.wnd:1024X576 = 1024 X 576
