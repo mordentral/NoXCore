@@ -247,7 +247,7 @@ std::string inventoryMismatch(World& world, const std::vector<const ServerObject
            "; held but not in the window: " + shown(notListed) + ")";
 }
 
-/// Whether the host's window lists exactly the things held, each once.
+/// Whether the host's window lists exactly the things to be written (`held`: those counted), each once.
 bool windowMatches(const std::vector<const ServerObject*>& held, const HostClient::InventoryWindow& window)
 {
     if (window.cells.size() != held.size()) {
@@ -300,13 +300,15 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
         };
         const HostClient::InventoryWindow window = world.hostClient ? world.hostClient->inventoryWindow() : HostClient::InventoryWindow{};
         const bool guest = soloGuest(world, unit);
-        std::size_t count = 0;
-        // Count what will be written, to see whether the host's window lists every one of them.
+        // Count what will be written, to see whether the host's window lists every one of them
+        // (noxcpp: kept, for VD-86's match: a quest's keys and glyphs aren't written, nor counted).
+        std::vector<const ServerObject*> counted;
         for (const ServerObject* o : held) {
             if (!(quest(world) && ((o->classes & oc::Key) || o->typeName == "Glyph"))) {
-                ++count;
+                counted.push_back(o);
             }
         }
+        const std::size_t count = counted.size();
         // (noxcpp: the host's own window is the host's things; a solo game's guest's are listed as
         // held. In a solo game alone the one player is the host: as the exe.)
         // Every one in the host's window: in its cells' order. (noxcpp, VD-86: the game's section
@@ -314,9 +316,9 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
         // that lists as many but not exactly the things held (a code not held, one twice) writes
         // them in the inventory's order, as a window that lists fewer does, and the log says so.)
         const bool asWindow = solo(world) && !guest && window.cells.size() == count;
-        const bool matches = asWindow && windowMatches(held, window);
+        const bool matches = asWindow && windowMatches(counted, window);
         if (asWindow && !matches) {
-            scriptLog("save: the host's things written in the server's order: " + inventoryMismatch(world, held, window, count));
+            scriptLog("save: the host's things written in the server's order: " + inventoryMismatch(world, counted, window, count));
         }
         if (matches) {
             for (const std::uint16_t nc : window.cells) {
