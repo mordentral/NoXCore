@@ -154,7 +154,7 @@ std::vector<std::uint8_t> itemRecord(Fight& fight, const ServerObject& item)
 
 // Attrib: name, numbers, class, sex, colours, clothing, lives and highest stage. Fails on a
 // name over 24 letters or more lives than MaxExtraLives allows.
-std::optional<std::vector<std::uint8_t>> writeAttrib(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeAttrib(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     const PlayerControl& p = *unit.player;
@@ -162,6 +162,7 @@ std::optional<std::vector<std::uint8_t>> writeAttrib(Fight& fight, ServerObject&
     a.version = 5;
     a.gameMode = quest(world) ? 4u : solo(world) ? 1u : 2u;
     if (0x18 < p.name.size()) {
+        why = "the name is " + std::to_string(p.name.size()) + " letters, over 24";
         return std::nullopt;
     }
     a.name = p.name;
@@ -180,6 +181,7 @@ std::optional<std::vector<std::uint8_t>> writeAttrib(Fight& fight, ServerObject&
     a.unknown88 = p.info[kInfo58];
     a.extraLives = p.questLives;
     if (chop(world.number("MaxExtraLives")) < static_cast<std::int32_t>(p.questLives)) {
+        why = std::to_string(p.questLives) + " extra lives, more than MaxExtraLives allows";
         return std::nullopt;
     }
     a.highestQuestStage = p.questHighestStage;
@@ -187,7 +189,7 @@ std::optional<std::vector<std::uint8_t>> writeAttrib(Fight& fight, ServerObject&
 }
 
 // Status: a solo game's health, mana, poison, experience and facing; else only the "has" byte.
-std::optional<std::vector<std::uint8_t>> writeStatus(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeStatus(Fight& fight, ServerObject& unit, std::string& /*why*/)
 {
     player::Status s;
     s.version = 2;
@@ -208,10 +210,38 @@ std::optional<std::vector<std::uint8_t>> writeStatus(Fight& fight, ServerObject&
     return s.serialize();
 }
 
+/// (noxcpp) The log's words for a host inventory window that lists as many things as the server's
+/// inventory but names one the host doesn't hold (`missing`): the counts, every code of the
+/// window's not held and every thing held the window lacks.
+std::string inventoryMismatch(World& world, const std::vector<const ServerObject*>& held, const HostClient::InventoryWindow& window,
+                              std::size_t count, std::uint16_t missing)
+{
+    const auto holds = [&](std::uint16_t nc) { return std::ranges::any_of(held, [&](const ServerObject* o) { return netCodeOf(*o) == nc; }); };
+    std::string notHeld;
+    for (const std::uint16_t nc : window.cells) {
+        if (!holds(nc)) {
+            notHeld += (notHeld.empty() ? "" : ", ") + std::to_string(nc);
+            if (const ServerObject* o = world.byExtent(nc)) {
+                notHeld += " (now " + o->typeName + (o->holder != 0 ? ", held by #" + std::to_string(o->holder.key()) : std::string()) +
+                           (o->pendingDelete ? ", deleted" : "") + ")";
+            }
+        }
+    }
+    std::string notListed;
+    for (const ServerObject* o : held) {
+        if (std::ranges::find(window.cells, netCodeOf(*o)) == window.cells.end()) {
+            notListed += (notListed.empty() ? "" : ", ") + o->typeName + " " + std::to_string(netCodeOf(*o));
+        }
+    }
+    return "the host's inventory window lists " + std::to_string(window.cells.size()) + " things, as many as the server's " +
+           std::to_string(count) + ", but net code " + std::to_string(missing) + " in it is none the host holds (window codes not held: " +
+           notHeld + "; held but not in the window: " + (notListed.empty() ? std::string("none") : notListed) + ")";
+}
+
 // Inventory: gold, each item's record, the worn items' script ids, the host window's weapon
 // picks (a co-op guest's own) and the trap count. Fails outside solo and quest games, or for a
 // quest player carrying too much (questInventoryAllowed).
-std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     const PlayerControl& p = *unit.player;
@@ -219,6 +249,7 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
     inv.version = 3;
     if (hasBook(world)) {
         if (!solo(world) && !quest(world)) {
+            why = "not a solo or quest game";
             return std::nullopt;
         }
         player::Inventory::Contents c;
@@ -258,6 +289,7 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
             for (const std::uint16_t nc : window.cells) {
                 const ServerObject* o = byNetCode(nc);
                 if (!o) {
+                    why = inventoryMismatch(world, held, window, count, nc);
                     return std::nullopt;
                 }
                 c.items.push_back({o->typeName, itemRecord(fight, *o)});
@@ -291,6 +323,7 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
         inv.contents = std::move(c);
     }
     if (quest(world) && !questInventoryAllowed(world, unit)) {
+        why = "the quest's limits on what a player carries are passed";
         return std::nullopt;
     }
     tell(world, unit, {0x71}); // (netMsgInventoryLoaded, as the exe on either way)
@@ -298,13 +331,14 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
 }
 
 // FieldGuide: the names of the creatures it knows.
-std::optional<std::vector<std::uint8_t>> writeFieldGuide(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeFieldGuide(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     player::FieldGuide g;
     g.version = 1;
     if (hasBook(world)) {
         if (!solo(world) && !quest(world)) {
+            why = "not a solo or quest game";
             return std::nullopt;
         }
         std::vector<std::string> names;
@@ -319,7 +353,7 @@ std::optional<std::vector<std::uint8_t>> writeFieldGuide(Fight& fight, ServerObj
 }
 
 // Spellbook: each known spell's name and level; a warrior's abilities instead, by name.
-std::optional<std::vector<std::uint8_t>> writeSpellbook(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeSpellbook(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     const PlayerControl& p = *unit.player;
@@ -327,6 +361,7 @@ std::optional<std::vector<std::uint8_t>> writeSpellbook(Fight& fight, ServerObje
     s.version = 3;
     if (hasBook(world)) {
         if (!solo(world) && !quest(world)) {
+            why = "not a solo or quest game";
             return std::nullopt;
         }
         std::vector<player::Spellbook::Entry> entries;
@@ -344,7 +379,7 @@ std::optional<std::vector<std::uint8_t>> writeSpellbook(Fight& fight, ServerObje
 
 // Enchantment: each enchantment on it (kEnchantOrder) with frames left and power, then a
 // warrior's ability state. Solo games only (empty in a network game).
-std::optional<std::vector<std::uint8_t>> writeEnchantment(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeEnchantment(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     const PlayerControl& p = *unit.player;
@@ -352,6 +387,7 @@ std::optional<std::vector<std::uint8_t>> writeEnchantment(Fight& fight, ServerOb
     e.version = 5;
     if (!network(world)) {
         if (!solo(world)) {
+            why = "not a solo game";
             return std::nullopt;
         }
         std::vector<player::Enchantment::Buff> buffs;
@@ -389,13 +425,14 @@ std::optional<std::vector<std::uint8_t>> writeEnchantment(Fight& fight, ServerOb
 }
 
 // Journal: the entries, oldest first. Solo games only (empty in a network game).
-std::optional<std::vector<std::uint8_t>> writeJournal(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeJournal(Fight& fight, ServerObject& unit, std::string& why)
 {
     World& world = fight.world;
     player::Journal j;
     j.version = 1;
     if (!network(world)) {
         if (!solo(world)) {
+            why = "not a solo game";
             return std::nullopt;
         }
         std::vector<player::Journal::Entry> entries;
@@ -409,7 +446,7 @@ std::optional<std::vector<std::uint8_t>> writeJournal(Fight& fight, ServerObject
 
 // GameData: the next script id, the map's name, quest variables, magic walls and the
 // briefing byte; nothing at all in a network game.
-std::optional<std::vector<std::uint8_t>> writeGameData(Fight& fight, ServerObject& unit)
+std::optional<std::vector<std::uint8_t>> writeGameData(Fight& fight, ServerObject& unit, std::string& /*why*/)
 {
     World& world = fight.world;
     if (network(world)) {
@@ -461,7 +498,7 @@ std::optional<std::vector<std::uint8_t>> writeGameData(Fight& fight, ServerObjec
     return g.serialize();
 }
 
-std::optional<std::vector<std::uint8_t>> writePad(Fight&, ServerObject&)
+std::optional<std::vector<std::uint8_t>> writePad(Fight&, ServerObject&, std::string&)
 {
     // Its version, then zeros to the 8-byte block (the section's data starts on one).
     return player::Pad{1, 6}.serialize();
@@ -1168,28 +1205,40 @@ bool questInventoryAllowed(const World& world, const ServerObject& player)
     return count("InfinitePainWand") <= chop(world.number("ForceOfNatureStaffLimit"));
 }
 
-std::optional<player::PlayerFile> buildPlayerFile(Fight& fight, ServerObject& player)
+std::optional<player::PlayerFile> buildPlayerFile(Fight& fight, ServerObject& player, std::string* why)
 {
     if (!player.player || !fight.things) {
+        if (why) {
+            *why = !player.player ? "not a player" : "no thing.bin";
+        }
         return std::nullopt; // ("SaveServerPlayerData: NULL player")
     }
-    using Writer = std::optional<std::vector<std::uint8_t>> (*)(Fight&, ServerObject&);
+    using Writer = std::optional<std::vector<std::uint8_t>> (*)(Fight&, ServerObject&, std::string&);
     struct Entry {
         player::SectionId id;
+        std::string_view name;
         Writer write;
     };
     // The server section table (g_plrServerSections), in its order.
     static constexpr Entry kSections[] = {
-        {player::SectionId::Attrib, writeAttrib},           {player::SectionId::Status, writeStatus},
-        {player::SectionId::Inventory, writeInventory},     {player::SectionId::FieldGuide, writeFieldGuide},
-        {player::SectionId::Spellbook, writeSpellbook},     {player::SectionId::Enchantment, writeEnchantment},
-        {player::SectionId::Journal, writeJournal},         {player::SectionId::GameData, writeGameData},
-        {player::SectionId::Pad, writePad},
+        {player::SectionId::Attrib, "Attrib", writeAttrib},
+        {player::SectionId::Status, "Status", writeStatus},
+        {player::SectionId::Inventory, "Inventory", writeInventory},
+        {player::SectionId::FieldGuide, "FieldGuide", writeFieldGuide},
+        {player::SectionId::Spellbook, "Spellbook", writeSpellbook},
+        {player::SectionId::Enchantment, "Enchantment", writeEnchantment},
+        {player::SectionId::Journal, "Journal", writeJournal},
+        {player::SectionId::GameData, "GameData", writeGameData},
+        {player::SectionId::Pad, "Pad", writePad},
     };
     player::PlayerFile file;
     for (const Entry& e : kSections) {
-        auto data = e.write(fight, player);
+        std::string failed;
+        auto data = e.write(fight, player, failed);
         if (!data) {
+            if (why) {
+                *why = "its " + std::string(e.name) + " section failed" + (failed.empty() ? std::string() : ": " + failed);
+            }
             return std::nullopt; // ("SavePlayerData: Error saving player data '%s'")
         }
         file.sections.push_back({static_cast<std::uint32_t>(e.id), std::move(*data)});
@@ -1242,9 +1291,9 @@ std::optional<player::PlayerFile> buildQuestFile(Fight& fight, ServerObject& pla
     return file;
 }
 
-std::vector<std::uint8_t> savePlayerData(Fight& fight, ServerObject& player)
+std::vector<std::uint8_t> savePlayerData(Fight& fight, ServerObject& player, std::string* why)
 {
-    const auto file = buildPlayerFile(fight, player);
+    const auto file = buildPlayerFile(fight, player, why);
     if (!file) {
         return {};
     }

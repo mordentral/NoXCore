@@ -8439,6 +8439,8 @@ game.pad.prompt.trade = 거래
 game.pad.prompt.use = 사용
 #@ 67a1e1af mt: Vote Map
 game.quit_menu.vote_map = 맵 투표
+#@ 71711f8e mt: The game could not be saved.
+game.save.failed = 게임을 저장하지 못했습니다.
 #@ 1c3df593 mt: screenshot: couldn't write {path}
 game.screenshot.failed = 스크린샷: {path}에 쓸 수 없습니다
 #@ 0941a2e6 mt: screenshot: {path}

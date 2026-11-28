@@ -8531,6 +8531,8 @@ game.pad.prompt.trade = Торговать
 game.pad.prompt.use = Использовать
 #@ 67a1e1af mt: Vote Map
 game.quit_menu.vote_map = Голосование за карту
+#@ 71711f8e mt: The game could not be saved.
+game.save.failed = Не удалось сохранить игру.
 #@ 1c3df593 mt: screenshot: couldn't write {path}
 game.screenshot.failed = снимок экрана: не удалось записать {path}
 #@ 0941a2e6 mt: screenshot: {path}

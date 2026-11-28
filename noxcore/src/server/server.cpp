@@ -25,6 +25,8 @@
 #include "noxcore/server/solo_save.hpp"
 #include "noxcore/server/teleport.hpp"
 #include "noxcore/server/trade.hpp"
+#include "noxcore/strings/l10n.hpp"
+#include "noxcore/strings/string_table.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/x87.hpp"
 
@@ -1312,6 +1314,28 @@ void Server::updateWorld(std::uint32_t now)
     world_.sweepDeleted(&rng_, teamLeft ? nullptr : &deleted, !told);
 }
 
+void Server::watchSaveWait(std::string_view held)
+{
+    // (noxcpp) A save asked for that waits on its host over 10 s is logged once, with what holds it:
+    // the game waits as long as it must (a conversation, a held player), and refuses the menu, the
+    // quick save and the use of things meanwhile.
+    if (!saveWaitSince_) {
+        saveWaitSince_ = world_.ticks;
+        saveWaitLogged_ = false;
+    } else if (!saveWaitLogged_ && world_.ticks - *saveWaitSince_ > 10u * 30u) { // (10 s of 30 Hz ticks)
+        saveWaitLogged_ = true;
+        scriptLog("save: " + world_.saveName + " has waited over 10 s for the host: " + std::string(held));
+    }
+}
+
+void Server::tellSaveFailed(const ServerObject& host)
+{
+    // (noxcpp) NoX Core's own line to the host, in its language (the server runs in the host's
+    // program): GAME.EXE said nothing.
+    const std::u16string text = strings::fromUtf8(NOX_TR("game.save.failed", "The game could not be saved."));
+    world_.broadcasts().push_back({World::textMessage(text, 0), true, host.extent});
+}
+
 void Server::tickEnd()
 {
     // The clients' update (SrvNet_UpdateAllClients: the host's hook), after the frame's
@@ -1332,9 +1356,15 @@ void Server::tickEnd()
     // and asked by an exit, its map loaded next (mapLoad's WORKING
     // copy: with the loads); not saved and asked by an exit, the player at the exit's way out. The
     // request over (requestSave(0, the exit, 0)).
-    if (world_.saveRequest.pending) {
+    if (!world_.saveRequest.pending) {
+        saveWaitSince_.reset();
+    } else {
         ServerObject* host = hostPlayer(world_);
-        if (host && mayAct(world_, *host, clock_.frame())) {
+        const std::string_view held = host ? mayActRefusal(world_, *host, clock_.frame()) : std::string_view("no host player");
+        if (!held.empty()) {
+            watchSaveWait(held);
+        } else {
+            saveWaitSince_.reset();
             const bool dead = (host->flags & ObjFlag::Dead) != 0;
             bool saved = false;
             ServerObject* exit = world_.saveRequest.exit ? world_.byExtent(world_.saveRequest.exit) : nullptr;
@@ -1344,8 +1374,20 @@ void Server::tickEnd()
                     script_->runEntryPoints("MapShutdown");
                 }
                 world_.gameFlags |= 0x8000000u;
-                saved = saveGame_ ? saveGame_(world_.saveName, exit) : true;
+                try {
+                    saved = saveGame_ ? saveGame_(world_.saveName, exit) : true;
+                } catch (const std::exception& ex) {
+                    // (noxcpp: a save that throws (a mode's part of it, say) fails as any failed save,
+                    // never left pending to throw again each tick)
+                    scriptLog("save: " + world_.saveName + " not saved: an error: " + ex.what());
+                    saved = false;
+                }
                 world_.gameFlags &= ~0x8000000u;
+                if (!saved) {
+                    tellSaveFailed(*host); // (noxcpp: the host told; the request ends as the exe's does)
+                }
+            } else {
+                scriptLog("save: " + world_.saveName + " not saved: the host is dead"); // (noxcpp: the log's)
             }
             // (Saved only alive.)
             if (saved) {

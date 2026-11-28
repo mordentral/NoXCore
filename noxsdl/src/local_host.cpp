@@ -1032,10 +1032,23 @@ void LocalHost::requestSave(const std::string& name)
 
 bool LocalHost::mayOpenMenu()
 {
-    return withGame([](nox::server::GameHost& game) {
+    const std::string refused = withGame([](nox::server::GameHost& game) {
         auto& server = game.server();
-        return nox::server::hostMayOpenMenu(server.world(), server.clock().frame());
+        return nox::server::hostMenuRefusal(server.world(), server.clock().frame());
     });
+    if (!refused.empty()) {
+        // (noxcpp) Asked on a key press (Escape, the quick save): the refusal's reason to the log,
+        // one line a press (the same again within 2 s, a held key's repeats, not).
+        static std::string lastLine;
+        static std::uint64_t lastMs = 0;
+        const std::uint64_t now = SDL_GetTicks();
+        if (refused != lastLine || now - lastMs > 2000) {
+            SDL_Log("save: the in-game menu and quick save refused: %s", refused.c_str());
+        }
+        lastLine = refused;
+        lastMs = now;
+    }
+    return refused.empty();
 }
 
 bool LocalHost::paused()

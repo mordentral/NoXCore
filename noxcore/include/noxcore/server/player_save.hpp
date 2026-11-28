@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace nox::server {
@@ -70,15 +71,16 @@ private:
 };
 
 /// Plr_SaveServerPlayerData's sections for `player` (a player's unit) as a file; nullopt where
-/// the exe's save fails (a section's writer returns 0). Not encrypted.
-std::optional<player::PlayerFile> buildPlayerFile(Fight& fight, ServerObject& player);
+/// the exe's save fails (a section's writer returns 0). Not encrypted. (noxcpp: `why`, when given,
+/// says which section failed and why, for the save's log line.)
+std::optional<player::PlayerFile> buildPlayerFile(Fight& fight, ServerObject& player, std::string* why = nullptr);
 /// noxcpp: a character of another game written as a quest's (the world's flags a quest's for the
 /// while: GameFlagsAs), with only what a quest's read takes (its items, potions, spells and
 /// guide's creatures by the quest's checks); the player as it was after.
 std::optional<player::PlayerFile> buildQuestFile(Fight& fight, ServerObject& player);
 /// Plr_SaveServerPlayerData: the whole file as the exe writes it (the sections,
-/// padded, encrypted with key 27); empty when it fails.
-std::vector<std::uint8_t> savePlayerData(Fight& fight, ServerObject& player);
+/// padded, encrypted with key 27); empty when it fails (`why` as buildPlayerFile's).
+std::vector<std::uint8_t> savePlayerData(Fight& fight, ServerObject& player, std::string* why = nullptr);
 /// SrvNet_SendSaveDataToClient's "SAVEDATA" for a file Plr_SaveServerPlayerData wrote: its
 /// decrypted bytes as far as computeServerPlayerDataBufferSize counts (its server
 /// sections), that count's low 16 bits, as a stock client keeps them (OB-089); empty, nothing

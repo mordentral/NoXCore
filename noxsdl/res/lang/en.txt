@@ -12698,6 +12698,9 @@ game.pad.prompt.use = Use
 # noxsdl/src/quit_menu.cpp:102
 #@ 67a1e1af: Vote Map
 game.quit_menu.vote_map = Vote Map
+# noxcore/src/server/server.cpp:1335
+#@ 71711f8e: The game could not be saved.
+game.save.failed = The game could not be saved.
 # noxsdl/src/frame.cpp:136
 #@ 1c3df593: screenshot: couldn't write {path}
 game.screenshot.failed = screenshot: couldn't write {path}

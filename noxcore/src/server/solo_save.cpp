@@ -15,6 +15,7 @@
 #include "noxcore/server/object_save.hpp"
 #include "noxcore/server/player.hpp"
 #include "noxcore/server/player_save.hpp"
+#include "noxcore/server/script_host.hpp"
 #include "noxcore/server/server.hpp"
 #include "noxcore/server/solo.hpp"
 #include "noxcore/server/teleport.hpp"
@@ -26,6 +27,7 @@
 #include <cstring>
 #include <fstream>
 #include <optional>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -461,79 +463,122 @@ void soloMapLoaded(Server& server, bool fromSave, const std::vector<std::uint32_
     world.saveByExit = false; // (ticks_reset: the host's)
 }
 
-bool saveSoloGame(Server& server, const SoloSaveOptions& options, std::string_view name, ServerObject* exit)
+namespace {
+
+/// (noxcpp) A save's failure, for the log: "save: <name> not saved: <why>"; false, for the return.
+bool saveFailed(std::string_view name, const std::string& why)
+{
+    scriptLog("save: " + std::string(name) + " not saved: " + why);
+    return false;
+}
+
+bool saveSoloGameAs(Server& server, const SoloSaveOptions& options, std::string_view name, ServerObject* exit)
 {
     World& world = server.world();
     if (world.hostClient) {
         world.hostClient->saveStarting(); // (Gui_CancelDragAndDrop, quickBarClose)
     }
     ServerObject* host = hostPlayer(world);
-    if (!host || name.empty() || (host->flags & ObjFlag::Dead)) {
-        return false;
+    if (!host) {
+        return saveFailed(name, "no host player");
+    }
+    if (name.empty()) {
+        return saveFailed(name, "the save has no name");
+    }
+    if (host->flags & ObjFlag::Dead) {
+        return saveFailed(name, "the host is dead");
     }
     // Save\WORKING\<map>\, one level at a time.
     const fs::path save = options.gameDir / "Save";
     const fs::path working = save / "WORKING";
     const fs::path folder = working / world.mapName;
-    if (!saves::makeFolder(save) || !saves::makeFolder(working) || !saves::makeFolder(folder)) {
-        return false;
+    for (const fs::path& f : {save, working, folder}) {
+        if (!saves::makeFolder(f)) {
+            return saveFailed(name, "the folder " + pathUtf8(f) + " couldn't be made");
+        }
     }
     // The player's things are parked on a SaveGameLocation while the map is written, then given back.
     if (!makeSaveLocation(server, exit)) {
-        return false;
+        return saveFailed(name, "no SaveGameLocation could be made for the host's things (is it in thing.bin?)");
     }
     try {
         map::saveMapFileWithCrc(folder / (world.mapName + ".map"), saveMap(server), server.things());
-    } catch (const std::exception&) {
-        return false; // (the location left as it is: the exe's too)
+    } catch (const std::exception& ex) {
+        // (the location left as it is: the exe's too)
+        return saveFailed(name, "the map " + world.mapName + " couldn't be written: " + ex.what());
     }
     restoreFromSaveLocation(server);
     host = hostPlayer(world);
     if (!host) {
-        return false;
+        return saveFailed(name, "the host player was gone after the map was written");
     }
     // Then the host player's server sections into Player.plr.
     const fs::path plr = working / "Player.plr";
     Fight fight = server.fight();
-    const std::vector<std::uint8_t> bytes = savePlayerData(fight, *host);
+    std::string why;
+    std::vector<std::uint8_t> bytes;
+    try {
+        bytes = savePlayerData(fight, *host, &why);
+    } catch (const std::exception& ex) {
+        return saveFailed(name, std::string("the player file couldn't be made: ") + ex.what());
+    }
     if (bytes.empty()) {
-        return false;
+        return saveFailed(name, "the player file couldn't be made: " + (why.empty() ? std::string("no reason given") : why));
     }
     if (!player::character_store::writeEnciphered(plr, bytes)) {
-        return false;
+        return saveFailed(name, pathUtf8(plr) + " couldn't be written");
     }
     // The host's own client's sections appended (the client's: its File Info's stage set just
     // before, the held File Info's bit 8 cleared, its save window's flag never being set).
     std::optional<bool> client;
-    if (options.clientSections) {
-        client = options.clientSections(plr);
-    } else if (world.hostClient) {
-        HostClient::ClientSave info;
-        info.stage = world.briefingByte;
-        info.level = host->player->level;
-        info.summonOrder = host->player->creatureOrder;
-        info.mapName = world.mapName;
-        client = world.hostClient->saveClientSections(plr, info);
+    try {
+        if (options.clientSections) {
+            client = options.clientSections(plr);
+        } else if (world.hostClient) {
+            HostClient::ClientSave info;
+            info.stage = world.briefingByte;
+            info.level = host->player->level;
+            info.summonOrder = host->player->creatureOrder;
+            info.mapName = world.mapName;
+            client = world.hostClient->saveClientSections(plr, info);
+        }
+    } catch (const std::exception& ex) {
+        return saveFailed(name, std::string("the client's sections of Player.plr couldn't be written: ") + ex.what());
+    }
+    if (client && !*client) {
+        return saveFailed(name, "the client's sections (spell bars, file info, music) couldn't be added to " + pathUtf8(plr));
     }
     if (!client) {
         // With no client sections the file still ends with its 0 id (the close
         // filling the block: one zero block, the server sections ending on one).
         const std::vector<std::uint8_t> end(crypto::Blowfish::kBlockSize, 0);
-        client = player::character_store::appendPlain(plr, end);
-    }
-    if (!*client) {
-        return false;
+        if (!player::character_store::appendPlain(plr, end)) {
+            return saveFailed(name, "the closing block couldn't be added to " + pathUtf8(plr));
+        }
     }
     // A named save (an autosave or a slot) gets a copy of WORKING.
     if (name != "WORKING") {
         world.textToAll(world.text("Savegame.c:AutoSaveComplete"));
         if (!saves::copy(options.gameDir, "WORKING", name)) {
-            return false;
+            return saveFailed(name, "Save\\WORKING couldn't be copied to Save\\" + std::string(name));
         }
     }
     world.saveRequest.delay = 0;
     world.saveRequest.at = 0;
     return true;
+}
+
+} // namespace
+
+bool saveSoloGame(Server& server, const SoloSaveOptions& options, std::string_view name, ServerObject* exit)
+{
+    // (noxcpp) Anything thrown on the way fails the save, as a failed step does: said in the log, the
+    // request then over (the exe's way with a failed save), never left to try again each tick.
+    try {
+        return saveSoloGameAs(server, options, name, exit);
+    } catch (const std::exception& ex) {
+        return saveFailed(name, std::string("an error: ") + ex.what());
+    }
 }
 
 namespace saves {

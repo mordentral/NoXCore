@@ -58,20 +58,42 @@ void pauseTick(World& world)
 
 bool hostMayOpenMenu(const World& world, std::uint32_t frame)
 {
+    return hostMenuRefusal(world, frame).empty();
+}
+
+std::string hostMenuRefusal(const World& world, std::uint32_t frame)
+{
     // Asked by the host's client before its in-game menu.
     if (!(world.gameFlags & GameFlag::Solo)) {
-        return true;
+        return {};
     }
     const ServerObject* host = hostPlayer(world); // (Plr_GetByIndex(0x1F)->PlayerUnit)
     // Not without a host player, with a save asked for or waiting, during a timed pause, or within
     // 30 frames of a saved game's load.
-    if (!host || saveBusy(world) || world.pauseUntilTick != 0 || frame - world.savedGameLoadedAt <= 0x1Du) {
-        return false;
+    if (!host) {
+        return "no host player";
     }
-    if ((world.hostClient && world.hostClient->wideScreenOn()) || (host->flags & ObjFlag::Airborne)) {
-        return false; // (guiCursor; ObjFlags 0x4000)
+    if (saveBusy(world)) {
+        // (noxcpp: the log's words say what the save waits for)
+        std::string why = world.saveRequest.pending ? "a save asked for earlier is still waiting" : "a save's wait is under way";
+        if (const std::string_view held = mayActRefusal(world, *host, frame); !held.empty()) {
+            why += " (" + std::string(held) + ")";
+        }
+        return why;
     }
-    return mayAct(world, *host, frame);
+    if (world.pauseUntilTick != 0) {
+        return "a timed pause is under way";
+    }
+    if (frame - world.savedGameLoadedAt <= 0x1Du) {
+        return "a saved game was loaded under a second ago";
+    }
+    if (world.hostClient && world.hostClient->wideScreenOn()) {
+        return "a widescreen scene is on"; // (guiCursor)
+    }
+    if (host->flags & ObjFlag::Airborne) {
+        return "the host is in the air"; // (ObjFlags 0x4000)
+    }
+    return std::string(mayActRefusal(world, *host, frame));
 }
 
 void levelUpMoment(Fight& fight, ServerObject* unit, int kind)
@@ -164,16 +186,27 @@ bool saveBusy(const World& world)
 
 bool mayAct(const World& world, const ServerObject& unit, std::uint32_t frame)
 {
+    return mayActRefusal(world, unit, frame).empty();
+}
+
+std::string_view mayActRefusal(const World& world, const ServerObject& unit, std::uint32_t frame)
+{
     if (world.saveRequest.delay != 0 && frame < world.saveRequest.at + world.saveRequest.delay) {
-        return false;
+        return "the save's delay hasn't run out";
     }
     if (unit.player && unit.player->dialogWith != 0) { // (DialogWith: talking to an NPC, dialog.hpp)
-        return false;
+        return "the host is in a conversation";
     }
-    if (unit.flags & (ObjFlag::NoUpdate | ObjFlag::Dead)) {
-        return false;
+    if (unit.flags & ObjFlag::Dead) {
+        return "the host is dead";
     }
-    return !bookFlying(world);
+    if (unit.flags & ObjFlag::NoUpdate) {
+        return "the host is held still (no updates)";
+    }
+    if (bookFlying(world)) {
+        return "an award is still flying from the book to the spell bars";
+    }
+    return {};
 }
 
 bool isUnit(const World& world, const ServerObject& o)

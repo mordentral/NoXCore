@@ -25,6 +25,8 @@
 
 #include <cstdint>
 #include <random>
+#include <string>
+#include <string_view>
 
 namespace nox::server {
 
@@ -41,6 +43,8 @@ void pauseTick(World& world);
 /// timed pause, 30 frames past a load, no widescreen (the client's), the host not airborne, and
 /// mayAct.
 bool hostMayOpenMenu(const World& world, std::uint32_t frame);
+/// (noxcpp) Why hostMayOpenMenu says no, in words for the log ("" when it says yes).
+std::string hostMenuRefusal(const World& world, std::uint32_t frame);
 /// The level-up moment for `unit` (`kind` 0 LevelUp, 1 OblivionUp).
 void levelUpMoment(Fight& fight, ServerObject* unit, int kind);
 /// The tick's check: the moment over after 5 s.
@@ -60,6 +64,8 @@ bool saveBusy(const World& world);
 /// not talking to an NPC (DialogWith, dialog.hpp), neither NoUpdate nor dead, and no book flying
 /// on the host's client.
 bool mayAct(const World& world, const ServerObject& unit, std::uint32_t frame);
+/// (noxcpp) Why mayAct says no, in words for the log ("" when it says yes).
+std::string_view mayActRefusal(const World& world, const ServerObject& unit, std::uint32_t frame);
 /// Out of a network game, a creature friendly to the players (subclass
 /// 0x100): it goes with them from map to map.
 bool isUnit(const World& world, const ServerObject& o);
