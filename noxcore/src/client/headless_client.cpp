@@ -46,10 +46,10 @@ constexpr std::uint32_t kKeepAliveMs = 250;     // carry our ack at least this o
 // host asks: JOIN_FAIL), 20 s from the join and from each of the host's ping tests.
 constexpr std::uint32_t kLobbyTimeoutMs = 20'000;
 constexpr std::uint32_t kJoinAgainMs = 1'000; // JOIN_FAIL: the join sent again a second later
-// (noxcpp, VD-84) A weapon swap's step (the weapon in hand taken off, the secondary put on) with no
-// report from a server that's been heard meanwhile: refused without a word (a Berserker Charge or
-// War Cry under way) or its unreliable ask lost. A server quiet for kSwapQuietMs (lag) starts the
-// wait again, so a slow link only waits longer.
+// (noxcpp, VD-84) A weapon swap's second step (the secondary put on, the weapon in hand already off)
+// with no report from a server that's been heard meanwhile: refused without a word (a Berserker
+// Charge or War Cry under way) or its unreliable ask lost. A server quiet for kSwapQuietMs (lag)
+// starts the wait again, so a slow link only waits longer.
 constexpr std::uint32_t kSwapWaitMs = 2'500;
 constexpr std::uint32_t kSwapQuietMs = 500;
 constexpr std::uint32_t kMaxDownloadedMap = 64u << 20; // a downloaded map's size at most (finishDownload)
@@ -604,11 +604,13 @@ void HeadlessClient::use(std::uint16_t netCode)
 
 void HeadlessClient::equip(std::uint16_t netCode)
 {
+    swapLate_ = {}; // (VD-84: a new ask; a swap given up on no longer waits on its late report)
     queueUnreliable(withNetCode(Op::TryEquip, netCode));
 }
 
 void HeadlessClient::unequip(std::uint16_t netCode)
 {
+    swapLate_ = {}; // (VD-84, as equip's)
     queueUnreliable(withNetCode(Op::TryDequip, netCode));
 }
 
@@ -962,7 +964,6 @@ bool HeadlessClient::swapWeapons()
     swapLate_ = {};
     if (const auto inHand = equippedWeapon(quiver)) {
         swappingOut_ = *inHand;
-        swapStepAt_ = nowMs_;
         unequip(*inHand);
         return true;
     }
@@ -978,7 +979,6 @@ void HeadlessClient::putAwayWeapon(std::uint16_t netCode)
     const std::uint16_t secondary = world_.self().secondaryWeapon;
     if (secondary == 0 || !world_.self().inventory.contains(secondary)) {
         swappingOut_ = netCode; // it becomes the secondary once it's off
-        swapStepAt_ = nowMs_;
         unequip(netCode);
     } else {
         swapWeapons();
@@ -1000,8 +1000,12 @@ bool HeadlessClient::swapRefused()
 
 void HeadlessClient::swapWait(std::uint32_t nowMs)
 {
-    // (noxcpp, VD-84) A step with no report: the wait starts again while the server is quiet;
-    // past it, the weapon still in hand (its taking off never came) or the one taken off put back.
+    // (noxcpp, VD-84) The secondary's equip with no report: the wait starts again while the server
+    // is quiet; past it, the weapon taken off put back. The take-off's own wait is the game's (the
+    // weapon still in hand, its report taken whenever it comes: the swap then goes on).
+    if (pendingSecondary_ == 0) {
+        return;
+    }
     if (silence_.quietFor(nowMs) >= kSwapQuietMs) {
         swapStepAt_ = nowMs;
         return;
@@ -1009,13 +1013,10 @@ void HeadlessClient::swapWait(std::uint32_t nowMs)
     if (nowMs - swapStepAt_ < kSwapWaitMs) {
         return;
     }
-    swappingOut_ = 0;
-    if (pendingSecondary_ != 0) {
-        event(ClientEvent::Kind::Log, "the weapon swap's equip had no answer: the weapon put away goes back on");
-        const SwapLate late{world_.self().secondaryWeapon, pendingSecondary_};
-        if (swapRefused()) {
-            swapLate_ = late;
-        }
+    event(ClientEvent::Kind::Log, "the weapon swap's equip had no answer: the weapon put away goes back on");
+    const SwapLate late{world_.self().secondaryWeapon, pendingSecondary_};
+    if (swapRefused()) {
+        swapLate_ = late;
     }
 }
 
@@ -1067,8 +1068,11 @@ void HeadlessClient::onEquipReport(std::span<const std::uint8_t> m)
             setSecondaryWeapon(0); // the secondary is in hand now
         }
         // (noxcpp, VD-84) A swap given up on for want of an answer: its secondary's equip coming
-        // after all keeps it the secondary (the weapon asked back on takes it off again); that
-        // weapon's own report ends it.
+        // after all (once) keeps it the secondary (the weapon asked back on takes it off again);
+        // that weapon's own report ends it, and so does any new equip or take-off asked.
+        if (netCode == swapLate_.secondary) {
+            swapLate_.secondary = 0;
+        }
         if (netCode == swapLate_.back) {
             swapLate_ = {};
         }

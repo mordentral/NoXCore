@@ -585,8 +585,9 @@ private:
     void sendTryJoin(std::uint32_t nowMs);
     std::uint16_t swappingOut_ = 0; ///< g_guiInvEquippedWeaponDrawable: the weapon being taken off
     std::uint16_t pendingSecondary_ = 0; ///< it, to become the secondary once the other is on
-    std::uint32_t swapStepAt_ = 0;       ///< (noxcpp, VD-84) when the swap's last step was asked
-    /// (noxcpp, VD-84) A swap given up on unanswered: its secondary, and the weapon asked back on.
+    std::uint32_t swapStepAt_ = 0;       ///< (noxcpp, VD-84) when the swap's secondary was asked on
+    /// (noxcpp, VD-84) A swap given up on unanswered: its secondary (till its late equip, once), and
+    /// the weapon asked back on; over at that weapon's report or the next equip or take-off asked.
     struct SwapLate {
         std::uint16_t secondary = 0;
         std::uint16_t back = 0;
@@ -594,7 +595,7 @@ private:
     /// (noxcpp, VD-84) The swap's equip refused: the weapon taken off back on, the swap over.
     /// Whether it was asked back on.
     bool swapRefused();
-    /// (noxcpp, VD-84) A swap step's wait for its report (tick).
+    /// (noxcpp, VD-84) The secondary's equip's wait for its report (tick).
     void swapWait(std::uint32_t nowMs);
     std::uint16_t lastQuiver_ = 0;       ///< g_guiInvLastQuiverNetCode: put back on with a bow
     std::uint16_t previousSecondary_ = 0; ///< restored if the server refuses a new one

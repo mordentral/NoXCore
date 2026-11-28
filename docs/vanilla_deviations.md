@@ -263,9 +263,10 @@ What follows from it:
   (the wait starts again while the server is quiet for half a second or more, so lag only makes it
   wait longer), ends the swap: the weapon just put away is asked back on (when nothing else is in
   hand) and the secondary stays as it was; should the secondary's equip come after all (a link slow
-  one way), it stays the secondary and the weapon asked back on takes it off again. The refusal's
-  line shows as ever. A take-off that never reports ends the wait the same way, the weapon still in
-  hand. The host's client and its guests alike (each its own client).
+  one way), it stays the secondary and the weapon asked back on takes it off again; the next equip
+  or take-off asked ends that wait. The refusal's line shows as ever. The take-off's own wait is
+  the game's: the weapon stays in hand till its report, however late, and the swap then goes on as
+  the game's. The host's client and its guests alike (each its own client).
 - **Why:** a Hardcore Warrior player's report (2026-11-28): a too-weak warrior's swap left him with
   no weapon.
 - **Revert:** drop the `swapWait` call in `tick` and the `swapRefused` call in `onInform`.
