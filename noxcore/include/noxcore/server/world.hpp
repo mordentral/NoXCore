@@ -2385,6 +2385,11 @@ public:
     ServerObject* byExtent(MapNumber) = delete;
     ServerObject* byExtent(NetCode) = delete;
     ServerObject* byExtent(GroupMember) = delete;
+    /// (noxcpp, OB-443) A thing a stored link made for it (a spell's charge, a level-up's glow),
+    /// only while it's still one of type `type` lying in the world: not held, not deleted. A link kept
+    /// past its thing's end names whatever took the extent next (a thing a player holds, say), which
+    /// must never be deleted or moved for it.
+    ServerObject* storedLoose(ObjectKey extent, std::string_view type);
     /// One the last sweep deleted, kept till the next sweep frees it (the exe's deleted list),
     /// if any.
     ServerObject* dying(std::uint32_t extent);

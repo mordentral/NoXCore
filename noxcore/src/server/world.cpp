@@ -1907,6 +1907,12 @@ ServerObject* World::byExtent(ObjectKey extent)
     return it != objects_.end() && !it->second.gone() ? &it->second : nullptr;
 }
 
+ServerObject* World::storedLoose(ObjectKey extent, std::string_view type)
+{
+    ServerObject* o = extent ? byExtent(extent) : nullptr;
+    return o && o->holder == 0 && !o->pendingDelete && o->typeName == type ? o : nullptr;
+}
+
 void World::noteRenumbered(const ServerObject& o)
 {
     if (o.fileExtent && o.fileExtent.asExtent() != o.extent) {

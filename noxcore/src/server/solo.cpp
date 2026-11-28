@@ -155,7 +155,12 @@ void levelUpEnd(Fight& fight)
     if (who && (world.levelUp.kind == 0 || world.levelUp.kind == 1)) {
         pointFx(world, 0x9A, who->x, who->y);
     }
-    if (ServerObject* o = world.levelUp.object ? world.byExtent(world.levelUp.object) : nullptr) {
+    // (noxcpp, OB-443: only while the link still names its LevelUp / OblivionUp glow)
+    ServerObject* o = world.storedLoose(world.levelUp.object, "LevelUp");
+    if (!o) {
+        o = world.storedLoose(world.levelUp.object, "OblivionUp");
+    }
+    if (o) {
         o->pendingDelete = true;
     }
     world.levelUp.object = 0;

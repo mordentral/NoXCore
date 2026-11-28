@@ -2209,7 +2209,7 @@ void DelveDirector::runCampfire(GameHost& host)
     for (auto it = celebrations_.begin(); it != celebrations_.end();) {
         const std::uint32_t age = frame - it->from;
         if (age > data().every.celebration) {  // (75 frames: 2.5 s)
-            if (ServerObject* glow = world.byExtent(it->glow)) {
+            if (ServerObject* glow = world.storedLoose(it->glow, "LevelUp")) { // (only its glow: never what took the extent)
                 glow->pendingDelete = true;
             }
             it = celebrations_.erase(it);

@@ -3522,10 +3522,11 @@ int Spells::lastingForceOfNature(DurationSpell& s, ServerObject* caster)
     if (caster && enchanted(*caster, Enchant::Run)) {
         return 1;
     }
-    if (s.end - 7 == frame && s.object) { // the charge goes just before
-        if (ServerObject* charge = world.byExtent(s.object)) {
+    if (s.end - 7 == frame && s.object) { // the charge goes just before (and is forgotten)
+        if (ServerObject* charge = world.storedLoose(s.object, "ForceOfNatureCharge")) { // (noxcpp, OB-443: only its charge)
             charge->pendingDelete = true;
         }
+        s.object = 0;
     }
     if (s.end - 1 != frame) {
         if (!s.glyph && caster && caster->player) {
@@ -3593,7 +3594,7 @@ int Spells::lastingManaBomb(DurationSpell& s, ServerObject* caster)
     if (s.object) { // the charge goes when the mana's nearly out (a glyph's: 9 frames before)
         const bool keep = !s.glyph && caster && caster->player ? 14 < caster->player->mana : 9u < s.end - frame;
         if (!keep) {
-            if (ServerObject* charge = world.byExtent(s.object)) {
+            if (ServerObject* charge = world.storedLoose(s.object, "ManaBombCharge")) { // (noxcpp, OB-443: only its charge)
                 charge->pendingDelete = true;
             }
             s.object = 0;
@@ -3869,7 +3870,7 @@ void Spells::lastingEnd(DurationSpell& s)
         break;
     case 0x1F: // Force of Nature: its charge gone; its caster's staff of it (its
         // weapon, subclass 0x200000) not casting
-        if (ServerObject* charge = s.object ? world.byExtent(s.object) : nullptr) {
+        if (ServerObject* charge = world.storedLoose(s.object, "ForceOfNatureCharge")) { // (noxcpp, OB-443)
             charge->pendingDelete = true;
         }
         if (const ServerObject* c = s.caster ? world.byExtent(s.caster) : nullptr; c && c->player && c->player->currentWeapon) {
@@ -3880,7 +3881,7 @@ void Spells::lastingEnd(DurationSpell& s)
         break;
     case 0x38: // Mana Bomb: its charge gone, its caster free; a fizzle (0xA3) if it
         // never went off
-        if (ServerObject* charge = s.object ? world.byExtent(s.object) : nullptr) {
+        if (ServerObject* charge = world.storedLoose(s.object, "ManaBombCharge")) { // (noxcpp, OB-443)
             charge->pendingDelete = true;
         }
         if (!s.glyph) {

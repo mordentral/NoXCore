@@ -2110,7 +2110,7 @@ void TideDirector::runArena(GameHost& host)
         if (frame - g.second < data().timers.glow) {
             return false;
         }
-        if (ServerObject* o = world.byExtent(g.first)) {
+        if (ServerObject* o = world.storedLoose(g.first, "LevelUp")) { // (only its glow: never what took the extent)
             o->pendingDelete = true;
         }
         return true;

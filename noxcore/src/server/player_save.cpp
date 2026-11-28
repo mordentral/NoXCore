@@ -20,6 +20,7 @@
 #include "noxcore/server/quest.hpp"
 #include "noxcore/server/quest_status.hpp"
 #include "noxcore/server/rewards.hpp"
+#include "noxcore/server/script_host.hpp"
 #include "noxcore/server/spells.hpp"
 #include "noxcore/things/field_guide.hpp"
 #include "noxcore/things/object_class.hpp"
@@ -211,31 +212,56 @@ std::optional<std::vector<std::uint8_t>> writeStatus(Fight& fight, ServerObject&
 }
 
 /// (noxcpp) The log's words for a host inventory window that lists as many things as the server's
-/// inventory but names one the host doesn't hold (`missing`): the counts, every code of the
-/// window's not held and every thing held the window lacks.
+/// inventory but not the same ones: the counts, every code of the window's not held (and what it is
+/// now), every code it lists more than once and every thing held the window lacks.
 std::string inventoryMismatch(World& world, const std::vector<const ServerObject*>& held, const HostClient::InventoryWindow& window,
-                              std::size_t count, std::uint16_t missing)
+                              std::size_t count)
 {
     const auto holds = [&](std::uint16_t nc) { return std::ranges::any_of(held, [&](const ServerObject* o) { return netCodeOf(*o) == nc; }); };
+    const auto join = [](std::string& list, const std::string& item) { list += (list.empty() ? "" : ", ") + item; };
     std::string notHeld;
+    std::string twice;
+    std::vector<std::uint16_t> seen;
     for (const std::uint16_t nc : window.cells) {
         if (!holds(nc)) {
-            notHeld += (notHeld.empty() ? "" : ", ") + std::to_string(nc);
+            std::string item = std::to_string(nc);
             if (const ServerObject* o = world.byExtent(nc)) {
-                notHeld += " (now " + o->typeName + (o->holder != 0 ? ", held by #" + std::to_string(o->holder.key()) : std::string()) +
-                           (o->pendingDelete ? ", deleted" : "") + ")";
+                item += " (now " + o->typeName + (o->holder != 0 ? ", held by #" + std::to_string(o->holder.key()) : std::string()) +
+                        (o->pendingDelete ? ", deleted" : "") + ")";
             }
+            join(notHeld, item);
+        } else if (std::ranges::find(seen, nc) != seen.end()) {
+            join(twice, std::to_string(nc));
         }
+        seen.push_back(nc);
     }
     std::string notListed;
     for (const ServerObject* o : held) {
         if (std::ranges::find(window.cells, netCodeOf(*o)) == window.cells.end()) {
-            notListed += (notListed.empty() ? "" : ", ") + o->typeName + " " + std::to_string(netCodeOf(*o));
+            join(notListed, o->typeName + " " + std::to_string(netCodeOf(*o)));
         }
     }
+    const auto shown = [](const std::string& list) { return list.empty() ? std::string("none") : list; };
     return "the host's inventory window lists " + std::to_string(window.cells.size()) + " things, as many as the server's " +
-           std::to_string(count) + ", but net code " + std::to_string(missing) + " in it is none the host holds (window codes not held: " +
-           notHeld + "; held but not in the window: " + (notListed.empty() ? std::string("none") : notListed) + ")";
+           std::to_string(count) + ", but not the same ones (window codes not held: " + shown(notHeld) + "; listed again: " + shown(twice) +
+           "; held but not in the window: " + shown(notListed) + ")";
+}
+
+/// Whether the host's window lists exactly the things held, each once.
+bool windowMatches(const std::vector<const ServerObject*>& held, const HostClient::InventoryWindow& window)
+{
+    if (window.cells.size() != held.size()) {
+        return false;
+    }
+    std::vector<std::uint16_t> listed(window.cells);
+    std::vector<std::uint16_t> codes;
+    codes.reserve(held.size());
+    for (const ServerObject* o : held) {
+        codes.push_back(netCodeOf(*o));
+    }
+    std::ranges::sort(listed);
+    std::ranges::sort(codes);
+    return listed == codes;
 }
 
 // Inventory: gold, each item's record, the worn items' script ids, the host window's weapon
@@ -283,15 +309,18 @@ std::optional<std::vector<std::uint8_t>> writeInventory(Fight& fight, ServerObje
         }
         // (noxcpp: the host's own window is the host's things; a solo game's guest's are listed as
         // held. In a solo game alone the one player is the host: as the exe.)
-        if (solo(world) && !guest && window.cells.size() == count) {
-            // Every one in the host's window: in its cells' order. One not held
-            // fails the section.
+        // Every one in the host's window: in its cells' order. (noxcpp, VD-86: the game's section
+        // failed, and with it the save, when the window listed as many but one not held; a window
+        // that lists as many but not exactly the things held (a code not held, one twice) writes
+        // them in the inventory's order, as a window that lists fewer does, and the log says so.)
+        const bool asWindow = solo(world) && !guest && window.cells.size() == count;
+        const bool matches = asWindow && windowMatches(held, window);
+        if (asWindow && !matches) {
+            scriptLog("save: the host's things written in the server's order: " + inventoryMismatch(world, held, window, count));
+        }
+        if (matches) {
             for (const std::uint16_t nc : window.cells) {
                 const ServerObject* o = byNetCode(nc);
-                if (!o) {
-                    why = inventoryMismatch(world, held, window, count, nc);
-                    return std::nullopt;
-                }
                 c.items.push_back({o->typeName, itemRecord(fight, *o)});
             }
         } else {

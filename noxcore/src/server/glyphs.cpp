@@ -189,10 +189,11 @@ void Spells::glyphGoesOff(ServerObject& glyph, ServerObject* by)
         return;
     }
     ServerObject* caster = chainPlayer(world, &glyph);
-    // Gone (delayedDeleteObject: out of whatever holds it).
+    // Gone (delayedDeleteObject: out of whatever holds it, by Obj_RemoveFromInventory, so a
+    // player holding it is told: MSG_REPORT_DROP).
     if (glyph.holder != 0) {
         if (ServerObject* h = world.byExtent(glyph.holder)) {
-            std::erase(h->inventory, glyph.extent);
+            Items{world, things, modifiers, rng, frame}.removeFromInventory(*h, glyph);
         }
         glyph.holder = 0;
     }

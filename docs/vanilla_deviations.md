@@ -1004,6 +1004,24 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 - **Why:** the owner's call on a Hardcore Warrior player's report (a warrior on a controller).
 - **Revert:** drop the mapping in `padPress` and the `TitleFor` / `actionButtonsFor` calls.
 
+### VD-86: A solo save whose host inventory window doesn't match the server's writes the server's order (owner approved 2026-11-28)
+
+- **Vanilla:** a solo save's Inventory section (plr_rwInventory) takes its things in the host's
+  inventory window's cell order when the window lists as many as the host holds. A cell naming a
+  net code the host doesn't hold fails the section, and with it the whole save ("Game saved." never
+  shown, no save made). A window listing one code twice while another thing is missing writes
+  that thing twice and loses the other.
+- **Ours (`player_save.cpp` `writeInventory`):** the window's order is kept only when it lists
+  exactly the things held, each once. When it lists as many but not the same ones (a code not
+  held, a code twice), the things are written in the inventory's order, as when the window lists
+  fewer, and the log says so: `save: the host's things written in the server's order: ...`, with
+  the window's codes not held, the codes listed again and the things held but not listed. A
+  window listing fewer or more is unchanged (the inventory's order, nothing logged).
+- **Why:** the owner's call on a Hardcore Warrior report: saves failed for good once the host's
+  window and the server disagreed. The window's order is only where things sit in the grid.
+- **Revert:** in `writeInventory`, take the window's order whenever its count matches and fail the
+  section on a code not held.
+
 ## Sound (no effect on the wire)
 
 The engine's logic is the exe's; these are where the output differs.

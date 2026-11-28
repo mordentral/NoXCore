@@ -1452,6 +1452,22 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   clears the records only at a session's start (ours: each session's own Cinematics); a map change
   keeps them, as ours does.
 
+### OB-443: A link kept to a spell's charge or a level-up's glow deletes whatever is there
+- **Where:** a lasting spell keeps a pointer to its charge (Force of Nature's ForceOfNatureCharge,
+  Mana Bomb's ManaBombCharge), and the level-up moment keeps one to its LevelUp / OblivionUp glow.
+  Each is deleted through that pointer at the spell's or the moment's end, with no check of what it
+  names (Force of Nature clears its pointer after the first delete; the others, the level-up's
+  included, never test it).
+- **Effect:** a charge or glow gone some other way first leaves the pointer naming freed memory,
+  which the next thing made takes. That thing (a potion a player then picks up, say) is deleted for
+  it with no word to its holder: the client keeps it in its inventory window, and the host's solo
+  saves then disagree with the server (VD-86).
+- **Ours:** fixed (the owner's call, 2026-11-28): `World::storedLoose` deletes only a thing that is
+  still of the link's type lying in the world, not held and not already deleted (solo.cpp
+  `levelUpEnd`, spells.cpp's Force of Nature and Mana Bomb). Force of Nature's first delete now
+  forgets its charge as the game's does. NoX Core's modes keep the same rule for their own links:
+  Tide's and Deep Delve's level-up glows, and the satellites, which also let go of one picked up.
+
 ### OB-143: MSG_CHAPTER_END without a host player goes to another player
 - **Where:** StartupScreen / DeathScreen's fade callback: the search for player 0x1F leaves its
   record pointer at the last player it looked at (ECX, garbage with no players) and

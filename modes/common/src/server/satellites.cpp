@@ -37,7 +37,7 @@ bool Satellites::settle(World& world, Group& g, std::uint32_t frame)
 {
     std::erase_if(g.things, [&](std::uint32_t e) {
         const ServerObject* b = world.byExtent(e);
-        return !b || b->gone() || b->pendingDelete || b->type != g.type;
+        return !b || b->gone() || b->pendingDelete || b->type != g.type || b->holder != 0; // (one picked up, or its extent another's: not ours)
     });
     // Its life over: put away.
     if (!g.things.empty() && g.life < frame - g.born) {
@@ -83,7 +83,9 @@ void Satellites::turn(GameHost& host, ServerObject& centre, Group& g, const Shap
 void Satellites::letGo(World& world, const Group& g)
 {
     for (const std::uint32_t e : g.things) {
-        if (ServerObject* o = world.byExtent(e)) {
+        // (Only one still of the group's type lying in the world: never a thing held, nor what
+        // took a gone one's extent.)
+        if (ServerObject* o = world.byExtent(e); o && o->type == g.type && o->holder == 0) {
             o->pendingDelete = true;
         }
     }
