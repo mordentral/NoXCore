@@ -251,6 +251,25 @@ What follows from it:
 - **Revert:** stop passing labels to the character store (setLabels in noxsdl/src/character_play.cpp);
   files that have the section keep reading as before.
 
+### VD-84: A weapon swap whose secondary is refused puts the weapon back on (owner approved 2026-11-28)
+
+- **Vanilla:** the swap key (client_invAlterWeapon) takes the weapon in hand off and, when the
+  server reports it off, asks for the secondary. The server refusing it (too weak:
+  weapon.c:WeaponEquipStrengthFail; another class's: WeaponEquipClassFail; a Berserker Charge or War
+  Cry under way, without a word) or the unreliable ask lost leaves the player empty-handed, and the
+  client's swap waits for good (the weapon panel shows no fist).
+- **Ours (`noxcore/src/client/headless_client.cpp`, `swapRefused` / `swapWait`):** the refusal's
+  line while the swap waits for its equip, or no report for 2.5 s from a server heard meanwhile
+  (the wait starts again while the server is quiet for half a second or more, so lag only makes it
+  wait longer), ends the swap: the weapon just put away is asked back on (when nothing else is in
+  hand) and the secondary stays as it was; should the secondary's equip come after all (a link slow
+  one way), it stays the secondary and the weapon asked back on takes it off again. The refusal's
+  line shows as ever. A take-off that never reports ends the wait the same way, the weapon still in
+  hand. The host's client and its guests alike (each its own client).
+- **Why:** a Hardcore Warrior player's report (2026-11-28): a too-weak warrior's swap left him with
+  no weapon.
+- **Revert:** drop the `swapWait` call in `tick` and the `swapRefused` call in `onInform`.
+
 ## Client display (no effect on the wire)
 
 These change only what noxsdl shows; every one is off with `--stock-effects` or the matching
@@ -538,6 +557,10 @@ are the exe's (records, timings, levels, texts, voices, music). Where noxsdl dif
 - **The screen's "client frames" run at 30 a second of real time**, independent of noxsdl's
   frame rate (the exe ran one a game frame in a solo game); their darkening is drawn per pixel
   as the exe's 16-bit saturating subtract, on 8-bit channels.
+- **A fade from black always ends the map intro's black** (original_bugs.md, OB-442; the owner's
+  call, 2026-11-28): first, before its record is taken (`FadeRecords::fromBlack`), so with the four
+  records full the black can't stay over a drawn map. Revert: end it after the record, and only when
+  there's one.
 
 ### VD-67: A black screen with nothing under way frees Escape after 5 s, and a load's is ended (noxsdl/src/screen_watch.hpp)
 
@@ -946,6 +969,39 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 - **Why:** by the owner's decision (2026-11-06), after a French player pressed A to cast and got the
   inventory.
 - **Revert:** `layoutName` returning nothing, and hud.cpp's `kSlotKeys` / `kPotionKeys` drawn again.
+
+### VD-83: The health bottle's key and slot take any health potion after the game's three (owner approved 2026-11-28)
+
+- **Vanilla:** the meters' health slot, its key (QuickHealthPotion) and the controller's D-pad up
+  take only RedPotion, else Meat, else RedApple, by name (guiHealthManaInit, the meters' re-pick).
+  A health potion of another type (a mod's: the Hardcore Warrior pack's data makes its Yellow,
+  White and Black potions health potions) is never drunk by it, nor shown on it.
+- **Ours (`noxsdl/src/bottle_slots.cpp`):** those three first, in that order, as ever; then the
+  first stack, row by row, of any other type thing.bin makes a health potion by its data (class
+  FOOD, subclass HEALTH_POTION), found once per thing.bin (`BottleSlots::Types::otherHealth`, by
+  type id). The slot shows that potion and its stack's count. Other food stays out; the mana and
+  cure poison slots are as they were. Stock thing.bin has one more such type, RedPotion2 (a
+  respawning red potion): a player carrying it and none of the three now drinks it by the key.
+- **Why:** a Hardcore Warrior player's report (2026-11-28, on a controller): the pack's potions
+  never went on D-pad up.
+- **Revert:** drop the grid walk after the three in `BottleSlots::pick`.
+
+### VD-85: A warrior's controller: D-pad left swaps weapons, D-pad right drinks cure poison (owner approved 2026-11-28)
+
+- **Vanilla:** no controller. NoX Core's default pad layout puts the previous and next spell sets on
+  the D-pad's left and right, which do nothing for a warrior (no spell sets).
+- **Ours (`noxsdl/src/pad/pad_bindings.cpp` `padControlFor`, `pad_game.cpp` `padPress`):** for a
+  warrior (not a multiclass one, whose bars have sets), the pad's PreviousSpellSet is SwapWeapons and
+  its NextSpellSet QuickCurePoison, on whatever buttons they're bound to; the bindings and
+  noxcore_controller.cfg stay as they are, so a file with the old default lines does it at once, and
+  a player who bound the D-pad's buttons to something else gets that. The keyboard's keys, other
+  classes and LT's layer (LT + left / right: team chat, chat) are as before. The Controller screen
+  names the two rows (and the picture's callouts) "Warrior: Swap Weapons" / "Warrior: Quick Cure
+  Poison" in a warrior's game, as before in another class's, and "Previous Spell Set (Warrior: Swap
+  Weapons)" outside a game; the HUD's swap and cure poison prompts show a warrior the spell sets'
+  buttons when they're buttons alone (`actionButtonsFor`).
+- **Why:** the owner's call on a Hardcore Warrior player's report (a warrior on a controller).
+- **Revert:** drop the mapping in `padPress` and the `TitleFor` / `actionButtonsFor` calls.
 
 ## Sound (no effect on the wire)
 

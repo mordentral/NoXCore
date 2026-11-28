@@ -64,6 +64,12 @@ std::optional<TrayStep> trayEdgeStep(int row, const TrayView& view, NavDir dir);
 /// How far down the cursor may scroll the tray: the last row that holds anything (empty cells are no
 /// stops), all of it while an item is held (anywhere to put it), never past `last` (19).
 int trayLastRow(int lastFilledRow, bool holding, int last = 19);
+/// (noxcpp) With nothing carried, the rows in view holding nothing (the view left below the things:
+/// an item carried down the tray and set down, things used or dropped, the grid closed up): the first
+/// row to show instead, the last filled row at the view's bottom (the top row with none), so the
+/// cursor has a cell to stand on and its steps reach every filled row. Nullopt: the view kept
+/// (something in it, an item carried, or already there).
+std::optional<int> trayRefocusRow(const TrayView& view, bool filledInView, int lastFilledRow, bool holding);
 
 /// A held direction's repeat (the D-pad's or the left stick's): a step on its press, then the
 /// first repeat after kFirstMs and the next every kEveryMs.

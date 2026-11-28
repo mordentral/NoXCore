@@ -129,6 +129,15 @@ int trayLastRow(int lastFilledRow, bool holding, int last)
     return std::clamp(lastFilledRow, 0, last);
 }
 
+std::optional<int> trayRefocusRow(const TrayView& view, bool filledInView, int lastFilledRow, bool holding)
+{
+    if (holding || filledInView) {
+        return std::nullopt;
+    }
+    const int row = std::max(0, lastFilledRow - view.shown + 1);
+    return row == view.firstRow ? std::nullopt : std::optional<int>(row);
+}
+
 std::optional<NavDir> NavRepeat::frame(std::optional<NavDir> heldNow, std::uint64_t nowMs)
 {
     if (heldNow != held_) {

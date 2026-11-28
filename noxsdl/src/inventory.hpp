@@ -58,6 +58,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -247,6 +248,11 @@ public:
     /// The tray's first row in view, and the last holding anything (-1: none).
     int trayFirstRow() const { return scroll_ / kCellSize; }
     int trayLastFilledRow() const;
+    /// (noxcpp, the pad's) Whether a cell in view holds something, as padSpots counts the rows in
+    /// view (true off the tray: the journal's page, the panel not fully open).
+    bool trayFilledInView() const;
+    /// (noxcpp, the pad's) The tray scrolled to show `row` first (pad_panel_nav's trayRefocusRow).
+    void padScrollToRow(int row) { scroll_ = std::clamp(row * kCellSize, 0, kScrollMax); }
     /// The tray (or the journal) scrolled a row up (by < 0) or down, as its arrows do.
     void padScroll(int by)
     {
@@ -285,6 +291,9 @@ private:
         SDL_FPoint pressed{};         ///< in game pixels, relative to the panel
         std::uint32_t atMs = 0;
         bool secondary = false;       ///< (noxcpp) it was the secondary weapon as it was taken (OB-156)
+        /// (noxcpp) Taken by the game controller (Y, carried while the cursor moves): a put-back its
+        /// cell refuses (another type's by then) files it anew, never leaving it out of the grid.
+        bool pad = false;
     };
     /// The dragged thing back at the end of its cell's stack (at the click cell);
     /// the cell holding another type by then, filed as a new pickup with `fileAnew`

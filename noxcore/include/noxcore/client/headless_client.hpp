@@ -291,7 +291,8 @@ public:
     /// The weapon-swap key (client_invAlterWeapon): takes the equipped weapon off; when
     /// the server says it's off, the secondary goes on and the old one becomes the secondary
     /// (else the old one just becomes it). With nothing in hand, puts the secondary on. A quiver
-    /// as the secondary swaps quivers instead.
+    /// as the secondary swaps quivers instead. (noxcpp, VD-84: the secondary's equip refused, or
+    /// unanswered by a server heard meanwhile, the weapon taken off goes back on, the swap over.)
     /// Whether it did anything (the game's NextWeapon sound plays then).
     bool swapWeapons();
     /// A swap under way (a weapon coming off to have the secondary put on, or the secondary
@@ -584,6 +585,17 @@ private:
     void sendTryJoin(std::uint32_t nowMs);
     std::uint16_t swappingOut_ = 0; ///< g_guiInvEquippedWeaponDrawable: the weapon being taken off
     std::uint16_t pendingSecondary_ = 0; ///< it, to become the secondary once the other is on
+    std::uint32_t swapStepAt_ = 0;       ///< (noxcpp, VD-84) when the swap's last step was asked
+    /// (noxcpp, VD-84) A swap given up on unanswered: its secondary, and the weapon asked back on.
+    struct SwapLate {
+        std::uint16_t secondary = 0;
+        std::uint16_t back = 0;
+    } swapLate_;
+    /// (noxcpp, VD-84) The swap's equip refused: the weapon taken off back on, the swap over.
+    /// Whether it was asked back on.
+    bool swapRefused();
+    /// (noxcpp, VD-84) A swap step's wait for its report (tick).
+    void swapWait(std::uint32_t nowMs);
     std::uint16_t lastQuiver_ = 0;       ///< g_guiInvLastQuiverNetCode: put back on with a bow
     std::uint16_t previousSecondary_ = 0; ///< restored if the server refuses a new one
 

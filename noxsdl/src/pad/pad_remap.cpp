@@ -159,6 +159,19 @@ const std::string& actionTitle(std::string_view action)
     return none;
 }
 
+std::string actionTitleFor(std::string_view action, TitleFor who)
+{
+    const std::string_view does = padControlFor(action, true);
+    if (who == TitleFor::OtherClass || does == action) {
+        return actionTitle(action);
+    }
+    if (who == TitleFor::Warrior) {
+        return nox::l10n::format(NOX_TR("controller.action.warrior_does", "Warrior: {action}"), {{"action", actionTitle(does)}});
+    }
+    return nox::l10n::format(NOX_TR("controller.action.warrior_also", "{action} (Warrior: {warrior})"),
+                             {{"action", actionTitle(action)}, {"warrior", actionTitle(does)}});
+}
+
 bool menuRow(std::string_view action)
 {
     const auto a = padActionFromName(action);
@@ -304,6 +317,20 @@ ActionButtons actionButtons(const PadConfig& c, std::string_view action)
         }
     }
     return {};
+}
+
+ActionButtons actionButtonsFor(const PadConfig& c, std::string_view action, bool warrior)
+{
+    const std::string_view standIn = warrior ? warriorSpellSetFor(action) : std::string_view{};
+    if (standIn.empty()) {
+        return actionButtons(c, action);
+    }
+    const ActionButtons set = actionButtons(c, standIn);
+    if (set.button && !set.modifier) {
+        return set;
+    }
+    const ActionButtons own = actionButtons(c, action);
+    return own.button ? own : set;
 }
 
 void CaptureWait::start(std::uint64_t nowMs, std::uint32_t back)

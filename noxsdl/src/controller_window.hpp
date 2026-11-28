@@ -8,7 +8,8 @@
 //                 button pointed at (the mouse, or pressed on the pad) lights its rows; a row pointed
 //                 at lights its button. Clicking a button brings its row into the list.
 //   Buttons tab   every action (pad_remap.hpp's rows) with its button and its LT-layer button (the
-//                 menus' actions: their first and second). A cell clicked, or the pad's A on it (the
+//                 menus' actions: their first and second). A warrior's spell sets are named by what
+//                 they do for a warrior in a warrior's game, and with it outside a game (VD-85). A cell clicked, or the pad's A on it (the
 //                 list's left / right pick the cell), waits for the next pad button ("press a
 //                 button", modal): it goes in the cell and leaves the cells it was in. The menus'
 //                 Back buttons bind on a short press; held they cancel; so does Escape. A right click
@@ -51,6 +52,9 @@ public:
         std::function<void()> onClose;                      ///< gone: Options comes back
         std::function<bool()> padMode;                      ///< (Use) the pad's input mode in use
         std::function<void(bool pad)> onPadMode;            ///< (Use) chosen: in use at once, not written
+        /// (VD-85) Whose buttons are shown, as it opens: a game's warrior (the spell sets' buttons
+        /// swap weapons and cure poison), another class's, or no game's (both said).
+        std::function<pad::TitleFor()> titleFor;
     };
 
     ControllerWindow(gui::Resources res, std::filesystem::path windowDir, const pad::GamepadManager& pads, Callbacks callbacks);
@@ -116,6 +120,7 @@ private:
     Callbacks callbacks_;
     bool open_ = false;
     pad::PadConfig config_;
+    pad::TitleFor titleFor_ = pad::TitleFor::NoGame; ///< (VD-85) the rows' and callouts' names for whom
     std::vector<Line> lines_;
     int page_ = 0;
     bool showLayer_ = false;

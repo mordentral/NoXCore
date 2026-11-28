@@ -39,6 +39,12 @@ bool menuRow(std::string_view action);
 /// notices), in the player's language whatever language nox.csf is in. The game's controls read as
 /// the English game names them. Empty for a name that isn't an action.
 const std::string& actionTitle(std::string_view action);
+/// (noxcpp, VD-85) Whose buttons a title is for: a game's warrior (the spell sets are the warrior's
+/// swap and cure poison, padControlFor), another class's, or no game's (both said).
+enum class TitleFor : std::uint8_t { NoGame, Warrior, OtherClass };
+/// actionTitle as `who` plays it: a warrior's spell sets named by what they do ("Warrior: Swap
+/// Weapons"); outside a game both ("Previous Spell Set (Warrior: Swap Weapons)"); else actionTitle.
+std::string actionTitleFor(std::string_view action, TitleFor who);
 /// Whether a cell takes a button (the Modifier's second doesn't).
 bool cellUsable(std::string_view action, int cell);
 /// Whether a button can be bound (not Guide).
@@ -67,6 +73,10 @@ struct ActionButtons {
     std::optional<PadButton> button;
 };
 ActionButtons actionButtons(const PadConfig& c, std::string_view action);
+/// (noxcpp, VD-85) The buttons that do `action` for a warrior (the HUD's swap and cure poison
+/// prompts): its spell-set stand-in's when that one is a button alone, else its own, else the
+/// stand-in's; actionButtons for anyone else.
+ActionButtons actionButtonsFor(const PadConfig& c, std::string_view action, bool warrior);
 
 /// The "press a button" wait (the file's header).
 class CaptureWait {

@@ -243,6 +243,12 @@ void makeGameWindows(App* app, const gui::Resources& res)
     padCallbacks.onClose = [app] { openOptions(*app); };
     padCallbacks.padMode = [app] { return app->pads.padInUse(); };
     padCallbacks.onPadMode = [app](bool pad) { setInputMode(*app, pad); };
+    padCallbacks.titleFor = [app] {
+        if (!app->live || app->live->client().stage() != nox::client::HeadlessClient::Stage::InGame) {
+            return pad::TitleFor::NoGame;
+        }
+        return isWarrior(*app) ? pad::TitleFor::Warrior : pad::TitleFor::OtherClass;
+    };
     app->controllerWindow = std::make_unique<ControllerWindow>(res, gameDir / "window", app->pads, std::move(padCallbacks));
 
     // The console (F1), with the game's commands and noxsdl's debug switches.

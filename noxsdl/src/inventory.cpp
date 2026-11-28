@@ -416,7 +416,9 @@ void Inventory::putBack(const Drag& d, bool fileAnew)
 {
     // Put at the click cell: back at the end of its stack (nothing for one taken from
     // the doll). Refused there (the cell another type's by now): it's filed anew
-    // (Gui_Inv_AddPickedUpItem); the inventory window's own put-backs leave it out of the grid.
+    // (Gui_Inv_AddPickedUpItem); the inventory window's own put-backs leave it out of the grid
+    // (noxcpp: the game controller's file it anew too, Drag::pad: its carry lasts while the cursor
+    // moves, and an item out of the grid is out of the host's saved inventory window).
     if (!d.fromCell) {
         return;
     }
@@ -1290,7 +1292,7 @@ void Inventory::endDrag(const Drag& d, DragEnd end, std::optional<int> toCell, S
         // the box's answer drops that many of the cell holding it then, from its first.
         ended(DragEnd::Outside);
         const std::size_t rest = d.fromCell ? grid_.cell(*d.fromCell).items.size() : 0;
-        putBack(d, false);
+        putBack(d, d.pad);
         if (rest != 0 && askAmount_) {
             const auto drop = actions.drop;
             const std::uint16_t netCode = d.netCode;
@@ -1316,7 +1318,7 @@ void Inventory::endDrag(const Drag& d, DragEnd end, std::optional<int> toCell, S
     }
     case DragEnd::QuickClick:
         // A quick click where it was taken: use it, or put it on / take it off (the inventory window's case 7).
-        putBack(d, false); // (back at its stack's end)
+        putBack(d, d.pad); // (back at its stack's end)
         ended(DragEnd::QuickClick);
         if (ask == ItemAsk::Use && actions.use) {
             actions.use(d.netCode);
@@ -1331,7 +1333,7 @@ void Inventory::endDrag(const Drag& d, DragEnd end, std::optional<int> toCell, S
         // worn one) becomes the secondary, a quiver only with a bow or crossbow worn; the worn weapon
         // put away there comes off and becomes the secondary, or swaps with it.
         if (d.fromCell) {
-            putBack(d, false); // (back in its cell first, whatever it is)
+            putBack(d, d.pad); // (back in its cell first, whatever it is)
             if (ask == ItemAsk::Secondary && actions.secondary) {
                 actions.secondary(d.netCode);
             }
@@ -1341,7 +1343,7 @@ void Inventory::endDrag(const Drag& d, DragEnd end, std::optional<int> toCell, S
         return;
     case DragEnd::Doll:
         // Onto the doll: wear it (and back in its cell).
-        putBack(d, false);
+        putBack(d, d.pad);
         if (ask == ItemAsk::Equip && actions.equip) {
             ended(DragEnd::Doll);
             actions.equip(d.netCode);
@@ -1362,10 +1364,12 @@ void Inventory::endDrag(const Drag& d, DragEnd end, std::optional<int> toCell, S
         }
         if (grid_.drop(*d.fromCell, *toCell, d.netCode, d.typeId)) {
             sound(0x318); // InventoryDrop
+        } else if (d.pad && !grid_.find(d.netCode)) {
+            putBack(d, true); // (noxcpp: the pad's never leaves it out of the grid; Drag::pad)
         }
         return;
     case DragEnd::Panel:
-        putBack(d, false);
+        putBack(d, d.pad);
         return;
     }
 }
@@ -1446,6 +1450,28 @@ void Inventory::padSpots(int w, int h, const nox::client::World& world, bool hol
     }
 }
 
+bool Inventory::trayFilledInView() const
+{
+    if (state_ != 2 || journal_) {
+        return true;
+    }
+    // The rows padSpots counts in view (each at least half shown).
+    const int first = scroll_ / kCell;
+    const int last = std::min(kRows - 1, (scroll_ + 149) / kCell);
+    for (int row = first; row <= last; ++row) {
+        const int y0 = 13 + row * kCell - scroll_;
+        if (std::min(y0 + kCell, 163) - std::max(y0, 13) < kCell / 2) {
+            continue;
+        }
+        for (int col = 0; col < kCols; ++col) {
+            if (!grid_.at(col, row).items.empty()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 int Inventory::trayLastFilledRow() const
 {
     for (int row = kRows - 1; row >= 0; --row) {
@@ -1476,7 +1502,7 @@ std::optional<Inventory::Drag> Inventory::padGrab(const PadSpot& spot, int w, in
         const std::uint16_t typeId = c.typeId;
         const auto nc = grid_.take(spot.index);
         sound(0x317); // InventoryPickup
-        return Drag{*nc, typeId, spot.index, p, nowMs, *nc == world.self().secondaryWeapon};
+        return Drag{*nc, typeId, spot.index, p, nowMs, *nc == world.self().secondaryWeapon, /*pad*/ true};
     }
     return std::nullopt;
 }

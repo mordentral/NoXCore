@@ -3,7 +3,9 @@
 //
 //   types    the mana slot is always BluePotion and the cure poison slot CurePoisonPotion; the
 //            health slot is RedPotion while we carry one, else Meat, else RedApple, else
-//            nothing (the meters' re-pick). No other food goes in it.
+//            (noxcpp, owner approved 2026-11-28: vanilla_deviations.md VD-83) the first stack row
+//            by row of any other health potion (class FOOD, subclass HEALTH_POTION: a mod's data
+//            may make more), else nothing (the meters' re-pick). No other food goes in it.
 //   counts   each slot shows how many are in the FIRST stack of its type, row by row
 //            (cliInventoryFirstItemByTT; a stack holds 32 at most), not every one we carry.
 //   re-pick  the types and counts are worked out again only when a food thing (class FOOD:
@@ -21,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace nox::things {
 struct ThingDb;
@@ -38,8 +41,13 @@ public:
         std::uint16_t curePoison = 0;
         std::uint16_t redApple = 0;
         std::uint16_t meat = 0;
+        /// (noxcpp) By type id: the other health potions (class FOOD, subclass HEALTH_POTION, not
+        /// RedPotion), the health slot's last pick. Stock thing.bin has none.
+        std::vector<bool> otherHealth;
+        bool isOtherHealth(std::uint16_t typeId) const { return typeId < otherHealth.size() && otherHealth[typeId]; }
     };
-    /// The types named in `things` (type ids are thing.bin's index + 1).
+    /// The types named in `things` (type ids are thing.bin's index + 1), and its other health
+    /// potions by their class and subclass.
     static Types typesIn(const nox::things::ThingDb& things);
 
     // (Two constructors, not `Types types = {}`: GCC can't use Types' member initializers in a

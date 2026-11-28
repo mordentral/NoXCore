@@ -2,7 +2,7 @@
 // status and log come back, under one lock.
 #include "local_bots.hpp"
 
-#include <chrono>
+#include "noxcore/util/clock.hpp"
 
 namespace noxsdl {
 
@@ -10,8 +10,9 @@ namespace {
 
 std::uint32_t nowMs()
 {
-    using namespace std::chrono;
-    return static_cast<std::uint32_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+    // From the process's start (noxcore/util/clock.hpp): the steady clock's own count is the machine's
+    // time since boot, and the squad's timers (signed differences) went wrong past 24.8 days of uptime.
+    return nox::util::processMs();
 }
 
 } // namespace

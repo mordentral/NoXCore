@@ -394,7 +394,7 @@ void ControllerWindow::fillLines()
             menus = true;
             lines_.push_back({"", NOX_TR("controller.list.menus", "In the menus")});
         }
-        lines_.push_back({std::string(a), pad::actionTitle(a)});
+        lines_.push_back({std::string(a), pad::actionTitleFor(a, titleFor_)});
     }
     if (list_) {
         list_->lines.assign(lines_.size(), gui::Window::Line{" ", kGold});
@@ -408,6 +408,7 @@ void ControllerWindow::open(const pad::PadConfig& config)
     }
     open_ = true;
     config_ = config;
+    titleFor_ = callbacks_.titleFor ? callbacks_.titleFor() : pad::TitleFor::NoGame;
     wait_.stop();
     captureLine_ = -1;
     navCell_ = 0;
@@ -1128,7 +1129,7 @@ void ControllerWindow::drawPicture(gui::Window&, gui::Painter& p)
             for (const auto& bnd : config_.bindings) {
                 if (bnd.button == c.button && bnd.withModifier == layer && !pad::menuRow(bnd.action) &&
                     bnd.action != pad::padActionName(pad::PadAction::Modifier)) {
-                    const std::string& t = pad::actionTitle(bnd.action);
+                    const std::string t = pad::actionTitleFor(bnd.action, titleFor_);
                     if (what.find(t) == std::string::npos) {
                         what += (what.empty() ? "" : ", ") + t;
                     }

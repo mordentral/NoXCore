@@ -602,6 +602,19 @@ PanelFrame padPanelsFrame(App& app)
     if ((s.holding == Holding::Item && !(app.inventory && app.inventory->dragging())) || (s.holding == Holding::Bar && !app.barDrag)) {
         s.holding = Holding::None;
     }
+    // (noxcpp) Nothing carried and no row in view holding anything: the tray back to the things,
+    // so the cursor has a cell to stand on (empty cells are no stops then; the mouse's arrows and
+    // slider aren't the pad's).
+    if (s.holding != Holding::Item && app.inventory && app.inventory->isOpen() && !app.inventory->trayFilledInView()) {
+        const int lastFilled = app.inventory->trayLastFilledRow();
+        const pad::TrayView view{app.inventory->trayFirstRow(), 3, pad::trayLastRow(lastFilled, false)};
+        if (const auto row = pad::trayRefocusRow(view, false, lastFilled, false)) {
+            app.inventory->padScrollToRow(*row);
+            if (app.scriptPad) {
+                SDL_Log("pad panels: the tray back to row %d (none in view held anything)", *row);
+            }
+        }
+    }
     const bool still = gather(app);
     if (s.spots.empty()) {
         padPanelsIdle(app);

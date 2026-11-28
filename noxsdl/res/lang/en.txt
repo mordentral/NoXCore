@@ -2907,16 +2907,22 @@ controller.action.toggle_rank = Toggle Ranking GUI
 # noxsdl/src/pad/pad_remap.cpp:46
 #@ 7ae4abf3: Toggle Server Menu
 controller.action.toggle_server_menu = Toggle Server Menu
-# noxsdl/src/controller_window.cpp:499
+# noxsdl/src/pad/pad_remap.cpp:171
+#@ d45f0d9a: {action} (Warrior: {warrior})
+controller.action.warrior_also = {action} (Warrior: {warrior})
+# noxsdl/src/pad/pad_remap.cpp:169
+#@ 8557f8d5: Warrior: {action}
+controller.action.warrior_does = Warrior: {action}
+# noxsdl/src/controller_window.cpp:500
 #@ 58de2772: Normal
 controller.aim.normal = Normal
-# noxsdl/src/controller_window.cpp:497
+# noxsdl/src/controller_window.cpp:498
 #@ 0dc6b4aa: Off
 controller.aim.off = Off
-# noxsdl/src/controller_window.cpp:500
+# noxsdl/src/controller_window.cpp:501
 #@ 0dad409a: Strong
 controller.aim.strong = Strong
-# noxsdl/src/controller_window.cpp:498
+# noxsdl/src/controller_window.cpp:499
 #@ 6de87ae9: Weak
 controller.aim.weak = Weak
 # noxsdl/src/controller_window.cpp:373
@@ -2928,88 +2934,88 @@ controller.button.defaults = Defaults
 # noxsdl/src/controller_window.cpp:372
 #@ 0ac8a560: Reset
 controller.button.reset = Reset
-# noxsdl/src/controller_window.cpp:1156
+# noxsdl/src/controller_window.cpp:1157
 #@ 1e9d32c2: With {button} held
 controller.caption.layer = With {button} held
-# noxsdl/src/controller_window.cpp:1150
+# noxsdl/src/controller_window.cpp:1151
 #@ b84fa13e: Left stick: walk, and run when leant far
 controller.caption.left_stick = Left stick: walk, and run when leant far
-# noxsdl/src/controller_window.cpp:1152
+# noxsdl/src/controller_window.cpp:1153
 #@ cf5d2702: Right stick: aim; a flick picks the next target
 controller.caption.right_stick = Right stick: aim; a flick picks the next target
-# noxsdl/src/controller_window.cpp:983
+# noxsdl/src/controller_window.cpp:984
 #@ 0a77a91f: Action
 controller.header.action = Action
-# noxsdl/src/controller_window.cpp:984, noxsdl/src/controller_window.cpp:1180
+# noxsdl/src/controller_window.cpp:985, noxsdl/src/controller_window.cpp:1181
 #@ 33881a91: Button
 controller.header.button = Button
-# noxsdl/src/controller_window.cpp:1181
+# noxsdl/src/controller_window.cpp:1182
 #@ 5ce477a4: Or
 controller.header.second = Or
 # noxsdl/src/controller_window.cpp:395
 #@ c52bff6d: In the menus
 controller.list.menus = In the menus
-# noxsdl/src/controller_window.cpp:504
+# noxsdl/src/controller_window.cpp:505
 #@ 201a7a8b: Kept While Held
 controller.lock.held = Kept While Held
-# noxsdl/src/controller_window.cpp:504
+# noxsdl/src/controller_window.cpp:505
 #@ 8db969e1: Picked Again
 controller.lock.retarget = Picked Again
-# noxsdl/src/controller_window.cpp:975
+# noxsdl/src/controller_window.cpp:976
 #@ b986d834: No controller connected: the buttons are named by place.
 controller.none = No controller connected: the buttons are named by place.
-# noxsdl/src/controller_window.cpp:636
+# noxsdl/src/controller_window.cpp:637
 #@ 2fac5a23: Taken from {actions}.
 controller.notice.moved = Taken from {actions}.
-# noxsdl/src/controller_window.cpp:627
+# noxsdl/src/controller_window.cpp:628
 #@ 92ddfd57: That button can't go there.
 controller.notice.refused = That button can't go there.
-# noxsdl/src/controller_window.cpp:640
+# noxsdl/src/controller_window.cpp:641
 #@ 58e09c50: Swapped with {actions}.
 controller.notice.swapped = Swapped with {actions}.
-# noxsdl/src/controller_window.cpp:1276
+# noxsdl/src/controller_window.cpp:1277
 #@ 15d528af: Hold {button} to leave it as it is, or press Escape.
 controller.popup.cancel = Hold {button} to leave it as it is, or press Escape.
-# noxsdl/src/controller_window.cpp:1278
+# noxsdl/src/controller_window.cpp:1279
 #@ f50675e4: Escape leaves it as it is.
 controller.popup.cancel_key = Escape leaves it as it is.
-# noxsdl/src/controller_window.cpp:1263
+# noxsdl/src/controller_window.cpp:1264
 #@ 21ddb45c: {action}, with {button} held
 controller.popup.layer = {action}, with {button} held
-# noxsdl/src/controller_window.cpp:1257
+# noxsdl/src/controller_window.cpp:1258
 #@ 85283a00: Press a button on the controller for
 controller.popup.press = Press a button on the controller for
-# noxsdl/src/controller_window.cpp:510
+# noxsdl/src/controller_window.cpp:511
 #@ 2d49b726: As the Controller
 controller.prompts.auto = As the Controller
-# noxsdl/src/controller_window.cpp:1241
+# noxsdl/src/controller_window.cpp:1242
 #@ 5095b20d: Aim Assist
 controller.setting.aim_assist = Aim Assist
 # noxsdl/src/controller_window.cpp:374
 #@ 0db04146: Invert the Right Stick's Up and Down
 controller.setting.invert = Invert the Right Stick's Up and Down
-# noxsdl/src/controller_window.cpp:1238
+# noxsdl/src/controller_window.cpp:1239
 #@ fdafe205: Left Stick Dead Zone {value}
 controller.setting.left_dead_zone = Left Stick Dead Zone {value}
-# noxsdl/src/controller_window.cpp:1242
+# noxsdl/src/controller_window.cpp:1243
 #@ fdc42ecf: Target Lock
 controller.setting.lock = Target Lock
-# noxsdl/src/controller_window.cpp:1243
+# noxsdl/src/controller_window.cpp:1244
 #@ ff943461: Button Names
 controller.setting.prompts = Button Names
-# noxsdl/src/controller_window.cpp:1239
+# noxsdl/src/controller_window.cpp:1240
 #@ 3239c498: Right Stick Dead Zone {value}
 controller.setting.right_dead_zone = Right Stick Dead Zone {value}
 # noxsdl/src/controller_window.cpp:375
 #@ 3abf931c: Rumble (when hurt and on a level up)
 controller.setting.rumble = Rumble (when hurt and on a level up)
-# noxsdl/src/controller_window.cpp:1240
+# noxsdl/src/controller_window.cpp:1241
 #@ 228bfdd5: Run From a Lean of {value}
 controller.setting.run = Run From a Lean of {value}
-# noxsdl/src/controller_window.cpp:1237
+# noxsdl/src/controller_window.cpp:1238
 #@ 93b5ca6d: Play With
 controller.setting.use = Play With
-# noxsdl/src/controller_window.cpp:423, noxsdl/src/controller_window.cpp:643
+# noxsdl/src/controller_window.cpp:424, noxsdl/src/controller_window.cpp:644
 #@ 5acb3098: Show the {button} Layer
 controller.show_layer = Show the {button} Layer
 # noxsdl/src/controller_window.cpp:369
@@ -3018,25 +3024,25 @@ controller.tab.buttons = Buttons
 # noxsdl/src/controller_window.cpp:370
 #@ 4b058728: Settings
 controller.tab.settings = Settings
-# noxsdl/src/controller_window.cpp:890
+# noxsdl/src/controller_window.cpp:891
 #@ 290fb48a: How strongly attacks and spells turn to the enemy you aim\nnear. Other players get only a light pull at any setting.
 controller.tip.aim_assist = How strongly attacks and spells turn to the enemy you aim\nnear. Other players get only a light pull at any setting.
-# noxsdl/src/controller_window.cpp:879
+# noxsdl/src/controller_window.cpp:880
 #@ a3d002b1: How far the stick must lean before it counts.\nRaise it if the player creeps or the aim drifts\nwith the stick let go.
 controller.tip.dead_zone = How far the stick must lean before it counts.\nRaise it if the player creeps or the aim drifts\nwith the stick let go.
-# noxsdl/src/controller_window.cpp:895
+# noxsdl/src/controller_window.cpp:896
 #@ f64dc3eb: Kept While Held: the target stays while the attack or spell\nbutton is held. Picked Again: the best target as you turn.
 controller.tip.lock = Kept While Held: the target stays while the attack or spell\nbutton is held. Picked Again: the best target as you turn.
-# noxsdl/src/controller_window.cpp:900
+# noxsdl/src/controller_window.cpp:901
 #@ ad7275d7: The names and symbols shown for the buttons, on this\nscreen and on the spell bar: as the connected controller's,\nor always one family's.
 controller.tip.prompts = The names and symbols shown for the buttons, on this\nscreen and on the spell bar: as the connected controller's,\nor always one family's.
-# noxsdl/src/controller_window.cpp:885
+# noxsdl/src/controller_window.cpp:886
 #@ ec799022: How far the left stick leans before the player runs\n(less than that walks, as a near mouse pointer does).
 controller.tip.run = How far the left stick leans before the player runs\n(less than that walks, as a near mouse pointer does).
-# noxsdl/src/controller_window.cpp:873
+# noxsdl/src/controller_window.cpp:874
 #@ b236dfd3: What you play with. Controller: the mouse is ignored and\nits pointer hidden. Mouse and Keyboard: the controller is\nignored. Asked at each start while a controller is connected.
 controller.tip.use = What you play with. Controller: the mouse is ignored and\nits pointer hidden. Mouse and Keyboard: the controller is\nignored. Asked at each start while a controller is connected.
-# noxsdl/src/controller_window.cpp:974
+# noxsdl/src/controller_window.cpp:975
 #@ a15e8ea1: Controller
 controller.title = Controller
 
@@ -12665,19 +12671,19 @@ game.pad.button.top = Top button
 # noxsdl/src/pad/pad_labels.cpp:146
 #@ e58886a5: Triangle
 game.pad.button.triangle = Triangle
-# noxsdl/src/pad/pad_panels.cpp:870
+# noxsdl/src/pad/pad_panels.cpp:883
 #@ 35afca3b: Cancel
 game.pad.prompt.cancel = Cancel
-# noxsdl/src/pad/pad_panels.cpp:868
+# noxsdl/src/pad/pad_panels.cpp:881
 #@ 7f2c2a34: Move
 game.pad.prompt.move = Move
 # noxsdl/src/pad/pad_play.cpp:596
 #@ 5b12cc35: Pick up
 game.pad.prompt.pickup = Pick up
-# noxsdl/src/pad/pad_panels.cpp:875
+# noxsdl/src/pad/pad_panels.cpp:888
 #@ 9ad2489c: Place
 game.pad.prompt.place = Place
-# noxsdl/src/pad/pad_panels.cpp:869
+# noxsdl/src/pad/pad_panels.cpp:882
 #@ 21a5901d: Remove
 game.pad.prompt.remove = Remove
 # noxsdl/src/pad/pad_play.cpp:597
@@ -12706,13 +12712,13 @@ hud.quickbar.spell_set = Spell Set {n}
 #@ f7fa068e: Trap Set {n}
 hud.quickbar.trap_set = Trap Set {n}
 
-# noxsdl/src/controller_window.cpp:507, noxsdl/src/input_mode_ask.cpp:118
+# noxsdl/src/controller_window.cpp:508, noxsdl/src/input_mode_ask.cpp:118
 #@ a15e8ea1: Controller
 input_mode.controller = Controller
 # noxsdl/src/pad/pad_mode.cpp:121
 #@ 0f61c058: A game controller is connected: open the game's menu to choose it.
 input_mode.later = A game controller is connected: open the game's menu to choose it.
-# noxsdl/src/controller_window.cpp:507, noxsdl/src/input_mode_ask.cpp:119
+# noxsdl/src/controller_window.cpp:508, noxsdl/src/input_mode_ask.cpp:119
 #@ 3265ecc6: Mouse and Keyboard
 input_mode.mouse = Mouse and Keyboard
 # noxsdl/src/input_mode_ask.cpp:115

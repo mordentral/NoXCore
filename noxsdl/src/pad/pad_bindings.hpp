@@ -174,6 +174,17 @@ bool knownAction(std::string_view name);
 /// menus A accepts, B and Start go back, LB / RB the tabs).
 PadConfig defaultPadConfig();
 
+/// (noxcpp, owner approved 2026-11-28: vanilla_deviations.md VD-85) A warrior has no spell sets, so on
+/// the pad a warrior's Previous Spell Set swaps weapons and Next Spell Set drinks a cure poison potion
+/// (by default the D-pad's left and right), on whatever button the player has them; the bindings and
+/// the file stay as they are (old files' default lines work as they are, a button the player bound to
+/// something else does that). Other classes, a multiclass warrior and the keyboard: as ever.
+/// The game control a pad's `control` stands for: itself, or for a warrior its stand-in.
+std::string_view padControlFor(std::string_view control, bool warrior);
+/// The spell-set control that stands for `control` (SwapWeapons, QuickCurePoison) on a warrior's pad,
+/// "" for none.
+std::string_view warriorSpellSetFor(std::string_view control);
+
 /// Reads the file's text over the defaults (an action the text names gets the text's buttons in
 /// place of its defaults); never fails: what isn't understood is kept in otherLines.
 PadConfig parsePadConfig(std::string_view text);

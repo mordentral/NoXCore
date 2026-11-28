@@ -281,6 +281,24 @@ std::optional<PadButton> PadConfig::modifier() const
     return std::nullopt;
 }
 
+std::string_view padControlFor(std::string_view control, bool warrior)
+{
+    if (warrior) {
+        if (control == "PreviousSpellSet") {
+            return "SwapWeapons";
+        }
+        if (control == "NextSpellSet") {
+            return "QuickCurePoison";
+        }
+    }
+    return control;
+}
+
+std::string_view warriorSpellSetFor(std::string_view control)
+{
+    return control == "SwapWeapons" ? "PreviousSpellSet" : control == "QuickCurePoison" ? "NextSpellSet" : "";
+}
+
 PadConfig defaultPadConfig()
 {
     using B = PadButton;
@@ -298,8 +316,8 @@ PadConfig defaultPadConfig()
     bind("Jump", B::LeftStick);
     bind("QuickHealth", B::DpadUp);
     bind("QuickMana", B::DpadDown);
-    bind("PreviousSpellSet", B::DpadLeft);
-    bind("NextSpellSet", B::DpadRight);
+    bind("PreviousSpellSet", B::DpadLeft); // (a warrior's: SwapWeapons, padControlFor)
+    bind("NextSpellSet", B::DpadRight);    // (a warrior's: QuickCurePoison)
     bind("ToggleInventory", B::View);
     bind("ToggleQuitMenu", B::Start);
     bind("Modifier", B::LeftTrigger);

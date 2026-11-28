@@ -1951,6 +1951,10 @@ controller.action.toggle_quit_menu = Меню выхода
 controller.action.toggle_rank = Таблица рейтинга
 #@ 7ae4abf3 mt: Toggle Server Menu
 controller.action.toggle_server_menu = Меню сервера
+#@ d45f0d9a mt: {action} (Warrior: {warrior})
+controller.action.warrior_also = {action} (Воин: {warrior})
+#@ 8557f8d5 mt: Warrior: {action}
+controller.action.warrior_does = Воин: {action}
 #@ 58de2772 mt: Normal
 controller.aim.normal = Обычная
 #@ 0dc6b4aa mt: Off

@@ -1438,6 +1438,20 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   other callers and the load menu care for the briefing; this order doesn't).
 - **Ours:** the same (noxsdl's cinematics.cpp).
 
+### OB-442: A fade from black with its four screen records in use leaves the map intro's black up
+- **Where:** Draw_FadeOutScreen: it ends a running fade from black, takes a free screen record
+  (there are four) and only then, last, ends the map intro's lasting black. With no record free it
+  returns first: the black stays.
+- **Effect:** the screen's records full when a map's fade in comes (the widescreen's bars taken
+  twice, a black and a fade to black under way, a map script's cinematics around a map change):
+  MSG_FADE_BEGIN {1} marks the map drawn, but the opaque black over it stays till something else
+  ends it, so nothing watching for an undrawn map sees it either.
+- **Ours:** fixed (the owner's call, 2026-11-28): the black is ended before the record is looked
+  for (noxsdl's fade_records.hpp, `FadeRecords::fromBlack`), which also frees its record for the
+  fade; with a record free, the outcome is the game's (vanilla_deviations.md, VD-06). The game
+  clears the records only at a session's start (ours: each session's own Cinematics); a map change
+  keeps them, as ours does.
+
 ### OB-143: MSG_CHAPTER_END without a host player goes to another player
 - **Where:** StartupScreen / DeathScreen's fade callback: the search for player 0x1F leaves its
   record pointer at the last player it looked at (ECX, garbage with no players) and

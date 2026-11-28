@@ -174,9 +174,9 @@ void applyPadConfig(App& app, pad::PadConfig config)
     ++app.padPrompts.generation; // (the HUD's prompts made again)
 }
 
-pad::PromptLabels padPrompt(const App& app, std::string_view action)
+pad::PromptLabels padPrompt(const App& app, std::string_view action, bool warrior)
 {
-    const pad::ActionButtons on = pad::actionButtons(app.padConfig, action);
+    const pad::ActionButtons on = pad::actionButtonsFor(app.padConfig, action, warrior);
     pad::PromptLabels out;
     const pad::PromptStyle style = app.padConfig.settings.prompts;
     if (on.button) {
@@ -193,17 +193,19 @@ const pad::HudPrompts* padHudPrompts(App& app)
     if (!app.pads.connected() || !app.pads.padInUse()) {
         return nullptr;
     }
-    // Made again only when the config, the pad or its kind changed.
+    // Made again only when the config, the pad or its kind changed (or whether we play a warrior).
+    const bool warrior = isWarrior(app); // (VD-85: a warrior's swap and cure poison on the spell sets' buttons)
     const std::uint64_t key = (static_cast<std::uint64_t>(app.padPrompts.generation) << 32) ^
-                              (static_cast<std::uint64_t>(app.pads.activeId()) << 8) ^ static_cast<std::uint64_t>(app.pads.activeType());
+                              (static_cast<std::uint64_t>(app.pads.activeId()) << 8) ^ static_cast<std::uint64_t>(app.pads.activeType()) ^
+                              (warrior ? 1ull << 63 : 0);
     if (key != app.padPrompts.key) {
         app.padPrompts.key = key;
         for (std::size_t i = 0; i < app.padPrompts.hud.slots.size(); ++i) {
             app.padPrompts.hud.slots[i] = padPrompt(app, "InvokeSlot" + std::to_string(i + 1));
         }
-        app.padPrompts.hud.potions = {padPrompt(app, "QuickHealth"), padPrompt(app, "QuickMana"), padPrompt(app, "QuickCurePoison")};
+        app.padPrompts.hud.potions = {padPrompt(app, "QuickHealth"), padPrompt(app, "QuickMana"), padPrompt(app, "QuickCurePoison", warrior)};
         app.padPrompts.hud.book = padPrompt(app, "ToggleBook");
-        app.padPrompts.hud.swap = padPrompt(app, "SwapWeapons");
+        app.padPrompts.hud.swap = padPrompt(app, "SwapWeapons", warrior);
     }
     return &app.padPrompts.hud;
 }
@@ -321,7 +323,13 @@ void padPress(App& app, const pad::PadEdge& edge)
     }
     const auto modifier = app.padRouter.modifier();
     const auto e = app.padRouter.press(edge.button, modifier && app.pads.isDown(*modifier));
-    const std::vector<std::string> controls = e.code ? app.input->press(e.code) : std::vector<std::string>{};
+    std::vector<std::string> controls = e.code ? app.input->press(e.code) : std::vector<std::string>{};
+    // (noxcpp, VD-85) A warrior's spell sets: its weapon swap and cure poison.
+    if (isWarrior(app)) {
+        for (auto& c : controls) {
+            c = std::string(pad::padControlFor(c, true));
+        }
+    }
     if (app.scriptPad && !e.isModifier) {
         // (--pad-script runs: the layer a press took and what it fired, for the test's log)
         std::string fired;

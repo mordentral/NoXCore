@@ -1073,8 +1073,9 @@ void padPress(App& app, const pad::PadEdge& edge);
 void padAction(App& app, pad::PadAction action, bool down);
 /// The HUD's pad prompts (the slots' and potions' buttons) while the pad is the device in use, else null.
 const pad::HudPrompts* padHudPrompts(App& app);
-/// An action's prompt (its button, after the modifier's when it's on that layer), as named now.
-pad::PromptLabels padPrompt(const App& app, std::string_view action);
+/// An action's prompt (its button, after the modifier's when it's on that layer), as named now;
+/// `warrior`: the buttons a warrior's pad does it on (pad_remap.hpp's actionButtonsFor, VD-85).
+pad::PromptLabels padPrompt(const App& app, std::string_view action, bool warrior = false);
 // (pad/pad_menu.cpp: the pad in the menus and the game's windows)
 /// A pad button's press while a menu or a game window has the pad (padMenusUp): the D-pad, MenuAccept
 /// and the tabs go on as a nav event (gui::navEvent: `event` becomes it), for the Gui that has the

@@ -11,7 +11,8 @@
 //                             level rising 0-255 in 16.16 steps of 0xFF0000 / frames (each colour
 //                             less the level, kept at 0);
 //                 from black  Draw_FadeOutScreen: the same by 255 less the
-//                             level; starting one ends the map intro's black;
+//                             level; starting one ends the map intro's black (noxcpp: first,
+//                             a record free or not: fade_records.hpp, OB-442);
 //                 the bars    bars in (16, 10): opaque black bars at the top and
 //                             bottom growing to 16% of the back buffer's height over 10 frames,
 //                             and staying; bars out (16, 30): the bars-in record
@@ -61,6 +62,7 @@
 #pragma once
 
 #include "audio.hpp"
+#include "fade_records.hpp"
 #include "gui.hpp"
 #include "screen_watch.hpp"
 #include "thing_art.hpp"
@@ -255,32 +257,17 @@ public:
 private:
     class Link;
 
-    enum class Fx : std::uint8_t {
-        None,
-        ToBlack,
-        FromBlack,
-        Bars,
-        BarsOut,
-        Black,
-    };
-    struct Record {
-        std::uint32_t flags = 0; ///< 1 running, 2 lasting, 4 over the GUI
-        std::int32_t frames = 0; ///< [1]
-        std::int32_t acc = 0;    ///< [2] 16.16
-        std::int32_t step = 0;   ///< [3]
-        std::int32_t once = 0;   ///< [4]
-        std::function<void()> done; ///< [5]
-        Fx fx = Fx::None;           ///< [6]
-    };
+    using Fx = FadeRecords::Fx;         // (fade_records.hpp)
+    using Record = FadeRecords::Record;
     struct Drawn {
         Fx fx = Fx::None;
         int value = 0; ///< a darkening level, or the bars' height in back-buffer pixels
     };
 
-    // The records and their runner.
-    Record* freeRecord();
-    bool end(Fx fx);
-    const Record* find(Fx fx) const;
+    // The records (fade_records.hpp) and their runner.
+    Record* freeRecord() { return records_.free(); }
+    bool end(Fx fx) { return records_.end(fx); }
+    const Record* find(Fx fx) const { return records_.find(fx); }
     void run(int pass);
     void drawRecord(Record& r, std::vector<Drawn>& out);
     void drawList(SDL_Renderer* renderer, int width, int height, const std::vector<Drawn>& list) const;
@@ -356,7 +343,7 @@ private:
     Hooks hooks_;
     std::unique_ptr<Link> link_;
 
-    std::array<Record, 4> records_{};
+    FadeRecords records_;
     std::vector<Drawn> under_, over_; ///< what this client frame drew
     bool mapDrawn_ = true;
     bool wideScreen_ = false;
