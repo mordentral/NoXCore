@@ -15,6 +15,8 @@
 // kMinGap of its newest copy takes none (autosaves on every map don't push the older copies out);
 // the newest kKeepCharacters / kKeepGames are kept, older ones deleted. Restoring a copy first
 // copies the file or folder there now (whatever the gap), then puts the chosen copy in its place.
+// A character or a slot deleted from the menus is kept the same way first (whatever the gap): its
+// copies stay, listed by the restore though the save itself is gone.
 // A mod's saves\ is never read as the mod's (modes/mode.hpp), so its Backups folder isn't either.
 #pragma once
 
@@ -51,6 +53,22 @@ void beforeCharacterWrite(const std::filesystem::path& plr);
 /// copies' folder when it holds a game (its Player.plr) and its newest copy is kMinGap old or
 /// more. Never throws.
 void beforeGameReplace(const std::filesystem::path& slot);
+
+/// The menus, before they delete the character file `plr`: a copy of it kept now, whatever the gap.
+/// False: none could be made (the delete goes on, as the game's does). Never throws.
+bool beforeCharacterDelete(const std::filesystem::path& plr);
+/// The menus, before they delete the saved game `slot`: the slot moved to its copies now (copied
+/// when it can't be moved), whatever the gap; nothing for a slot without a game. False: none could
+/// be kept. Never throws.
+bool beforeGameDelete(const std::filesystem::path& slot);
+
+/// The characters of the characters' folder `folder` that have copies but no file any more (deleted):
+/// each one's .plr as it was (restoreCharacter puts a copy back there), the most recently copied
+/// first.
+std::vector<std::filesystem::path> goneCharacters(const std::filesystem::path& folder);
+/// Whether a saved game slot the load list shows (AUTOSAVE, SAVE0001-SAVE0013) under `saveFolder`
+/// (a Save folder) has copies.
+bool anyGameCopies(const std::filesystem::path& saveFolder);
 
 /// A copy, as the restore lists it.
 struct Copy {

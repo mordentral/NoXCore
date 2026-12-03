@@ -101,6 +101,19 @@ std::string lower(std::string_view s)
     return out;
 }
 
+/// "mods/<id>/" when `l` (lower case) is a file inside a mod's folder.
+std::optional<std::string> modFolderOf(std::string_view l)
+{
+    if (!l.starts_with("mods/")) {
+        return std::nullopt;
+    }
+    const auto slash = l.find('/', 5);
+    if (slash == std::string_view::npos || slash == 5) {
+        return std::nullopt;
+    }
+    return std::string(l.substr(0, slash + 1));
+}
+
 } // namespace
 
 std::optional<Version> versionOf(std::string_view name)
@@ -268,7 +281,9 @@ std::optional<std::vector<std::string>> parseFileList(std::string_view text)
         while (!rest.empty()) {
             const auto slash = rest.find('/');
             const std::string_view part = rest.substr(0, slash);
-            if (part.empty() || part == "." || part == "..") {
+            // (A part ending in a dot or a space is refused too: Windows drops those, so "Save./x"
+            // would be Save\x past the protected folders' names.)
+            if (part.empty() || part == "." || part == ".." || part.back() == '.' || part.back() == ' ') {
                 return std::nullopt;
             }
             rest = slash == std::string_view::npos ? std::string_view() : rest.substr(slash + 1);
@@ -292,8 +307,21 @@ bool protectedPath(std::string_view path)
     const std::string_view first = std::string_view(l).substr(0, l.find('/'));
     const bool inFolder = first.size() < l.size();
     if (inFolder) {
-        for (const char* folder : {"save", "mods", "replays", "moddata", "maps", "screenshots", "hdvideo", kWorkFolder}) {
+        for (const char* folder : {"save", "replays", "moddata", "maps", "screenshots", "hdvideo", kWorkFolder}) {
             if (first == folder) {
+                return true;
+            }
+        }
+        if (first == "mods") {
+            // A mod's own folder may be updated (planInstall: only a mod the package shipped); a file
+            // loose in mods\ and a mod's saves\ never.
+            const std::string_view rest = std::string_view(l).substr(5);
+            const auto slash = rest.find('/');
+            if (slash == std::string_view::npos) {
+                return true;
+            }
+            const std::string_view inMod = rest.substr(slash + 1);
+            if (inMod == "saves" || inMod.starts_with("saves/")) {
                 return true;
             }
         }
@@ -314,9 +342,13 @@ bool protectedPath(std::string_view path)
 Plan planInstall(const std::vector<std::string>& listed, const std::optional<std::vector<std::string>>& installed, const fs::path& installDir)
 {
     std::set<std::string> ours;
+    std::set<std::string> shippedMods; // (each "mods/<id>/" the install's own list has files in)
     if (installed) {
         for (const std::string& p : *installed) {
             ours.insert(lower(p));
+            if (auto mod = modFolderOf(lower(p))) {
+                shippedMods.insert(std::move(*mod));
+            }
         }
     }
     Plan plan;
@@ -324,7 +356,11 @@ Plan planInstall(const std::vector<std::string>& listed, const std::optional<std
         std::error_code ec;
         const fs::path target = installDir / fs::path(reinterpret_cast<const char8_t*>(p.c_str()));
         const bool there = fs::exists(target, ec);
-        const bool player = protectedPath(p) || (there && util::equalsNoCase(p, "servers.txt")) ||
+        // A mod's file only into a mod the install's own list shipped (never the player's own mods,
+        // nor a mod of the same name the player put there: an install with no list ships none).
+        const std::optional<std::string> mod = modFolderOf(lower(p));
+        const bool notOurMod = mod && !shippedMods.contains(*mod);
+        const bool player = protectedPath(p) || notOurMod || (there && util::equalsNoCase(p, "servers.txt")) ||
                             (there && installed && !ours.contains(lower(p)));
         (player ? plan.left : plan.install).push_back(p);
     }

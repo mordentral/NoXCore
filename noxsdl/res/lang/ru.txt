@@ -8793,6 +8793,8 @@ menus.modes.yes = Да
 menus.restore.button = Восстановить копию...
 #@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
 menus.restore.confirm = Заменить сохранение этой копией? Текущее сохранение сначала будет сохранено как копия.
+#@ 47842bae mt: Deleted characters
+menus.restore.deleted = Удалённые персонажи
 #@ 07d0d1f8 mt: The copy couldn't be restored. The save is as it was.
 menus.restore.failed = Не удалось восстановить копию. Сохранение осталось прежним.
 #@ d4984671 mt: Restore Backup
@@ -9354,8 +9356,8 @@ update.later = Позже
 update.no_space = недостаточно места на диске (нужно {size} МБ)
 #@ 4beaaf24 mt: Update Now
 update.now = Обновить
-#@ 6bce44f1 mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, mods, settings and HD images are left as they are.
-update.program = Доступна новая версия NoX Core: {new} (у вас {old}).\n\nОбновить сейчас? Она будет скачана и проверена, затем NoX Core перезапустится. Ваши сохранения, моды, настройки и HD-изображения останутся как есть.
+#@ d693418c mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, settings, HD images and your own mods are left as they are.
+update.program = Доступна новая версия NoX Core: {new} (у вас {old}).\n\nОбновить сейчас? Она будет скачана и проверена, затем NoX Core перезапустится. Ваши сохранения, настройки, HD-изображения и ваши собственные моды останутся как есть.
 #@ b68c451c mt: Restart Now
 update.restart = Перезапустить
 #@ 52b2ad1f mt: Updated. NoX Core starts again...

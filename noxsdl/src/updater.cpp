@@ -119,11 +119,12 @@ std::unique_ptr<Updater> Updater::start(const fs::path& exeDir, const fs::path& 
 
 Updater::~Updater()
 {
+    // Joined, never let go: the thread works on this object (a detached one would write into it
+    // once freed, and a swap cut off by the program's end would leave the install half new).
+    // Cancelled, a get ends at once (WinHTTP's handle closed by its watchdog; libcurl's progress
+    // call), a download or an unpacking at its next piece; a swap is only renames.
     cancel_ = true;
-    if (thread_.joinable()) {
-        // (a get still waiting on the network ends with its timeouts; never held up for it at exit)
-        thread_.detach();
-    }
+    join();
 }
 
 void Updater::join()
@@ -428,7 +429,7 @@ void offerProgram(App& app, const nox::update::Release& r)
     app.updateGateState.step = UpdateGateState::Step::Asking;
     const std::string text = nox::l10n::format(
         NOX_TR("update.program", "A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then "
-                                 "NoX Core starts again. Your saves, mods, settings and HD images are left as they are."),
+                                 "NoX Core starts again. Your saves, settings, HD images and your own mods are left as they are."),
         {{"new", up::versionText(r.version)}, {"old", up::versionText(app.updater->location().version)}});
     const std::string name = r.name;
     app.menus->updaterDialog(NOX_TR("update.title_available", "Update Available"), text, 8 | 0x10,

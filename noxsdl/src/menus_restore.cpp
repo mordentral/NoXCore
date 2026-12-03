@@ -1,8 +1,9 @@
 // (noxcpp) The saves' copies (noxcore player/save_backups.hpp) in the menus: "Restore backup..."
 // under the character screen's buttons (the network characters', and the solo screens' saved games:
 // the load-game list), and the screen it opens, the character screen's own window file listing the
-// chosen save's copies, newest first, with their time, character, level and place. Its Restore
-// asks, then puts the copy in place (the save as it was kept as a copy first) and goes back.
+// chosen save's copies, newest first, with their time, character, level and place, then (the
+// network characters') the copies of characters deleted since. Its Restore asks, then puts the copy
+// in place (the save as it was kept as a copy first) and goes back.
 #include "menus.hpp"
 
 #include "campaign_line.hpp"
@@ -10,6 +11,7 @@
 #include "console.hpp"
 #include "text_fit.hpp"
 
+#include "noxcore/client/solo_menu.hpp"
 #include "noxcore/client/solo_saves.hpp"
 #include "noxcore/client/text_fields.hpp"
 #include "noxcore/io/file.hpp"
@@ -37,6 +39,7 @@ constexpr SDL_Rect kButtonRect{140, 399, 336, 15}, kButtonBelowSwitch{140, 417, 
 
 namespace backups = nox::player::save_backups;
 namespace saves = nox::client::solo_saves;
+namespace fs = std::filesystem;
 
 } // namespace
 
@@ -59,7 +62,8 @@ void Menus::drawRestoreButton()
         const SDL_Point pos = self.screenPos();
         const bool lit = (self.state & gui::kLit) != 0;
         const int sel = kind->selectedLine;
-        const bool any = sel >= 0 && sel < static_cast<int>(hasCopies_.size()) && hasCopies_[static_cast<std::size_t>(sel)];
+        const bool any = (sel >= 0 && sel < static_cast<int>(hasCopies_.size()) && hasCopies_[static_cast<std::size_t>(sel)]) ||
+                         !goneCharacters_.empty();
         p.fillAlpha(pos.x, pos.y, self.rect.w, self.rect.h, SDL_Color{0, 0, 0, static_cast<std::uint8_t>(lit && any ? 200 : 160)});
         const int tw = p.textWidth(text, false);
         p.text(text, pos.x + (self.rect.w - tw) / 2, pos.y + (self.rect.h - p.fontHeight(false)) / 2, false,
@@ -100,13 +104,24 @@ std::optional<Menus::RestoreTarget> Menus::restoreTargetOf(int line) const
 
 void Menus::markCopies()
 {
-    // Whether each line's save has copies, looked up once as the list is made (the button's draw
-    // only reads it).
+    // Whether each line's save has copies, and the screen's deleted characters with copies, looked
+    // up once as the list is made (the button's draw only reads them). A deleted character is the
+    // screen's when its newest copy is of the screen's kind (a quest character for a quest game).
     const gui::Window* kind = screen_ ? screen_->find(kKind) : nullptr;
     hasCopies_.assign(kind ? kind->lines.size() : 0, false);
     for (std::size_t i = 0; i < hasCopies_.size(); ++i) {
         if (const auto t = restoreTargetOf(static_cast<int>(i))) {
             hasCopies_[i] = !backups::list(t->game ? backups::gameFolder(t->path) : backups::characterFolder(t->path)).empty();
+        }
+    }
+    goneCharacters_.clear();
+    if (!solo_) {
+        for (fs::path& plr : backups::goneCharacters(saveDir_)) {
+            const auto copies = backups::list(backups::characterFolder(plr));
+            const saves::Slot read = copies.empty() ? saves::Slot{} : saves::readPlr(copies.front().path);
+            if (read.exists && nox::client::solo_menu::listedForGame(read.infoRead ? read.info.flags : 0u, questGame_)) {
+                goneCharacters_.push_back(std::move(plr));
+            }
         }
     }
 }
@@ -115,9 +130,17 @@ void Menus::openRestore()
 {
     // The button: the selected save's copies on a screen of their own; none, NoCanDo.
     const gui::Window* kind = screen_ ? screen_->find(kKind) : nullptr;
+    // (A network character screen with deleted characters' copies: their list, after the selected
+    // character's copies if it has any.)
     const int line = kind ? kind->selectedLine : -1;
-    const auto target = restoreTargetOf(line);
+    auto target = restoreTargetOf(line);
     if (!target || line >= static_cast<int>(hasCopies_.size()) || !hasCopies_[static_cast<std::size_t>(line)]) {
+        target.reset();
+    }
+    if (!target && !solo_ && !goneCharacters_.empty()) {
+        target = RestoreTarget{false, {}, NOX_TR("menus.restore.deleted", "Deleted characters")};
+    }
+    if (!target) {
         gui_.resources().sound(0x39D); // NoCanDo
         return;
     }
@@ -189,7 +212,22 @@ void Menus::fillRestoreList()
     lists->lines.clear();
     kind->lines.clear();
     name->lines.clear();
-    restoreCopies_ = backups::list(restore_.game ? backups::gameFolder(restore_.path) : backups::characterFolder(restore_.path));
+    restoreCopies_.clear();
+    restoreTargets_.clear();
+    const auto addCopies = [this](const fs::path& save, std::vector<backups::Copy> copies) {
+        for (backups::Copy& c : copies) {
+            restoreCopies_.push_back(std::move(c));
+            restoreTargets_.push_back(save);
+        }
+    };
+    if (!restore_.path.empty()) {
+        addCopies(restore_.path, backups::list(restore_.game ? backups::gameFolder(restore_.path) : backups::characterFolder(restore_.path)));
+    }
+    if (!restore_.game) {
+        for (const fs::path& plr : goneCharacters_) {
+            addCopies(plr, backups::list(backups::characterFolder(plr)));
+        }
+    }
     const nox::gui::Color color = paletteWindowColor(14);
     const std::string campaign = solo_ ? soloCampaignTitle() : std::string();
     for (const auto& copy : restoreCopies_) {
@@ -246,11 +284,12 @@ bool Menus::onRestore(gui::Window& from)
             return true;
         }
         const backups::Copy copy = restoreCopies_[static_cast<std::size_t>(sel)];
+        const fs::path save = restoreTargets_[static_cast<std::size_t>(sel)];
         dialog(NOX_TR("menus.restore.label", "Restore Backup"),
                NOX_TR("menus.restore.confirm", "Put this copy in place of the save? The save as it is now is kept as a copy first."),
-               8 | 0x10, [this, copy] {
-                   const bool done = restore_.game ? backups::restoreGame(restore_.path, copy) : backups::restoreCharacter(restore_.path, copy);
-                   SDL_Log("menus: %s %s from %s", done ? "restored" : "couldn't restore", nox::pathUtf8(restore_.path).c_str(),
+               8 | 0x10, [this, copy, save] {
+                   const bool done = restore_.game ? backups::restoreGame(save, copy) : backups::restoreCharacter(save, copy);
+                   SDL_Log("menus: %s %s from %s", done ? "restored" : "couldn't restore", nox::pathUtf8(save).c_str(),
                            nox::pathUtf8(copy.path).c_str());
                    if (!done) {
                        dialog(NOX_TR("menus.restore.label", "Restore Backup"),

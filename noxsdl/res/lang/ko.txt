@@ -8701,6 +8701,8 @@ menus.modes.yes = 예
 menus.restore.button = 백업 복원...
 #@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
 menus.restore.confirm = 이 사본으로 저장을 바꾸시겠습니까? 지금의 저장은 먼저 사본으로 보관됩니다.
+#@ 47842bae mt: Deleted characters
+menus.restore.deleted = 삭제된 캐릭터
 #@ 07d0d1f8 mt: The copy couldn't be restored. The save is as it was.
 menus.restore.failed = 사본을 복원하지 못했습니다. 저장은 그대로입니다.
 #@ d4984671 mt: Restore Backup
@@ -9260,8 +9262,8 @@ update.later = 나중에
 update.no_space = 디스크 공간이 부족합니다 ({size} MB 필요)
 #@ 4beaaf24 mt: Update Now
 update.now = 지금 업데이트
-#@ 6bce44f1 mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, mods, settings and HD images are left as they are.
-update.program = 새 NoX Core가 있습니다: {new} (현재 {old}).\n\n지금 업데이트하시겠습니까? 다운로드하고 확인한 뒤 NoX Core가 다시 시작됩니다. 저장, 모드, 설정과 HD 이미지는 그대로 남습니다.
+#@ d693418c mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, settings, HD images and your own mods are left as they are.
+update.program = 새 NoX Core가 있습니다: {new} (현재 {old}).\n\n지금 업데이트하시겠습니까? 다운로드하고 확인한 뒤 NoX Core가 다시 시작됩니다. 저장, 설정, HD 이미지와 직접 넣은 모드는 그대로 남습니다.
 #@ b68c451c mt: Restart Now
 update.restart = 다시 시작
 #@ 52b2ad1f mt: Updated. NoX Core starts again...

@@ -77,12 +77,14 @@ std::vector<Release> parseLatest(std::string_view text);
 const Release* findRelease(const std::vector<Release>& releases, std::string_view kind);
 
 /// package_files.txt's paths (each made '/'-separated); none when a line names a path that could
-/// lead out of the package's folder (absolute, a drive, "..", an empty part) or the list is empty.
+/// lead out of the package's folder (absolute, a drive, "..", an empty part, a part ending in a dot or a
+/// space) or the list is empty.
 std::optional<std::vector<std::string>> parseFileList(std::string_view text);
 /// Whether `path` (a package path, '/'-separated) is the player's, never written by an update
-/// whatever a list says: Save\, mods\ (a mod's saves\ with it), replays\, moddata\, maps\,
-/// screenshots\, HDVideo\, the updater's own folder, the settings (noxcore.cfg, nox.cfg), the log,
-/// any .plr, .cfg or .nxp (the HD images pack is updated on its own) or .bmp (a screenshot).
+/// whatever a list says: Save\, a mod's saves\ (mods\<id>\saves\) and a file loose in mods\,
+/// replays\, moddata\, maps\, screenshots\, HDVideo\, the updater's own folder, the settings
+/// (noxcore.cfg, nox.cfg), the log, any .plr, .cfg or .nxp (the HD images pack is updated on its own)
+/// or .bmp (a screenshot).
 bool protectedPath(std::string_view path);
 
 /// What an update puts in place from a package listing `listed`, into `installDir`.
@@ -91,8 +93,10 @@ struct Plan {
     std::vector<std::string> left;    ///< listed but left as they are (protected, or the player's)
 };
 /// Every listed file but a protected one; servers.txt only when there's none (the player's edits
-/// kept); and, when the install's own list is known (`installed`, its package_files.txt), a file
-/// already there that list doesn't name is the player's (or the game's): left too.
+/// kept); a file in a mod's folder (mods\<id>\) only when the install's own list (`installed`, its
+/// package_files.txt) has files in that mod's folder: a mod the package shipped (Deep Delve and the
+/// others) is updated, the player's own or another's never; and, when the install's own list is
+/// known, a file already there that list doesn't name is the player's (or the game's): left too.
 Plan planInstall(const std::vector<std::string>& listed, const std::optional<std::vector<std::string>>& installed,
                  const std::filesystem::path& installDir);
 

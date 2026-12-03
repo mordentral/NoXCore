@@ -876,7 +876,8 @@ void Menus::onSolo()
     solo_ = true;
     soloScreensMode_.clear();
     questGame_ = false;
-    viaSelChar_ = nox::client::solo_menu::countSaveFiles(saveRoot_) != 0;
+    // (noxcpp: with no saved game but copies of one, the load list too: its Restore backup...)
+    viaSelChar_ = nox::client::solo_menu::countSaveFiles(saveRoot_) != 0 || nox::player::save_backups::anyGameCopies(saveRoot_ / "Save");
     const State next = viaSelChar_ ? State::SelChar : State::SelClass;
     leave([this, next] { enter(next); });
 }
@@ -899,7 +900,8 @@ void Menus::onSoloScreensMode(const std::string& modeId, bool local)
     solo_ = true;
     soloScreensMode_ = modeId;
     questGame_ = false;
-    viaSelChar_ = nox::client::solo_menu::countSaveFiles(soloRoot()) != 0;
+    viaSelChar_ = nox::client::solo_menu::countSaveFiles(soloRoot()) != 0 ||
+                  nox::player::save_backups::anyGameCopies(soloRoot() / "Save"); // (noxcpp: as onSolo's)
     const State next = viaSelChar_ ? State::SelChar : State::SelClass;
     leave([this, next] { enter(next); });
 }
@@ -1018,6 +1020,13 @@ void Menus::fillSoloList()
         lists->selectedLine = dates->selectedLine = names->selectedLine = newest;
     }
     markCopies(); // (noxcpp)
+    if (dates->selectedLine < 0) {
+        // (noxcpp) No saved game left but copies of one (Solo comes here for them): the first slot
+        // with copies picked, its Restore backup... lit.
+        if (const auto it = std::ranges::find(hasCopies_, true); it != hasCopies_.end()) {
+            lists->selectedLine = dates->selectedLine = names->selectedLine = static_cast<int>(it - hasCopies_.begin());
+        }
+    }
 }
 
 nox::client::PlayerProfile Menus::profileOf(const nox::player::FileInfo& info) const
@@ -1093,6 +1102,8 @@ bool Menus::onSoloSelChar(gui::Window& from)
         break;
     case menu::DeleteAnswer::Ask:
         dialog(gui_.text("GUISave.c:DeleteSaveTitle"), gui_.text("GUISave.c:DeleteSaveMessage"), 0x38, [this] {
+            // (noxcpp: the slot kept among its copies first, for Restore backup...: save_backups.hpp)
+            nox::player::save_backups::beforeGameDelete(soloRoot() / "Save" / deleteName_);
             nox::server::saves::remove(soloRoot(), deleteName_, true);
             fillSoloList();
         });
@@ -2321,6 +2332,8 @@ bool Menus::onSelChar(gui::Window& from)
         }
         dialog(gui_.text("GUISave.c:DeleteCharacterTitle"), gui_.text("GUISave.c:DeleteCharacterMessage"), 8 | 0x10,
                [this, path] {
+                   // (noxcpp: the character kept among its copies first, for Restore backup...)
+                   nox::player::save_backups::beforeCharacterDelete(path);
                    std::error_code ec;
                    std::filesystem::remove(path, ec);
                    loadCharacters();

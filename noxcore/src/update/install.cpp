@@ -714,6 +714,13 @@ bool applyStagedPack(const fs::path& pack)
     fs::path old = pack;
     old += ".old";
     std::error_code ec;
+    if (!fs::is_regular_file(staged, ec) && fs::is_regular_file(ok, ec) && fs::is_regular_file(pack, ec)) {
+        // The last start ended between putting the new pack in place and tidying up: the mark (which
+        // would hold back every later offer) and the old pack (its size again) go now.
+        fs::remove(ok, ec);
+        fs::remove(old, ec);
+        return false;
+    }
     if (!fs::is_regular_file(staged, ec) || !fs::is_regular_file(ok, ec)) {
         return false;
     }

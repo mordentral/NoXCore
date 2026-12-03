@@ -405,7 +405,8 @@ private:
     void drawRestoreButton();
     /// The save on the character screen's line `line` (a solo slot, or a character with a file).
     std::optional<RestoreTarget> restoreTargetOf(int line) const;
-    /// Which of the character screen's lines have copies (hasCopies_), as its list is made.
+    /// Which of the character screen's lines have copies (hasCopies_), and its deleted characters
+    /// with copies (goneCharacters_), as its list is made.
     void markCopies();
     void openRestore();
     void enterRestore();
@@ -485,7 +486,10 @@ private:
     std::string deleteName_;    ///< the remembered save name (solo_menu.hpp soloDelete)
     RestoreTarget restore_;     ///< (noxcpp) the save whose copies the restore screen lists
     std::vector<nox::player::save_backups::Copy> restoreCopies_; ///< ...its copies, newest first
+    std::vector<std::filesystem::path> restoreTargets_; ///< ...where each goes (the save, or a deleted character's file)
     std::vector<bool> hasCopies_; ///< (noxcpp) by the character screen's line: its save has copies
+    /// (noxcpp) The character screen's deleted characters with copies (its kind's: quest or not).
+    std::vector<std::filesystem::path> goneCharacters_;
     std::optional<optionstrip::SelCharKept> restoreReturn_; ///< the character screen's pick, for its return
     const nox::things::ThingDb* things_ = nullptr;
     Audio* audio_ = nullptr;

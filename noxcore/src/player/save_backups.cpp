@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <ctime>
 #include <exception>
 #include <mutex>
@@ -253,6 +254,80 @@ void beforeGameReplace(const fs::path& slot)
     }
 }
 
+bool beforeCharacterDelete(const fs::path& plr)
+{
+    try {
+        std::error_code ec;
+        if (!util::equalsNoCase(pathUtf8(plr.extension()), ".plr") || !fs::is_regular_file(plr, ec)) {
+            return false;
+        }
+        std::lock_guard<std::recursive_mutex> guard(lock());
+        return keepCharacter(plr);
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool beforeGameDelete(const fs::path& slot)
+{
+    try {
+        if (util::equalsNoCase(nameUtf8(slot), "WORKING") || !holdsGame(slot)) {
+            return false;
+        }
+        std::lock_guard<std::recursive_mutex> guard(lock());
+        return keepGame(slot).has_value();
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+std::vector<fs::path> goneCharacters(const fs::path& folder)
+{
+    try {
+        std::vector<std::pair<std::string, fs::path>> found; // (the newest copy's name, the .plr)
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(folder / kFolder / "Characters", ec)) {
+            if (!e.is_directory(ec) || fs::is_symlink(e.symlink_status(ec))) {
+                continue;
+            }
+            fs::path plr = folder / e.path().filename();
+            plr += ".plr";
+            if (fs::exists(plr, ec)) {
+                continue;
+            }
+            const std::vector<Copy> have = copiesIn(e.path(), true);
+            if (!have.empty()) {
+                found.emplace_back(nameUtf8(have.front().path), std::move(plr));
+            }
+        }
+        std::ranges::sort(found, [](const auto& a, const auto& b) { return a.first > b.first; });
+        std::vector<fs::path> out;
+        for (auto& f : found) {
+            out.push_back(std::move(f.second));
+        }
+        return out;
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
+bool anyGameCopies(const fs::path& saveFolder)
+{
+    try {
+        for (int n = 0; n <= 13; ++n) {
+            char name[16];
+            std::snprintf(name, sizeof name, "SAVE%04d", n);
+            const fs::path slot = saveFolder / (n == 0 ? "AUTOSAVE" : name);
+            if (!copiesIn(gameFolder(slot), false).empty()) {
+                return true;
+            }
+        }
+        return false;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 std::vector<Copy> list(const fs::path& folder)
 {
     try {
@@ -327,16 +402,32 @@ bool restoreGame(const fs::path& slot, const Copy& copy)
                 return false;
             }
         }
-        fs::remove_all(slot, ec); // (an empty slot's folder, or one keepGame copied rather than moved)
+        // A slot still there (an empty slot's folder, or one keepGame copied rather than moved: a
+        // file in it held open) is moved aside whole, never deleted a file at a time: when it can't
+        // be moved it's left as it was (the copy just kept is one more copy).
+        fs::path aside = slot;
+        aside += ".replaced";
+        fs::remove_all(aside, ec);
+        const bool hadSlot = fs::exists(slot, ec);
+        if (hadSlot) {
+            fs::rename(slot, aside, ec);
+            if (ec) {
+                fs::remove_all(staged, ec);
+                return false;
+            }
+        }
         fs::rename(staged, slot, ec);
         if (ec) {
-            if (kept) {
-                std::error_code back;
-                fs::rename(*kept, slot, back); // (the slot as it was)
+            std::error_code back;
+            if (hadSlot) {
+                fs::rename(aside, slot, back); // (the slot as it was)
+            } else if (kept) {
+                fs::rename(*kept, slot, back);
             }
-            fs::remove_all(staged, ec);
+            fs::remove_all(staged, back);
             return false;
         }
+        fs::remove_all(aside, ec);
         return true;
     } catch (const std::exception&) {
         return false;
