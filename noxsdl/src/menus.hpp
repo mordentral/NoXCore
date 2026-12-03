@@ -75,6 +75,7 @@
 #include "noxcore/lobby/wol_chat.hpp"
 #include "noxcore/modes/mode.hpp"
 #include "noxcore/player/player_file.hpp"
+#include "noxcore/player/save_backups.hpp"
 #include "noxcore/things/modifier.hpp"
 
 #include <SDL3/SDL.h>
@@ -182,6 +183,14 @@ public:
     /// A notice over the screen (Gui_Dialog_Create with flags 0x21: OK), its title and text string
     /// ids ("Noxworld.c:Notification", "Noxworld.c:Timeout": Gui_ShowTimeoutNotice's).
     void notice(const std::string& titleId, const std::string& textId);
+    /// (noxcpp) The updater's message box (updater.hpp), before any screen is up: dialog()'s, over the
+    /// background alone (the Options / Back bar hidden till a screen comes), Escape its No or Cancel
+    /// (nothing with neither).
+    void updaterDialog(const std::string& title, const std::string& text, std::uint32_t flags, std::function<void()> onOk,
+                       std::function<void()> onCancel, const std::string& yesText = {}, const std::string& noText = {});
+    /// Its text now (a download's progress).
+    void updaterText(const std::string& text);
+    void closeUpdaterDialog() { closeDialog(); }
     /// noxcpp's: lobby::kClientTooOldNotice in that notice (client_level_gate.hpp), for a game that
     /// wants a newer NoX Core.
     void tooOldNotice();
@@ -384,6 +393,24 @@ private:
     bool creditsUp() const;
     void fillSoloList();
     bool onSoloSelChar(gui::Window& from);
+    // (noxcpp) The saves' copies (menus_restore.cpp): the character screen's "Restore backup..."
+    // and the screen listing the selected save's copies.
+    struct RestoreTarget {
+        bool game = false;          ///< a saved game's slot (else a character file)
+        std::filesystem::path path; ///< the .plr, or the slot's folder
+        std::string title;          ///< the save, as the screen names it
+    };
+    /// The button on the character screen's window file (`belowSwitch`: under the switch).
+    void addRestoreButton(nox::gui::WindowDef& def, bool belowSwitch);
+    void drawRestoreButton();
+    /// The save on the character screen's line `line` (a solo slot, or a character with a file).
+    std::optional<RestoreTarget> restoreTargetOf(int line) const;
+    /// Which of the character screen's lines have copies (hasCopies_), as its list is made.
+    void markCopies();
+    void openRestore();
+    void enterRestore();
+    void fillRestoreList();
+    bool onRestore(gui::Window& from);
     /// The character as SelColor makes it: name, colours, clothes,
     /// class; false-y name: the screen isn't up.
     nox::player::FileInfo madeCharacter(std::u16string& name) const;
@@ -456,6 +483,10 @@ private:
     bool questGame_ = false;    ///< isQuest: the game joined is a quest
     std::vector<nox::client::solo_saves::Slot> soloSlots_; ///< the solo list's 14 (savegame_sub)
     std::string deleteName_;    ///< the remembered save name (solo_menu.hpp soloDelete)
+    RestoreTarget restore_;     ///< (noxcpp) the save whose copies the restore screen lists
+    std::vector<nox::player::save_backups::Copy> restoreCopies_; ///< ...its copies, newest first
+    std::vector<bool> hasCopies_; ///< (noxcpp) by the character screen's line: its save has copies
+    std::optional<optionstrip::SelCharKept> restoreReturn_; ///< the character screen's pick, for its return
     const nox::things::ThingDb* things_ = nullptr;
     Audio* audio_ = nullptr;
     /// The main menu's credits while they run (till the fade back from them ends).

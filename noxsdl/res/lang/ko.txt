@@ -8697,6 +8697,20 @@ menus.modes.settings_heading = {name} 설정
 menus.modes.start = 시작
 #@ b3a43630 mt: Yes
 menus.modes.yes = 예
+#@ 8d575a75 mt: Restore backup...
+menus.restore.button = 백업 복원...
+#@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
+menus.restore.confirm = 이 사본으로 저장을 바꾸시겠습니까? 지금의 저장은 먼저 사본으로 보관됩니다.
+#@ 07d0d1f8 mt: The copy couldn't be restored. The save is as it was.
+menus.restore.failed = 사본을 복원하지 못했습니다. 저장은 그대로입니다.
+#@ d4984671 mt: Restore Backup
+menus.restore.label = 백업 복원
+#@ 4bde9915 mt: level {level}
+menus.restore.level = 레벨 {level}
+#@ 0ff87f71 mt: Restore
+menus.restore.restore = 복원
+#@ 493204fe mt: Saved game {slot}
+menus.restore.slot = 저장 {slot}
 #@ 034ee216 mt: Check that your save folder is writable and has free space. See the log for details.
 menus.save_failed.body = 저장 폴더에 쓸 수 있는지, 여유 공간이 있는지 확인하세요. 자세한 내용은 로그를 참고하세요.
 #@ 0685388d mt: Save failed
@@ -9018,6 +9032,8 @@ options.switch.original_fonts = 원작 스타일 글꼴
 options.switch.pixel_light = 픽셀 조명
 #@ 640ca085 mt: Smooth Spell FX
 options.switch.smooth_fx = 부드러운 주문 효과
+#@ bae3823f mt: Check for Updates at Start
+options.switch.update_check = 시작할 때 업데이트 확인
 #@ 2c8815e6 mt: VSync
 options.switch.vsync = 수직 동기화
 #@ 5561fd0b mt: General
@@ -9068,6 +9084,8 @@ options.tip.smoothing_off = 끔: 모든 것을 서버가 마지막으로 알려 
 options.tip.tab_general = 자주 쓰는 설정.
 #@ 8562dc65 mt: Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects and the original style fonts.
 options.tip.tab_more = 자주 바꾸지 않는 설정: 시야의 부드러운 경계,\n오브젝트 흐리게, HUD, 프레임 레이트 표시, HD 효과,\n호스팅하는 게임의 원작 계산 그대로,\n날씨 효과, 원작 스타일 글꼴.
+#@ 5177e851 mt: At start, asks the NoX Core site whether a newer release\n(or newer HD images) is out, and offers to update.\nNothing is downloaded unless you say so.\n- Greyed in a build without the release's updateloc.txt.
+options.tip.update_check = 시작할 때 NoX Core 사이트에 새 버전(또는 새 HD 이미지)이\n나왔는지 묻고, 업데이트를 제안합니다.\n허락 없이는 아무것도 내려받지 않습니다.\n- 릴리스의 updateloc.txt가 없는 빌드에서는 회색으로 표시됩니다.
 #@ 5806ae43 mt: Frames wait for the screen's refresh.\n+ No tearing.\n- Up to a refresh's more latency.\nOff: as many frames as the computer can draw.
 options.tip.vsync = 프레임이 화면 새로 고침을 기다립니다.\n+ 화면 찢김 없음.\n- 최대 한 번의 새로 고침만큼 지연이 늘어납니다.\n끄면: 컴퓨터가 그릴 수 있는 만큼 프레임을 그립니다.
 #@ b33f1db0 mt: Rain, snow, storms and wind that a mod's game turns on,\ndrawn over the world (they never change the game).\n- Greyed without the GPU renderer.
@@ -9221,3 +9239,42 @@ server.upnp.no_router = UPnP 공유기를 찾지 못했습니다
 server.upnp.not_connected = UPnP 공유기가 연결되어 있지 않습니다
 #@ 07809e57 mt: the router refused the mapping ({why})
 server.upnp.refused = 공유기가 매핑을 거부했습니다({why})
+
+#@ 6964bb19 mt: Download
+update.download = 다운로드
+#@ 26c4018b mt: Downloading {name}:\n{done} of {total} MB ({percent}%)
+update.downloading = {name} 다운로드 중:\n{total} MB 중 {done} MB ({percent}%)
+#@ f74dfcd4 mt: The update didn't go through: {why}\n\nNoX Core is as it was.
+update.failed = 업데이트하지 못했습니다: {why}\n\nNoX Core는 그대로입니다.
+#@ 15f7eb79 mt: New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.
+update.hd = 새 HD 이미지가 있습니다: {new} ({size} MB).\n\n지금 다운로드하시겠습니까? 다음 시작부터 사용됩니다.
+#@ 3dd339c5 mt: The HD images didn't download: {why}\n\nThe ones you have are kept.
+update.hd_failed = HD 이미지를 다운로드하지 못했습니다: {why}\n\n지금 있는 이미지는 그대로 둡니다.
+#@ 40acab97 mt: The new HD images are ready. They're used from the next start.\n\nStart again now?
+update.hd_ready = 새 HD 이미지가 준비되었습니다. 다음 시작부터 사용됩니다.\n\n지금 다시 시작하시겠습니까?
+#@ 26190f9a mt: Putting the new files in place...
+update.installing = 새 파일을 설치하는 중...
+#@ f7f62b49 mt: Later
+update.later = 나중에
+#@ 0625a0d3 mt: not enough free disk space ({size} MB needed)
+update.no_space = 디스크 공간이 부족합니다 ({size} MB 필요)
+#@ 4beaaf24 mt: Update Now
+update.now = 지금 업데이트
+#@ 6bce44f1 mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, mods, settings and HD images are left as they are.
+update.program = 새 NoX Core가 있습니다: {new} (현재 {old}).\n\n지금 업데이트하시겠습니까? 다운로드하고 확인한 뒤 NoX Core가 다시 시작됩니다. 저장, 모드, 설정과 HD 이미지는 그대로 남습니다.
+#@ b68c451c mt: Restart Now
+update.restart = 다시 시작
+#@ 52b2ad1f mt: Updated. NoX Core starts again...
+update.restarting = 업데이트했습니다. NoX Core가 다시 시작됩니다...
+#@ c197c7e2 mt: Skip
+update.skip = 건너뛰기
+#@ e100f46d mt: Stopping...
+update.stopping = 멈추는 중...
+#@ 6e230e94 mt: Update
+update.title = 업데이트
+#@ c803387f mt: Update Available
+update.title_available = 업데이트 있음
+#@ 71387219 mt: HD Images
+update.title_hd = HD 이미지
+#@ 4dc3ae3b mt: Unpacking {name}: {done} MB
+update.unpacking = {name} 압축 푸는 중: {done} MB

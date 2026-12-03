@@ -138,6 +138,8 @@ add_executable(noxsdl WIN32
     src/character_play.cpp
     src/mods_folder.cpp
     src/menus_modes.cpp
+    src/menus_restore.cpp
+    src/updater.cpp
     src/mode_list.cpp
     src/script_mode_ui.cpp
     src/menus_wolchat.cpp

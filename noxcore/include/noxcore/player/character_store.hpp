@@ -6,6 +6,8 @@
 //   - Each write is whole: the new bytes go to "<file>.tmp" beside it, then take the file's place
 //     (a rename over it). A failed write leaves the file as it was; the list of characters never
 //     sees the scratch file (its extension isn't .plr).
+//   - (noxcpp) A character file written over has a copy of it as it was kept first, at most one
+//     every few minutes (player/save_backups.hpp).
 //   - The bytes of the game's own sections are exactly the caller's (the same as a plain write of
 //     them).
 //   - The character's labels (where it was last played: client/character_notes.hpp) ride along.
@@ -56,6 +58,8 @@ bool appendSections(const std::filesystem::path& path, const std::vector<RawSect
 std::vector<std::uint8_t> sectionBytes(const std::vector<RawSection>& sections, const std::vector<std::uint8_t>* labels = nullptr);
 /// `from`'s bytes as the whole of `to`. False: not copied.
 bool copy(const std::filesystem::path& from, const std::filesystem::path& to);
+/// The same with no backup copy of `to` taken first (save_backups.hpp's own copies).
+bool copyAsIs(const std::filesystem::path& from, const std::filesystem::path& to);
 
 /// The label section's data in `file` (the last there, when it's one kMaxLabelBytes holds).
 std::optional<std::vector<std::uint8_t>> labelsOf(const PlayerFile& file);

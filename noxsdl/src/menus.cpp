@@ -61,7 +61,7 @@ constexpr std::int32_t kCharNew = 501, kCharLoad = 502, kCharDelete = 503, kChar
 // (noxcpp) The network character screen's added windows (character_labels.hpp): the selected
 // character's places, above the lists where the game's layout is empty; the switch, under the
 // buttons. None of the game's window files use these ids.
-constexpr std::int32_t kCharPlaces = 4291, kCharSwitch = 4292;
+constexpr std::int32_t kCharPlaces = 4291, kCharSwitch = 4292, kCharRestore = 4294; // (4294: menus_restore.cpp's)
 // (noxcpp) The game list's window for the game controller's focus (padGameList).
 constexpr std::int32_t kPadGameList = 4293;
 constexpr SDL_Rect kCharPlacesRect{108, 92, 400, 14}, kCharSwitchRect{140, 399, 336, 15};
@@ -484,6 +484,7 @@ void Menus::enter(State s)
                 add(kCharSwitch, kCharSwitchRect, true);
             }
         }
+        addRestoreButton(def, !solo_ && charTarget_.any); // (noxcpp: the save's copies: menus_restore.cpp)
         screen_ = gui_.load(def, [this](gui::Window&, int message, gui::Window& from) {
             if (message == gui::PadScrolled) {
                 // (noxcpp) The game controller scrolled the lists' line into view: the three together.
@@ -500,6 +501,7 @@ void Menus::enter(State s)
         if (!solo_) {
             drawCharacterExtras();
         }
+        drawRestoreButton();
         slides_.push_back(gui_.slideIn(screen_, {0, -440}, {0, 20}, {0, -40}));
         if (gui::Window* lists = screen_->find(kCharLists)) {
             lists->proc = screen_->proc; // wndSetProc: the lists' clicks reach the screen
@@ -531,7 +533,8 @@ void Menus::enter(State s)
             loadCharacters();
             fillCharacterList();
         }
-        // Back from Options: the character picked as it was (the game's picks the first again).
+        // Back from Options (or the restore screen): the character picked as it was (the game's picks
+        // the first again).
         if (const auto kept = kept_.take<optionstrip::SelCharKept>()) {
             for (const auto& k : kept->lists) {
                 if (gui::Window* list = screen_->find(k.id)) {
@@ -720,6 +723,9 @@ void Menus::enter(State s)
     case State::Chat:
         setupChat(); // (menus_wolchat.cpp)
         break;
+    case State::Restore:
+        enterRestore(); // (noxcpp: menus_restore.cpp)
+        break;
     }
 }
 
@@ -777,6 +783,9 @@ void Menus::back()
             optionsClosed();
         }
         return;
+    }
+    if (stack_.back() == State::Restore && restoreReturn_) {
+        kept_.keep(*std::exchange(restoreReturn_, std::nullopt)); // (the character screen as it was left)
     }
     if (stack_.back() == State::Chat) {
         // The chat's Back and Escape (the chat window's 0x772): logged off (state 9's
@@ -1008,6 +1017,7 @@ void Menus::fillSoloList()
     if (const int newest = saves::latest(soloSlots_); newest != -1) {
         lists->selectedLine = dates->selectedLine = names->selectedLine = newest;
     }
+    markCopies(); // (noxcpp)
 }
 
 nox::client::PlayerProfile Menus::profileOf(const nox::player::FileInfo& info) const
@@ -1941,6 +1951,56 @@ void Menus::wolDialog(const std::string& title, const std::string& text, std::ui
     }
 }
 
+void Menus::updaterDialog(const std::string& title, const std::string& text, std::uint32_t flags, std::function<void()> onOk,
+                          std::function<void()> onCancel, const std::string& yesText, const std::string& noText)
+{
+    optsBack_->show(false);
+    // (Escape: its No or Cancel; with OK alone, its OK; with no button, nothing.)
+    std::function<void()> escape = (flags & (2 | 0x10)) ? onCancel : (flags & 1) ? onOk : nullptr;
+    const bool canEscape = (flags & (1 | 2 | 0x10)) != 0;
+    dialog(title, text, flags, std::move(onOk), std::move(onCancel), yesText, noText);
+    // The box made wider and taller for a few lines of text (dlg.wnd's holds one), its buttons along
+    // its foot: the first shown left of the middle, the second right of it, one alone in the middle.
+    constexpr int kW = 320, kH = 190, kButtonY = kH - 30;
+    dialog_->rect.w = kW;
+    dialog_->rect.h = kH;
+    if (gui::Window* t = dialog_->find(kDlgTitle)) {
+        t->rect = {5, 4, kW - 10, 15};
+    }
+    if (gui::Window* t = dialog_->find(kDlgText)) {
+        t->rect = {12, 26, kW - 24, kButtonY - 32};
+    }
+    std::vector<gui::Window*> shown;
+    for (const auto id : {kDlgOk, kDlgYes, kDlgCancel, kDlgNo}) {
+        if (gui::Window* b = dialog_->find(id); b && !b->hidden()) {
+            shown.push_back(b);
+        }
+    }
+    for (std::size_t i = 0; i < shown.size(); ++i) {
+        const int w = shown[i]->rect.w;
+        shown[i]->rect.x = shown.size() == 1 ? (kW - w) / 2 : i == 0 ? kW / 2 - w - 12 : kW / 2 + 12;
+        shown[i]->rect.y = kButtonY;
+    }
+    gui::centreOnScreen(*dialog_);
+    if (canEscape) {
+        dialogEscape_ = [this, escape] {
+            closeDialog();
+            if (escape) {
+                escape();
+            }
+        };
+    } else {
+        dialogEscape_ = [] {}; // (no way out: the box goes by itself)
+    }
+}
+
+void Menus::updaterText(const std::string& text)
+{
+    if (gui::Window* t = dialog_ ? dialog_->find(kDlgText) : nullptr) {
+        t->text = text;
+    }
+}
+
 std::string Menus::modeHostKey(std::string_view modeId, bool local)
 {
     return std::string(local ? "@solomode:" : "@hostnetmode:") + std::string(modeId);
@@ -2147,6 +2207,7 @@ void Menus::fillCharacterList()
     enable(screen_, kCharDelete, !shown_.empty());
     enable(screen_, kCharNew,
            shown_.empty() || !questGame_ || nox::client::solo_menu::countQuestCharacters(saveDir_) < 14);
+    markCopies(); // (noxcpp)
 }
 
 void Menus::chooseCharacter(const std::string& host)
@@ -2283,6 +2344,9 @@ bool Menus::onSelChar(gui::Window& from)
         }
         return true;
     }
+    case kCharRestore: // (noxcpp) Restore backup... (menus_restore.cpp)
+        openRestore();
+        return true;
     case kCharNew:
         // (0x1F5: the script ids' counter set to 1000000000: our new game's own.)
         leave([this] { enter(State::SelClass); });

@@ -28,6 +28,7 @@ enum class MenuState {
     Options = 300,
     Online = 400,
     SelChar = 500,
+    Restore = 510, ///< (noxcpp) a save's copies (menus_restore.cpp), from SelChar's "Restore backup..."
     SelClass = 600,
     SelColor = 700,
     Login = 1700,

@@ -12,3 +12,10 @@ file noxsdl/src/console_commands.cpp   # the developer console's commands and re
 file noxsdl/src/console.cpp            # the developer console
 file noxsdl/src/command_line.cpp       # command line switches and their help
 file noxsdl/src/log_output.cpp         # the log
+
+# (noxcpp) The updater's reasons for a failed update, technical, as noxcore's own (update/install.cpp): shown
+# after the translated "The update didn't go through:" and in the log.
+noxsdl/src/updater.cpp: "no newer package"
+noxsdl/src/updater.cpp: "the package doesn't hold "
+noxsdl/src/updater.cpp: "no newer HD images"
+noxsdl/src/updater.cpp: "can't write "

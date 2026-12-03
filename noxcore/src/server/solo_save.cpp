@@ -9,6 +9,7 @@
 #include "noxcore/map/map_save.hpp"
 #include "noxcore/map/sections.hpp"
 #include "noxcore/player/character_store.hpp"
+#include "noxcore/player/save_backups.hpp"
 #include "noxcore/server/host_client.hpp"
 #include "noxcore/server/map_state.hpp"
 #include "noxcore/server/monsters.hpp"
@@ -623,6 +624,8 @@ bool copy(const fs::path& gameDir, std::string_view from, std::string_view to)
 {
     const fs::path src = gameDir / "Save" / from;
     const fs::path dst = gameDir / "Save" / to;
+    // (noxcpp: a slot about to be written over kept first, when its copy is due: save_backups.hpp)
+    player::save_backups::beforeGameReplace(dst);
     if (!makeFolder(dst)) {
         return false;
     }

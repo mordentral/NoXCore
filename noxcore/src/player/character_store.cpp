@@ -4,6 +4,7 @@
 #include "noxcore/crypto/noxcrypt.hpp"
 #include "noxcore/io/byte_writer.hpp"
 #include "noxcore/io/file.hpp"
+#include "noxcore/player/save_backups.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -78,9 +79,11 @@ void markWritten(const fs::path& path)
     }
 }
 
-/// `bytes` as the whole of `path`: written to "<path>.tmp", then put in its place.
+/// `bytes` as the whole of `path`: written to "<path>.tmp", then put in its place; (noxcpp) a
+/// character file's backup copy made first when one's due (save_backups.hpp).
 bool replaceWith(const fs::path& path, std::span<const std::uint8_t> bytes)
 {
+    save_backups::beforeCharacterWrite(path);
     return tryReplaceFileBytes(path, bytes, ".tmp");
 }
 
@@ -190,6 +193,12 @@ bool copy(const fs::path& from, const fs::path& to)
 {
     const std::optional<std::vector<std::uint8_t>> bytes = bytesOf(from);
     return bytes && replaceWith(to, *bytes);
+}
+
+bool copyAsIs(const fs::path& from, const fs::path& to)
+{
+    const std::optional<std::vector<std::uint8_t>> bytes = bytesOf(from);
+    return bytes && tryReplaceFileBytes(to, *bytes, ".tmp");
 }
 
 std::optional<std::vector<std::uint8_t>> labelsOf(const PlayerFile& file)

@@ -183,6 +183,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             e.serverMapVote = on;
         } else if (name == "ExactMaths") {
             e.exactMaths = on;
+        } else if (name == "UpdateCheck") {
+            e.updateCheck = on;
         } else if (name == "MouseSpeed") {
             e.mouseSpeed = std::clamp(std::atoi(line.c_str() + eq + 1), OptionsWindow::kMouseSpeedMin,
                                       OptionsWindow::kMouseSpeedMax);
@@ -227,7 +229,7 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
         << "\nHDImages = " << e.hdImages << "\nOriginalFonts = " << e.originalFonts << "\nGamma = " << e.gamma << "\nMouseAccel = " << e.mouseAccel
         << "\nMouseSpeed = " << e.mouseSpeed << "\nMouseSpeed3D = " << e.mouseSpeed3D << "\nKillFeed = " << e.killFeed << "\nDisplay = " << e.display
         << "\nVSync = " << e.vsync << "\nServerUpdateRate = " << e.serverUpdateRate
-        << "\nServerMapVote = " << e.serverMapVote << "\nExactMaths = " << e.exactMaths << "\nPendingChanges = " << e.pendingView
+        << "\nServerMapVote = " << e.serverMapVote << "\nExactMaths = " << e.exactMaths << "\nUpdateCheck = " << e.updateCheck << "\nPendingChanges = " << e.pendingView
         << "\nWeatherEffects = " << e.weather << "\nCharactersModeOnlyHost = " << e.charactersModeOnlyHost
         << "\nCharactersModeOnlyJoin = " << e.charactersModeOnlyJoin << "\nCharactersModeOnlyLocal = " << e.charactersModeOnlyLocal << "\nCsfText = "
         << (e.csfText == OptionsWindow::Extras::kCsfTextCp1251   ? (e.csfShift >= 0 ? "cp1251:" + std::to_string(e.csfShift) : std::string("cp1251"))
@@ -278,6 +280,8 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.serverUpdateRate = app.serverUpdateRate;
     e.serverMapVote = app.serverMapVote;
     e.exactMaths = app.exactMaths;
+    e.updateCheck = app.updateCheck;
+    e.updateLocation = app.updatePackaged;
     e.pendingView = static_cast<int>(app.pendingView);
     e.weather = app.weatherEffects;
     e.modAbilityKeys = app.modAbilityKeyNames;
@@ -476,6 +480,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.serverUpdateRate = e.serverUpdateRate;
     app.serverMapVote = e.serverMapVote;
     app.exactMaths = e.exactMaths;
+    app.updateCheck = e.updateCheck; // (read at start: a change counts from the next)
     app.pendingView = static_cast<nox::mapedit::PendingView>(std::clamp(e.pendingView, 0, 2));
     app.weatherEffects = std::clamp(e.weather, 0, 2);
     app.modAbilityKeyNames = e.modAbilityKeys;

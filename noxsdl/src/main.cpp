@@ -672,6 +672,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     }
 
     StartOptions opts = parseCommandLine(*app, argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        if (std::string_view(argv[i]) == "--no-update-check") {
+            app->noUpdateCheck = true; // ((noxcpp) updater.hpp's check off for this run)
+        }
+    }
     // Without --game-dir: NOX_DATA, noxsdl's own folder, the current one, then the installed game
     // (the registry, then the usual GOG / Program Files / Origin folders; io/game_dir.hpp); the
     // folder the build was set up with (NOX_GAME_DIR), if any, is the last resort.
@@ -829,6 +834,14 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         {
             // noxsdl's switches as the Options last left them (noxcore.cfg); the command line's
             // --stock-effects, --grid-light, --no-bloom and --no-fps turn them off for this run.
+            // (noxcpp) An HD pack an update staged put in place before the pack is opened, and the
+            // last update's replaced files removed (updater.hpp).
+            const bool packGiven = !app->imagePack.empty();
+            {
+                const char* base = SDL_GetBasePath();
+                const fs::path exeDir = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
+                Updater::beforeStart(exeDir, {exeDir.empty() ? fs::path() : exeDir / "video_hd.nxp", gameDir / "video_hd.nxp"});
+            }
             if (app->imagePack.empty()) {
                 // The HD image pack (video_hd.nxp): beside noxcore.exe, else in the game folder.
                 const char* base = SDL_GetBasePath();
@@ -880,6 +893,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 extras.pendingView = static_cast<int>(*opts.pendingViewArg); // (this run's)
             }
             applyExtras(*app, extras);
+            // (noxcpp) The update check, on its own thread while the rest loads: with a release
+            // package's updateloc.txt and the switch on (updater.hpp).
+            const char* base = SDL_GetBasePath();
+            const fs::path exeDir = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
+            std::error_code ec;
+            app->updatePackaged = !exeDir.empty() && fs::is_regular_file(exeDir / nox::update::kLocationFile, ec);
+            if (app->updatePackaged && extras.updateCheck && !app->noUpdateCheck) {
+                app->updater = Updater::start(exeDir, packGiven ? fs::path() : app->imagePack, SDL_GetTicks());
+            }
         }
         app->art = std::make_unique<ThingArt>(app->things);
         preloadSession(*app); // (the pack's set on first: the session's images queued now that the art is known)
@@ -1151,9 +1173,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             } else if (!opts.movieArg.empty()) {
                 app->movie->play(opts.movieArg, movies::Skip::AnyInput, [app] { startMainMenu(*app); });
             } else if (automated) {
-                padModeStart(*app, [app] { startMainMenu(*app); });
+                updateGate(*app, [app] { padModeStart(*app, [app] { startMainMenu(*app); }); }); // ((noxcpp) after the update check)
             } else {
-                padModeStart(*app, [app] { startUp(*app); }); // ((noxcpp) a pad there: which to play with, asked first)
+                // ((noxcpp) the update check's offers first: updater.hpp; then a pad there: which to play with)
+                updateGate(*app, [app] { padModeStart(*app, [app] { startUp(*app); }); });
             }
             app->menus->queueClicks(std::move(opts.menuClicks));
             SDL_Log("noxsdl %s: menus", nox::version());
@@ -1824,6 +1847,7 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
         }
     }
     app.menus->update(SDL_GetTicks());
+    updateFrame(app); // ((noxcpp) the update check's gate: updater.hpp)
     if (app.options) {
         app.options->update(SDL_GetTicks());
     }
@@ -3159,6 +3183,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 void SDL_AppQuit(void* appstate, SDL_AppResult /*result*/)
 {
     auto* app = static_cast<App*>(appstate);
+    std::unique_ptr<Updater> updater = app ? std::move(app->updater) : nullptr; // (its restart, if asked, the last thing done)
     if (app) {
         if (app->live) {
             saveBars(*app); // leaving the game by closing the window
@@ -3204,4 +3229,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult /*result*/)
         delete app;
     }
     PortMapper::joinRetired(); // (the window gone: the router's mapping removed before we end)
+    if (updater) {
+        updater->restartIfAsked(); // ((noxcpp) an update put in: the new program started as this one was)
+    }
 }

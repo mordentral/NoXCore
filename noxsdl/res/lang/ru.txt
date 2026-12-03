@@ -8789,6 +8789,20 @@ menus.modes.settings_heading = Настройки {name}
 menus.modes.start = Начать
 #@ b3a43630 mt: Yes
 menus.modes.yes = Да
+#@ 8d575a75 mt: Restore backup...
+menus.restore.button = Восстановить копию...
+#@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
+menus.restore.confirm = Заменить сохранение этой копией? Текущее сохранение сначала будет сохранено как копия.
+#@ 07d0d1f8 mt: The copy couldn't be restored. The save is as it was.
+menus.restore.failed = Не удалось восстановить копию. Сохранение осталось прежним.
+#@ d4984671 mt: Restore Backup
+menus.restore.label = Восстановление копии
+#@ 4bde9915 mt: level {level}
+menus.restore.level = уровень {level}
+#@ 0ff87f71 mt: Restore
+menus.restore.restore = Восстановить
+#@ 493204fe mt: Saved game {slot}
+menus.restore.slot = Сохранение {slot}
 #@ 034ee216 mt: Check that your save folder is writable and has free space. See the log for details.
 menus.save_failed.body = Проверьте, что папка сохранений доступна для записи и на диске есть место. Подробности в журнале.
 #@ 0685388d mt: Save failed
@@ -9112,6 +9126,8 @@ options.switch.original_fonts = Шрифты как в оригинале
 options.switch.pixel_light = Попиксельный свет
 #@ 640ca085 mt: Smooth Spell FX
 options.switch.smooth_fx = Плавные эффекты заклинаний
+#@ bae3823f mt: Check for Updates at Start
+options.switch.update_check = Проверять обновления при запуске
 #@ 2c8815e6 mt: VSync
 options.switch.vsync = VSync
 #@ 5561fd0b mt: General
@@ -9162,6 +9178,8 @@ options.tip.smoothing_off = Выкл.: все рисуется там, где с
 options.tip.tab_general = Повседневные настройки.
 #@ 8562dc65 mt: Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects and the original style fonts.
 options.tip.tab_more = Редко меняемые настройки: мягкий край линии обзора,\nFade Objects, HUD, счетчик частоты кадров, HD-эффекты,\nточные расчеты оригинала для игр, которые вы создаете,\nпогодные эффекты и шрифты как в оригинале.
+#@ 5177e851 mt: At start, asks the NoX Core site whether a newer release\n(or newer HD images) is out, and offers to update.\nNothing is downloaded unless you say so.\n- Greyed in a build without the release's updateloc.txt.
+options.tip.update_check = При запуске спрашивает сайт NoX Core, вышла ли новая версия\n(или новые HD-изображения), и предлагает обновиться.\nНичего не скачивается без вашего согласия.\n- Недоступно в сборке без файла updateloc.txt из релиза.
 #@ 5806ae43 mt: Frames wait for the screen's refresh.\n+ No tearing.\n- Up to a refresh's more latency.\nOff: as many frames as the computer can draw.
 options.tip.vsync = Кадры ждут обновления экрана.\n+ Без разрывов изображения.\n- Задержка больше, до одного обновления экрана.\nВыкл.: столько кадров, сколько может нарисовать компьютер.
 #@ b33f1db0 mt: Rain, snow, storms and wind that a mod's game turns on,\ndrawn over the world (they never change the game).\n- Greyed without the GPU renderer.
@@ -9315,3 +9333,42 @@ server.upnp.no_router = роутер UPnP не найден
 server.upnp.not_connected = роутер UPnP не подключен
 #@ 07809e57 mt: the router refused the mapping ({why})
 server.upnp.refused = роутер отказал в пробросе ({why})
+
+#@ 6964bb19 mt: Download
+update.download = Скачать
+#@ 26c4018b mt: Downloading {name}:\n{done} of {total} MB ({percent}%)
+update.downloading = Загрузка {name}:\n{done} из {total} МБ ({percent}%)
+#@ f74dfcd4 mt: The update didn't go through: {why}\n\nNoX Core is as it was.
+update.failed = Обновление не удалось: {why}\n\nNoX Core остался прежним.
+#@ 15f7eb79 mt: New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.
+update.hd = Доступны новые HD-изображения: {new} ({size} МБ).\n\nСкачать их сейчас? Они будут использоваться со следующего запуска.
+#@ 3dd339c5 mt: The HD images didn't download: {why}\n\nThe ones you have are kept.
+update.hd_failed = HD-изображения не скачались: {why}\n\nТекущие сохранены.
+#@ 40acab97 mt: The new HD images are ready. They're used from the next start.\n\nStart again now?
+update.hd_ready = Новые HD-изображения готовы. Они будут использоваться со следующего запуска.\n\nПерезапустить сейчас?
+#@ 26190f9a mt: Putting the new files in place...
+update.installing = Установка новых файлов...
+#@ f7f62b49 mt: Later
+update.later = Позже
+#@ 0625a0d3 mt: not enough free disk space ({size} MB needed)
+update.no_space = недостаточно места на диске (нужно {size} МБ)
+#@ 4beaaf24 mt: Update Now
+update.now = Обновить
+#@ 6bce44f1 mt: A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, mods, settings and HD images are left as they are.
+update.program = Доступна новая версия NoX Core: {new} (у вас {old}).\n\nОбновить сейчас? Она будет скачана и проверена, затем NoX Core перезапустится. Ваши сохранения, моды, настройки и HD-изображения останутся как есть.
+#@ b68c451c mt: Restart Now
+update.restart = Перезапустить
+#@ 52b2ad1f mt: Updated. NoX Core starts again...
+update.restarting = Обновлено. NoX Core перезапускается...
+#@ c197c7e2 mt: Skip
+update.skip = Пропустить
+#@ e100f46d mt: Stopping...
+update.stopping = Остановка...
+#@ 6e230e94 mt: Update
+update.title = Обновление
+#@ c803387f mt: Update Available
+update.title_available = Доступно обновление
+#@ 71387219 mt: HD Images
+update.title_hd = HD-изображения
+#@ 4dc3ae3b mt: Unpacking {name}: {done} MB
+update.unpacking = Распаковка {name}: {done} МБ

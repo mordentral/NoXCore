@@ -90,6 +90,7 @@
 #include "text.hpp"
 #include "thing_art.hpp"
 #include "trade_screens.hpp"
+#include "updater.hpp"
 #include "view3d.hpp"
 #include "weather.hpp"
 
@@ -398,6 +399,11 @@ struct App {
     std::uint32_t awardTest = 0; ///< --award-test N: spell N awarded as a quest does (shown, to the bars), 2 s in
     bool dropEquipped = false;   ///< --drop-equipped: what we wear and hold taken off, 1.5 s in (tests)
     bool quitRequested = false;
+    /// (noxcpp) The in-client updater (updater.hpp): null without updateloc.txt, with the check off
+    /// or --no-update-check; the start-up's gate on it.
+    std::unique_ptr<Updater> updater;
+    UpdateGateState updateGateState;
+    bool noUpdateCheck = false; ///< --no-update-check
     nox::client::PlayerProfile profile;     ///< for joining from the browser
     std::filesystem::path mapCache;
     std::unique_ptr<LiveSession> live;
@@ -503,6 +509,8 @@ struct App {
     /// Games we host (solo, quest and editor sessions too) figure their floats as the original's x87
     /// (Options' More page, Exact Original Maths; noxcore.cfg's ExactMaths; off: VD-37).
     bool exactMaths = true;
+    bool updateCheck = true;    ///< (noxcpp) Check for Updates at Start (Options' More page; updater.hpp)
+    bool updatePackaged = false; ///< ...and an updateloc.txt beside the exe for it to act on (else greyed)
     /// Options' Display (0 windowed, 1 fullscreen windowed, 2 fullscreen) and VSync: applyDisplay.
     int display = 0;
     bool vsync = true;
