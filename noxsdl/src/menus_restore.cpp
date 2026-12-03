@@ -116,13 +116,7 @@ void Menus::markCopies()
     }
     goneCharacters_.clear();
     if (!solo_) {
-        for (fs::path& plr : backups::goneCharacters(saveDir_)) {
-            const auto copies = backups::list(backups::characterFolder(plr));
-            const saves::Slot read = copies.empty() ? saves::Slot{} : saves::readPlr(copies.front().path);
-            if (read.exists && nox::client::solo_menu::listedForGame(read.infoRead ? read.info.flags : 0u, questGame_)) {
-                goneCharacters_.push_back(std::move(plr));
-            }
-        }
+        goneCharacters_ = nox::client::solo_menu::deletedCharacters(saveDir_, questGame_);
     }
 }
 

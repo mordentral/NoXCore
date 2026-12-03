@@ -4,6 +4,7 @@
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/player/character_store.hpp"
+#include "noxcore/player/save_backups.hpp"
 #include "noxcore/server/solo_save.hpp"
 
 #include <algorithm>
@@ -166,6 +167,22 @@ int countQuestCharacters(const fs::path& saveFolder)
 int countNetworkCharacters(const fs::path& saveFolder)
 {
     return countFlagged(saveFolder, 2u);
+}
+
+std::vector<fs::path> deletedCharacters(const fs::path& saveFolder, bool questGame)
+{
+    std::vector<fs::path> out;
+    for (fs::path& plr : player::save_backups::goneCharacters(saveFolder)) {
+        const std::vector<player::save_backups::Copy> copies = player::save_backups::list(player::save_backups::characterFolder(plr));
+        if (copies.empty()) {
+            continue;
+        }
+        const solo_saves::Slot read = solo_saves::readPlr(copies.front().path);
+        if (read.exists && listedForGame(read.infoRead ? read.info.flags : 0u, questGame)) {
+            out.push_back(std::move(plr));
+        }
+    }
+    return out;
 }
 
 std::vector<Character> listCharacters(const fs::path& saveFolder, bool questGame)

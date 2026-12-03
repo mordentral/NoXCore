@@ -94,9 +94,10 @@ struct Plan {
 };
 /// Every listed file but a protected one; servers.txt only when there's none (the player's edits
 /// kept); a file in a mod's folder (mods\<id>\) only when the install's own list (`installed`, its
-/// package_files.txt) has files in that mod's folder: a mod the package shipped (Deep Delve and the
-/// others) is updated, the player's own or another's never; and, when the install's own list is
-/// known, a file already there that list doesn't name is the player's (or the game's): left too.
+/// package_files.txt) has files in that mod's folder, or no mods\<id> is there at all (a mod new to
+/// the package): a mod the package ships (Deep Delve and the others) is updated or put in, the
+/// player's own or another's never; and, when the install's own list is known, a file already
+/// there that list doesn't name is the player's (or the game's): left too.
 Plan planInstall(const std::vector<std::string>& listed, const std::optional<std::vector<std::string>>& installed,
                  const std::filesystem::path& installDir);
 

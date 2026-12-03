@@ -1,6 +1,7 @@
 // Rotating copies of the player's saves (save_backups.hpp).
 #include "noxcore/player/save_backups.hpp"
 
+#include "noxcore/client/mod_bars.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/player/character_store.hpp"
 #include "noxcore/util/text.hpp"
@@ -118,13 +119,16 @@ fs::path freshName(const fs::path& folder, const std::string& ext)
     return {};
 }
 
-/// The oldest copies past `keep` deleted.
+/// The oldest copies past `keep` deleted (a character's copy with its mod places beside it).
 void prune(const fs::path& folder, bool files, int keep)
 {
     const std::vector<Copy> have = copiesIn(folder, files);
     std::error_code ec;
     for (std::size_t i = static_cast<std::size_t>(keep); i < have.size(); ++i) {
         fs::remove_all(have[i].path, ec);
+        if (files) {
+            fs::remove(client::modbars::sidecarOf(have[i].path), ec);
+        }
     }
 }
 
@@ -181,7 +185,8 @@ std::optional<fs::path> keepGame(const fs::path& slot)
     return to;
 }
 
-/// `plr` copied into its copies' folder now; false when it couldn't be.
+/// `plr` copied into its copies' folder now, its mod places (client/mod_bars.hpp's file beside
+/// it) with it when it has them; false when the character couldn't be (its places are let go).
 bool keepCharacter(const fs::path& plr)
 {
     const fs::path folder = characterFolder(plr);
@@ -190,6 +195,10 @@ bool keepCharacter(const fs::path& plr)
     const fs::path to = freshName(folder, ".plr");
     if (to.empty() || !character_store::copyAsIs(plr, to)) {
         return false;
+    }
+    const fs::path places = client::modbars::sidecarOf(plr);
+    if (fs::is_regular_file(places, ec)) {
+        fs::copy_file(places, client::modbars::sidecarOf(to), fs::copy_options::overwrite_existing, ec);
     }
     prune(folder, true, kKeepCharacters);
     return true;
@@ -367,11 +376,26 @@ bool restoreCharacter(const fs::path& plr, const Copy& copy)
         if (bytes.empty()) {
             return false;
         }
+        // Its mod places as they were with it (none: the character had none then).
+        const fs::path copyPlaces = client::modbars::sidecarOf(copy.path);
+        std::optional<std::vector<std::uint8_t>> places;
+        if (fs::is_regular_file(copyPlaces, ec)) {
+            places = readFileBytes(copyPlaces);
+        }
         std::lock_guard<std::recursive_mutex> guard(lock());
         if (fs::is_regular_file(plr, ec) && !keepCharacter(plr)) {
             return false;
         }
-        return character_store::writeEnciphered(plr, bytes); // (its own copy just made: none more)
+        if (!character_store::writeEnciphered(plr, bytes)) { // (its own copy just made: none more)
+            return false;
+        }
+        const fs::path placesThere = client::modbars::sidecarOf(plr);
+        if (places) {
+            tryReplaceFileBytes(placesThere, *places, ".tmp");
+        } else {
+            fs::remove(placesThere, ec);
+        }
+        return true;
     } catch (const std::exception&) {
         return false;
     }

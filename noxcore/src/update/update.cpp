@@ -1,6 +1,7 @@
 // The in-client updater's rules (update/update.hpp).
 #include "noxcore/update/update.hpp"
 
+#include "noxcore/io/file.hpp"
 #include "noxcore/util/text.hpp"
 
 #include <algorithm>
@@ -351,15 +352,25 @@ Plan planInstall(const std::vector<std::string>& listed, const std::optional<std
             }
         }
     }
+    // The mods' folders there now ("mods/<id>/", their names' case aside: a mod new to the package
+    // goes in only where nothing of that name is).
+    std::set<std::string> modFolders;
+    {
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(installDir / "mods", ec)) {
+            modFolders.insert("mods/" + lower(pathUtf8(e.path().filename())) + "/");
+        }
+    }
     Plan plan;
     for (const std::string& p : listed) {
         std::error_code ec;
         const fs::path target = installDir / fs::path(reinterpret_cast<const char8_t*>(p.c_str()));
         const bool there = fs::exists(target, ec);
-        // A mod's file only into a mod the install's own list shipped (never the player's own mods,
-        // nor a mod of the same name the player put there: an install with no list ships none).
+        // A mod's file only into a mod the install's own list shipped, or a mod new to the package
+        // whose folder isn't there at all (never the player's own mods, nor a mod of the same name
+        // the player put there: an install with no list ships none).
         const std::optional<std::string> mod = modFolderOf(lower(p));
-        const bool notOurMod = mod && !shippedMods.contains(*mod);
+        const bool notOurMod = mod && !shippedMods.contains(*mod) && modFolders.contains(*mod);
         const bool player = protectedPath(p) || notOurMod || (there && util::equalsNoCase(p, "servers.txt")) ||
                             (there && installed && !ours.contains(lower(p)));
         (player ? plan.left : plan.install).push_back(p);

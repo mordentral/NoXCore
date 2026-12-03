@@ -960,7 +960,9 @@ void Menus::onSoloQuest()
     questGame_ = true;
     pendingHost_ = std::string(kSoloQuestHost);
     targetFor(pendingHost_); // (noxcpp: none, a quest)
-    viaSelChar_ = nox::client::solo_menu::countQuestCharacters(saveDir_) != 0;
+    // (noxcpp: with no quest character left but copies of a deleted one, the screen too: its Restore backup...)
+    viaSelChar_ = nox::client::solo_menu::countQuestCharacters(saveDir_) != 0 ||
+                  !nox::client::solo_menu::deletedCharacters(saveDir_, true).empty();
     const State next = viaSelChar_ ? State::SelChar : State::SelClass;
     leave([this, next] { enter(next); });
 }
@@ -2255,7 +2257,9 @@ void Menus::chooseCharacter(const std::string& host)
     // flag (client_countPlayerFiles02, a quest's 04), not the list's filter: a
     // .plr flagged only 1 (or unread) is listed there but doesn't lead to it.
     namespace menu = nox::client::solo_menu;
-    viaSelChar_ = (questGame_ ? menu::countQuestCharacters(saveDir_) : menu::countNetworkCharacters(saveDir_)) != 0;
+    // (noxcpp: or, with none, copies of a deleted one of the kind: the screen's Restore backup...)
+    viaSelChar_ = (questGame_ ? menu::countQuestCharacters(saveDir_) : menu::countNetworkCharacters(saveDir_)) != 0 ||
+                  !menu::deletedCharacters(saveDir_, questGame_).empty();
     const State next = viaSelChar_ ? State::SelChar : State::SelClass;
     leave([this, next] { enter(next); });
 }

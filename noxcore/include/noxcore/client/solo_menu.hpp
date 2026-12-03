@@ -71,6 +71,11 @@ int countQuestCharacters(const std::filesystem::path& saveFolder);
 /// the Host (its 0x2711) go to the character screen when this (in a quest
 /// game countQuestCharacters) isn't 0, else straight to the class screen.
 int countNetworkCharacters(const std::filesystem::path& saveFolder);
+/// (noxcpp) The characters deleted from `saveFolder` whose copies the save backups keep
+/// (player/save_backups.hpp's goneCharacters), those listedForGame lists for the game by their newest
+/// copy's File Info: each one's .plr as it was, the most recently copied first. The Join, the Host
+/// and the solo quest go to the character screen with any of them too (its "Restore backup...").
+std::vector<std::filesystem::path> deletedCharacters(const std::filesystem::path& saveFolder, bool questGame);
 
 /// A line of the network character screen's list (findAutosaves): the record's path (empty when no
 /// file was read into it) and File Info.

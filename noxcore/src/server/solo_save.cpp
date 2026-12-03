@@ -634,6 +634,17 @@ bool copy(const fs::path& gameDir, std::string_view from, std::string_view to)
     if (!player::character_store::copy(src / "Player.plr", dst / "Player.plr")) {
         return false;
     }
+    {
+        // (noxcpp) The character's mod places beside it (client/mod_bars.hpp: a campaign mod's
+        // own) go with it, or none when it has none; neither ever fails the copy.
+        const fs::path placesFrom = src / "Player.modbars";
+        const fs::path placesTo = dst / "Player.modbars";
+        if (fs::is_regular_file(placesFrom, ec)) {
+            fs::copy_file(placesFrom, placesTo, fs::copy_options::overwrite_existing, ec);
+        } else {
+            fs::remove(placesTo, ec);
+        }
+    }
     if (!fs::is_directory(src, ec)) {
         return false; // (SetCurrentDirectoryA)
     }
