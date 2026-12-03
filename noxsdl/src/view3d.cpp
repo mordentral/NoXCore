@@ -8,6 +8,7 @@
 #include "player_art.hpp"
 #include "wall_slot.hpp"
 
+#include "noxcore/things/data_files.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/random.hpp"
 
@@ -1327,6 +1328,11 @@ void View3D::addCap(const Sprite& s, float sx0, float sy0, const SDL_FPoint* cor
 // image.
 SDL_Rect View3D::opaqueBounds(const Frame& f, std::int32_t image)
 {
+    if (image >= nox::things::kModImageBase && f.sprites.modImages().get() != opaqueMods_) {
+        // (noxcpp) A mod's pictures changed (another game's set): their numbers name others now.
+        opaqueMods_ = f.sprites.modImages().get();
+        opaque_.erase(opaque_.lower_bound(nox::things::kModImageBase), opaque_.end());
+    }
     if (const auto it = opaque_.find(image); it != opaque_.end()) {
         return it->second;
     }

@@ -243,13 +243,16 @@ BagWriteResult writeNewVideoBag(const std::vector<NewBagImage>& images, const st
     if (images.empty()) {
         throw FormatError("video.bag: no images to write");
     }
+    if (segmentBufferSize > VideoBag::kMaxMemorySegmentBytes) {
+        throw FormatError("video.bag: a segment of at most " + std::to_string(VideoBag::kMaxMemorySegmentBytes >> 20) + " MB");
+    }
     std::vector<BagImage> infos;
     infos.reserve(images.size());
     for (const NewBagImage& img : images) {
         if (img.name.empty() || img.name.size() > 255) {
             throw FormatError("video.bag: an image's name is 1-255 bytes (" + img.name + ")");
         }
-        if (img.bytes.empty() || img.bytes.size() > std::numeric_limits<std::int32_t>::max()) {
+        if (img.bytes.empty() || img.bytes.size() > VideoBag::kMaxMemorySegmentBytes) {
             throw FormatError("video.bag: image " + img.name + " has no bytes, or too many");
         }
         BagImage b;

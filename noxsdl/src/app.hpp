@@ -1027,6 +1027,9 @@ void saveBars(App& app);
 /// (Client level 18) The bars' number of the mod ability `id` (client::kModAbilityTag | its index
 /// in App::modBarAbilities, added if new); 0: the table is full.
 std::uint32_t modBarId(App& app, std::string_view id);
+/// (Client level 18) The mod ability numbered `barId` on the bars used now at the cursor's world
+/// point (an aimed one's click, the pad's fire); the "can't" sound when it isn't granted now.
+void useModBarAbility(App& app, std::uint32_t barId);
 /// (Client level 18) How the HUD and the book draw the mod ability numbered `id` on the bars.
 Hud::ModLook modSlotLook(App& app, std::uint32_t id);
 /// (Client level 18) The mod ability `id` put on the bars where the mode asked (set 0-4; slot 0-4,

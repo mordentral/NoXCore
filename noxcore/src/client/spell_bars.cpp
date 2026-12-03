@@ -219,7 +219,7 @@ player::Gui SpellBars::toGui(player::CharacterClass characterClass) const
             const std::string_view name = things::spellName(s.id);
             out.name = name.empty() ? std::string(things::spellName(0)) : std::string(name);
         }
-        out.flag = s.target ? 1 : 0;
+        out.flag = s.target && !isModAbility(s.id) ? 1 : 0; // (a mod's slot: as an empty one, its flag too)
         return out;
     };
     for (std::size_t r = 0; r < 5; ++r) {

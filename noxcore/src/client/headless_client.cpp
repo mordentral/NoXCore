@@ -1530,6 +1530,34 @@ std::filesystem::path partialPath(const std::filesystem::path& cached)
     return p;
 }
 constexpr std::size_t kPartialStep = 1u << 20;
+/// (GameDataIn::written) Its ".partial" let go: a write to it failed, so none is kept this time.
+constexpr std::size_t kNoPartial = static_cast<std::size_t>(-1);
+
+/// The ".partial" files of `file`'s kind but another CRC (`keep` aside) removed: a download of a
+/// file the server no longer has (the mod changed, another host's) is never taken up, and at most
+/// one of each kind is kept (its size the kind's most).
+void removeOtherPartials(const std::filesystem::path& keep)
+{
+    const std::string name = keep.filename().string(); // "<stem>-<CRC>.<ext>.partial" (ASCII)
+    const std::size_t dash = name.rfind('-');
+    const std::size_t dot = name.find('.', dash == std::string::npos ? 0 : dash);
+    if (dash == std::string::npos || dot == std::string::npos) {
+        return;
+    }
+    const std::string stem = name.substr(0, dash + 1);
+    const std::string ext = name.substr(dot); // ".bag.partial"
+    std::error_code ec;
+    std::vector<std::filesystem::path> gone;
+    for (const auto& e : std::filesystem::directory_iterator(keep.parent_path(), ec)) {
+        const std::string other = e.path().filename().string();
+        if (other != name && other.size() == name.size() && other.starts_with(stem) && other.ends_with(ext)) {
+            gone.push_back(e.path());
+        }
+    }
+    for (const std::filesystem::path& p : gone) {
+        std::filesystem::remove(p, ec);
+    }
+}
 
 /// Whether `bytes` are the file the set told: its size, CRC and SHA-256 (another host's file
 /// made to the same CRC, kept in the cache under that name, isn't).
@@ -1626,6 +1654,7 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
                 // with the rest when it's whole.)
                 if (in.resumable && e.size > kPartialStep && !mapCache_.empty()) {
                     const std::filesystem::path partial = partialPath(gameDataCachePath(mapCache_, e.kind, e.crc));
+                    removeOtherPartials(partial);
                     std::error_code ec;
                     const std::uintmax_t n = std::filesystem::is_regular_file(partial, ec) ? std::filesystem::file_size(partial, ec) : 0;
                     if (!ec && n > 0 && n < e.size) {
@@ -1676,12 +1705,23 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
         gameData_.resumable && size > kPartialStep && !mapCache_.empty() ? partialPath(gameDataCachePath(mapCache_, f.kind, f.crc)) : std::filesystem::path{};
     if (f.bytes.size() < size) {
         // (A big one kept as it comes, a step at a time: a client that leaves takes it up there.)
-        if (!partial.empty() && f.bytes.size() - written >= kPartialStep) {
+        if (!partial.empty() && written != kNoPartial && f.bytes.size() - written >= kPartialStep) {
             std::error_code ec;
             std::filesystem::create_directories(partial.parent_path(), ec);
-            std::ofstream out(partial, std::ios::binary | (written == 0 ? std::ios::trunc : std::ios::app));
-            out.write(reinterpret_cast<const char*>(f.bytes.data() + written), static_cast<std::streamsize>(f.bytes.size() - written));
-            written = out ? f.bytes.size() : written;
+            bool ok = false;
+            {
+                std::ofstream out(partial, std::ios::binary | (written == 0 ? std::ios::trunc : std::ios::app));
+                out.write(reinterpret_cast<const char*>(f.bytes.data() + written), static_cast<std::streamsize>(f.bytes.size() - written));
+                out.close();
+                ok = !out.fail();
+            }
+            if (ok) {
+                written = f.bytes.size();
+            } else {
+                // (Part of a step may be in it: never taken up, nor written to again this time.)
+                std::filesystem::remove(partial, ec);
+                written = kNoPartial;
+            }
         }
         return; // (more to come)
     }

@@ -39,6 +39,12 @@ VideoBag::VideoBag(std::shared_ptr<const std::vector<std::uint8_t>> bag, std::sp
 {
     bagSize_ = memory_ ? memory_->size() : 0;
     readIndex(idx, false);
+    for (const BagSegment& s : segments_) {
+        if (s.size > kMaxMemorySegmentBytes) {
+            throw FormatError("video.idx: a segment of " + std::to_string(s.size) + " bytes (" + std::to_string(kMaxMemorySegmentBytes >> 20) +
+                              " MB at most)");
+        }
+    }
     if (memory_) {
         std::uint64_t end = 0;
         for (const BagSegment& s : segments_) {

@@ -263,6 +263,12 @@ std::optional<std::pair<pad::SpellAim, std::uint32_t>> slotAim(const App& app, s
         return std::nullopt;
     }
     const auto slot = app.bars.current()[i];
+    if (nox::client::isModAbility(slot.id)) {
+        // (noxcpp, client level 18) A mod's ability: aimed when it's used at a point.
+        const std::uint32_t ref = nox::client::modAbilityRef(slot.id);
+        const bool point = ref < app.modBarAbilities.size() && app.modBarAbilities[ref].target == 0; // (uimsg::AbilityTarget::Point)
+        return std::pair{point ? pad::SpellAim::Point : pad::SpellAim::Self, 0u};
+    }
     if (isWarrior(app)) {
         return std::pair{pad::abilityAim(slot.id), 0u};
     }
@@ -290,6 +296,8 @@ void fireArmed(App& app)
     auto& client = app.live->client();
     if (a.trap) {
         buildTrap(app); // where the cursor is
+    } else if (nox::client::isModAbility(a.id)) {
+        useModBarAbility(app, a.id); // (noxcpp: a mod's, at the aim; never the game's ability of its low byte)
     } else if (a.ability) {
         client.useAbility(static_cast<std::uint8_t>(a.id));
     } else {

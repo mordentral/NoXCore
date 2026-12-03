@@ -13,6 +13,7 @@
 #include "noxcore/things/data_files.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <exception>
 #include <format>
@@ -1317,6 +1318,25 @@ void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
         return true;
     });
     std::erase_if(shaderTints_, [&](const auto& kv) { return kv.second.first >= base; });
+    // The CPU's tints of them ("t<image>:...") and the editor's pending copies ("pending:<image>:..."),
+    // whose keys name the picture by number.
+    const auto modKey = [&](const std::string& key) {
+        const std::size_t at = key.starts_with("pending:") ? 8 : key.starts_with('t') ? 1 : std::string::npos;
+        std::int32_t image = -1;
+        if (at != std::string::npos) {
+            std::from_chars(key.data() + at, key.data() + key.size(), image);
+        }
+        return image >= base;
+    };
+    if (std::erase_if(composites_, [&](auto& kv) {
+            if (!modKey(kv.first)) {
+                return false;
+            }
+            release(kv.second);
+            return true;
+        }) != 0) {
+        compositesLetGo();
+    }
     decoded_.erase(decoded_.lower_bound(base), decoded_.end());
     std::erase_if(segments_, [](const auto& s) { return (s.first & kModSegment) != 0; });
     modImages_ = std::move(images);

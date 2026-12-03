@@ -208,7 +208,13 @@ bool write(const std::filesystem::path& character, std::string_view mod, const s
         }
         return std::filesystem::remove(file, ec) && !ec;
     }
-    const std::string text = encode(blocks);
+    // (Within what decode reads, kMaxFileBytes: 32 mods of 25 long slots would be twice it, and
+    // the whole file then read as none. The oldest mods go first.)
+    std::string text = encode(blocks);
+    while (text.size() > kMaxFileBytes && blocks.size() > 1) {
+        blocks.pop_back();
+        text = encode(blocks);
+    }
     return tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 

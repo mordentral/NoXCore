@@ -2317,7 +2317,8 @@ void sendGameInput(App& app)
         if (invert != app.barsInverted) {
             app.barsInverted = invert;
             for (auto& slot : app.bars.current()) {
-                if (slot.id != 0 && !(nox::client::spellFlags(app.things, slot.id) & 0x200400)) {  // those spell flags: a target that can't change
+                if (slot.id != 0 && !nox::client::isModAbility(slot.id) &&
+                    !(nox::client::spellFlags(app.things, slot.id) & 0x200400)) {  // those spell flags: a target that can't change (a mod's: its own)
                     slot.target = !slot.target;
                 }
             }

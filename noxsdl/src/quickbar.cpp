@@ -538,7 +538,7 @@ bool barsMouse(App& app, bool down, float x, float y)
         if (slot.id == 0) {
             break;
         }
-        if (nox::client::spellFlags(app.things, slot.id) & 0x200400) {  // those spell flags: a target that can't change
+        if (nox::client::isModAbility(slot.id) || (nox::client::spellFlags(app.things, slot.id) & 0x200400)) {  // those spell flags: a target that can't change (a mod's: its own)
             uiSound(app, 0x39D); // NoCanDo
         } else {
             slot.target = !slot.target;
@@ -1078,6 +1078,11 @@ void saveModBars(App& app)
 
 } // namespace
 
+void useModBarAbility(App& app, std::uint32_t barId)
+{
+    useModSlot(app, barId, std::nullopt, true);
+}
+
 Hud::ModLook modSlotLook(App& app, std::uint32_t id)
 {
     Hud::ModLook look;
@@ -1295,7 +1300,7 @@ bool leftMouse(App& app, bool down, float x, float y)
                 if (a.trap) {
                     buildTrap(app); // where the cursor is
                 } else if (nox::client::isModAbility(a.id)) {
-                    useModSlot(app, a.id, std::nullopt, true); // (noxcpp: a mod's, at the click)
+                    useModBarAbility(app, a.id); // (noxcpp: a mod's, at the click)
                 } else if (a.ability) {
                     client.useAbility(static_cast<std::uint8_t>(a.id));
                 } else {

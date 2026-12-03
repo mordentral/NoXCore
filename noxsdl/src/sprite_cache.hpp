@@ -341,8 +341,8 @@ public:
     bool usingPack() const { return pack_ != nullptr; }
     /// (noxcpp, client level 18) A mod's own pictures for its game (its video.bag, numbered from
     /// things::kModImageBase: data_files.hpp), null: none again. Drawn from that bag alone (the HD
-    /// pack never covers them); a change drops every texture made so far, as setPack does, so call
-    /// it between frames.
+    /// pack never covers them); a change drops what was made of the last set's pictures (their
+    /// sprites, tints and segments; the game's own are kept), so call it between frames.
     void setModImages(std::shared_ptr<nox::video::VideoBag> images);
     const std::shared_ptr<nox::video::VideoBag>& modImages() const { return modImages_; }
     /// Checks a pack against the game's video.idx (the CRC it was built from) and opens it;

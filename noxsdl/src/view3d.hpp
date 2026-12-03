@@ -370,6 +370,7 @@ private:
 
     std::map<std::uint8_t, float> wallHeights_; ///< by WALL material, measured from its sprite
     std::map<std::int32_t, SDL_Rect> opaque_;   ///< opaqueBounds' by image
+    const void* opaqueMods_ = nullptr;           ///< (noxcpp) the mod pictures opaque_'s from kModImageBase are of
 
     SDL_Texture* heldTarget_ = nullptr; ///< a held item drawn before it's turned onto the screen
     std::uint64_t lastNs_ = 0;

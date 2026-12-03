@@ -54,8 +54,13 @@ public:
     VideoBag(const std::filesystem::path& bag, const std::filesystem::path& idx, bool eightBit = false);
     /// (noxcpp) A bag held in memory (a mod's own: data_files.hpp's VideoBag) and its index's
     /// bytes; `bag` null: the index alone (its names and sizes; readSegment throws). The index must
-    /// account for the bag's bytes exactly (no segment past its end, none left over).
+    /// account for the bag's bytes exactly (no segment past its end, none left over), and no
+    /// segment may hold more than kMaxMemorySegmentBytes once decompressed.
     VideoBag(std::shared_ptr<const std::vector<std::uint8_t>> bag, std::span<const std::uint8_t> idx);
+    /// (noxcpp) The most a segment of a bag in memory may hold decompressed: a mod's bag comes
+    /// from a server, and an index's u32 size of gigabytes would otherwise be decompressed to that
+    /// (a picture is at most 1024 x 1024, a few MB in any of the game's image types).
+    static constexpr std::uint32_t kMaxMemorySegmentBytes = 8u << 20;
 
     bool compressed() const { return compressed_; }
     std::uint32_t segmentBufferSize() const { return segmentBufferSize_; }

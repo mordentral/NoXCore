@@ -12696,7 +12696,7 @@ game.pad.prompt.cancel = Cancel
 # noxsdl/src/pad/pad_panels.cpp:881
 #@ 7f2c2a34: Move
 game.pad.prompt.move = Move
-# noxsdl/src/pad/pad_play.cpp:596
+# noxsdl/src/pad/pad_play.cpp:604
 #@ 5b12cc35: Pick up
 game.pad.prompt.pickup = Pick up
 # noxsdl/src/pad/pad_panels.cpp:888
@@ -12705,13 +12705,13 @@ game.pad.prompt.place = Place
 # noxsdl/src/pad/pad_panels.cpp:882
 #@ 21a5901d: Remove
 game.pad.prompt.remove = Remove
-# noxsdl/src/pad/pad_play.cpp:597
+# noxsdl/src/pad/pad_play.cpp:605
 #@ 96d3996f: Talk
 game.pad.prompt.talk = Talk
-# noxsdl/src/pad/pad_play.cpp:598
+# noxsdl/src/pad/pad_play.cpp:606
 #@ f6f1dff9: Trade
 game.pad.prompt.trade = Trade
-# noxsdl/src/pad/pad_play.cpp:599
+# noxsdl/src/pad/pad_play.cpp:607
 #@ ba1c5c94: Use
 game.pad.prompt.use = Use
 # noxsdl/src/quit_menu.cpp:102

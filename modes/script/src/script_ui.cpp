@@ -2065,8 +2065,8 @@ void Impl::onMessage(std::span<const std::uint8_t> m)
         }
         break;
     case uimsg::kModCharacter:
-        if (auto m = uimsg::decodeModCharacter(rest)) {
-            modCharacter = std::move(*m);
+        if (auto character = uimsg::decodeModCharacter(rest)) {
+            modCharacter = std::move(*character);
         }
         break;
     case uimsg::kToBars:
