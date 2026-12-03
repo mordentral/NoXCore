@@ -18,6 +18,7 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -51,6 +52,10 @@ class VideoBag {
 public:
     /// Opens a .bag and its .idx. `eightBit` selects video8.bag's image sizes.
     VideoBag(const std::filesystem::path& bag, const std::filesystem::path& idx, bool eightBit = false);
+    /// (noxcpp) A bag held in memory (a mod's own: data_files.hpp's VideoBag) and its index's
+    /// bytes; `bag` null: the index alone (its names and sizes; readSegment throws). The index must
+    /// account for the bag's bytes exactly (no segment past its end, none left over).
+    VideoBag(std::shared_ptr<const std::vector<std::uint8_t>> bag, std::span<const std::uint8_t> idx);
 
     bool compressed() const { return compressed_; }
     std::uint32_t segmentBufferSize() const { return segmentBufferSize_; }
@@ -77,12 +82,15 @@ public:
     long findImage(std::string_view name) const;
 
 private:
+    void readIndex(std::span<const std::uint8_t> index, bool eightBit);
+
     struct NameIndex {
         std::once_flag made;
         std::unordered_map<std::string, std::uint32_t, util::ImageNameHash, util::ImageNameEqual> byName;
     };
     std::unique_ptr<NameIndex> names_ = std::make_unique<NameIndex>(); ///< (findImage's)
     std::ifstream bag_;
+    std::shared_ptr<const std::vector<std::uint8_t>> memory_; ///< (a bag in memory)
     std::uint64_t bagSize_ = 0; ///< (readStoredSegment checks a segment against it before its buffer)
     bool compressed_ = false;
     std::uint32_t segmentBufferSize_ = 0;

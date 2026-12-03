@@ -9,6 +9,7 @@
 #include "noxcore/content/content_pack.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/mapedit/content.hpp"
+#include "noxcore/things/data_files.hpp"
 #include "noxcore/video/image_pack.hpp"
 #include "noxcore/video/sprite.hpp"
 #include "noxcore/video/video_bag.hpp"
@@ -50,6 +51,9 @@ public:
 
     std::optional<Image> get(const nox::things::ImageRef& ref)
     {
+        if (ref.index >= nox::things::kModImageBase) {
+            return modImage(static_cast<std::size_t>(ref.index - nox::things::kModImageBase));
+        }
         const std::int32_t index = ref.index >= 0 ? ref.index : static_cast<std::int32_t>(bag_.findImage(ref.name));
         if (index < 0 || static_cast<std::size_t>(index) >= bag_.images().size()) return std::nullopt;
         if (pack_ && static_cast<std::uint32_t>(index) < pack_->size()) {
@@ -82,14 +86,33 @@ public:
         }
     }
 
-    ThumbSource(const nox::things::ThingDb& things, const fs::path& gameDir, const fs::path& pack)
+    ThumbSource(const nox::things::ThingDb& things, const fs::path& gameDir, const fs::path& pack, std::shared_ptr<nox::video::VideoBag> modImages)
         : ThumbSource(gameDir, pack)
     {
         art_.emplace(things);
+        mod_ = std::move(modImages);
     }
     ThingArt& thingArt() { return *art_; }
 
 private:
+    /// (noxcpp, client level 18) A mod's own picture (its video.bag in memory: read from here too).
+    std::optional<Image> modImage(std::size_t i)
+    {
+        if (!mod_ || i >= mod_->images().size()) return std::nullopt;
+        try {
+            const auto& info = mod_->images()[i];
+            const std::vector<std::uint8_t> seg = mod_->readSegment(info.segment);
+            if (static_cast<std::size_t>(info.offset) + info.size > seg.size()) return std::nullopt;
+            decoded_ = nox::video::decodeImage(std::span(seg).subspan(info.offset, info.size), info.type);
+            if (decoded_.width <= 0 || decoded_.height <= 0) return std::nullopt;
+            return Image{decoded_.width, decoded_.height, decoded_.rgba.data(), nullptr, static_cast<float>(decoded_.offsetX),
+                         static_cast<float>(decoded_.offsetY), 1.0f};
+        } catch (const std::exception&) {
+            return std::nullopt;
+        }
+    }
+
+    std::shared_ptr<nox::video::VideoBag> mod_;
     const std::vector<std::uint8_t>& segment(std::uint32_t index)
     {
         for (auto it = segments_.begin(); it != segments_.end(); ++it) {
@@ -286,8 +309,10 @@ ThingThumbnails::Pixels ThingThumbnails::draw(const nox::things::ThingDb& things
 }
 
 ThingThumbnails::ThingThumbnails(const nox::things::ThingDb& things, fs::path gameDir, fs::path imagePack, fs::path cacheDir,
-                                 const nox::things::ModifierDb* modifiers, std::map<std::size_t, RecordLook> looks)
+                                 const nox::things::ModifierDb* modifiers, std::map<std::size_t, RecordLook> looks,
+                                 std::shared_ptr<nox::video::VideoBag> modImages)
     : things_(things)
+    , modImages_(std::move(modImages))
     , gameDir_(std::move(gameDir))
     , imagePack_(std::move(imagePack))
     , cacheDir_(std::move(cacheDir))
@@ -328,6 +353,16 @@ std::uint64_t ThingThumbnails::cacheKey() const
     h = fileStamp(h, gameDir_ / "thing.bin");
     h = fileStamp(h, gameDir_ / "video.idx");
     if (!imagePack_.empty()) h = fileStamp(h, imagePack_);
+    if (modImages_) {
+        // (noxcpp: a mod project's own game data, its types and pictures: keyed by the types as
+        // read and the pictures' index.)
+        const std::uint64_t types = nox::content::newThingTypesHash(things_, 0);
+        h = fnv(h, &types, sizeof types);
+        for (const auto& img : modImages_->images()) {
+            h = fnv(h, img.name.data(), img.name.size());
+            h = fnv(h, &img.size, sizeof img.size);
+        }
+    }
     // The installed content packs' thing.patch files change the types as loaded (none: the key as it was).
     for (const fs::path& dir : nox::content::contentPackDirs()) {
         if (const fs::path patch = nox::findNoCase(dir, "thing.patch"); fs::exists(patch)) {
@@ -464,7 +499,7 @@ void ThingThumbnails::run()
     }
     std::optional<ThumbSource> source;
     try {
-        source.emplace(things_, gameDir_, imagePack_);
+        source.emplace(things_, gameDir_, imagePack_, modImages_);
     } catch (const std::exception& ex) {
         SDL_Log("map editor: no thumbnails (%s)", ex.what());
         return;

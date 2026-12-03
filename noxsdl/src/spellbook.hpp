@@ -46,6 +46,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <span>
 #include <functional>
 #include <map>
 #include <optional>
@@ -78,6 +79,10 @@ struct BookContext {
     /// and whether an award is flying to the bars (bookFlying).
     bookaward::ShowCheck award;
     bool flying = false;
+    /// (noxcpp, client level 18) The mod's abilities granted to us (their numbers on the bars:
+    /// client::kModAbilityTag), in the mode's order, for the book's mod tab (shown while there are
+    /// any); their titles and pictures are the HUD's (Hud::modLook).
+    std::span<const std::uint32_t> mods;
 };
 
 class Spellbook {
@@ -137,7 +142,7 @@ public:
     /// (noxcpp) The game controller's snap cursor (pad/pad_panels.cpp): the open book's spots, in
     /// output pixels: the list page's entries (`index` the entry's), or the page's icon; the arrows
     /// shown; the two tabs. A click on each is the mouse's (leftMouse).
-    enum class PadSpotKind : std::uint8_t { Entry, Icon, Back, Forward, SpellsTab, GuideTab };
+    enum class PadSpotKind : std::uint8_t { Entry, Icon, Back, Forward, SpellsTab, GuideTab, ModTab };
     struct PadSpot {
         PadSpotKind kind = PadSpotKind::Entry;
         int index = 0;
@@ -204,6 +209,8 @@ private:
     int listPage_ = 0;     ///< the list page shown
     int entry_ = 0;        ///< the entry turned to
     bool guide_ = false;   ///< the field guide's tab
+    bool mod_ = false;     ///< (noxcpp) the mod abilities' tab
+    bool modTabShown_ = false; ///< (noxcpp) at the last draw: there were mod abilities
     Anim anim_ = Anim::None;
     std::uint32_t animStart_ = 0;
     bool raised_ = false; ///< moved up by an award

@@ -5,6 +5,11 @@
 # native speaker hasn't checked yet (drop it once checked). Keep every {placeholder}, %d and
 # ## id as the English has them. \n is a new line, \s a space at either end.
 
+#@ 7c1d6078 mt: Cooldown {s} s
+book.mod_cooldown = Перезарядка {s} с
+#@ 54c3dd81 mt: Mod Abilities
+book.mod_tab = Умения мода
+
 #@ 590d8dc4 mt: More than one mod has a map named {map} ({mods}). Name the one to load, for example: load {mod}/{map}
 console.load.ambiguous = Карта {map} есть в нескольких модах ({mods}). Укажите, какую загрузить, например: load {mod}/{map}
 #@ 13d1f9bf mt: {map} belongs to {mod}, which uses its own game data. Host {mod} to play it.
@@ -4074,6 +4079,8 @@ editor.mod.reloading = перезагрузка запущенного режи�
 editor.mod.status.cant_read = Не удается прочитать {path} (больше 1 МБ или не файл)
 #@ 4ff5f76f mt: Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
 editor.mod.status.changed_by = Тем временем изменено в сеансе: {files}: ваши правки сохранены (их сохранение заменит чужие)
+#@ 44c67c90 mt: The mod's game data can't be read: {why}
+editor.mod.status.data_failed = Игровые данные мода не читаются: {why}
 #@ 37b9ba4d mt: Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
 editor.mod.status.exported = {name} экспортирован (записей: {n}) в {path}: распакуйте его в папку mods\\ рядом с noxcore.exe
 #@ f35ab0f6 mt: Play-test isn't available here
@@ -9327,6 +9334,8 @@ server.general.update_rate_tip = Как часто игроки NoX Core пол�
 server.hosting.forward_port = Игроки вне вашей сети, возможно, не смогут подключиться: пробросьте UDP-порт {port} на роутере на этот компьютер (UPnP: {detail}).
 #@ e86ff947 mt: Port {asked} is in use on this computer (another game or server): this game is on port {port}.
 server.hosting.port_moved = Порт {asked} занят на этом компьютере (другой игрой или сервером): эта игра на порту {port}.
+#@ c6bd4fb9 mt: This game uses a NoX Core game mode. Get NoX Core at noxhub.net
+server.stock_refusal = В этой игре режим NoX Core. Скачайте NoX Core на noxhub.net
 #@ 42515a52 mt: the router is behind another NAT (its address {address})
 server.upnp.double_nat = роутер находится за другим NAT (его адрес {address})
 #@ 3d88ef92 mt: no UPnP router found

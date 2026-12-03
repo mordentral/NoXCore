@@ -45,10 +45,12 @@ std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFile
     std::size_t total = 0;
     // Each table once, whichever form: a whole file's kind and its override's aren't neighbours
     // once sorted (thing.bin 0, modifier.bin 1 ... thing.patch 5), so each table's first is kept.
-    std::array<const things::DataFileBytes*, things::kDataTableCount> table{};
+    std::array<const things::DataFileBytes*, things::kDataFileCount> table{};
     for (auto& f : files) {
         const std::string name(things::dataFileName(f.kind));
-        const things::DataFileBytes*& first = table[static_cast<std::size_t>(things::dataTableOf(f.kind))];
+        // (A mod's pictures and texts, level 18: each once, as itself.)
+        const things::DataFile slot = things::isModArtFile(f.kind) ? f.kind : things::dataTableOf(f.kind);
+        const things::DataFileBytes*& first = table[static_cast<std::size_t>(slot)];
         if (first) {
             why = "data\\" + name + ": " + std::string(things::dataFileName(first->kind)) + " is there too (a file's whole form or its override, not both)";
             return nullptr;
@@ -65,6 +67,30 @@ std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFile
     if (total > things::kMaxDataFilesBytes) {
         why = "data\\: over " + std::to_string(things::kMaxDataFilesBytes >> 20) + " MB of files";
         return nullptr;
+    }
+    // (Client level 18) The mod's pictures: video.bag and video.idx together, the bag's size the
+    // index's account of it.
+    const auto* idx = table[static_cast<std::size_t>(things::DataFile::VideoIdx)];
+    const auto* bag = table[static_cast<std::size_t>(things::DataFile::VideoBag)];
+    if ((idx == nullptr) != (bag == nullptr)) {
+        why = idx ? "data\\video.idx: its video.bag isn't there" : "data\\video.bag: its video.idx isn't there";
+        return nullptr;
+    }
+    if (idx) {
+        try {
+            const video::VideoBag index(nullptr, idx->bytes);
+            std::uint64_t end = 0;
+            for (const video::BagSegment& s : index.segments()) {
+                end = s.bagOffset + s.compressedSize;
+            }
+            if (end != bag->bytes.size()) {
+                why = "data\\video.bag: its size isn't what video.idx accounts for";
+                return nullptr;
+            }
+        } catch (const std::exception& ex) {
+            why = std::string("data\\video.idx: ") + ex.what();
+            return nullptr;
+        }
     }
     if (files.empty()) {
         return nullptr;
@@ -109,7 +135,7 @@ std::shared_ptr<const ModeData> ModeData::read(const fs::path& dir, std::string&
         if (!kind) {
             if (notes) {
                 notes->push_back("data\\" + name + " left out: not one of the game's data files (thing.bin, modifier.bin, "
-                                 "gamedata.bin, monster.bin, soundset.bin)");
+                                 "gamedata.bin, monster.bin, soundset.bin, their .patch overrides, video.bag, video.idx, strings.patch)");
             }
             continue;
         }

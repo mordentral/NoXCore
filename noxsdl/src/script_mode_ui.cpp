@@ -176,6 +176,12 @@ public:
         pointer_.reset();
         held_.reset(); // (the last game's strip)
         stripPressed_ = false;
+        // (Client level 18) The last game's mod abilities: their bar numbers and the book's tab.
+        app_.modBarAbilities.clear();
+        app_.modBookEntries.clear();
+        app_.modBarVersion = ~0u;
+        modBarsFor_.clear();
+        modBarsOwn_ = false;
         app_.modeDrawScales.clear();
         app_.modeLifts.clear();
         app_.modeSpins.clear();
@@ -260,6 +266,7 @@ public:
         // (liveSprites), by net code: after the drag hook, which may change the labels.
         app.modeLabels.clear();
         releaseHeldIfUp(app); // (client level 8: a held ability's key or button up, its release unseen)
+        syncModAbilities(app); // (client level 18: the book's mod tab, the bars' mod slots)
         hotkeysFrame(app);    // (API 7: a new UI's hotkeys, the refused told)
         // (Client level 5) The draw scales the server told, by net code for the scene: whether a
         // UI runs or not (any script mode's things).
@@ -1001,6 +1008,7 @@ private:
     // use and starts the cooldown; a press during the cooldown shown here isn't sent.
     struct Held {
         std::uint8_t slot = 0;
+        std::string id;
         std::uint32_t key = 0; ///< (its key's code; 0: the mouse's)
         SDL_Scancode scancode = SDL_SCANCODE_UNKNOWN;
         bool byMouse = false;
@@ -1048,9 +1056,9 @@ private:
             return;
         }
         const auto [x, y] = cursorWorld(app);
-        ui_->useAbility(a.slot.slot, false, x, y);
+        ui_->useAbilityId(a.slot.id, false, x, y); // (by its strip slot to a server before client level 18)
         if (a.slot.target == nox::modes::script::uimsg::AbilityTarget::Hold) {
-            held_ = Held{a.slot.slot, key, scancode, byMouse};
+            held_ = Held{a.slot.slot, a.slot.id, key, scancode, byMouse};
         }
     }
 
@@ -1058,10 +1066,76 @@ private:
     {
         if (held_ && ui_) {
             const auto [x, y] = cursorWorld(app);
-            ui_->useAbility(held_->slot, true, x, y);
+            ui_->useAbilityId(held_->id, true, x, y);
         }
         held_.reset();
     }
+
+    // ---- (client level 18) the mod abilities in the book's mod tab and on the quickbar
+    // (client::kModAbilityTag slots): App::modBarAbilities copied from the UI's when they change
+    // (their frames left each frame), the kept places put in once the mod's id is known (and again
+    // if the server says later that the character is the mod's own), the mode's places for new
+    // ones after them.
+    std::string modBarsFor_;
+    bool modBarsOwn_ = false;
+
+    void syncModAbilities(App& app)
+    {
+        if (!ui_) {
+            return;
+        }
+        if (const std::uint32_t v = ui_->abilitiesVersion(); v != app.modBarVersion) {
+            app.modBarVersion = v;
+            for (App::ModBarAbility& a : app.modBarAbilities) {
+                a.granted = 0xFF;
+            }
+            app.modBookEntries.clear();
+            for (const nox::modes::script::uimsg::AbilitySlot& s : ui_->modAbilities()) {
+                const std::uint32_t barId = modBarId(app, s.id);
+                if (barId == 0) {
+                    continue;
+                }
+                App::ModBarAbility& a = app.modBarAbilities[nox::client::modAbilityRef(barId)];
+                a.title = s.title;
+                a.icon = s.icon;
+                a.cooldown = s.cooldown;
+                a.target = static_cast<std::uint8_t>(s.target);
+                a.granted = s.slot;
+                app.modBookEntries.push_back(barId);
+            }
+        }
+        for (App::ModBarAbility& a : app.modBarAbilities) {
+            a.left = a.granted == 0xFF ? 0 : ui_->abilityLeft(a.granted);
+        }
+        const std::string_view mod = ui_->abilitiesMod();
+        if (!mod.empty() && (mod != modBarsFor_ || app.modBarsMod.empty() || (ui_->modCharacter() && !modBarsOwn_))) {
+            modBarsFor_ = std::string(mod);
+            modBarsOwn_ = ui_->modCharacter();
+            app.modBarsMod.clear();
+            loadModBars(app, mod);
+        }
+        for (const nox::modes::script::UiBarPlace& p : ui_->takeBarPlaces()) {
+            placeModAbility(app, p.id, p.set, p.slot);
+        }
+    }
+
+public:
+    bool useModAbility(App& app, std::string_view id, std::optional<SDL_Scancode> key, bool byMouse) override
+    {
+        if (!ui_) {
+            return false;
+        }
+        for (const nox::modes::script::uimsg::AbilitySlot& s : ui_->modAbilities()) {
+            if (s.id == id) {
+                const auto code = key ? InputBindings::keyCode(*key) : std::nullopt;
+                pressAbility(app, {s, ui_->abilityLeft(s.slot)}, code.value_or(0), key.value_or(SDL_SCANCODE_UNKNOWN), byMouse || !key);
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
 
     /// A key or a left press for the strip: taken (true) when it's one of its buttons' keys, the
     /// release of the held one's, or a click on a button.

@@ -116,6 +116,18 @@ public:
     }
     /// (noxcpp) The player's keys changed (Input Config, nox.cfg): its hotkeys given theirs again.
     virtual void keysChanged(App& app) { (void)app; }
+    /// (noxcpp, client level 18) Its mod ability `id` used from the quickbar or the book, at the
+    /// cursor's world point (a "hold" one held while `key`, or the left button when `byMouse`, is
+    /// down): whether it's one of its abilities (during the cooldown shown: the "can't" sound,
+    /// nothing sent).
+    virtual bool useModAbility(App& app, std::string_view id, std::optional<SDL_Scancode> key, bool byMouse)
+    {
+        (void)app;
+        (void)id;
+        (void)key;
+        (void)byMouse;
+        return false;
+    }
     /// Each frame in the 2D view, over the world and what's drawn over it (names, bars, bubbles),
     /// under the HUD: a mode's labels over things.
     virtual void drawWorld(App& app, SDL_Renderer* renderer)

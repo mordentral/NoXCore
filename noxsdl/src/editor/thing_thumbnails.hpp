@@ -20,6 +20,7 @@
 
 #include "noxcore/things/modifier.hpp"
 #include "noxcore/things/thing_db.hpp"
+#include "noxcore/video/video_bag.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -28,6 +29,7 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -46,9 +48,11 @@ public:
     /// `imagePack`: the HD pack to draw from (empty: video.bag). `cacheDir`: where the disk cache
     /// is read from and written to (empty: none written). `looks`: by thing index, the colours the
     /// game draws a new one of the type in (see above; `modifiers` must be given with them).
+    /// `modImages` (noxcpp, client level 18): a mod's own pictures (numbered from
+    /// things::kModImageBase), for its new types; null: none.
     ThingThumbnails(const nox::things::ThingDb& things, std::filesystem::path gameDir, std::filesystem::path imagePack,
                     std::filesystem::path cacheDir, const nox::things::ModifierDb* modifiers = nullptr,
-                    std::map<std::size_t, RecordLook> looks = {});
+                    std::map<std::size_t, RecordLook> looks = {}, std::shared_ptr<nox::video::VideoBag> modImages = nullptr);
     ~ThingThumbnails();
     ThingThumbnails(const ThingThumbnails&) = delete;
     ThingThumbnails& operator=(const ThingThumbnails&) = delete;
@@ -85,6 +89,7 @@ private:
     std::uint32_t lookHash(std::size_t thing) const;
 
     const nox::things::ThingDb& things_;
+    std::shared_ptr<nox::video::VideoBag> modImages_;
     std::filesystem::path gameDir_;
     std::filesystem::path imagePack_;
     std::filesystem::path cacheDir_;

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace nox::modes::script {
 
@@ -27,8 +28,10 @@ bool ModAbilities::define(Def d)
     if (const int i = defIndex(d.id); i >= 0) {
         defs_[static_cast<std::size_t>(i)] = std::move(d);
         for (auto& [peer, p] : players_) {
-            if (std::ranges::any_of(p.slots, [&](const Slot& s) { return s.def == i; })) {
-                p.dirty = true;
+            for (std::size_t s = 0; s < p.slots.size(); ++s) {
+                if (p.slots[s].def == i) {
+                    p.changed |= 1u << s;
+                }
             }
         }
         return true;
@@ -70,7 +73,7 @@ ModAbilities::Slot* ModAbilities::slotOf(std::uint8_t peer, int def)
     return nullptr;
 }
 
-std::optional<int> ModAbilities::grant(std::uint8_t peer, int def)
+std::optional<int> ModAbilities::grant(std::uint8_t peer, int def, std::size_t most, std::uint8_t barSet, std::uint8_t barSlot)
 {
     Player& p = players_[peer];
     for (std::size_t i = 0; i < p.slots.size(); ++i) {
@@ -78,10 +81,11 @@ std::optional<int> ModAbilities::grant(std::uint8_t peer, int def)
             return static_cast<int>(i);
         }
     }
-    for (std::size_t i = 0; i < p.slots.size(); ++i) {
+    most = std::min(most, p.slots.size());
+    for (std::size_t i = 0; i < most; ++i) {
         if (p.slots[i].def < 0) {
-            p.slots[i] = {def, 0};
-            p.dirty = true;
+            p.slots[i] = {def, 0, barSet, barSlot};
+            p.changed |= 1u << i;
             return static_cast<int>(i);
         }
     }
@@ -100,7 +104,7 @@ bool ModAbilities::revoke(std::uint8_t peer, int def)
             if (p->holding == static_cast<int>(i)) {
                 p->holding = -1;
             }
-            p->dirty = true;
+            p->changed |= 1u << i;
             return true;
         }
     }
@@ -110,31 +114,67 @@ bool ModAbilities::revoke(std::uint8_t peer, int def)
 std::optional<ModAbilities::Asked> ModAbilities::heard(std::uint8_t peer, const uimsg::AbilityUse& use, std::uint32_t frame)
 {
     Player* p = player(peer);
+    if (!p || use.slot >= uimsg::kAbilitySlots) {
+        return std::nullopt;
+    }
+    return heardSlot(*p, use.slot, use.release, frame);
+}
+
+std::optional<ModAbilities::Asked> ModAbilities::heard(std::uint8_t peer, const uimsg::AbilityUseId& use, std::uint32_t frame)
+{
+    Player* p = player(peer);
     if (!p) {
         return std::nullopt;
     }
-    // (kUsesPerSecond a second at most: a modified client can't hold the server's thread with them.)
-    if (frame - p->usesFrom >= 30) {
-        p->usesFrom = frame;
-        p->uses = 0;
+    const int def = defIndex(use.id);
+    for (std::size_t i = 0; def >= 0 && i < p->slots.size(); ++i) {
+        if (p->slots[i].def == def) {
+            return heardSlot(*p, i, use.release, frame);
+        }
     }
-    if (++p->uses > kUsesPerSecond) {
+    (void)rated(*p, frame); // (an id not granted counts towards the rate too)
+    return std::nullopt;
+}
+
+bool ModAbilities::rated(Player& p, std::uint32_t frame)
+{
+    // (kUsesPerSecond a second at most: a modified client can't hold the server's thread with them.)
+    if (frame - p.usesFrom >= 30) {
+        p.usesFrom = frame;
+        p.uses = 0;
+    }
+    return ++p.uses <= kUsesPerSecond;
+}
+
+std::optional<ModAbilities::Asked> ModAbilities::heardSlot(Player& p, std::size_t slot, bool release, std::uint32_t frame)
+{
+    if (!rated(p, frame)) {
         return std::nullopt;
     }
-    const Slot& s = p->slots[use.slot];
+    const Slot& s = p.slots[slot];
     if (s.def < 0) {
         return std::nullopt;
     }
-    if (use.release) {
-        if (p->holding != static_cast<int>(use.slot)) {
+    const int at = static_cast<int>(slot);
+    if (release) {
+        if (p.holding != at) {
             return std::nullopt; // (nothing of it held: a press refused, or ended already)
         }
-        return Asked{use.slot, s.def, true};
+        return Asked{at, s.def, true};
     }
-    if (s.left > 0 || p->holding >= 0) {
+    if (s.left > 0 || p.holding >= 0) {
         return std::nullopt; // (its cooldown runs; or one's held)
     }
-    return Asked{use.slot, s.def, false};
+    return Asked{at, s.def, false};
+}
+
+void ModAbilities::setOwn(std::uint8_t peer, bool own)
+{
+    Player& p = players_[peer];
+    if (p.own != own) {
+        p.own = own;
+        p.ownChanged = true;
+    }
 }
 
 void ModAbilities::pressed(std::uint8_t peer, int slot)
@@ -150,7 +190,7 @@ void ModAbilities::pressed(std::uint8_t peer, int slot)
         p->holding = slot;
         p->holdLeft = d.hold;
     }
-    p->dirty = true;
+    p->changed |= 1u << slot;
 }
 
 void ModAbilities::letGo(std::uint8_t peer)
@@ -177,29 +217,53 @@ std::vector<std::pair<std::uint8_t, int>> ModAbilities::step(const std::function
     return ended;
 }
 
-void ModAbilities::flush(server::GameHost& host)
+void ModAbilities::flush(server::GameHost& host, std::string_view modeId)
 {
     server::World& world = host.server().world();
     for (auto& [peer, p] : players_) {
-        if (!p.dirty) {
+        if (p.changed == 0 && !p.ownChanged) {
             continue;
         }
-        p.dirty = false;
+        const std::uint32_t changed = std::exchange(p.changed, 0);
+        const bool ownChanged = std::exchange(p.ownChanged, false);
         if (!reaches(host, peer)) {
             continue;
         }
-        std::vector<uimsg::AbilitySlot> bar;
-        for (std::size_t i = 0; i < p.slots.size(); ++i) {
+        const std::uint32_t to = host.players().at(peer).extent;
+        const auto entry = [&](std::size_t i) {
             const Slot& s = p.slots[i];
-            if (s.def < 0) {
-                continue;
-            }
             const Def& d = def(s.def);
-            bar.push_back({static_cast<std::uint8_t>(i), d.target, static_cast<std::uint16_t>(d.cooldown),
-                           static_cast<std::uint16_t>(std::clamp(s.left, 0, 0xFFFF)), d.id, d.title, d.icon});
-        }
+            return uimsg::AbilitySlot{static_cast<std::uint8_t>(i), d.target, static_cast<std::uint16_t>(d.cooldown),
+                                      static_cast<std::uint16_t>(std::clamp(s.left, 0, 0xFFFF)), d.id, d.title, d.icon};
+        };
         // (In order with the frame's other messages to it.)
-        world.broadcasts().push_back({uimsg::abilityBarMessage(bar), true, host.players().at(peer).extent});
+        if (host.clientLevel(peer) >= uimsg::kModAbilityLevel) {
+            if ((ownChanged || !p.told) && !modeId.empty()) {
+                // (Before its first slot: what the client keeps them by, and whether it does.)
+                world.broadcasts().push_back({uimsg::modCharacterMessage({p.own, std::string(modeId)}), true, to});
+                p.told = true;
+            }
+            for (std::size_t i = 0; i < p.slots.size(); ++i) {
+                if (!(changed & (1u << i))) {
+                    continue;
+                }
+                const Slot& s = p.slots[i];
+                world.broadcasts().push_back({s.def < 0 ? uimsg::abilityGoneMessage(static_cast<std::uint8_t>(i))
+                                                        : uimsg::abilitySetMessage({entry(i), s.barSet, s.barSlot}),
+                                              true, to});
+            }
+            continue;
+        }
+        if (!(changed & ((1u << uimsg::kAbilitySlots) - 1))) {
+            continue; // (an older client's strip: only its first four)
+        }
+        std::vector<uimsg::AbilitySlot> bar;
+        for (std::size_t i = 0; i < uimsg::kAbilitySlots; ++i) {
+            if (p.slots[i].def >= 0) {
+                bar.push_back(entry(i));
+            }
+        }
+        world.broadcasts().push_back({uimsg::abilityBarMessage(bar), true, to});
     }
 }
 
@@ -277,18 +341,36 @@ int noxDefineAbility(lua_State* L)
     return 0;
 }
 
+/// A bar place's number at `idx` (1-5) less one; nil: kNoBarPlace.
+std::uint8_t barPlaceArg(lua_State* L, int idx, const char* what)
+{
+    if (lua_isnoneornil(L, idx)) {
+        return uimsg::kNoBarPlace;
+    }
+    const double v = luaL_checknumber(L, idx);
+    luaL_argcheck(L, v >= 1 && v <= 5 && v == std::floor(v), idx, what);
+    return static_cast<std::uint8_t>(v - 1);
+}
+
 int noxGrantAbility(lua_State* L)
 {
-    // nox.grantAbility(unit, id) -> its button (1-4); nil when the strip's full, or the player's
-    // client can't show a strip (stock, older than client level 8, no ModeUi: nothing granted).
+    // nox.grantAbility(unit, id [, set [, slot]]) -> its place (1-4 the strip's buttons; on a client
+    // of client level 18 5-24 too, in its book's mod tab and on its bars); nil when they're full,
+    // or the player's client can't show a strip (stock, older than client level 8, no ModeUi:
+    // nothing granted). `set`, `slot` (1-5): where the mode puts it on the quickbar (level 18: when
+    // the client has no slot holding it; `slot` nil: the set's first empty).
     const std::uint8_t peer = peerArg(L, 1);
     const int def = defArg(L, 2);
+    const std::uint8_t barSet = barPlaceArg(L, 3, "a spell set 1-5");
+    const std::uint8_t barSlot = barPlaceArg(L, 4, "a slot 1-5");
+    luaL_argcheck(L, barSlot == uimsg::kNoBarPlace || barSet != uimsg::kNoBarPlace, 4, "a slot needs its set");
     const server::GameHost* host = toolbox::hostOf(L);
     if (!host || !ModAbilities::reaches(*host, peer)) {
         lua_pushnil(L);
         return 1;
     }
-    if (const auto slot = toolbox::partsOf(L).abilities.grant(peer, def)) {
+    const std::size_t most = host->clientLevel(peer) >= uimsg::kModAbilityLevel ? uimsg::kMaxGranted : uimsg::kAbilitySlots;
+    if (const auto slot = toolbox::partsOf(L).abilities.grant(peer, def, most, barSet, barSlot)) {
         lua_pushnumber(L, *slot + 1);
     } else {
         lua_pushnil(L);
@@ -370,9 +452,28 @@ int noxSetAbilityCooldown(lua_State* L)
     ModAbilities::Slot* s = a.slotOf(peer, def);
     if (s) {
         s->left = static_cast<int>(frames);
-        a.player(peer)->dirty = true;
+        ModAbilities::Player* p = a.player(peer);
+        p->changed |= 1u << static_cast<std::size_t>(s - p->slots.data());
     }
     lua_pushboolean(L, s != nullptr);
+    return 1;
+}
+
+int noxModCharacter(lua_State* L)
+{
+    // nox.modCharacter(unit, own) -> whether its client is told: the player's character is the
+    // mod's own (one the mod keeps for itself, such as a run's hero): its client keeps the places
+    // of the mod's abilities on its bars between games. False: a client below client level 18
+    // (or a stock one), which keeps none.
+    const std::uint8_t peer = peerArg(L, 1);
+    luaL_checktype(L, 2, LUA_TBOOLEAN);
+    const server::GameHost* host = toolbox::hostOf(L);
+    if (!host || !ModAbilities::reaches(*host, peer) || host->clientLevel(peer) < uimsg::kModAbilityLevel) {
+        lua_pushboolean(L, false);
+        return 1;
+    }
+    toolbox::partsOf(L).abilities.setOwn(peer, lua_toboolean(L, 2) != 0);
+    lua_pushboolean(L, true);
     return 1;
 }
 
@@ -382,7 +483,7 @@ void addAbilityToolbox(lua_State* L)
 {
     static constexpr std::pair<const char*, lua_CFunction> kFns[] = {
         {"defineAbility", noxDefineAbility}, {"grantAbility", noxGrantAbility}, {"revokeAbility", noxRevokeAbility},
-        {"abilityCooldown", noxAbilityCooldown}, {"setAbilityCooldown", noxSetAbilityCooldown},
+        {"abilityCooldown", noxAbilityCooldown}, {"setAbilityCooldown", noxSetAbilityCooldown}, {"modCharacter", noxModCharacter},
     };
     for (const auto& [name, fn] : kFns) {
         lua_pushcfunction(L, fn, name);

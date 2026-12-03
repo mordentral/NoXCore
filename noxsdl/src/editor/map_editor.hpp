@@ -29,6 +29,7 @@
 #include "map_view.hpp"
 
 #include "noxcore/mapedit/document.hpp"
+#include "noxcore/video/video_bag.hpp"
 #include "noxcore/mapedit/drag_preview.hpp"
 #include "noxcore/mapedit/locks.hpp"
 #include "noxcore/mapedit/new_map.hpp"
@@ -108,6 +109,14 @@ public:
         /// File > Host a Session...: the session dialog, then the session hosted, listed and
         /// joined (main.cpp); unset: not offered.
         std::function<void()> hostSession;
+        /// (noxcpp, client level 18) An open mod project's own game data (its data\ folder: new
+        /// types, its pictures) made the program's tables while the project is open, so the
+        /// content browser lists and draws them; an empty folder: the install's again. "" or why
+        /// not (main.cpp; unset: never).
+        std::function<std::string(const std::filesystem::path& dataDir)> modData;
+        /// The mod's own pictures the program draws now (SpriteCache::modImages), for the
+        /// thumbnails; unset or null: none.
+        std::function<std::shared_ptr<nox::video::VideoBag>()> modImages;
     };
 
     explicit MapEditor(Context context);
@@ -117,6 +126,11 @@ public:
 
     /// Opens a map file (.map, or .nxz); false (with the reason shown) if it can't be read.
     bool open(const std::filesystem::path& path);
+    /// (noxcpp) The open mod project's own game data the program's (Context::modData; `dataDir`
+    /// empty: the install's again), the content browser made again over the tables now.
+    void useModData(const std::filesystem::path& dataDir);
+    /// The mod project's data again (a play-test's end put the install's back).
+    void reapplyModData();
     /// Opens the start dialog (New / Open / Recent) over the current, untouched blank map.
     void showStart() { startOpen_ = true; }
     void handleEvent(const SDL_Event& event);
@@ -607,6 +621,8 @@ private:
     std::unique_ptr<ModPanel> modPanel_;       ///< mod projects: the Mod menu and windows
     std::unique_ptr<PlayView> playView_;       ///< the play-test in the Map panel, the toolbar's Play / Pause / Stop
     std::unique_ptr<ObjectTools> objects_;     ///< the content browser, object placement, the object list
+    std::filesystem::path modDataDir_;         ///< (noxcpp) the open mod project's data\ made the tables' (useModData)
+    void applyModData();
     std::unique_ptr<MarkerTools> markers_;     ///< waypoints, polygons, groups, map info, minimap, strings
     std::unique_ptr<PropertyPanel> props_;     ///< the objects' properties
     std::optional<PickRequest> pick_;          ///< a field's "pick in view" waiting for a click

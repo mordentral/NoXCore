@@ -1,6 +1,7 @@
 // thing.bin's patch files (thing_patch.hpp).
 #include "noxcore/content/thing_patch.hpp"
 
+#include "noxcore/things/draw.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/text.hpp"
 
@@ -386,9 +387,105 @@ std::optional<std::string> thingValue(const things::ThingDef& t, std::string_vie
 
 namespace {
 
+/// A picture named in a patch: a video.bag number, or (a mod's own pictures) `mod:<name>`; none,
+/// with why.
+std::optional<std::int32_t> pictureOf(std::string_view token, const ModImageLookup& modImages, std::string& why)
+{
+    if (token.size() > 4 && equalsNoCase(token.substr(0, 4), "mod:")) {
+        const std::string_view name = token.substr(4);
+        if (!modImages) {
+            why = "a picture of the mod's own (mod:" + std::string(name) + ") needs the mod's data\\video.bag and video.idx";
+            return std::nullopt;
+        }
+        if (const auto i = modImages(name)) {
+            return *i;
+        }
+        why = "the mod's video.idx has no picture " + std::string(name);
+        return std::nullopt;
+    }
+    std::int32_t index = 0;
+    const auto [p, ec] = std::from_chars(token.data(), token.data() + token.size(), index);
+    if (ec != std::errc{} || p != token.data() + token.size() || index < 0) {
+        why = "an image is a video.bag index (or mod:<name>, a picture of the mod's own)";
+        return std::nullopt;
+    }
+    return index;
+}
+
+void putI32(std::vector<std::uint8_t>& out, std::int32_t v)
+{
+    for (int i = 0; i < 4; ++i) {
+        out.push_back(static_cast<std::uint8_t>(static_cast<std::uint32_t>(v) >> (8 * i)));
+    }
+}
+
+/// A mod's DRAW line (applyThingPatch's): StaticDraw's or AnimateDraw's payload, as thing.bin
+/// keeps it; none, with why.
+std::optional<things::ThingDraw> drawOf(std::string_view value, const ModImageLookup& modImages, std::string& why)
+{
+    std::vector<std::string_view> words;
+    for (std::size_t at = 0; at < value.size();) {
+        const std::size_t start = value.find_first_not_of(" \t", at);
+        if (start == std::string_view::npos) {
+            break;
+        }
+        const std::size_t end = value.find_first_of(" \t", start);
+        words.push_back(value.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+        at = end == std::string_view::npos ? value.size() : end;
+    }
+    if (words.empty()) {
+        why = "DRAW needs a draw type and its pictures";
+        return std::nullopt;
+    }
+    things::ThingDraw d;
+    d.type = std::string(words[0]);
+    const things::DrawKind kind = things::drawKind(d.type);
+    if (kind == things::DrawKind::Static) {
+        if (words.size() != 2) {
+            why = "DRAW = " + d.type + " <picture>";
+            return std::nullopt;
+        }
+        const auto i = pictureOf(words[1], modImages, why);
+        if (!i) {
+            return std::nullopt;
+        }
+        putI32(d.data, *i);
+        return d;
+    }
+    if (kind == things::DrawKind::Animate) {
+        int delay = -1;
+        if (words.size() >= 4) {
+            const auto [p, ec] = std::from_chars(words[1].data(), words[1].data() + words[1].size(), delay);
+            if (ec != std::errc{} || p != words[1].data() + words[1].size()) {
+                delay = -1;
+            }
+        }
+        const std::size_t frames = words.size() < 4 ? 0 : words.size() - 3;
+        if (delay < 0 || delay > 255 || frames > 255 || words[2].size() > 31 ||
+            !std::ranges::all_of(words[2], [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_'; })) {
+            why = "DRAW = " + d.type + " <frame delay 0-255> <kind: Loop, OneShot...> <picture> ... (1-255 frames)";
+            return std::nullopt;
+        }
+        d.data.push_back(static_cast<std::uint8_t>(frames));
+        d.data.push_back(static_cast<std::uint8_t>(delay));
+        d.data.push_back(static_cast<std::uint8_t>(words[2].size()));
+        d.data.insert(d.data.end(), words[2].begin(), words[2].end());
+        for (std::size_t f = 0; f < frames; ++f) {
+            const auto i = pictureOf(words[3 + f], modImages, why);
+            if (!i) {
+                return std::nullopt;
+            }
+            putI32(d.data, *i);
+        }
+        return d;
+    }
+    why = "a mod's DRAW is StaticDraw, WeaponDraw, ArmorDraw or BaseDraw (one picture), or AnimateDraw, WeaponAnimateDraw or ArmorAnimateDraw (frames)";
+    return std::nullopt;
+}
+
 /// One patch line applied to `t` (in its NEW record when `fresh`: its locked keys and MENUICON
 /// may be set then). False, with the reason in `result.problems`, when it's refused.
-bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResult& result, bool modOwned)
+bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResult& result, bool modOwned, const ModImageLookup& modImages)
 {
     std::string label = t.name + "." + l.key;
     if (!plainKey(l.key)) {
@@ -402,8 +499,21 @@ bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResu
         result.warnings.push_back(label + ": not a key GAME.EXE reads (the stock game ignores it)");
     }
     if (l.key == "DRAW") {
-        result.problems.push_back(label + ": DRAW isn't changed by a patch");
-        return false;
+        // (noxcpp) A mod's own patch may give a type its draw (its own pictures, data_files.hpp); a
+        // content pack's never: each side applies its own there.
+        if (!modOwned || l.remove) {
+            result.problems.push_back(label + (modOwned ? ": a type's DRAW can be changed, not taken away" : ": DRAW isn't changed by a patch"));
+            return false;
+        }
+        std::string why;
+        auto d = drawOf(l.value, modImages, why);
+        if (!d) {
+            result.problems.push_back(label + ": " + why);
+            return false;
+        }
+        t.draw = std::move(*d);
+        result.changed.push_back(label);
+        return true;
     }
     if (lockedThingKey(l.key) && !fresh && !modOwned) {
         result.problems.push_back(label + ": a type's " + l.key +
@@ -432,13 +542,13 @@ bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResu
         if (l.remove) {
             ref.reset();
         } else {
-            std::int32_t index = 0;
-            const auto [p, ec] = std::from_chars(l.value.data(), l.value.data() + l.value.size(), index);
-            if (ec != std::errc{} || p != l.value.data() + l.value.size() || index < 0) {
-                result.problems.push_back(label + ": an image is a video.bag index");
+            std::string why;
+            const auto index = pictureOf(l.value, modImages, why);
+            if (!index) {
+                result.problems.push_back(label + ": " + why);
                 return false;
             }
-            ref = things::ImageRef{index, 0, {}};
+            ref = things::ImageRef{*index, 0, {}};
         }
         result.changed.push_back(label);
         return true;
@@ -473,7 +583,7 @@ bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResu
 
 } // namespace
 
-ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, bool modOwned)
+ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, bool modOwned, const ModImageLookup& modImages)
 {
     ThingPatchResult result;
     bool any = false;
@@ -512,7 +622,7 @@ ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, b
         bool clean = true;
         const std::size_t changed = result.changed.size();
         for (const auto& l : r.lines) {
-            clean = applyLine(t, l, true, result, modOwned) && clean;
+            clean = applyLine(t, l, true, result, modOwned, modImages) && clean;
         }
         result.changed.resize(changed); // (a new type's lines are its own, not changes)
         if (!clean) {
@@ -537,7 +647,7 @@ ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, b
         }
         things::ThingDef& t = db.things[static_cast<std::size_t>(found - db.things.data())];
         for (const auto& l : r.lines) {
-            any = applyLine(t, l, false, result, modOwned) || any;
+            any = applyLine(t, l, false, result, modOwned, modImages) || any;
         }
     }
     if (any) {

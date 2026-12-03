@@ -5,6 +5,11 @@
 # native speaker hasn't checked yet (drop it once checked). Keep every {placeholder}, %d and
 # ## id as the English has them. \n is a new line, \s a space at either end.
 
+#@ 7c1d6078 mt: Cooldown {s} s
+book.mod_cooldown = 재사용 대기 {s}초
+#@ 54c3dd81 mt: Mod Abilities
+book.mod_tab = 모드 능력
+
 #@ 590d8dc4 mt: More than one mod has a map named {map} ({mods}). Name the one to load, for example: load {mod}/{map}
 console.load.ambiguous = {map} 맵이 여러 모드에 있습니다({mods}). 불러올 맵을 지정하세요. 예: load {mod}/{map}
 #@ 13d1f9bf mt: {map} belongs to {mod}, which uses its own game data. Host {mod} to play it.
@@ -4056,6 +4061,8 @@ editor.mod.reloading = 실행 중인 모드를 다시 불러오는 중...
 editor.mod.status.cant_read = {path}을(를) 읽을 수 없습니다(1MB 초과 또는 파일이 아님)
 #@ 4ff5f76f mt: Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
 editor.mod.status.changed_by = 그사이 세션에서 변경됨: {files}: 내 편집은 유지됩니다(저장하면 상대의 것을 교체)
+#@ 44c67c90 mt: The mod's game data can't be read: {why}
+editor.mod.status.data_failed = 모드의 게임 데이터를 읽을 수 없습니다: {why}
 #@ 37b9ba4d mt: Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
 editor.mod.status.exported = {name}({n}개 항목)을(를) {path}에 내보냈습니다: noxcore.exe 옆의 mods\\ 폴더에 압축을 푸세요
 #@ f35ab0f6 mt: Play-test isn't available here
@@ -9233,6 +9240,8 @@ server.general.update_rate_tip = NoX Core 플레이어가 캐릭터와 주문의
 server.hosting.forward_port = 네트워크 밖의 플레이어가 참가하지 못할 수 있습니다: 공유기에서 UDP 포트 {port}을(를) 이 컴퓨터로 포워딩하세요(UPnP: {detail}).
 #@ e86ff947 mt: Port {asked} is in use on this computer (another game or server): this game is on port {port}.
 server.hosting.port_moved = 포트 {asked}을(를) 이 컴퓨터에서 이미 쓰고 있습니다(다른 게임이나 서버): 이 게임은 포트 {port}을(를) 씁니다.
+#@ c6bd4fb9 mt: This game uses a NoX Core game mode. Get NoX Core at noxhub.net
+server.stock_refusal = 이 게임은 NoX Core 게임 모드를 사용합니다. noxhub.net에서 NoX Core를 받으세요
 #@ 42515a52 mt: the router is behind another NAT (its address {address})
 server.upnp.double_nat = 공유기가 다른 NAT 뒤에 있습니다(주소 {address})
 #@ 3d88ef92 mt: no UPnP router found

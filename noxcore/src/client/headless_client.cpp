@@ -1521,6 +1521,16 @@ std::filesystem::path gameDataCachePath(const std::filesystem::path& mapCache, t
     return mapCache / "gamedata" / (std::string(file.substr(0, dot)) + "-" + hex + std::string(file.substr(dot)));
 }
 
+/// (Client level 18) A big file's download kept as it comes (kPartialStep at a time) beside where it
+/// goes, so a client that leaves mid-way takes it up from there (kWantFrom).
+std::filesystem::path partialPath(const std::filesystem::path& cached)
+{
+    std::filesystem::path p = cached;
+    p += ".partial";
+    return p;
+}
+constexpr std::size_t kPartialStep = 1u << 20;
+
 /// Whether `bytes` are the file the set told: its size, CRC and SHA-256 (another host's file
 /// made to the same CRC, kept in the cache under that name, isn't).
 bool isToldFile(std::span<const std::uint8_t> bytes, const net::gamedata::SetEntry& e)
@@ -1584,7 +1594,10 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
         GameDataIn in;
         in.pending = true;
         in.hash = set->hash;
+        // (Client level 18: a server that sends a mod's pictures or texts takes kWantFrom.)
+        in.resumable = std::ranges::any_of(set->files, [](const net::gamedata::SetEntry& e) { return things::isModArtFile(e.kind); });
         std::vector<things::DataFile> want;
+        std::vector<net::gamedata::WantFrom> wantFrom;
         for (const net::gamedata::SetEntry& e : set->files) {
             things::DataFileBytes f;
             f.kind = e.kind;
@@ -1602,15 +1615,35 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
             if (!have && !mapCache_.empty()) {
                 have = cachedFile(gameDataCachePath(mapCache_, e.kind, e.crc), e); // (another file of that CRC there: downloaded over it)
             }
+            std::size_t kept = 0;
             if (have) {
                 f.bytes = std::move(*have);
                 in.received += e.size;
             } else {
                 in.wanted.push_back(in.files.size());
                 want.push_back(e.kind);
+                // (A big one's download left part way: taken up from there. Its bytes are checked
+                // with the rest when it's whole.)
+                if (in.resumable && e.size > kPartialStep && !mapCache_.empty()) {
+                    const std::filesystem::path partial = partialPath(gameDataCachePath(mapCache_, e.kind, e.crc));
+                    std::error_code ec;
+                    const std::uintmax_t n = std::filesystem::is_regular_file(partial, ec) ? std::filesystem::file_size(partial, ec) : 0;
+                    if (!ec && n > 0 && n < e.size) {
+                        try {
+                            f.bytes = readFileBytes(partial);
+                            kept = f.bytes.size() < e.size ? f.bytes.size() : 0;
+                            f.bytes.resize(kept);
+                        } catch (const std::exception&) {
+                            f.bytes.clear();
+                        }
+                        in.received += kept;
+                    }
+                }
+                wantFrom.push_back({e.kind, static_cast<std::uint32_t>(kept)});
             }
             in.files.push_back(std::move(f));
             in.sizes.push_back(e.size);
+            in.written.push_back(kept);
         }
         gameData_ = std::move(in);
         if (want.empty()) {
@@ -1618,7 +1651,7 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
             return;
         }
         event(ClientEvent::Kind::Log, "this game's mod has its own game data files: downloading " + std::to_string(want.size()) + " of them");
-        queueReliable(net::gamedata::encodeWant(want));
+        queueReliable(gameData_.resumable ? net::gamedata::encodeWantFrom(wantFrom) : net::gamedata::encodeWant(want));
         return;
     }
     if (framed->sub != net::gamedata::kChunk || !gameData_.pending || gameData_.wanted.empty()) {
@@ -1633,12 +1666,30 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
         failGameData("the server sent this mod's game data out of order");
         return;
     }
+    if (f.bytes.capacity() < size) {
+        f.bytes.reserve(size); // (once: a mod's video.bag may be tens of MB)
+    }
     f.bytes.insert(f.bytes.end(), chunk->bytes.begin(), chunk->bytes.end());
     gameData_.received += chunk->bytes.size();
+    std::size_t& written = gameData_.written[at];
+    const std::filesystem::path partial =
+        gameData_.resumable && size > kPartialStep && !mapCache_.empty() ? partialPath(gameDataCachePath(mapCache_, f.kind, f.crc)) : std::filesystem::path{};
     if (f.bytes.size() < size) {
+        // (A big one kept as it comes, a step at a time: a client that leaves takes it up there.)
+        if (!partial.empty() && f.bytes.size() - written >= kPartialStep) {
+            std::error_code ec;
+            std::filesystem::create_directories(partial.parent_path(), ec);
+            std::ofstream out(partial, std::ios::binary | (written == 0 ? std::ios::trunc : std::ios::app));
+            out.write(reinterpret_cast<const char*>(f.bytes.data() + written), static_cast<std::streamsize>(f.bytes.size() - written));
+            written = out ? f.bytes.size() : written;
+        }
         return; // (more to come)
     }
     const std::string name(things::dataFileName(f.kind));
+    if (!partial.empty()) {
+        std::error_code ec;
+        std::filesystem::remove(partial, ec); // (whole now: right or wrong, never taken up again)
+    }
     if (io::crc32(f.bytes) != f.crc || crypto::sha256(f.bytes) != f.digest) {
         failGameData("this mod's " + name + " came damaged (not the CRC and SHA-256 the server told)");
         return;

@@ -311,6 +311,7 @@ bool ModPanel::openProject(const fs::path& folder)
     prefixFor_.reset();
     refreshFiles();
     showForm_ = showFiles_ = showCode_ = true;
+    ed_.useModData(folder / "data"); // (noxcpp: its own types and pictures in the content browser)
     // (Each shares a dock with the map's panels: brought to the front, the code last, so it has the
     // keyboard. One a frame: a dock shows the tab of the window focused last.)
     focusOpened_ = 4;
@@ -333,6 +334,9 @@ bool ModPanel::openProject(const fs::path& folder)
 
 void ModPanel::closeProject()
 {
+    if (project_) {
+        ed_.useModData({}); // (noxcpp: the install's types and pictures again)
+    }
     project_.reset();
     tabs_.clear();
     currentTab_ = -1;

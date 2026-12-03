@@ -240,6 +240,12 @@ struct MapRefused : std::runtime_error {
     std::uint32_t builtin = 0; ///< the builtin id that gave it away
 };
 
+/// What a stock GAME.EXE player is told when a game holds it out (Options::stockRefusal: a NoX
+/// Core-only mod, or one whose game data, pictures or texts a stock client can't show), in the
+/// host's language: one line, short enough for the stock client's message-of-the-day box and text
+/// line. (The owner's wording names the site, as the too-old NoX Core notice doesn't.)
+const std::string& stockRefusalNotice();
+
 // The hosted game. The owner feeds it datagrams (receive) and the time (tick) and sends what
 // takeOutgoing hands back; the rest is the host's windows and console reading or changing it.
 class GameHost {
@@ -333,7 +339,7 @@ public:
         /// `holdMs` after its CLIENT_READY (120 s after its join if it never readies, or when it
         /// leaves first). The extended reply says NoxCoreOnly. None: everyone plays.
         struct StockRefusal {
-            std::string notice;
+            std::string notice; ///< (stockRefusalNotice()'s for every NoX Core-only game)
             std::uint32_t holdMs = 15000;
             std::uint32_t readyWithinMs = 120000; ///< (put out this long after its join, never ready)
         };
@@ -1403,6 +1409,7 @@ private:
     struct DataSender {
         /// The files still to go, in order (Options::modeData's own: the set is the game's to its end).
         std::vector<const things::DataFileBytes*> files;
+        std::vector<std::uint32_t> starts; ///< (client level 18: kWantFrom) where each one starts
         std::uint32_t offset = 0; ///< in the first of them
     };
     std::map<std::uint8_t, DataSender> dataSenders_; ///< by peer

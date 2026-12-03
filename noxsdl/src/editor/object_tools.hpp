@@ -37,6 +37,9 @@ class ObjectTools {
 public:
     explicit ObjectTools(MapEditor& editor);
     ~ObjectTools();
+    /// (noxcpp) The factory, the catalog and the thumbnails made again over the editor's types now
+    /// (a mod project's own game data: MapEditor::useModData).
+    void reloadThings();
     ObjectTools(const ObjectTools&) = delete;
     ObjectTools& operator=(const ObjectTools&) = delete;
 

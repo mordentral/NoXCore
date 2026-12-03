@@ -104,13 +104,16 @@ ModsReport loadMods(const fs::path& modsDir, Registry& registry)
             if (package->data) {
                 std::string names;
                 bool client = false;
+                bool art = false;
                 for (const things::DataFileBytes& f : package->data->files()) {
                     names += (names.empty() ? "" : ", ") + std::string(things::dataFileName(f.kind));
                     client = client || things::clientReadsDataFile(f.kind);
+                    art = art || things::isModArtFile(f.kind);
                 }
+                const std::uint16_t level = art ? lobby::kModArtLevel : lobby::kGameDataLevel;
                 report.notes.push_back(
                     {folder, "its own game data (" + names + ") read in place of the install's in its games" +
-                                 (client ? std::string("; NoX Core players of level ") + std::to_string(lobby::kGameDataLevel) +
+                                 (client ? std::string("; NoX Core players of level ") + std::to_string(level) +
                                                " and above only (stockClients false: stock players held out, older NoX Core refused)"
                                          : std::string())});
                 if (client) {

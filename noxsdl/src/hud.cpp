@@ -9,6 +9,7 @@
 #include "noxcore/things/spell_ids.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -199,9 +200,55 @@ std::optional<nox::things::ImageRef> Hud::icon(std::uint32_t id, bool warrior, b
     return std::nullopt;
 }
 
+void Hud::drawModIcon(SDL_Renderer* renderer, SpriteCache& sprites, Font* font, std::uint32_t id, const SDL_FRect& dst) const
+{
+    const ModLook look = modLook(id);
+    bool drawn = false;
+    if (look.picture) {
+        look.picture->scale = SDL_SCALEMODE_LINEAR;
+        drawSprite(renderer, *look.picture, nullptr, dst);
+        drawn = true;
+    } else if (const Sprite* sp = look.gameIcon ? sprites.get(*look.gameIcon) : nullptr) {
+        sp->scale = SDL_SCALEMODE_LINEAR;
+        drawSprite(renderer, *sp, nullptr, dst);
+        drawn = true;
+    }
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    if (!drawn) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+        SDL_RenderFillRect(renderer, &dst);
+        if (font && !look.title.empty()) {
+            const int px = std::max(1, static_cast<int>(dst.h / 3));
+            std::string initials;
+            for (std::size_t i = 0; i < look.title.size() && initials.size() < 2; ++i) {
+                const unsigned char c = static_cast<unsigned char>(look.title[i]);
+                if (c < 0x80 && std::isalnum(c) && (i == 0 || look.title[i - 1] == ' ')) {
+                    initials += static_cast<char>(std::toupper(c));
+                }
+            }
+            font->draw(initials, dst.x + (dst.w - font->measure(initials, px)) / 2, dst.y + (dst.h - font->lineHeight(px)) / 2, px,
+                       SDL_Color{240, 180, 42, 255});
+        }
+    }
+    if (look.dark > 0) {
+        const SDL_FRect d{dst.x, dst.y, dst.w, std::round(dst.h * std::min(look.dark, 1.0f))};
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+        SDL_RenderFillRect(renderer, &d);
+    }
+    if (!look.granted) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 140);
+        SDL_RenderFillRect(renderer, &dst);
+    }
+}
+
 void Hud::drawDragged(SDL_Renderer* renderer, SpriteCache& sprites, std::uint32_t id, bool warrior, float x, float y,
                       int w, int h) const
 {
+    if (nox::client::isModAbility(id)) {
+        const float s = scale(w, h);
+        drawModIcon(renderer, sprites, nullptr, id, SDL_FRect{x - 15 * s, y - 15 * s, 30 * s, 30 * s});
+        return;
+    }
     const auto ic = icon(id, warrior);
     const Sprite* sp = ic ? sprites.get(*ic) : nullptr;
     if (!sp) {
@@ -313,6 +360,9 @@ std::string Hud::tooltip(const nox::client::World& world, std::uint16_t us, cons
     const auto title = [&](std::uint32_t id) -> std::string {
         if (id == 0) {
             return {};
+        }
+        if (nox::client::isModAbility(id)) {
+            return std::string(modLook(id).title); // (noxcpp: a mod's ability)
         }
         if (cls == 0) {
             return id >= 1 && id <= things_.abilities.size() ? text(things_.abilities[id - 1].title, "") : "";
@@ -486,6 +536,11 @@ void Hud::draw(SDL_Renderer* renderer, Font* font, SpriteCache& sprites, const n
             const float sy = l.slotY() + dy;
             const auto& slot = row[static_cast<std::size_t>(i)];
             if (slot.id == 0) {
+                continue;
+            }
+            if (nox::client::isModAbility(slot.id)) {
+                // (noxcpp, client level 18) A mod's ability: its picture and cooldown as its strip's.
+                drawModIcon(renderer, sprites, font, slot.id, SDL_FRect{sx * l.s, sy * l.s, 30 * l.s, 30 * l.s});
                 continue;
             }
             // Lit for 10 frames after it's used (quickBarWarriorDraw, quickBarDrawFn).

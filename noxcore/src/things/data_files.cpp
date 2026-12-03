@@ -2,6 +2,7 @@
 #include "noxcore/things/data_files.hpp"
 
 #include "noxcore/content/content_pack.hpp"
+#include "noxcore/content/csf_document.hpp"
 #include "noxcore/content/text_table.hpp"
 #include "noxcore/content/thing_patch.hpp"
 #include "noxcore/io/file.hpp"
@@ -35,6 +36,9 @@ constexpr std::array<FileInfo, kDataFileCount> kFiles{{
     {"gamedata.patch", 1u << 20, true},
     {"monster.patch", 1u << 20, false},
     {"soundset.patch", 1u << 20, false},
+    {"video.idx", 2u << 20, true},
+    {"video.bag", 64u << 20, true},
+    {"strings.patch", 1u << 20, true},
 }};
 
 const FileInfo& info(DataFile file) noexcept
@@ -155,10 +159,41 @@ std::string checkSize(DataFile file, std::span<const std::uint8_t> bytes)
     if (bytes.size() > info(file).maxBytes) {
         return "over " + std::to_string(info(file).maxBytes >> 20) + " MB";
     }
-    if (!isDataPatch(file) && bytes.size() % 8 != 0) {
+    if (!isDataPatch(file) && !isModArtFile(file) && bytes.size() % 8 != 0) {
         return "not whole cipher blocks (its size isn't a multiple of 8)";
     }
     return {};
+}
+
+/// (Client level 18) A mod's pictures' index read alone (`bag` null) or with its bag; why not:
+/// another reader's error, no pictures, too many.
+std::shared_ptr<video::VideoBag> readModImages(std::span<const std::uint8_t> idx, std::shared_ptr<const std::vector<std::uint8_t>> bag,
+                                                     std::string& why)
+{
+    try {
+        auto images = std::make_shared<video::VideoBag>(std::move(bag), idx);
+        if (images->images().empty()) {
+            why = "no pictures";
+        } else if (images->images().size() > kMaxModImages) {
+            why = "more than " + std::to_string(kMaxModImages) + " pictures";
+        } else {
+            return images;
+        }
+    } catch (const std::exception& ex) {
+        why = ex.what();
+    }
+    return nullptr;
+}
+
+/// A mod's strings.patch read alone; "" or its first problem.
+std::string checkStrings(std::span<const std::uint8_t> bytes)
+{
+    std::vector<std::string> problems;
+    const auto lines = content::parseStringsPatch(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), &problems);
+    if (!problems.empty()) {
+        return problems.front();
+    }
+    return lines.empty() ? "no lines" : "";
 }
 /// An override read alone (its structure); "" or its first problem.
 std::string checkPatch(DataFile file, std::span<const std::uint8_t> bytes)
@@ -219,6 +254,14 @@ std::string checkPatch(DataFile file, std::span<const std::uint8_t> bytes)
 std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchBytes, const std::filesystem::path& installDir, bool solo,
                           std::uint32_t expected, DataTables& out)
 {
+    // (A mod's own pictures, by name: mod:<name> in its thing.patch.)
+    content::ModImageLookup modImages;
+    if (out.images) {
+        modImages = [images = out.images](std::string_view name) -> std::optional<std::int32_t> {
+            const long i = images->findImage(name);
+            return i < 0 ? std::nullopt : std::optional<std::int32_t>(kModImageBase + static_cast<std::int32_t>(i));
+        };
+    }
     const std::string name(dataFileName(table));
     std::vector<std::uint8_t> base;
     try {
@@ -236,7 +279,7 @@ std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchByt
             if (!problems.empty()) {
                 return problems.front();
             }
-            const content::ThingPatchResult r = content::applyThingPatch(db, patch, true);
+            const content::ThingPatchResult r = content::applyThingPatch(db, patch, true, modImages);
             if (!r.problems.empty()) {
                 return r.problems.front();
             }
@@ -326,7 +369,8 @@ std::optional<DataFile> dataFileNamed(std::string_view name) noexcept
 
 bool isDataPatch(DataFile file) noexcept
 {
-    return static_cast<std::size_t>(file) >= kDataTableCount;
+    const auto i = static_cast<std::size_t>(file);
+    return i >= kDataTableCount && i < kGameDataFileCount;
 }
 
 DataFile dataTableOf(DataFile file) noexcept
@@ -352,6 +396,17 @@ std::string checkDataFile(DataFile file, std::span<const std::uint8_t> bytes)
     if (isDataPatch(file)) {
         return checkPatch(file, bytes);
     }
+    if (file == DataFile::VideoIdx) {
+        std::string why;
+        readModImages(bytes, nullptr, why);
+        return why;
+    }
+    if (file == DataFile::VideoBag) {
+        return {}; // (its index says what it holds: checked together, readDataTables)
+    }
+    if (file == DataFile::StringsPatch) {
+        return checkStrings(bytes);
+    }
     DataTables scratch;
     return readWhole(file, std::vector<std::uint8_t>(bytes.begin(), bytes.end()), false, scratch);
 }
@@ -359,11 +414,50 @@ std::string checkDataFile(DataFile file, std::span<const std::uint8_t> bytes)
 DataTables readDataTables(std::span<const DataFileBytes> files, bool solo, const std::filesystem::path& installDir, bool clientOnly)
 {
     DataTables out;
+    // (Client level 18) The mod's own pictures first (its thing.patch names them), with their bag
+    // in a client (the server reads the index alone), and its texts.
+    const DataFileBytes* idx = nullptr;
+    const DataFileBytes* bag = nullptr;
+    for (const DataFileBytes& f : files) {
+        idx = f.kind == DataFile::VideoIdx ? &f : idx;
+        bag = f.kind == DataFile::VideoBag ? &f : bag;
+        if (f.kind == DataFile::StringsPatch) {
+            if (std::string why = checkSize(f.kind, f.bytes); !why.empty() || !(why = checkStrings(f.bytes)).empty()) {
+                throw std::runtime_error("strings.patch: " + why);
+            }
+            out.strings.assign(f.bytes.begin(), f.bytes.end());
+        }
+    }
+    if ((idx == nullptr) != (bag == nullptr)) {
+        throw std::runtime_error(idx ? "video.idx: its video.bag isn't there" : "video.bag: its video.idx isn't there");
+    }
+    if (idx) {
+        std::string why = checkSize(DataFile::VideoIdx, idx->bytes);
+        if (why.empty()) {
+            why = checkSize(DataFile::VideoBag, bag->bytes);
+        }
+        if (why.empty()) {
+            out.images = readModImages(idx->bytes, clientOnly ? std::make_shared<const std::vector<std::uint8_t>>(bag->bytes) : nullptr, why);
+        }
+        if (!out.images) {
+            throw std::runtime_error("video.bag and video.idx: " + why);
+        }
+        if (!clientOnly && bag) {
+            // (The server keeps the index alone; the bag's size checked against it all the same.)
+            std::uint64_t end = 0;
+            for (const video::BagSegment& s : out.images->segments()) {
+                end = s.bagOffset + s.compressedSize;
+            }
+            if (end != bag->bytes.size()) {
+                throw std::runtime_error("video.bag and video.idx: video.bag: its size isn't what its index accounts for");
+            }
+        }
+    }
     for (const DataFileBytes& f : files) {
         if (static_cast<std::size_t>(f.kind) >= kDataFileCount) {
             throw std::runtime_error("a game data file of no known kind");
         }
-        if (clientOnly && !clientReadsDataFile(f.kind)) {
+        if ((clientOnly && !clientReadsDataFile(f.kind)) || isModArtFile(f.kind)) {
             continue;
         }
         // checkDataFile's checks, each file read once: a whole file's reader is its check (the

@@ -195,7 +195,17 @@ struct ClientSecret {
 ///      (nox.particles, nox.light: MSG_NOXCPP_MODEUI's kFxEmitter, kFxStop, kFxLight, kFxLightOff,
 ///      particle emitters and lights the client runs and draws), sent only to a client of level 17 or
 ///      above that named ModeUi (ui_proto.hpp's kFxLevel); any other is sent nothing and sees none
-inline constexpr std::uint16_t kClientLevel = 17;
+///  18  a script mode's abilities in the spell book's mod tab and on the quickbar (up to 24 a
+///      player: MSG_NOXCPP_MODEUI's kAbilitySet, kAbilityGone, kModCharacter, and kUseAbilityId
+///      back; ui_proto.hpp's kModAbilityLevel; a client below it keeps the 4-button strip); and a
+///      mod's own pictures (its video.bag and video.idx, numbered after the game's: kModArtLevel)
+///      and its texts for new things (strings.patch), sent with its game data (MSG_NOXCPP_GAMEDATA)
+///      before the first map; a game that has them lets in no NoX Core client below 18 and no
+///      stock client
+inline constexpr std::uint16_t kClientLevel = 18;
+/// The client level that reads a mod's own pictures and texts with its game data (kClientLevel's
+/// list, 18): a game that has them lets in none below it.
+inline constexpr std::uint16_t kModArtLevel = 18;
 /// The client level that reads a mod's own game data files (kClientLevel's list, 16): a game
 /// that has them lets in none below it.
 inline constexpr std::uint16_t kGameDataLevel = 16;

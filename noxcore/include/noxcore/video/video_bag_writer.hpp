@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace nox::video {
@@ -42,5 +43,19 @@ struct BagWriteResult {
 BagWriteResult writeVideoBag(VideoBag& source, const std::map<std::uint32_t, std::vector<std::uint8_t>>& replacements,
                              const std::filesystem::path& bag, const std::filesystem::path& idx,
                              const std::function<void(std::size_t, std::size_t)>& progress = {});
+
+/// (noxcpp) One image of a new bag: its name (what thing.patch's `mod:<name>` and findImage find),
+/// its type and its bytes in that type (video/sprite_encode.hpp's encodeImage).
+struct NewBagImage {
+    std::string name;
+    std::uint8_t type = 3;
+    std::vector<std::uint8_t> bytes;
+};
+/// (noxcpp) A new video.bag and video.idx holding `images` in order (a mod's own pictures:
+/// things/data_files.hpp), NXZ compressed where that's smaller, as many to a segment as fit
+/// `segmentBufferSize`, a bigger one alone. Written beside the targets and renamed over them.
+/// Throws FormatError / std::system_error.
+BagWriteResult writeNewVideoBag(const std::vector<NewBagImage>& images, const std::filesystem::path& bag, const std::filesystem::path& idx,
+                                std::uint32_t segmentBufferSize = 0x10000);
 
 } // namespace nox::video

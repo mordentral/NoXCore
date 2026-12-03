@@ -218,6 +218,9 @@ struct App {
     };
     std::unique_ptr<InstallTables> installTables;
     std::uint32_t gameDataHash = 0;
+    /// (Client level 18) The game's mod's own texts (its strings.patch: label, text), over nox.csf
+    /// for the game (applyModStrings); empty: none.
+    std::vector<std::pair<std::string, std::u16string>> modStrings;
     SpellLimits spellLimits; ///< live: spells refused while our last one is out (the HUD marks them)
     std::unique_ptr<nox::video::VideoBag> bag;
     std::unique_ptr<SpriteCache> sprites;
@@ -650,7 +653,26 @@ struct App {
         bool trap = false; ///< a wizard's trap with an at-location spell, waiting to be placed (quickbarTrapButtonProc)
     };
     std::optional<Armed> armed;
-    Anchors anchors;                  ///< this frame's drawables, for effects that follow them
+    /// (noxcpp, client level 18) The game's mod abilities by their number on the bars and in the
+    /// book (client::kModAbilityTag | the index here: an id keeps its number for the game, at most
+    /// kMaxModBarAbilities), each as the mode last showed it (ScriptModeUi::update), and the book's
+    /// mod tab (those granted now, in the mode's order). `modBarsMod`: the mod whose kept places
+    /// were put on the bars this game ("": none yet).
+    struct ModBarAbility {
+        std::string id, title, icon;
+        std::uint16_t cooldown = 0, left = 0;
+        std::uint8_t granted = 0xFF; ///< its slot among the mode's grants now; 0xFF: not granted
+        std::uint8_t target = 0;     ///< uimsg::AbilityTarget's
+    };
+    static constexpr std::size_t kMaxModBarAbilities = 64;
+    std::vector<ModBarAbility> modBarAbilities;
+    std::vector<std::uint32_t> modBookEntries;
+    std::uint32_t modBarVersion = ~0u;
+    std::string modBarsMod;
+    /// The key whose press fires the controls being handled (a "hold" mod ability used from the
+    /// bars is let go with it); none: not a key's.
+    std::optional<SDL_Scancode> controlKey;
+    Anchors anchors;                 ///< this frame's drawables, for effects that follow them
     bool fxDemo = false;              ///< --fx-demo: the viewer plays a set of effects on a loop
     std::uint32_t fxDemoNext = 0;     ///< the frame of the next round
     std::uint32_t fxDemoFrame = 0;    ///< the last frame the demo sent its held beams
@@ -1002,6 +1024,20 @@ void drawFlight(App& app);
 void bookEvents(App& app);
 void loadBars(App& app);
 void saveBars(App& app);
+/// (Client level 18) The bars' number of the mod ability `id` (client::kModAbilityTag | its index
+/// in App::modBarAbilities, added if new); 0: the table is full.
+std::uint32_t modBarId(App& app, std::string_view id);
+/// (Client level 18) How the HUD and the book draw the mod ability numbered `id` on the bars.
+Hud::ModLook modSlotLook(App& app, std::uint32_t id);
+/// (Client level 18) The mod ability `id` put on the bars where the mode asked (set 0-4; slot 0-4,
+/// or 0xFF: the set's first empty; else the first empty anywhere), unless a slot holds it.
+void placeModAbility(App& app, std::string_view id, std::uint8_t set, std::uint8_t slot);
+/// (Client level 18) Mod `mod`'s kept places on our character's bars put in (once a game, when its
+/// character is the mod's own: modBarsKept), where the slots are empty.
+void loadModBars(App& app, std::string_view mod);
+/// Whether the character we play is mod `mod`'s own (mod_bars.hpp): its server said so, or its
+/// file lies in a mod's saves folder.
+bool modBarsKept(const App& app, std::string_view mod);
 bool leftMouse(App& app, bool down, float x, float y);
 /// (noxcpp) The bar's spell being dragged let go off the bar, as the mouse's release there: the
 /// slot it came from emptied (the game controller's drop off the bar).

@@ -118,10 +118,48 @@ MapEditor::MapEditor(Context context)
     autosaveAt_ = SDL_GetTicks() + static_cast<std::uint64_t>(std::max(settings_.autosaveMinutes, 1)) * 60000;
 }
 
+void MapEditor::useModData(const std::filesystem::path& given)
+{
+    std::error_code ec;
+    const std::filesystem::path dataDir = !given.empty() && std::filesystem::exists(given, ec) ? given : std::filesystem::path();
+    if (!ctx_.modData || (dataDir.empty() && modDataDir_.empty())) {
+        return; // (a mod with no data\ of its own: the install's tables as they are)
+    }
+    modDataDir_ = dataDir;
+    applyModData();
+}
+
+void MapEditor::reapplyModData()
+{
+    if (!modDataDir_.empty()) {
+        applyModData(); // (none open: the install's are the tables already, nothing made again)
+    }
+}
+
+void MapEditor::applyModData()
+{
+    if (!ctx_.modData) {
+        return;
+    }
+    // (The content browser holds the types by their place in the table: made again over the
+    // tables now.)
+    if (const std::string why = ctx_.modData(modDataDir_); !why.empty()) {
+        status(nox::l10n::format(NOX_TR("editor.mod.status.data_failed", "The mod's game data can't be read: {why}"), {{"why", why}}));
+        modDataDir_.clear();
+        ctx_.modData({});
+    }
+    if (objects_) {
+        objects_->reloadThings();
+    }
+}
+
 MapEditor::~MapEditor()
 {
     if (validating_.valid()) {
         validating_.wait();
+    }
+    if (!modDataDir_.empty() && ctx_.modData) {
+        ctx_.modData({}); // (noxcpp: a mod project's types and pictures: the install's again)
     }
     if (session_) {
         session_->attach(nullptr); // (never our document left with the session's client side)

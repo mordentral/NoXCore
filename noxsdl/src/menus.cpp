@@ -12,6 +12,7 @@
 #include "text_fit.hpp"
 #include "wol_screens.hpp"
 
+#include "noxcore/client/mod_bars.hpp"
 #include "noxcore/client/solo_menu.hpp"
 #include "noxcore/client/spell_bars.hpp"
 #include "noxcore/client/text_fields.hpp"
@@ -2336,6 +2337,7 @@ bool Menus::onSelChar(gui::Window& from)
                    nox::player::save_backups::beforeCharacterDelete(path);
                    std::error_code ec;
                    std::filesystem::remove(path, ec);
+                   std::filesystem::remove(nox::client::modbars::sidecarOf(path), ec); // (noxcpp: its mod slots, if any)
                    loadCharacters();
                    fillCharacterList();
                });

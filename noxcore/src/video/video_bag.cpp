@@ -32,7 +32,26 @@ VideoBag::VideoBag(const std::filesystem::path& bag, const std::filesystem::path
     bag_.seekg(0, std::ios::end);
     bagSize_ = static_cast<std::uint64_t>(std::max<std::streamoff>(0, bag_.tellg()));
     bag_.seekg(0);
-    const auto index = readFileBytes(idx);
+    readIndex(readFileBytes(idx), eightBit);
+}
+
+VideoBag::VideoBag(std::shared_ptr<const std::vector<std::uint8_t>> bag, std::span<const std::uint8_t> idx) : memory_(std::move(bag))
+{
+    bagSize_ = memory_ ? memory_->size() : 0;
+    readIndex(idx, false);
+    if (memory_) {
+        std::uint64_t end = 0;
+        for (const BagSegment& s : segments_) {
+            end = s.bagOffset + s.compressedSize;
+        }
+        if (end != bagSize_) {
+            throw FormatError("video.bag: its size isn't what its index accounts for");
+        }
+    }
+}
+
+void VideoBag::readIndex(std::span<const std::uint8_t> index, bool eightBit)
+{
     ByteReader r(index, "video.idx");
     const std::uint32_t magic = r.u32();
     if (magic != kMagicPlain && magic != kMagicCompressed) {
@@ -105,6 +124,13 @@ std::vector<std::uint8_t> VideoBag::readStoredSegment(std::size_t segment)
     // (Checked before the buffer is made: video.idx's u32 sizes may say gigabytes.)
     if (s.bagOffset > bagSize_ || s.compressedSize > bagSize_ - s.bagOffset) {
         throw FormatError("video.bag: segment runs past the end of the file");
+    }
+    if (memory_ || !bag_.is_open()) {
+        if (!memory_) {
+            throw FormatError("video.bag: an index alone holds no images");
+        }
+        const auto from = memory_->begin() + static_cast<std::ptrdiff_t>(s.bagOffset);
+        return {from, from + static_cast<std::ptrdiff_t>(s.compressedSize)};
     }
     std::vector<std::uint8_t> raw(s.compressedSize);
     bag_.clear();

@@ -267,8 +267,10 @@ declare nox: {
     playAnim: (unit: number, name: string, frames: number, opts: { weapon: string?, hold: (string | number)? }?) -> (),
     --- Defines (or changes) an ability the mode can grant: a button on a NoX Core client's strip beside the quickbar (client level 8); spec { title, icon (a mod asset's name, or a game icon's: "ABILITY_...", "SPELL_..."), cooldown (frames), target "point" | "none" | "hold", hold (a held one's most frames, 60) }.
     defineAbility: (id: string, spec: { title: string?, icon: string?, cooldown: number?, target: string?, hold: number? }) -> (),
-    --- Gives a player an ability: its button 1-4; nil when the strip's full or the player's client can't show one (stock, or a NoX Core client before level 8: nothing granted); onModAbility when it's used.
-    grantAbility: (unit: number, id: string) -> number?,
+    --- Gives a player an ability: its place, 1-4 its strip button; a NoX Core client of level 18 has 24 places, the rest in its spell book's mod tab, and every one can go on its quickbar (set, slot 1-5: where this one goes there when no slot holds it; slot nil: the set's first empty); nil when they're full or the player's client can't show one (stock, or a NoX Core client before level 8: nothing granted; before 18, 4 places); onModAbility when it's used.
+    grantAbility: (unit: number, id: string, set: number?, slot: number?) -> number?,
+    --- Tells a player's NoX Core client (level 18) whether its character is the mod's own (one the mod keeps for itself, such as its own heroes): only then does the client keep where the mod's abilities sit on its quickbar between games (else the mode puts them there each game: nox.grantAbility's set and slot). Whether it was told (false: an older or stock client).
+    modCharacter: (unit: number, own: boolean) -> boolean,
     --- Takes an ability from a player; whether it had it.
     revokeAbility: (unit: number, id: string) -> boolean,
     --- The frames till a player's ability can be used again (0: ready, or not granted); a warrior's stock one by its name ("BerserkerCharge", "WarCry", "Harpoon", "TreadLightly", "EyeOfTheWolf") too.

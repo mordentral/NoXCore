@@ -618,6 +618,8 @@ private:
         std::vector<things::DataFileBytes> files; ///< the set's, in its order (the ones coming still empty)
         std::vector<std::uint32_t> sizes;         ///< each one's size, as told
         std::vector<std::size_t> wanted;          ///< files' indices asked for, in the order they come
+        std::vector<std::size_t> written;         ///< (level 18) each one's bytes kept in its ".partial"
+        bool resumable = false;                   ///< (level 18) the server takes kWantFrom
         std::vector<std::uint8_t> heldUseMap;     ///< the USE_MAP that came meanwhile
         std::size_t received = 0, total = 0;      ///< (gameDataProgress)
     } gameData_;

@@ -63,6 +63,15 @@ ObjectTools::ObjectTools(MapEditor& editor)
             SDL_Log("map editor: no monster.bin (%s): new creatures take their type's numbers", ex.what());
         }
     }
+    reloadThings();
+    loadState();
+    loadUserCategories();
+    reloadPrefabs();
+}
+
+void ObjectTools::reloadThings()
+{
+    const auto& c = ed_.ctx_;
     factory_ = std::make_unique<me::ObjectFactory>(ed_.things_, c.modifiers, monsters_ ? &*monsters_ : nullptr, c.gameData);
     catalog_ = me::ContentCatalog::build(ed_.things_);
     catalog_.setDisplayNames(ed_.things_, c.strings, c.modifiers); // (the game's names: search finds them too)
@@ -82,11 +91,9 @@ ObjectTools::ObjectTools(MapEditor& editor)
                 }
             }
         }
-        thumbs_ = std::make_unique<editor::ThingThumbnails>(ed_.things_, c.gameDir, c.imagePack, writeDir_, c.modifiers, std::move(looks));
+        thumbs_ = std::make_unique<editor::ThingThumbnails>(ed_.things_, c.gameDir, c.imagePack, writeDir_, c.modifiers, std::move(looks),
+                                                            c.modImages ? c.modImages() : nullptr);
     }
-    loadState();
-    loadUserCategories();
-    reloadPrefabs();
 }
 
 ObjectTools::~ObjectTools()

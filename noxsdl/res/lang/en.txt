@@ -3,6 +3,13 @@
 # reads this file: it is the template for a new language (copy it to <code>.txt, translate
 # each entry and keep its #@ line) and what l10n.py check compares the languages with.
 
+# noxsdl/src/spellbook.cpp:790
+#@ 7c1d6078: Cooldown {s} s
+book.mod_cooldown = Cooldown {s} s
+# noxsdl/src/spellbook.cpp:461
+#@ 54c3dd81: Mod Abilities
+book.mod_tab = Mod Abilities
+
 # noxcore/src/server/host_console.cpp:195
 #@ 590d8dc4: More than one mod has a map named {map} ({mods}). Name the one to load, for example: load {mod}/{map}
 console.load.ambiguous = More than one mod has a map named {map} ({mods}). Name the one to load, for example: load {mod}/{map}
@@ -3316,16 +3323,16 @@ editor.builtins.sort_usage = Use in stock maps
 # noxsdl/src/editor/map_editor_ui.cpp:60, noxsdl/src/editor/map_editor_ui.cpp:229
 #@ c2c76cb1: Edit
 editor.category.edit = Edit
-# noxsdl/src/editor/map_editor_ui.cpp:59, noxsdl/src/editor/map_editor_ui.cpp:198, noxsdl/src/editor/mod_panel.cpp:788 ...
+# noxsdl/src/editor/map_editor_ui.cpp:59, noxsdl/src/editor/map_editor_ui.cpp:198, noxsdl/src/editor/mod_panel.cpp:792 ...
 #@ 2b183663: File
 editor.category.file = File
-# noxsdl/src/editor/map_editor_ui.cpp:65, noxsdl/src/editor/map_editor_ui.cpp:316, noxsdl/src/editor/mod_panel.cpp:789 ...
+# noxsdl/src/editor/map_editor_ui.cpp:65, noxsdl/src/editor/map_editor_ui.cpp:316, noxsdl/src/editor/mod_panel.cpp:793 ...
 #@ b89df01a: Help
 editor.category.help = Help
-# noxsdl/src/editor/map_editor_ui.cpp:68, noxsdl/src/editor/mod_panel.cpp:194, noxsdl/src/editor/mod_panel.cpp:790
+# noxsdl/src/editor/map_editor_ui.cpp:68, noxsdl/src/editor/mod_panel.cpp:194, noxsdl/src/editor/mod_panel.cpp:794
 #@ 44a37323: Mod
 editor.category.mod = Mod
-# noxsdl/src/editor/map_editor_ui.cpp:67, noxsdl/src/editor/mod_panel.cpp:789, noxsdl/src/editor/script_panel.cpp:277 ...
+# noxsdl/src/editor/map_editor_ui.cpp:67, noxsdl/src/editor/mod_panel.cpp:793, noxsdl/src/editor/script_panel.cpp:277 ...
 #@ 29ab6f83: Play
 editor.category.play = Play
 # noxsdl/src/editor/map_editor_ui.cpp:66, noxsdl/src/editor/script_panel.cpp:276, noxsdl/src/editor/script_panel.cpp:472
@@ -3391,115 +3398,115 @@ editor.chat.title = Chat
 # noxsdl/src/editor/chat_panel.cpp:38
 #@ 11595df4: Chat ({n})
 editor.chat.title_unread = Chat ({n})
-# noxsdl/src/editor/map_editor.cpp:1060
+# noxsdl/src/editor/map_editor.cpp:1098
 #@ af0f5d08: The floor brush one tile bigger.
 editor.cmd.brush.bigger.help = The floor brush one tile bigger.
-# noxsdl/src/editor/map_editor.cpp:1060
+# noxsdl/src/editor/map_editor.cpp:1098
 #@ 14009b95: Bigger Brush
 editor.cmd.brush.bigger.label = Bigger Brush
-# noxsdl/src/editor/map_editor.cpp:1061
+# noxsdl/src/editor/map_editor.cpp:1099
 #@ e12e9220: The floor brush one tile smaller.
 editor.cmd.brush.smaller.help = The floor brush one tile smaller.
-# noxsdl/src/editor/map_editor.cpp:1061
+# noxsdl/src/editor/map_editor.cpp:1099
 #@ 31fb505f: Smaller Brush
 editor.cmd.brush.smaller.label = Smaller Brush
-# noxsdl/src/editor/map_editor.cpp:1063
+# noxsdl/src/editor/map_editor.cpp:1101
 #@ 1ef2c1cd: Auto-edge again on the selected tiles (or every tile when none are), with the floor tool's edge options.
 editor.cmd.edges.recompute.help = Auto-edge again on the selected tiles (or every tile when none are), with the floor tool's edge options.
-# noxsdl/src/editor/map_editor.cpp:1062
+# noxsdl/src/editor/map_editor.cpp:1100
 #@ 9743604f: Recompute Edges
 editor.cmd.edges.recompute.label = Recompute Edges
-# noxsdl/src/editor/map_editor.cpp:915
+# noxsdl/src/editor/map_editor.cpp:953
 #@ 9d01124d: Drag a box on the map: everything in it, of the layers ticked in Tool Options, goes to the clipboard.
 editor.cmd.edit.area_copy.help = Drag a box on the map: everything in it, of the layers ticked in Tool Options, goes to the clipboard.
-# noxsdl/src/editor/map_editor.cpp:914
+# noxsdl/src/editor/map_editor.cpp:952
 #@ c23b1f3d: Copy Area
 editor.cmd.edit.area_copy.label = Copy Area
-# noxsdl/src/editor/map_editor.cpp:907
+# noxsdl/src/editor/map_editor.cpp:945
 #@ 120ca492: Copy the selection (walls, tiles, objects with their items, waypoints) to the clipboard.
 editor.cmd.edit.copy.help = Copy the selection (walls, tiles, objects with their items, waypoints) to the clipboard.
-# noxsdl/src/editor/map_editor.cpp:907
+# noxsdl/src/editor/map_editor.cpp:945
 #@ 658f3664: Copy
 editor.cmd.edit.copy.label = Copy
-# noxsdl/src/editor/map_editor.cpp:920
+# noxsdl/src/editor/map_editor.cpp:958
 #@ a66b003c: The mouse's (or the selection's) world coordinates as text.
 editor.cmd.edit.copy_coords.help = The mouse's (or the selection's) world coordinates as text.
-# noxsdl/src/editor/map_editor.cpp:920
+# noxsdl/src/editor/map_editor.cpp:958
 #@ b211fbc3: Copy Coordinates
 editor.cmd.edit.copy_coords.label = Copy Coordinates
-# noxsdl/src/editor/map_editor.cpp:930
+# noxsdl/src/editor/map_editor.cpp:968
 #@ 9484b4ca: The selected objects' extents as text.
 editor.cmd.edit.copy_extents.help = The selected objects' extents as text.
-# noxsdl/src/editor/map_editor.cpp:930
+# noxsdl/src/editor/map_editor.cpp:968
 #@ 894387d5: Copy Extents
 editor.cmd.edit.copy_extents.label = Copy Extents
-# noxsdl/src/editor/map_editor.cpp:938
+# noxsdl/src/editor/map_editor.cpp:976
 #@ f68618eb: The selected waypoints' ids as text.
 editor.cmd.edit.copy_waypoints.help = The selected waypoints' ids as text.
-# noxsdl/src/editor/map_editor.cpp:938
+# noxsdl/src/editor/map_editor.cpp:976
 #@ 187f8bbd: Copy Waypoint Ids
 editor.cmd.edit.copy_waypoints.label = Copy Waypoint Ids
-# noxsdl/src/editor/map_editor.cpp:906
+# noxsdl/src/editor/map_editor.cpp:944
 #@ 6a777bf4: Copy the selection to the clipboard and delete it.
 editor.cmd.edit.cut.help = Copy the selection to the clipboard and delete it.
-# noxsdl/src/editor/map_editor.cpp:906
+# noxsdl/src/editor/map_editor.cpp:944
 #@ 58e25863: Cut
 editor.cmd.edit.cut.label = Cut
-# noxsdl/src/editor/map_editor.cpp:913
+# noxsdl/src/editor/map_editor.cpp:951
 #@ aa2e2a9e: Delete the selection (undoable).
 editor.cmd.edit.delete.help = Delete the selection (undoable).
-# noxsdl/src/editor/map_editor.cpp:913
+# noxsdl/src/editor/map_editor.cpp:951
 #@ 5797ea6a: Delete
 editor.cmd.edit.delete.label = Delete
-# noxsdl/src/editor/map_editor.cpp:911
+# noxsdl/src/editor/map_editor.cpp:949
 #@ e092f223: Copy the selection two cells down and select the copy.
 editor.cmd.edit.duplicate.help = Copy the selection two cells down and select the copy.
-# noxsdl/src/editor/map_editor.cpp:911
+# noxsdl/src/editor/map_editor.cpp:949
 #@ fc330336: Duplicate
 editor.cmd.edit.duplicate.label = Duplicate
-# noxsdl/src/editor/map_editor.cpp:947
+# noxsdl/src/editor/map_editor.cpp:985
 #@ 05b6c07c: Move the selection (or pan the view when nothing is selected).
 editor.cmd.edit.nudge.help = Move the selection (or pan the view when nothing is selected).
-# noxsdl/src/editor/map_editor.cpp:957
+# noxsdl/src/editor/map_editor.cpp:995
 #@ c82fac67: Nudge a Cell Down
 editor.cmd.edit.nudge_cell_down.label = Nudge a Cell Down
-# noxsdl/src/editor/map_editor.cpp:954
+# noxsdl/src/editor/map_editor.cpp:992
 #@ 6b3b14d2: Nudge a Cell Left
 editor.cmd.edit.nudge_cell_left.label = Nudge a Cell Left
-# noxsdl/src/editor/map_editor.cpp:955
+# noxsdl/src/editor/map_editor.cpp:993
 #@ 59db47ff: Nudge a Cell Right
 editor.cmd.edit.nudge_cell_right.label = Nudge a Cell Right
-# noxsdl/src/editor/map_editor.cpp:956
+# noxsdl/src/editor/map_editor.cpp:994
 #@ 4f95741e: Nudge a Cell Up
 editor.cmd.edit.nudge_cell_up.label = Nudge a Cell Up
-# noxsdl/src/editor/map_editor.cpp:953
+# noxsdl/src/editor/map_editor.cpp:991
 #@ 3d5903d4: Nudge Down
 editor.cmd.edit.nudge_down.label = Nudge Down
-# noxsdl/src/editor/map_editor.cpp:950
+# noxsdl/src/editor/map_editor.cpp:988
 #@ 4f82e739: Nudge Left
 editor.cmd.edit.nudge_left.label = Nudge Left
-# noxsdl/src/editor/map_editor.cpp:951
+# noxsdl/src/editor/map_editor.cpp:989
 #@ 0db26d9a: Nudge Right
 editor.cmd.edit.nudge_right.label = Nudge Right
-# noxsdl/src/editor/map_editor.cpp:952
+# noxsdl/src/editor/map_editor.cpp:990
 #@ 52f8d9d5: Nudge Up
 editor.cmd.edit.nudge_up.label = Nudge Up
-# noxsdl/src/editor/map_editor.cpp:909
+# noxsdl/src/editor/map_editor.cpp:947
 #@ b00a0fd3: Paste at the mouse: new extents and waypoint ids, links inside the copy kept.
 editor.cmd.edit.paste.help = Paste at the mouse: new extents and waypoint ids, links inside the copy kept.
-# noxsdl/src/editor/map_editor.cpp:909
+# noxsdl/src/editor/map_editor.cpp:947
 #@ b34a0288: Paste
 editor.cmd.edit.paste.label = Paste
-# noxsdl/src/editor/map_editor.cpp:905
+# noxsdl/src/editor/map_editor.cpp:943
 #@ e2a84ef7: Redo what was undone.
 editor.cmd.edit.redo.help = Redo what was undone.
-# noxsdl/src/editor/map_editor.cpp:905
+# noxsdl/src/editor/map_editor.cpp:943
 #@ 7412e5e9: Redo
 editor.cmd.edit.redo.label = Redo
-# noxsdl/src/editor/map_editor.cpp:904
+# noxsdl/src/editor/map_editor.cpp:942
 #@ a844550e: Undo the last change.
 editor.cmd.edit.undo.help = Undo the last change.
-# noxsdl/src/editor/map_editor.cpp:904
+# noxsdl/src/editor/map_editor.cpp:942
 #@ 71fd4acf: Undo
 editor.cmd.edit.undo.label = Undo
 # noxsdl/src/editor/property_panel.cpp:258
@@ -3508,61 +3515,61 @@ editor.cmd.extents.reorder.help = Renumbers every object 1, 2, 3... in record or
 # noxsdl/src/editor/property_panel.cpp:257
 #@ cd5ca231: Reorder Extents
 editor.cmd.extents.reorder.label = Reorder Extents
-# noxsdl/src/editor/map_editor.cpp:899
+# noxsdl/src/editor/map_editor.cpp:937
 #@ 8f833ff7: Back to the main menu (asks about unsaved changes). Hosting a session, it ends the session for everyone (asked first); in someone else's, its game comes in front.
 editor.cmd.file.close.help = Back to the main menu (asks about unsaved changes). Hosting a session, it ends the session for everyone (asked first); in someone else's, its game comes in front.
-# noxsdl/src/editor/map_editor.cpp:898
+# noxsdl/src/editor/map_editor.cpp:936
 #@ 11cfa80c: Close Editor
 editor.cmd.file.close.label = Close Editor
-# noxsdl/src/editor/map_editor.cpp:862
+# noxsdl/src/editor/map_editor.cpp:900
 #@ 76fd69f5: A new map: its floored size, base floor and game types.
 editor.cmd.file.new.help = A new map: its floored size, base floor and game types.
-# noxsdl/src/editor/map_editor.cpp:862
+# noxsdl/src/editor/map_editor.cpp:900
 #@ ee65e13f: New Map...
 editor.cmd.file.new.label = New Map...
-# noxsdl/src/editor/map_editor.cpp:864
+# noxsdl/src/editor/map_editor.cpp:902
 #@ abd13bd8: Open a map from the maps folder, or any .map / .nxz file.
 editor.cmd.file.open.help = Open a map from the maps folder, or any .map / .nxz file.
-# noxsdl/src/editor/map_editor.cpp:864
+# noxsdl/src/editor/map_editor.cpp:902
 #@ 8da11e8d: Open...
 editor.cmd.file.open.label = Open...
-# noxsdl/src/editor/map_editor.cpp:876
+# noxsdl/src/editor/map_editor.cpp:914
 #@ b056b5b4: Open the last recovery copy the autosave wrote (saved under a new name).
 editor.cmd.file.recover.help = Open the last recovery copy the autosave wrote (saved under a new name).
-# noxsdl/src/editor/map_editor.cpp:876
+# noxsdl/src/editor/map_editor.cpp:914
 #@ 667c1ea1: Open Autosave...
 editor.cmd.file.recover.label = Open Autosave...
-# noxsdl/src/editor/map_editor.cpp:866
+# noxsdl/src/editor/map_editor.cpp:904
 #@ 6e8f49f0: Save the map (.map, .nxz and the editor's .nxe) into the maps folder.
 editor.cmd.file.save.help = Save the map (.map, .nxz and the editor's .nxe) into the maps folder.
-# noxsdl/src/editor/map_editor.cpp:866
+# noxsdl/src/editor/map_editor.cpp:904
 #@ 4d2d5d68: Save
 editor.cmd.file.save.label = Save
-# noxsdl/src/editor/map_editor.cpp:867
+# noxsdl/src/editor/map_editor.cpp:905
 #@ 31f884aa: Save under a new name. Stock maps' names are refused.
 editor.cmd.file.save_as.help = Save under a new name. Stock maps' names are refused.
-# noxsdl/src/editor/map_editor.cpp:867
+# noxsdl/src/editor/map_editor.cpp:905
 #@ 9a327bbe: Save As...
 editor.cmd.file.save_as.label = Save As...
-# noxsdl/src/editor/map_editor.cpp:871
+# noxsdl/src/editor/map_editor.cpp:909
 #@ 2a55ec45: Check the map against what the game accepts (the Problems panel).
 editor.cmd.file.validate.help = Check the map against what the game accepts (the Problems panel).
-# noxsdl/src/editor/map_editor.cpp:871
+# noxsdl/src/editor/map_editor.cpp:909
 #@ 7a98446b: Validate
 editor.cmd.file.validate.label = Validate
-# noxsdl/src/editor/map_editor.cpp:1116
+# noxsdl/src/editor/map_editor.cpp:1154
 #@ 384dca04: About the Map Editor
 editor.cmd.help.about.label = About the Map Editor
-# noxsdl/src/editor/map_editor.cpp:1114
+# noxsdl/src/editor/map_editor.cpp:1152
 #@ 0657fdcc: Every command's shortcut; click one to rebind it.
 editor.cmd.help.keys.help = Every command's shortcut; click one to rebind it.
-# noxsdl/src/editor/map_editor.cpp:1114
+# noxsdl/src/editor/map_editor.cpp:1152
 #@ b3c60e33: Keyboard Shortcuts...
 editor.cmd.help.keys.label = Keyboard Shortcuts...
-# noxsdl/src/editor/map_editor.cpp:1037
+# noxsdl/src/editor/map_editor.cpp:1075
 #@ 0dfa8e37: Search every command by name.
 editor.cmd.help.palette.help = Search every command by name.
-# noxsdl/src/editor/map_editor.cpp:1037
+# noxsdl/src/editor/map_editor.cpp:1075
 #@ c25856ff: Command Palette (F1)
 editor.cmd.help.palette.label = Command Palette (F1)
 # noxsdl/src/editor/mod_panel.cpp:237
@@ -3592,7 +3599,7 @@ editor.cmd.mod.open.label = Open Mod...
 # noxsdl/src/editor/mod_panel.cpp:213
 #@ 1e2e093d: Host the mod here and play it (on its own map, or the open one: the Play Map setting below), as the map's play-test does.
 editor.cmd.mod.play.help = Host the mod here and play it (on its own map, or the open one: the Play Map setting below), as the map's play-test does.
-# noxsdl/src/editor/mod_panel.cpp:212, noxsdl/src/editor/mod_panel.cpp:1216
+# noxsdl/src/editor/mod_panel.cpp:212, noxsdl/src/editor/mod_panel.cpp:1220
 #@ 22441137: Play Mod
 editor.cmd.mod.play.label = Play Mod
 # noxsdl/src/editor/mod_panel.cpp:244
@@ -3604,7 +3611,7 @@ editor.cmd.mod.preview.label = Preview UI
 # noxsdl/src/editor/mod_panel.cpp:218
 #@ 617d4633: (The session's host) Write the session's mod files as they stand now into your mods\\ folder: the pending changes become the mod.
 editor.cmd.mod.publish.help = (The session's host) Write the session's mod files as they stand now into your mods\\ folder: the pending changes become the mod.
-# noxsdl/src/editor/mod_panel.cpp:217, noxsdl/src/editor/mod_panel.cpp:1233
+# noxsdl/src/editor/mod_panel.cpp:217, noxsdl/src/editor/mod_panel.cpp:1237
 #@ a4a0e8cc: Publish Mod
 editor.cmd.mod.publish.label = Publish Mod
 # noxsdl/src/editor/mod_panel.cpp:209
@@ -3625,10 +3632,10 @@ editor.cmd.object.change_type.help = Changes the selected objects to the Content
 # noxsdl/src/editor/property_panel.cpp:245
 #@ 34856fd1: Change Type to the Browser's
 editor.cmd.object.change_type.label = Change Type to the Browser's
-# noxsdl/src/editor/object_tools.cpp:122
+# noxsdl/src/editor/object_tools.cpp:129
 #@ f9be455c: Each object placed is a random type from the browser's folder (the old editor's Randomize).
 editor.cmd.object.random.help = Each object placed is a random type from the browser's folder (the old editor's Randomize).
-# noxsdl/src/editor/object_tools.cpp:122
+# noxsdl/src/editor/object_tools.cpp:129
 #@ 4e3d3fb6: Random From Folder
 editor.cmd.object.random.label = Random From Folder
 # noxsdl/src/editor/property_panel.cpp:238
@@ -3637,22 +3644,22 @@ editor.cmd.object.reset_data.help = The selected objects' type data back to what
 # noxsdl/src/editor/property_panel.cpp:237
 #@ 3949f580: Reset Type Data
 editor.cmd.object.reset_data.label = Reset Type Data
-# noxsdl/src/editor/object_tools.cpp:113
+# noxsdl/src/editor/object_tools.cpp:120
 #@ 2c9a4a00: The object tool's facing (or the selected objects') a step anticlockwise: doors a quarter, creatures an eighth, sentries 5 degrees.
 editor.cmd.object.rotate_left.help = The object tool's facing (or the selected objects') a step anticlockwise: doors a quarter, creatures an eighth, sentries 5 degrees.
-# noxsdl/src/editor/object_tools.cpp:112
+# noxsdl/src/editor/object_tools.cpp:119
 #@ c1db53cb: Rotate Left
 editor.cmd.object.rotate_left.label = Rotate Left
-# noxsdl/src/editor/object_tools.cpp:115
+# noxsdl/src/editor/object_tools.cpp:122
 #@ 2d7fae6d: The object tool's facing (or the selected objects') a step clockwise.
 editor.cmd.object.rotate_right.help = The object tool's facing (or the selected objects') a step clockwise.
-# noxsdl/src/editor/object_tools.cpp:115
+# noxsdl/src/editor/object_tools.cpp:122
 #@ 88f359d4: Rotate Right
 editor.cmd.object.rotate_right.label = Rotate Right
-# noxsdl/src/editor/object_tools.cpp:116
+# noxsdl/src/editor/object_tools.cpp:123
 #@ 8016e31f: The object tool paints objects from a weighted list (density, spacing, random facing).
 editor.cmd.object.scatter.help = The object tool paints objects from a weighted list (density, spacing, random facing).
-# noxsdl/src/editor/object_tools.cpp:116
+# noxsdl/src/editor/object_tools.cpp:123
 #@ 3c2c6831: Scatter Brush
 editor.cmd.object.scatter.label = Scatter Brush
 # noxsdl/src/editor/play_view.cpp:97
@@ -3703,10 +3710,10 @@ editor.cmd.polygon.new.help = Draw a new polygon: click its corners; Enter, a do
 # noxsdl/src/editor/marker_tools.cpp:290
 #@ 032eeaf3: New Polygon
 editor.cmd.polygon.new.label = New Polygon
-# noxsdl/src/editor/object_tools.cpp:124
+# noxsdl/src/editor/object_tools.cpp:131
 #@ 5eedd29b: The selected objects (and walls, floor, waypoints) saved under a name, to place again.
 editor.cmd.prefab.save.help = The selected objects (and walls, floor, waypoints) saved under a name, to place again.
-# noxsdl/src/editor/object_tools.cpp:124
+# noxsdl/src/editor/object_tools.cpp:131
 #@ 6c83009e: Save Selection as Prefab...
 editor.cmd.prefab.save.label = Save Selection as Prefab...
 # noxsdl/src/editor/script_panel.cpp:295
@@ -3799,115 +3806,115 @@ editor.cmd.script.watch.help = Follow the .ns file beside the map: saving it in 
 # noxsdl/src/editor/script_panel.cpp:365
 #@ e2f06041: Watch .ns File
 editor.cmd.script.watch.label = Watch .ns File
-# noxsdl/src/editor/map_editor.cpp:960
+# noxsdl/src/editor/map_editor.cpp:998
 #@ dffc6c8a: Everything of the kinds the selection filter allows.
 editor.cmd.select.all.help = Everything of the kinds the selection filter allows.
-# noxsdl/src/editor/map_editor.cpp:960
+# noxsdl/src/editor/map_editor.cpp:998
 #@ cd7e3b12: Select All
 editor.cmd.select.all.label = Select All
-# noxsdl/src/editor/map_editor.cpp:992
+# noxsdl/src/editor/map_editor.cpp:1030
 #@ 281b3bca: Whether clicks and boxes take this kind.
 editor.cmd.select.filter.help = Whether clicks and boxes take this kind.
-# noxsdl/src/editor/map_editor.cpp:996
+# noxsdl/src/editor/map_editor.cpp:1034
 #@ 255ffb84: Pick Objects
 editor.cmd.select.filter_objects.label = Pick Objects
-# noxsdl/src/editor/map_editor.cpp:998
+# noxsdl/src/editor/map_editor.cpp:1036
 #@ d6661c37: Pick Floor Tiles
 editor.cmd.select.filter_tiles.label = Pick Floor Tiles
-# noxsdl/src/editor/map_editor.cpp:997
+# noxsdl/src/editor/map_editor.cpp:1035
 #@ 912c4bbd: Pick Walls
 editor.cmd.select.filter_walls.label = Pick Walls
-# noxsdl/src/editor/map_editor.cpp:999
+# noxsdl/src/editor/map_editor.cpp:1037
 #@ 17a9e144: Pick Waypoints
 editor.cmd.select.filter_waypoints.label = Pick Waypoints
-# noxsdl/src/editor/map_editor.cpp:972
+# noxsdl/src/editor/map_editor.cpp:1010
 #@ 3b081190: Select what isn't selected (of the kinds the filter allows).
 editor.cmd.select.invert.help = Select what isn't selected (of the kinds the filter allows).
-# noxsdl/src/editor/map_editor.cpp:972
+# noxsdl/src/editor/map_editor.cpp:1010
 #@ 8fa692b7: Invert Selection
 editor.cmd.select.invert.label = Invert Selection
-# noxsdl/src/editor/map_editor.cpp:962
+# noxsdl/src/editor/map_editor.cpp:1000
 #@ a511991b: Cancel a drag or the area copy, else clear the selection.
 editor.cmd.select.none.help = Cancel a drag or the area copy, else clear the selection.
-# noxsdl/src/editor/map_editor.cpp:962
+# noxsdl/src/editor/map_editor.cpp:1000
 #@ 9b9a1627: Deselect / Cancel
 editor.cmd.select.none.label = Deselect / Cancel
-# noxsdl/src/editor/map_editor.cpp:977
+# noxsdl/src/editor/map_editor.cpp:1015
 #@ f8d4d036: Every object of the selected objects' types.
 editor.cmd.select.same_type.help = Every object of the selected objects' types.
-# noxsdl/src/editor/map_editor.cpp:977
+# noxsdl/src/editor/map_editor.cpp:1015
 #@ 314076db: Select Same Type
 editor.cmd.select.same_type.label = Select Same Type
-# noxsdl/src/editor/map_editor.cpp:989
+# noxsdl/src/editor/map_editor.cpp:1027
 #@ 42a602e1: Dragging selects a box along the floor's diagonals.
 editor.cmd.select.shape45.help = Dragging selects a box along the floor's diagonals.
-# noxsdl/src/editor/map_editor.cpp:989
+# noxsdl/src/editor/map_editor.cpp:1027
 #@ 7909bf24: 45-Degree Box Select
 editor.cmd.select.shape45.label = 45-Degree Box Select
-# noxsdl/src/editor/map_editor.cpp:988
+# noxsdl/src/editor/map_editor.cpp:1026
 #@ 442d7ae2: Dragging on empty map selects a screen-aligned box.
 editor.cmd.select.shape_box.help = Dragging on empty map selects a screen-aligned box.
-# noxsdl/src/editor/map_editor.cpp:988
+# noxsdl/src/editor/map_editor.cpp:1026
 #@ ad7f2f2e: Box Select
 editor.cmd.select.shape_box.label = Box Select
-# noxsdl/src/editor/map_editor.cpp:990
+# noxsdl/src/editor/map_editor.cpp:1028
 #@ c2fa5a0f: Dragging draws the outline to select inside.
 editor.cmd.select.shape_lasso.help = Dragging draws the outline to select inside.
-# noxsdl/src/editor/map_editor.cpp:990
+# noxsdl/src/editor/map_editor.cpp:1028
 #@ 4a325a1b: Lasso Select
 editor.cmd.select.shape_lasso.label = Lasso Select
-# noxsdl/src/editor/map_editor.cpp:1053
+# noxsdl/src/editor/map_editor.cpp:1091
 #@ 3b96de64: Floor edges by hand: add, remove, or auto-edge where clicked.
 editor.cmd.tool.edge.help = Floor edges by hand: add, remove, or auto-edge where clicked.
-# noxsdl/src/editor/map_editor.cpp:1053
+# noxsdl/src/editor/map_editor.cpp:1091
 #@ cab1ba2e: Edge Tool
 editor.cmd.tool.edge.label = Edge Tool
-# noxsdl/src/editor/map_editor.cpp:1057
+# noxsdl/src/editor/map_editor.cpp:1095
 #@ 6932bb3d: Pick what's under the mouse into the tool: a wall's material, a tile's floor, an edge (also Alt+click; Shift for everything).
 editor.cmd.tool.eyedropper.help = Pick what's under the mouse into the tool: a wall's material, a tile's floor, an edge (also Alt+click; Shift for everything).
-# noxsdl/src/editor/map_editor.cpp:1056
+# noxsdl/src/editor/map_editor.cpp:1094
 #@ 0249342e: Eyedropper
 editor.cmd.tool.eyedropper.label = Eyedropper
-# noxsdl/src/editor/map_editor.cpp:1050
+# noxsdl/src/editor/map_editor.cpp:1088
 #@ 4a7500d7: The floor brush: paint, erase, replace, fill, smooth, with auto-edges.
 editor.cmd.tool.floor.help = The floor brush: paint, erase, replace, fill, smooth, with auto-edges.
-# noxsdl/src/editor/map_editor.cpp:1050
+# noxsdl/src/editor/map_editor.cpp:1088
 #@ c9fa0bb1: Floor Tool
 editor.cmd.tool.floor.label = Floor Tool
-# noxsdl/src/editor/map_editor.cpp:1051
+# noxsdl/src/editor/map_editor.cpp:1089
 #@ 4c121819: Objects from the content browser (P2c).
 editor.cmd.tool.object.help = Objects from the content browser (P2c).
-# noxsdl/src/editor/map_editor.cpp:1051
+# noxsdl/src/editor/map_editor.cpp:1089
 #@ 4696b7c8: Object Tool
 editor.cmd.tool.object.label = Object Tool
-# noxsdl/src/editor/map_editor.cpp:1054
+# noxsdl/src/editor/map_editor.cpp:1092
 #@ e597a6f8: Draw polygons, drag, insert and delete their corners, move them.
 editor.cmd.tool.polygon.help = Draw polygons, drag, insert and delete their corners, move them.
-# noxsdl/src/editor/map_editor.cpp:1054
+# noxsdl/src/editor/map_editor.cpp:1092
 #@ a229c805: Polygon Tool
 editor.cmd.tool.polygon.label = Polygon Tool
-# noxsdl/src/editor/map_editor.cpp:1048
+# noxsdl/src/editor/map_editor.cpp:1086
 #@ 92cb2bf9: Click, Shift-click to add, Ctrl-click to remove; drag to box-select or move.
 editor.cmd.tool.select.help = Click, Shift-click to add, Ctrl-click to remove; drag to box-select or move.
-# noxsdl/src/editor/map_editor.cpp:1048
+# noxsdl/src/editor/map_editor.cpp:1086
 #@ 3e892b4d: Select
 editor.cmd.tool.select.label = Select
-# noxsdl/src/editor/map_editor.cpp:1055
+# noxsdl/src/editor/map_editor.cpp:1093
 #@ 97bbf1a0: Back to the tool used before.
 editor.cmd.tool.toggle.help = Back to the tool used before.
-# noxsdl/src/editor/map_editor.cpp:1055
+# noxsdl/src/editor/map_editor.cpp:1093
 #@ ec85c6e2: Previous Tool
 editor.cmd.tool.toggle.label = Previous Tool
-# noxsdl/src/editor/map_editor.cpp:1049
+# noxsdl/src/editor/map_editor.cpp:1087
 #@ edcab261: Draw, place, line, rectangle, outline and erase walls; wall properties.
 editor.cmd.tool.wall.help = Draw, place, line, rectangle, outline and erase walls; wall properties.
-# noxsdl/src/editor/map_editor.cpp:1049
+# noxsdl/src/editor/map_editor.cpp:1087
 #@ da7fe2c9: Wall Tool
 editor.cmd.tool.wall.label = Wall Tool
-# noxsdl/src/editor/map_editor.cpp:1052
+# noxsdl/src/editor/map_editor.cpp:1090
 #@ c5b7e004: Place waypoints, link them (one way or both), unlink, move.
 editor.cmd.tool.waypoint.help = Place waypoints, link them (one way or both), unlink, move.
-# noxsdl/src/editor/map_editor.cpp:1052
+# noxsdl/src/editor/map_editor.cpp:1090
 #@ 824e3808: Waypoint Tool
 editor.cmd.tool.waypoint.label = Waypoint Tool
 # noxsdl/src/editor/marker_tools.cpp:292
@@ -3916,121 +3923,121 @@ editor.cmd.view.ambient_preview.help = Fills each polygon with its ambient light
 # noxsdl/src/editor/marker_tools.cpp:292
 #@ f8a6fa3f: Polygons' Ambient Preview
 editor.cmd.view.ambient_preview.label = Polygons' Ambient Preview
-# noxsdl/src/editor/map_editor.cpp:1016
+# noxsdl/src/editor/map_editor.cpp:1054
 #@ a96947c3: Floor Edges
 editor.cmd.view.edges.label = Floor Edges
-# noxsdl/src/editor/map_editor.cpp:1029
+# noxsdl/src/editor/map_editor.cpp:1067
 #@ 2b08f262: Cycles the collision shapes shown.
 editor.cmd.view.extents.help = Cycles the collision shapes shown.
-# noxsdl/src/editor/map_editor.cpp:1029
+# noxsdl/src/editor/map_editor.cpp:1067
 #@ 7608d72e: Extents: Hidden / Colliding / All
 editor.cmd.view.extents.label = Extents: Hidden / Colliding / All
-# noxsdl/src/editor/map_editor.cpp:1026
+# noxsdl/src/editor/map_editor.cpp:1064
 #@ 6fb8e897: Facing Arrows
 editor.cmd.view.facing.label = Facing Arrows
-# noxsdl/src/editor/map_editor.cpp:1015
+# noxsdl/src/editor/map_editor.cpp:1053
 #@ 5ea410bd: Floor
 editor.cmd.view.floor.label = Floor
-# noxsdl/src/editor/map_editor.cpp:1002
+# noxsdl/src/editor/map_editor.cpp:1040
 #@ 426707a8: Centre and zoom on the selection.
 editor.cmd.view.frame.help = Centre and zoom on the selection.
-# noxsdl/src/editor/map_editor.cpp:1002
+# noxsdl/src/editor/map_editor.cpp:1040
 #@ 289e5924: Frame Selection
 editor.cmd.view.frame.label = Frame Selection
-# noxsdl/src/editor/map_editor.cpp:1006
+# noxsdl/src/editor/map_editor.cpp:1044
 #@ c6ef91db: Cycles the grid.
 editor.cmd.view.grid.help = Cycles the grid.
-# noxsdl/src/editor/map_editor.cpp:1006
+# noxsdl/src/editor/map_editor.cpp:1044
 #@ 23efee40: Grid: Off / Wall Cells / Floor Tiles
 editor.cmd.view.grid.label = Grid: Off / Wall Cells / Floor Tiles
-# noxsdl/src/editor/map_editor.cpp:1025
+# noxsdl/src/editor/map_editor.cpp:1063
 #@ 6ea96059: Labels: Extents
 editor.cmd.view.label_extents.label = Labels: Extents
-# noxsdl/src/editor/map_editor.cpp:1024
+# noxsdl/src/editor/map_editor.cpp:1062
 #@ d343d9a3: Labels: Script Names
 editor.cmd.view.label_script_names.label = Labels: Script Names
-# noxsdl/src/editor/map_editor.cpp:1023
+# noxsdl/src/editor/map_editor.cpp:1061
 #@ f00f9488: Labels: Type Names
 editor.cmd.view.label_types.label = Labels: Type Names
-# noxsdl/src/editor/map_editor.cpp:1010, noxsdl/src/editor/object_tools.cpp:131
+# noxsdl/src/editor/map_editor.cpp:1048, noxsdl/src/editor/object_tools.cpp:138
 #@ f0b8568a: Shows or hides this layer.
 editor.cmd.view.layer.help = Shows or hides this layer.
-# noxsdl/src/editor/object_tools.cpp:136
+# noxsdl/src/editor/object_tools.cpp:143
 #@ b3dc0a0c: Light Radius Rings
 editor.cmd.view.light_rings.label = Light Radius Rings
-# noxsdl/src/editor/map_editor.cpp:1021
+# noxsdl/src/editor/map_editor.cpp:1059
 #@ b01d477d: Lighting Preview
 editor.cmd.view.lighting.label = Lighting Preview
-# noxsdl/src/editor/map_editor.cpp:1027
+# noxsdl/src/editor/map_editor.cpp:1065
 #@ 80200a94: Mark Disabled Objects
 editor.cmd.view.mark_disabled.label = Mark Disabled Objects
-# noxsdl/src/editor/map_editor.cpp:1018
+# noxsdl/src/editor/map_editor.cpp:1056
 #@ 0828760b: Objects
 editor.cmd.view.objects.label = Objects
-# noxsdl/src/editor/map_editor.cpp:1031
+# noxsdl/src/editor/map_editor.cpp:1069
 #@ 0dfa8e37: Search every command by name.
 editor.cmd.view.palette.help = Search every command by name.
-# noxsdl/src/editor/map_editor.cpp:1031
+# noxsdl/src/editor/map_editor.cpp:1069
 #@ a49e4e11: Command Palette
 editor.cmd.view.palette.label = Command Palette
-# noxsdl/src/editor/map_editor.cpp:1086
+# noxsdl/src/editor/map_editor.cpp:1124
 #@ 949fabbb: In a session: the working copy as it will look once published.
 editor.cmd.view.pending_final.help = In a session: the working copy as it will look once published.
-# noxsdl/src/editor/map_editor.cpp:1086
+# noxsdl/src/editor/map_editor.cpp:1124
 #@ 1e62499b: Pending Changes: As Final
 editor.cmd.view.pending_final.label = Pending Changes: As Final
-# noxsdl/src/editor/map_editor.cpp:1087
+# noxsdl/src/editor/map_editor.cpp:1125
 #@ d0ffd1e4: In a session: only what the game has (the published map).
 editor.cmd.view.pending_hidden.help = In a session: only what the game has (the published map).
-# noxsdl/src/editor/map_editor.cpp:1087
+# noxsdl/src/editor/map_editor.cpp:1125
 #@ c2d34547: Pending Changes: Hidden
 editor.cmd.view.pending_hidden.label = Pending Changes: Hidden
-# noxsdl/src/editor/map_editor.cpp:1089
+# noxsdl/src/editor/map_editor.cpp:1127
 #@ 9d9a2f6c: In a session: flips between the published map (Pending Changes: Hidden) and the working copy as the setting had it.
 editor.cmd.view.pending_published.help = In a session: flips between the published map (Pending Changes: Hidden) and the working copy as the setting had it.
-# noxsdl/src/editor/map_editor.cpp:1088
+# noxsdl/src/editor/map_editor.cpp:1126
 #@ b241de45: Show Published / Working Copy
 editor.cmd.view.pending_published.label = Show Published / Working Copy
-# noxsdl/src/editor/map_editor.cpp:1085
+# noxsdl/src/editor/map_editor.cpp:1123
 #@ 0675f0bc: In a session: walls, floor and client-only things not yet published greyed; what they remove as ghosts.
 editor.cmd.view.pending_shaded.help = In a session: walls, floor and client-only things not yet published greyed; what they remove as ghosts.
-# noxsdl/src/editor/map_editor.cpp:1084
+# noxsdl/src/editor/map_editor.cpp:1122
 #@ bb9354d0: Pending Changes: Shaded
 editor.cmd.view.pending_shaded.label = Pending Changes: Shaded
-# noxsdl/src/editor/map_editor.cpp:1020
+# noxsdl/src/editor/map_editor.cpp:1058
 #@ 3c18cfae: Polygons
 editor.cmd.view.polygons.label = Polygons
-# noxsdl/src/editor/map_editor.cpp:1028
+# noxsdl/src/editor/map_editor.cpp:1066
 #@ 517abb36: Schematic Overlay
 editor.cmd.view.schematic.label = Schematic Overlay
-# noxsdl/src/editor/map_editor.cpp:1022
+# noxsdl/src/editor/map_editor.cpp:1060
 #@ ca1ee7a6: See-Through Walls Near the View Centre
 editor.cmd.view.see_through_walls.label = See-Through Walls Near the View Centre
-# noxsdl/src/editor/map_editor.cpp:1077
+# noxsdl/src/editor/map_editor.cpp:1115
 #@ 4ce7abde: Secret walls blue, breakable red, windows cyan.
 editor.cmd.view.special_walls.help = Secret walls blue, breakable red, windows cyan.
-# noxsdl/src/editor/map_editor.cpp:1077
+# noxsdl/src/editor/map_editor.cpp:1115
 #@ 59172c62: Tint Special Walls
 editor.cmd.view.special_walls.label = Tint Special Walls
-# noxsdl/src/editor/object_tools.cpp:135
+# noxsdl/src/editor/object_tools.cpp:142
 #@ cfe44eff: Trigger and Plate Boxes
 editor.cmd.view.triggers.label = Trigger and Plate Boxes
-# noxsdl/src/editor/map_editor.cpp:1017
+# noxsdl/src/editor/map_editor.cpp:1055
 #@ 13883432: Walls
 editor.cmd.view.walls.label = Walls
-# noxsdl/src/editor/map_editor.cpp:1019
+# noxsdl/src/editor/map_editor.cpp:1057
 #@ 1d756bcb: Waypoints
 editor.cmd.view.waypoints.label = Waypoints
-# noxsdl/src/editor/map_editor.cpp:1003
+# noxsdl/src/editor/map_editor.cpp:1041
 #@ a3a7ea79: Zoom In
 editor.cmd.view.zoom_in.label = Zoom In
-# noxsdl/src/editor/map_editor.cpp:1004
+# noxsdl/src/editor/map_editor.cpp:1042
 #@ 22e6669a: Zoom Out
 editor.cmd.view.zoom_out.label = Zoom Out
-# noxsdl/src/editor/map_editor.cpp:1005
+# noxsdl/src/editor/map_editor.cpp:1043
 #@ 82070f36: One screen pixel a world unit, as the game draws.
 editor.cmd.view.zoom_reset.help = One screen pixel a world unit, as the game draws.
-# noxsdl/src/editor/map_editor.cpp:1005
+# noxsdl/src/editor/map_editor.cpp:1043
 #@ 970fd7cc: Actual Size
 editor.cmd.view.zoom_reset.label = Actual Size
 # noxsdl/src/editor/marker_tools.cpp:284
@@ -4051,22 +4058,22 @@ editor.cmd.waypoint.enable_all.help = Turns every waypoint on (the old editor's 
 # noxsdl/src/editor/marker_tools.cpp:269
 #@ 0e8aa90d: Enable All Waypoints
 editor.cmd.waypoint.enable_all.label = Enable All Waypoints
-# noxsdl/src/editor/object_tools.cpp:108
+# noxsdl/src/editor/object_tools.cpp:115
 #@ d99a3bd3: Every object type by folder with thumbnails; floors, walls and edges.
 editor.cmd.window.browser.help = Every object type by folder with thumbnails; floors, walls and edges.
-# noxsdl/src/editor/object_tools.cpp:108
+# noxsdl/src/editor/object_tools.cpp:115
 #@ faf6f7ba: Content Browser
 editor.cmd.window.browser.label = Content Browser
-# noxsdl/src/editor/map_editor.cpp:1110
+# noxsdl/src/editor/map_editor.cpp:1148
 #@ 6abd0f0d: Shows or hides the Chat panel: the session's in-game chat, and a box to chat to the players.
 editor.cmd.window.chat.help = Shows or hides the Chat panel: the session's in-game chat, and a box to chat to the players.
-# noxsdl/src/editor/map_editor.cpp:1110
+# noxsdl/src/editor/map_editor.cpp:1148
 #@ 2279d8cb: Chat
 editor.cmd.window.chat.label = Chat
-# noxsdl/src/editor/map_editor.cpp:1076
+# noxsdl/src/editor/map_editor.cpp:1114
 #@ cc0bd203: Floor priorities and the edge each pair laps with.
 editor.cmd.window.edge_rules.help = Floor priorities and the edge each pair laps with.
-# noxsdl/src/editor/map_editor.cpp:1076
+# noxsdl/src/editor/map_editor.cpp:1114
 #@ ced447a7: Edge Rules...
 editor.cmd.window.edge_rules.label = Edge Rules...
 # noxsdl/src/editor/script_panel.cpp:290
@@ -4081,10 +4088,10 @@ editor.cmd.window.groups.help = Script groups of objects, waypoints, walls or gr
 # noxsdl/src/editor/marker_tools.cpp:265
 #@ f57f458d: Groups
 editor.cmd.window.groups.label = Groups
-# noxsdl/src/editor/map_editor.cpp:1108
+# noxsdl/src/editor/map_editor.cpp:1146
 #@ 7d96597f: History
 editor.cmd.window.history.label = History
-# noxsdl/src/editor/map_editor.cpp:1105
+# noxsdl/src/editor/map_editor.cpp:1143
 #@ bc7fe97f: Layers
 editor.cmd.window.layers.label = Layers
 # noxsdl/src/editor/marker_tools.cpp:260
@@ -4129,13 +4136,13 @@ editor.cmd.window.mod_reference.help = Shows or hides the server toolbox and the
 # noxsdl/src/editor/mod_panel.cpp:259
 #@ 09ec8296: Mod Reference
 editor.cmd.window.mod_reference.label = Mod Reference
-# noxsdl/src/editor/object_tools.cpp:110
+# noxsdl/src/editor/object_tools.cpp:117
 #@ 3ceea8b4: Every object on the map: search, sort, select, go to.
 editor.cmd.window.object_list.help = Every object on the map: search, sort, select, go to.
-# noxsdl/src/editor/object_tools.cpp:110
+# noxsdl/src/editor/object_tools.cpp:117
 #@ b7ed2e7a: Object List
 editor.cmd.window.object_list.label = Object List
-# noxsdl/src/editor/map_editor.cpp:1102
+# noxsdl/src/editor/map_editor.cpp:1140
 #@ 82428fc0: Shows or hides the panel.
 editor.cmd.window.panel.help = Shows or hides the panel.
 # noxsdl/src/editor/marker_tools.cpp:263
@@ -4144,16 +4151,16 @@ editor.cmd.window.polygons.help = The polygons in their list order (the game's p
 # noxsdl/src/editor/marker_tools.cpp:263
 #@ 3c18cfae: Polygons
 editor.cmd.window.polygons.label = Polygons
-# noxsdl/src/editor/map_editor.cpp:1109
+# noxsdl/src/editor/map_editor.cpp:1147
 #@ f7f4eb9d: Problems
 editor.cmd.window.problems.label = Problems
-# noxsdl/src/editor/map_editor.cpp:1106
+# noxsdl/src/editor/map_editor.cpp:1144
 #@ 81c809fc: Properties
 editor.cmd.window.properties.label = Properties
-# noxsdl/src/editor/map_editor.cpp:1112
+# noxsdl/src/editor/map_editor.cpp:1150
 #@ 5dbd27f1: The panels back where they start.
 editor.cmd.window.reset_layout.help = The panels back where they start.
-# noxsdl/src/editor/map_editor.cpp:1112
+# noxsdl/src/editor/map_editor.cpp:1150
 #@ 7f14b926: Reset Layout
 editor.cmd.window.reset_layout.label = Reset Layout
 # noxsdl/src/editor/script_panel.cpp:279
@@ -4168,10 +4175,10 @@ editor.cmd.window.script_reference.help = Shows or hides the builtins, functions
 # noxsdl/src/editor/script_panel.cpp:286
 #@ b63657eb: Script Reference
 editor.cmd.window.script_reference.label = Script Reference
-# noxsdl/src/editor/map_editor.cpp:1113
+# noxsdl/src/editor/map_editor.cpp:1151
 #@ f2856af1: Interface scale, theme, autosave.
 editor.cmd.window.settings.help = Interface scale, theme, autosave.
-# noxsdl/src/editor/map_editor.cpp:1113
+# noxsdl/src/editor/map_editor.cpp:1151
 #@ 07887fc9: Editor Settings...
 editor.cmd.window.settings.label = Editor Settings...
 # noxsdl/src/editor/marker_tools.cpp:268
@@ -4180,7 +4187,7 @@ editor.cmd.window.strings.help = The game's string table (nox.csf): search label
 # noxsdl/src/editor/marker_tools.cpp:268
 #@ d699c517: Game Texts
 editor.cmd.window.strings.label = Game Texts
-# noxsdl/src/editor/map_editor.cpp:1107
+# noxsdl/src/editor/map_editor.cpp:1145
 #@ 85f71dc5: Tool Options
 editor.cmd.window.tool.label = Tool Options
 # noxsdl/src/editor/marker_tools.cpp:262
@@ -4210,7 +4217,7 @@ editor.common.close = Close
 # noxsdl/src/editor/content_browser.cpp:590, noxsdl/src/editor/marker_tools.cpp:1229, noxsdl/src/editor/marker_tools.cpp:1380 ...
 #@ 5797ea6a: Delete
 editor.common.delete = Delete
-# noxsdl/src/editor/mod_panel.cpp:2120
+# noxsdl/src/editor/mod_panel.cpp:2124
 #@ c7c2a422: Don't Save
 editor.common.dont_save = Don't Save
 # noxsdl/src/editor/map_editor_ui.cpp:1019
@@ -4228,7 +4235,7 @@ editor.common.none = (none)
 # noxsdl/src/editor/map_editor_ui.cpp:425, noxsdl/src/editor/map_editor_ui.cpp:526
 #@ 0dc6b4aa: Off
 editor.common.off = Off
-# noxsdl/src/editor/map_editor_ui.cpp:864, noxsdl/src/editor/mod_panel.cpp:2016
+# noxsdl/src/editor/map_editor_ui.cpp:864, noxsdl/src/editor/mod_panel.cpp:2020
 #@ 85e4b82f: OK
 editor.common.ok = OK
 # noxsdl/src/editor/map_editor_ui.cpp:390, noxsdl/src/editor/map_editor_ui.cpp:1013
@@ -4237,19 +4244,19 @@ editor.common.open = Open
 # noxsdl/src/editor/map_editor_ui.cpp:394, noxsdl/src/editor/map_editor_ui.cpp:590
 #@ 7412e5e9: Redo
 editor.common.redo = Redo
-# noxsdl/src/editor/mod_panel.cpp:1398
+# noxsdl/src/editor/mod_panel.cpp:1402
 #@ 0815aad4: Refresh
 editor.common.refresh = Refresh
-# noxsdl/src/editor/mod_panel.cpp:1345
+# noxsdl/src/editor/mod_panel.cpp:1349
 #@ 21a5901d: Remove
 editor.common.remove = Remove
-# noxsdl/src/editor/mod_panel.cpp:1393
+# noxsdl/src/editor/mod_panel.cpp:1397
 #@ c80631f3: Rename
 editor.common.rename = Rename
 # noxsdl/src/editor/map_editor_ui.cpp:391, noxsdl/src/editor/map_editor_ui.cpp:1070, noxsdl/src/editor/map_editor_ui.cpp:1095 ...
 #@ 4d2d5d68: Save
 editor.common.save = Save
-# noxsdl/src/editor/mod_panel.cpp:1575, noxsdl/src/editor/script_panel.cpp:1740
+# noxsdl/src/editor/mod_panel.cpp:1579, noxsdl/src/editor/script_panel.cpp:1740
 #@ c646a2c9: Search
 editor.common.search = Search
 # noxsdl/src/editor/map_editor_ui.cpp:950
@@ -4648,13 +4655,13 @@ editor.element.wall = wall {x},{y}
 # noxcore/src/mapedit/locks.cpp:97
 #@ 2d9dfd6d: waypoint {id}
 editor.element.waypoint = waypoint {id}
-# noxsdl/src/editor/map_editor.cpp:244
+# noxsdl/src/editor/map_editor.cpp:282
 #@ 7a401955: Can't open {path}:\n{error}
 editor.error.cant_open = Can't open {path}:\n{error}
-# noxsdl/src/editor/map_editor.cpp:314
+# noxsdl/src/editor/map_editor.cpp:352
 #@ 8f0f5f4a: Can't save as "{name}": {why}
 editor.error.cant_save_as = Can't save as "{name}": {why}
-# noxsdl/src/editor/map_editor.cpp:340
+# noxsdl/src/editor/map_editor.cpp:378
 #@ b246e49b: Not saved:\n{error}
 editor.error.not_saved = Not saved:\n{error}
 # noxsdl/src/editor/marker_tools.cpp:2744
@@ -5621,305 +5628,305 @@ editor.mod.check.unknown_server = nox.{name} isn't in the server toolbox (the Mo
 # noxsdl/src/editor/mod_analysis.cpp:176
 #@ 4508056a: nox.{name} isn't in the UI API (the Mod Reference lists what is)
 editor.mod.check.unknown_ui = nox.{name} isn't in the UI API (the Mod Reference lists what is)
-# noxsdl/src/editor/mod_panel.cpp:2108
+# noxsdl/src/editor/mod_panel.cpp:2112
 #@ 5a27141b: The mod has unsaved changes.
 editor.mod.close.text = The mod has unsaved changes.
-# noxsdl/src/editor/mod_panel.cpp:2104, noxsdl/src/editor/mod_panel.cpp:2107
+# noxsdl/src/editor/mod_panel.cpp:2108, noxsdl/src/editor/mod_panel.cpp:2111
 #@ 812cd4d8: Close Mod?
 editor.mod.close.title = Close Mod?
-# noxsdl/src/editor/mod_panel.cpp:1490
+# noxsdl/src/editor/mod_panel.cpp:1494
 #@ cb203e76: Luau analysis, {ms} ms
 editor.mod.code.analysis_ms = Luau analysis, {ms} ms
-# noxsdl/src/editor/mod_panel.cpp:1472
+# noxsdl/src/editor/mod_panel.cpp:1476
 #@ c81e2ad5: checking...
 editor.mod.code.checking = checking...
-# noxsdl/src/editor/mod_panel.cpp:1493
+# noxsdl/src/editor/mod_panel.cpp:1497
 #@ 8354d5ea: Double-click a file in Mod Files to open it.
 editor.mod.code.empty = Double-click a file in Mod Files to open it.
-# noxsdl/src/editor/mod_panel.cpp:1477
+# noxsdl/src/editor/mod_panel.cpp:1481
 #@ 92dbbb6b: {n} error, {warnings} warnings (Problems) | {n} errors, {warnings} warnings (Problems)
 editor.mod.code.errors[one] = {n} error, {warnings} warnings (Problems)
 editor.mod.code.errors[other] = {n} errors, {warnings} warnings (Problems)
-# noxsdl/src/editor/mod_panel.cpp:1522
+# noxsdl/src/editor/mod_panel.cpp:1526
 #@ aecc09fc: {name} is editing this file: read-only till they let it go.
 editor.mod.code.held = {name} is editing this file: read-only till they let it go.
-# noxsdl/src/editor/mod_panel.cpp:1484
+# noxsdl/src/editor/mod_panel.cpp:1488
 #@ 8ac64571: no errors
 editor.mod.code.no_errors = no errors
-# noxsdl/src/editor/mod_panel.cpp:1483
+# noxsdl/src/editor/mod_panel.cpp:1487
 #@ 5a69364e: no errors ({warnings} warnings)
 editor.mod.code.no_errors_warnings = no errors ({warnings} warnings)
-# noxsdl/src/editor/mod_panel.cpp:1474
+# noxsdl/src/editor/mod_panel.cpp:1478
 #@ 91f51e0d: not checked yet
 editor.mod.code.not_checked = not checked yet
-# noxsdl/src/editor/mod_panel.cpp:1511
+# noxsdl/src/editor/mod_panel.cpp:1515
 #@ 5377a07e: Changed in the session since its host last published the mod (the host's Publish Mod writes it).
 editor.mod.code.pending_help = Changed in the session since its host last published the mod (the host's Publish Mod writes it).
-# noxsdl/src/editor/mod_panel.cpp:1519
+# noxsdl/src/editor/mod_panel.cpp:1523
 #@ eef02252: You view the session's mod: ask the host to edit (Session panel).
 editor.mod.code.viewer = You view the session's mod: ask the host to edit (Session panel).
-# noxsdl/src/editor/mod_panel.cpp:2072
+# noxsdl/src/editor/mod_panel.cpp:2076
 #@ c2053471: Delete {path}? This can't be undone.
 editor.mod.delete.file = Delete {path}? This can't be undone.
-# noxsdl/src/editor/mod_panel.cpp:2071
+# noxsdl/src/editor/mod_panel.cpp:2075
 #@ 60667dd5: Delete {path} and everything in it? This can't be undone.
 editor.mod.delete.folder = Delete {path} and everything in it? This can't be undone.
-# noxsdl/src/editor/mod_panel.cpp:2066, noxsdl/src/editor/mod_panel.cpp:2068
+# noxsdl/src/editor/mod_panel.cpp:2070, noxsdl/src/editor/mod_panel.cpp:2072
 #@ 542fc223: Delete?##mod
 editor.mod.delete.title = Delete?##mod
-# noxsdl/src/editor/mod_panel.cpp:724
+# noxsdl/src/editor/mod_panel.cpp:728
 #@ c08456aa: can't write {path}
 editor.mod.err.cant_write = can't write {path}
-# noxsdl/src/editor/mod_panel.cpp:374
+# noxsdl/src/editor/mod_panel.cpp:378
 #@ c910742d: The reference mod can't be copied:\n{error}
 editor.mod.err.copy_reference = The reference mod can't be copied:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:353
+# noxsdl/src/editor/mod_panel.cpp:357
 #@ ed3ac639: The mod can't be made:\n{error}
 editor.mod.err.create = The mod can't be made:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:626, noxsdl/src/editor/mod_panel.cpp:661
+# noxsdl/src/editor/mod_panel.cpp:630, noxsdl/src/editor/mod_panel.cpp:665
 #@ bf47dad5: The mod doesn't load:\n{problem}
 editor.mod.err.doesnt_load = The mod doesn't load:\n{problem}
-# noxsdl/src/editor/mod_panel.cpp:727
+# noxsdl/src/editor/mod_panel.cpp:731
 #@ edf2be53: The mod can't be exported:\n{error}
 editor.mod.err.export = The mod can't be exported:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:713
+# noxsdl/src/editor/mod_panel.cpp:717
 #@ 4dae279d: The mod is over 64 MB: not exported.
 editor.mod.err.export_too_big = The mod is over 64 MB: not exported.
 # noxsdl/src/editor/mod_panel.cpp:305
 #@ 610c4c65: The mod can't be opened:\n{error}
 editor.mod.err.open = The mod can't be opened:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:678
+# noxsdl/src/editor/mod_panel.cpp:682
 #@ 49aa9f3d: The mod's play-test didn't start:\n{error}
 editor.mod.err.playtest = The mod's play-test didn't start:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:470
+# noxsdl/src/editor/mod_panel.cpp:474
 #@ a27ad7b5: The mod's mode.json isn't saved: its map prefix {prefix}: {why}.
 editor.mod.err.prefix_not_saved = The mod's mode.json isn't saved: its map prefix {prefix}: {why}.
-# noxsdl/src/editor/mod_panel.cpp:642
+# noxsdl/src/editor/mod_panel.cpp:646
 #@ 04b1ed1d: The mod's private test didn't start:\n{error}
 editor.mod.err.private_test = The mod's private test didn't start:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:445
+# noxsdl/src/editor/mod_panel.cpp:449
 #@ 817d4208: The mod's {path} can't be saved:\n{error}
 editor.mod.err.save_file = The mod's {path} can't be saved:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:477
+# noxsdl/src/editor/mod_panel.cpp:481
 #@ 9a132c18: The mod's mode.json can't be saved:\n{error}
 editor.mod.err.save_manifest = The mod's mode.json can't be saved:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:2014
+# noxsdl/src/editor/mod_panel.cpp:2018
 #@ 67e6ccb4: Parts '/' separated, none empty, ".." or with < > : " \\ | ? *
 editor.mod.file.bad_path = Parts '/' separated, none empty, ".." or with < > : " \\ | ? *
-# noxsdl/src/editor/mod_panel.cpp:2006
+# noxsdl/src/editor/mod_panel.cpp:2010
 #@ 17983a70: A new file ('/' separated, inside the mod):
 editor.mod.file.new_file = A new file ('/' separated, inside the mod):
-# noxsdl/src/editor/mod_panel.cpp:2007
+# noxsdl/src/editor/mod_panel.cpp:2011
 #@ a078a724: A new folder:
 editor.mod.file.new_folder = A new folder:
-# noxsdl/src/editor/mod_panel.cpp:2005
+# noxsdl/src/editor/mod_panel.cpp:2009
 #@ 7570eea9: Rename {path} to:
 editor.mod.file.rename = Rename {path} to:
-# noxsdl/src/editor/mod_panel.cpp:2000, noxsdl/src/editor/mod_panel.cpp:2003
+# noxsdl/src/editor/mod_panel.cpp:2004, noxsdl/src/editor/mod_panel.cpp:2007
 #@ b2678bdf: Mod File
 editor.mod.file.title = Mod File
-# noxsdl/src/editor/mod_panel.cpp:1450
+# noxsdl/src/editor/mod_panel.cpp:1454
 #@ 7bed761f: {path} (deleted, pending)
 editor.mod.files.deleted_pending = {path} (deleted, pending)
-# noxsdl/src/editor/mod_panel.cpp:1388
+# noxsdl/src/editor/mod_panel.cpp:1392
 #@ 152acddd: New File
 editor.mod.files.new_file = New File
-# noxsdl/src/editor/mod_panel.cpp:1390
+# noxsdl/src/editor/mod_panel.cpp:1394
 #@ 8b7aef47: New Folder
 editor.mod.files.new_folder = New Folder
-# noxsdl/src/editor/mod_panel.cpp:1430
+# noxsdl/src/editor/mod_panel.cpp:1434
 #@ da3c5c7f: \s(new, pending)
 editor.mod.files.new_pending = \s(new, pending)
-# noxsdl/src/editor/mod_panel.cpp:1430, noxsdl/src/editor/mod_panel.cpp:1509
+# noxsdl/src/editor/mod_panel.cpp:1434, noxsdl/src/editor/mod_panel.cpp:1513
 #@ 6cd00c1f: \s(pending)
 editor.mod.files.pending = \s(pending)
-# noxsdl/src/editor/mod_panel.cpp:1216
+# noxsdl/src/editor/mod_panel.cpp:1220
 #@ 1b8a7f6b: Back to Game
 editor.mod.form.back_to_game = Back to Game
-# noxsdl/src/editor/mod_panel.cpp:1366
+# noxsdl/src/editor/mod_panel.cpp:1370
 #@ 7628dd69: Changed: Save writes mode.json (a running test takes it at its next start).
 editor.mod.form.changed = Changed: Save writes mode.json (a running test takes it at its next start).
-# noxsdl/src/editor/mod_panel.cpp:1251
+# noxsdl/src/editor/mod_panel.cpp:1255
 #@ 66de7a09: Description
 editor.mod.form.description = Description
-# noxsdl/src/editor/mod_panel.cpp:1252
+# noxsdl/src/editor/mod_panel.cpp:1256
 #@ c2866211: One line for the list (at most 120).
 editor.mod.form.description_help = One line for the list (at most 120).
-# noxsdl/src/editor/mod_panel.cpp:1245
+# noxsdl/src/editor/mod_panel.cpp:1249
 #@ caf0a118: The folder is mods\\{folder}: the game lists the mode as "{id}".
 editor.mod.form.folder_mismatch = The folder is mods\\{folder}: the game lists the mode as "{id}".
-# noxsdl/src/editor/mod_panel.cpp:1240
+# noxsdl/src/editor/mod_panel.cpp:1244
 #@ 36e8b900: Id
 editor.mod.form.id = Id
-# noxsdl/src/editor/mod_panel.cpp:1241
+# noxsdl/src/editor/mod_panel.cpp:1245
 #@ d7e3c3d4: The mode's key (a-z, 0-9 and _, at most 24): the game registers it under this. Its folder's name should match.
 editor.mod.form.id_help = The mode's key (a-z, 0-9 and _, at most 24): the game registers it under this. Its folder's name should match.
-# noxsdl/src/editor/mod_panel.cpp:1264
+# noxsdl/src/editor/mod_panel.cpp:1268
 #@ e75b310a: Levels
 editor.mod.form.levels = Levels
-# noxsdl/src/editor/mod_panel.cpp:1267
+# noxsdl/src/editor/mod_panel.cpp:1271
 #@ a16a96e2: Generated
 editor.mod.form.levels.generated = Generated
-# noxsdl/src/editor/mod_panel.cpp:1267
+# noxsdl/src/editor/mod_panel.cpp:1271
 #@ f2077c6a: Map files
 editor.mod.form.levels.map_files = Map files
-# noxsdl/src/editor/mod_panel.cpp:1265
+# noxsdl/src/editor/mod_panel.cpp:1269
 #@ d10c44d8: Map files (the host's maps), or levels the mode generates itself.
 editor.mod.form.levels_help = Map files (the host's maps), or levels the mode generates itself.
-# noxsdl/src/editor/mod_panel.cpp:1269
+# noxsdl/src/editor/mod_panel.cpp:1273
 #@ 4dca10f7: Map prefix
 editor.mod.form.map_prefix = Map prefix
-# noxsdl/src/editor/mod_panel.cpp:1270
+# noxsdl/src/editor/mod_panel.cpp:1274
 #@ d11a080b: 2-3 capital letters its generated maps' names start with ("DSC": DSC_...), none another mode or mod has. Empty: none.
 editor.mod.form.map_prefix_help = 2-3 capital letters its generated maps' names start with ("DSC": DSC_...), none another mode or mod has. Empty: none.
-# noxsdl/src/editor/mod_panel.cpp:1277
+# noxsdl/src/editor/mod_panel.cpp:1281
 #@ 9072df37: Map prefix: {why}.
 editor.mod.form.map_prefix_problem = Map prefix: {why}.
-# noxsdl/src/editor/mod_panel.cpp:1249
+# noxsdl/src/editor/mod_panel.cpp:1253
 #@ 0fe07306: Name
 editor.mod.form.name = Name
-# noxsdl/src/editor/mod_panel.cpp:1249
+# noxsdl/src/editor/mod_panel.cpp:1253
 #@ 0ac0f4e4: As the mode lists show it (at most 32).
 editor.mod.form.name_help = As the mode lists show it (at most 32).
-# noxsdl/src/editor/mod_panel.cpp:1300
+# noxsdl/src/editor/mod_panel.cpp:1304
 #@ 353e0d45: Options
 editor.mod.form.options = Options
-# noxsdl/src/editor/mod_panel.cpp:1301
+# noxsdl/src/editor/mod_panel.cpp:1305
 #@ aa2f9f01: Settings shown under the mode's row in Host Custom; a script reads them with nox.option(key).
 editor.mod.form.options_help = Settings shown under the mode's row in Host Custom; a script reads them with nox.option(key).
-# noxsdl/src/editor/mod_panel.cpp:1254
+# noxsdl/src/editor/mod_panel.cpp:1258
 #@ 18dd36a9: Players
 editor.mod.form.players = Players
-# noxsdl/src/editor/mod_panel.cpp:1254
+# noxsdl/src/editor/mod_panel.cpp:1258
 #@ f705bd51: The fewest and the most players (1-32).
 editor.mod.form.players_help = The fewest and the most players (1-32).
-# noxsdl/src/editor/mod_panel.cpp:1279
+# noxsdl/src/editor/mod_panel.cpp:1283
 #@ a1b85c70: Plays as
 editor.mod.form.plays_as = Plays as
-# noxsdl/src/editor/mod_panel.cpp:1282
+# noxsdl/src/editor/mod_panel.cpp:1286
 #@ f22a6288: Arena
 editor.mod.form.plays_as.arena = Arena
-# noxsdl/src/editor/mod_panel.cpp:1283
+# noxsdl/src/editor/mod_panel.cpp:1287
 #@ 01741f9c: Capture the Flag
 editor.mod.form.plays_as.ctf = Capture the Flag
-# noxsdl/src/editor/mod_panel.cpp:1282
+# noxsdl/src/editor/mod_panel.cpp:1286
 #@ 52cd764d: Its own
 editor.mod.form.plays_as.own = Its own
-# noxsdl/src/editor/mod_panel.cpp:1280
+# noxsdl/src/editor/mod_panel.cpp:1284
 #@ 6465230f: A stock mode it looks like to the game and the clients (its own rules the script's).
 editor.mod.form.plays_as_help = A stock mode it looks like to the game and the clients (its own rules the script's).
-# noxsdl/src/editor/mod_panel.cpp:1213
+# noxsdl/src/editor/mod_panel.cpp:1217
 #@ 55d488d8: Save mode.json and the open files (Ctrl+S in a file).
 editor.mod.form.save_help = Save mode.json and the open files (Ctrl+S in a file).
-# noxsdl/src/editor/mod_panel.cpp:1285
+# noxsdl/src/editor/mod_panel.cpp:1289
 #@ d79b68d5: Server script
 editor.mod.form.server_script = Server script
-# noxsdl/src/editor/mod_panel.cpp:1286
+# noxsdl/src/editor/mod_panel.cpp:1290
 #@ 1a6193c2: The script the host runs ('/' separated, inside the folder).
 editor.mod.form.server_script_help = The script the host runs ('/' separated, inside the folder).
-# noxsdl/src/editor/mod_panel.cpp:1227
+# noxsdl/src/editor/mod_panel.cpp:1231
 #@ adb67024: The session's mod: saves go to the session ({n} pending)
 editor.mod.form.session_pending = The session's mod: saves go to the session ({n} pending)
-# noxsdl/src/editor/mod_panel.cpp:1260
+# noxsdl/src/editor/mod_panel.cpp:1264
 #@ 555c5249: Stock clients
 editor.mod.form.stock_clients = Stock clients
-# noxsdl/src/editor/mod_panel.cpp:1261
+# noxsdl/src/editor/mod_panel.cpp:1265
 #@ 44c05292: Whether GAME.EXE players can join (off: NoX Core players only; stock ones are told why and turned away).
 editor.mod.form.stock_clients_help = Whether GAME.EXE players can join (off: NoX Core players only; stock ones are told why and turned away).
-# noxsdl/src/editor/mod_panel.cpp:1291
+# noxsdl/src/editor/mod_panel.cpp:1295
 #@ 130929bb: UI API
 editor.mod.form.ui_api = UI API
-# noxsdl/src/editor/mod_panel.cpp:1292
+# noxsdl/src/editor/mod_panel.cpp:1296
 #@ db50380f: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
 editor.mod.form.ui_api_help = 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
-# noxsdl/src/editor/mod_panel.cpp:1288
+# noxsdl/src/editor/mod_panel.cpp:1292
 #@ b85326ae: UI script
 editor.mod.form.ui_script = UI script
-# noxsdl/src/editor/mod_panel.cpp:1289
+# noxsdl/src/editor/mod_panel.cpp:1293
 #@ e6b11334: The UI sent to NoX Core players (empty: none; everyone gets the views as text).
 editor.mod.form.ui_script_help = The UI sent to NoX Core players (empty: none; everyone gets the views as text).
-# noxsdl/src/editor/mod_panel.cpp:1957
+# noxsdl/src/editor/mod_panel.cpp:1961
 #@ 83756ee0: An id is 1-24 of a-z, 0-9 and _.
 editor.mod.new.bad_id = An id is 1-24 of a-z, 0-9 and _.
-# noxsdl/src/editor/mod_panel.cpp:1962
+# noxsdl/src/editor/mod_panel.cpp:1966
 #@ 990de47d: Create
 editor.mod.new.create = Create
 # noxsdl/src/editor/mod_panel.cpp:103
 #@ 6a575ae6: My Mode
 editor.mod.new.default_name = My Mode
-# noxsdl/src/editor/mod_panel.cpp:1952
+# noxsdl/src/editor/mod_panel.cpp:1956
 #@ 36e8b900: Id
 editor.mod.new.id = Id
-# noxsdl/src/editor/mod_panel.cpp:1953
+# noxsdl/src/editor/mod_panel.cpp:1957
 #@ 816d65b3: Its folder and the mode's key: a-z, 0-9 and _, at most 24.
 editor.mod.new.id_help = Its folder and the mode's key: a-z, 0-9 and _, at most 24.
-# noxsdl/src/editor/mod_panel.cpp:1950
+# noxsdl/src/editor/mod_panel.cpp:1954
 #@ 0fe07306: Name
 editor.mod.new.name = Name
-# noxsdl/src/editor/mod_panel.cpp:1960
+# noxsdl/src/editor/mod_panel.cpp:1964
 #@ 6120e913: mods\\{id} is there already.
 editor.mod.new.taken = mods\\{id} is there already.
-# noxsdl/src/editor/mod_panel.cpp:1945
+# noxsdl/src/editor/mod_panel.cpp:1949
 #@ dc37359e: A new mod in {path}, from the template: mode.json, server/main.luau, ui/main.luau and ui/preview.luau.
 editor.mod.new.text = A new mod in {path}, from the template: mode.json, server/main.luau, ui/main.luau and ui/preview.luau.
-# noxsdl/src/editor/mod_panel.cpp:1941, noxsdl/src/editor/mod_panel.cpp:1944
+# noxsdl/src/editor/mod_panel.cpp:1945, noxsdl/src/editor/mod_panel.cpp:1948
 #@ 62a77d01: New Mod
 editor.mod.new.title = New Mod
-# noxsdl/src/editor/mod_panel.cpp:1989
+# noxsdl/src/editor/mod_panel.cpp:1993
 #@ 6bdb8ec0: (doesn't load)
 editor.mod.open.doesnt_load = (doesn't load)
-# noxsdl/src/editor/mod_panel.cpp:1996
+# noxsdl/src/editor/mod_panel.cpp:2000
 #@ 01d726b8: Double-click a mod to open it.
 editor.mod.open.hint = Double-click a mod to open it.
-# noxsdl/src/editor/mod_panel.cpp:1979
+# noxsdl/src/editor/mod_panel.cpp:1983
 #@ 6d4bbc9a: No mods yet: New Mod makes one.
 editor.mod.open.none = No mods yet: New Mod makes one.
-# noxsdl/src/editor/mod_panel.cpp:1982
+# noxsdl/src/editor/mod_panel.cpp:1986
 #@ 3e8736f9: \s reference: opens as a copy
 editor.mod.open.reference = \s reference: opens as a copy
-# noxsdl/src/editor/mod_panel.cpp:1972, noxsdl/src/editor/mod_panel.cpp:1976
+# noxsdl/src/editor/mod_panel.cpp:1976, noxsdl/src/editor/mod_panel.cpp:1980
 #@ c187c759: Open Mod
 editor.mod.open.title = Open Mod
-# noxsdl/src/editor/mod_panel.cpp:1353
+# noxsdl/src/editor/mod_panel.cpp:1357
 #@ 7d3d3e05: Add Option
 editor.mod.option.add = Add Option
-# noxsdl/src/editor/mod_panel.cpp:1320
+# noxsdl/src/editor/mod_panel.cpp:1324
 #@ 3dac88df: Choices
 editor.mod.option.choices = Choices
-# noxsdl/src/editor/mod_panel.cpp:1320
+# noxsdl/src/editor/mod_panel.cpp:1324
 #@ bdfb19ac: Comma-separated, 1-16 of them.
 editor.mod.option.choices_help = Comma-separated, 1-16 of them.
-# noxsdl/src/editor/mod_panel.cpp:1342
+# noxsdl/src/editor/mod_panel.cpp:1346
 #@ 19dc307e: Default
 editor.mod.option.default = Default
-# noxsdl/src/editor/mod_panel.cpp:1308
+# noxsdl/src/editor/mod_panel.cpp:1312
 #@ cd1ac90c: Key
 editor.mod.option.key = Key
-# noxsdl/src/editor/mod_panel.cpp:1308
+# noxsdl/src/editor/mod_panel.cpp:1312
 #@ bf18bae5: a-z, 0-9 and _ (nox.option's key).
 editor.mod.option.key_help = a-z, 0-9 and _ (nox.option's key).
-# noxsdl/src/editor/mod_panel.cpp:1312
+# noxsdl/src/editor/mod_panel.cpp:1316
 #@ 3ff50c63: Kind
 editor.mod.option.kind = Kind
-# noxsdl/src/editor/mod_panel.cpp:1314
+# noxsdl/src/editor/mod_panel.cpp:1318
 #@ beb61b76: Choice
 editor.mod.option.kind.choice = Choice
-# noxsdl/src/editor/mod_panel.cpp:1315
+# noxsdl/src/editor/mod_panel.cpp:1319
 #@ 61e9eac0: Number
 editor.mod.option.kind.number = Number
-# noxsdl/src/editor/mod_panel.cpp:1315
+# noxsdl/src/editor/mod_panel.cpp:1319
 #@ 3e142d5e: Text
 editor.mod.option.kind.text = Text
-# noxsdl/src/editor/mod_panel.cpp:1314
+# noxsdl/src/editor/mod_panel.cpp:1318
 #@ 6cf1ba25: Toggle
 editor.mod.option.kind.toggle = Toggle
-# noxsdl/src/editor/mod_panel.cpp:1310
+# noxsdl/src/editor/mod_panel.cpp:1314
 #@ 9eccf29d: Label
 editor.mod.option.label = Label
-# noxsdl/src/editor/mod_panel.cpp:1334
+# noxsdl/src/editor/mod_panel.cpp:1338
 #@ 018b427b: Min, max
 editor.mod.option.min_max = Min, max
-# noxsdl/src/editor/mod_panel.cpp:1356
+# noxsdl/src/editor/mod_panel.cpp:1360
 #@ a62ec764: Option {n}
 editor.mod.option.new_label = Option {n}
 # noxsdl/src/editor/mod_panel.cpp:278
@@ -5937,70 +5944,70 @@ editor.mod.play_map.own = The mode's own
 # noxsdl/src/editor/mod_panel.cpp:280
 #@ 4971d1b8: The map the mode's configure names (Estate when it names none).
 editor.mod.play_map.own_help = The map the mode's configure names (Estate when it names none).
-# noxsdl/src/editor/mod_panel.cpp:596
+# noxsdl/src/editor/mod_panel.cpp:600
 #@ a352858a: assets: {error}
 editor.mod.preview.assets_error = assets: {error}
-# noxsdl/src/editor/mod_panel.cpp:1646
+# noxsdl/src/editor/mod_panel.cpp:1650
 #@ 0e61643c: None: ui/preview.luau returns { { name = ..., message = ... } }
 editor.mod.preview.no_samples = None: ui/preview.luau returns { { name = ..., message = ... } }
-# noxsdl/src/editor/mod_panel.cpp:600
+# noxsdl/src/editor/mod_panel.cpp:604
 #@ 0063653a: The mod has no UI script (mode.json's "ui").
 editor.mod.preview.no_ui = The mod has no UI script (mode.json's "ui").
-# noxsdl/src/editor/mod_panel.cpp:1633
+# noxsdl/src/editor/mod_panel.cpp:1637
 #@ 1a43a2ac: Reload
 editor.mod.preview.reload = Reload
-# noxsdl/src/editor/mod_panel.cpp:1634
+# noxsdl/src/editor/mod_panel.cpp:1638
 #@ 3fd91dd4: Run the UI afresh (it reloads by itself when a UI file is saved).
 editor.mod.preview.reload_help = Run the UI afresh (it reloads by itself when a UI file is saved).
-# noxsdl/src/editor/mod_panel.cpp:1639
+# noxsdl/src/editor/mod_panel.cpp:1643
 #@ 452925ec: Running
 editor.mod.preview.running = Running
-# noxsdl/src/editor/mod_panel.cpp:1654, noxsdl/src/editor/mod_panel.cpp:2189
+# noxsdl/src/editor/mod_panel.cpp:1658, noxsdl/src/editor/mod_panel.cpp:2193
 #@ b3e56c9c: sent {name}
 editor.mod.preview.sent = sent {name}
-# noxsdl/src/editor/mod_panel.cpp:1636
+# noxsdl/src/editor/mod_panel.cpp:1640
 #@ cfc1d0e7: The UI stopped:
 editor.mod.preview.stopped = The UI stopped:
-# noxsdl/src/editor/mod_panel.cpp:1641
+# noxsdl/src/editor/mod_panel.cpp:1645
 #@ ead301b7: Test messages
 editor.mod.preview.test_messages = Test messages
-# noxsdl/src/editor/mod_panel.cpp:1642
+# noxsdl/src/editor/mod_panel.cpp:1646
 #@ a30b469e: ui/preview.luau's: each sent to the UI as the server would send it.
 editor.mod.preview.test_messages_help = ui/preview.luau's: each sent to the UI as the server would send it.
-# noxsdl/src/editor/mod_panel.cpp:1659
+# noxsdl/src/editor/mod_panel.cpp:1663
 #@ 38c06118: The UI sent
 editor.mod.preview.ui_sent = The UI sent
-# noxsdl/src/editor/mod_panel.cpp:601
+# noxsdl/src/editor/mod_panel.cpp:605
 #@ 0ff2ddec: {path} can't be read.
 editor.mod.preview.ui_unreadable = {path} can't be read.
-# noxsdl/src/editor/mod_panel.cpp:1651
+# noxsdl/src/editor/mod_panel.cpp:1655
 #@ 34e54e53: \s(view)
 editor.mod.preview.view_suffix = \s(view)
-# noxsdl/src/editor/mod_panel.cpp:1136
+# noxsdl/src/editor/mod_panel.cpp:1140
 #@ f38d9cf1: Error
 editor.mod.problems.error = Error
-# noxsdl/src/editor/mod_panel.cpp:1125
+# noxsdl/src/editor/mod_panel.cpp:1129
 #@ c449fba8: Mod {name}
 editor.mod.problems.heading = Mod {name}
-# noxsdl/src/editor/mod_panel.cpp:1154
+# noxsdl/src/editor/mod_panel.cpp:1158
 #@ af033a5b: mapPrefix "{prefix}": {why}
 editor.mod.problems.map_prefix = mapPrefix "{prefix}": {why}
-# noxsdl/src/editor/mod_panel.cpp:1164
+# noxsdl/src/editor/mod_panel.cpp:1168
 #@ a76df603: Play Mod: {file} {line}
 editor.mod.problems.play_at = Play Mod: {file} {line}
-# noxsdl/src/editor/mod_panel.cpp:1163
+# noxsdl/src/editor/mod_panel.cpp:1167
 #@ a53a3f02: Play Mod: server
 editor.mod.problems.play_server = Play Mod: server
-# noxsdl/src/editor/mod_panel.cpp:1162
+# noxsdl/src/editor/mod_panel.cpp:1166
 #@ 5249f00b: Play Mod: UI
 editor.mod.problems.play_ui = Play Mod: UI
-# noxsdl/src/editor/mod_panel.cpp:1130
+# noxsdl/src/editor/mod_panel.cpp:1134
 #@ 448c5c7c: Problem
 editor.mod.problems.problem = Problem
-# noxsdl/src/editor/mod_panel.cpp:1136
+# noxsdl/src/editor/mod_panel.cpp:1140
 #@ 37c4fc8f: Warning
 editor.mod.problems.warning = Warning
-# noxsdl/src/editor/mod_panel.cpp:1129
+# noxsdl/src/editor/mod_panel.cpp:1133
 #@ 91dad0f8: Where
 editor.mod.problems.where = Where
 # noxsdl/src/editor/mod_project.cpp:362, noxsdl/src/editor/mod_project.cpp:385
@@ -6054,97 +6061,100 @@ editor.mod.project.prefix_taken_mode = the mode {mode} names its maps {prefix}_.
 # noxsdl/src/editor/mod_project.cpp:515
 #@ b06213c1: over the 1 MB a file the game reads
 editor.mod.project.too_big = over the 1 MB a file the game reads
-# noxsdl/src/editor/mod_panel.cpp:1597
+# noxsdl/src/editor/mod_panel.cpp:1601
 #@ b6ed9202: (click: insert it in the open file)
 editor.mod.ref.click_inserts = (click: insert it in the open file)
-# noxsdl/src/editor/mod_panel.cpp:1588
+# noxsdl/src/editor/mod_panel.cpp:1592
 #@ 4620a987: Globals
 editor.mod.ref.globals = Globals
-# noxsdl/src/editor/mod_panel.cpp:1587
+# noxsdl/src/editor/mod_panel.cpp:1591
 #@ 4579ae7b: Hooks
 editor.mod.ref.hooks = Hooks
-# noxsdl/src/editor/mod_panel.cpp:1569
+# noxsdl/src/editor/mod_panel.cpp:1573
 #@ 04928e89: Server toolbox
 editor.mod.ref.server = Server toolbox
-# noxsdl/src/editor/mod_panel.cpp:1570
+# noxsdl/src/editor/mod_panel.cpp:1574
 #@ b742a88e: What a server script (server/...) has: the global nox, require, and the hooks its table may have.
 editor.mod.ref.server_help = What a server script (server/...) has: the global nox, require, and the hooks its table may have.
-# noxsdl/src/editor/mod_panel.cpp:1572
+# noxsdl/src/editor/mod_panel.cpp:1576
 #@ 130929bb: UI API
 editor.mod.ref.ui = UI API
-# noxsdl/src/editor/mod_panel.cpp:1573
+# noxsdl/src/editor/mod_panel.cpp:1577
 #@ b2262a9c: What a UI script (ui/...) has on a NoX Core client.
 editor.mod.ref.ui_help = What a UI script (ui/...) has on a NoX Core client.
-# noxsdl/src/editor/mod_panel.cpp:527
+# noxsdl/src/editor/mod_panel.cpp:531
 #@ 7e0fda4e: the running mode didn't answer the reload
 editor.mod.reload_no_answer = the running mode didn't answer the reload
-# noxsdl/src/editor/mod_panel.cpp:525
+# noxsdl/src/editor/mod_panel.cpp:529
 #@ cd4c92f3: reloading the running mode...
 editor.mod.reloading = reloading the running mode...
-# noxsdl/src/editor/mod_panel.cpp:426
+# noxsdl/src/editor/mod_panel.cpp:430
 #@ e6413a54: {path} can't be read (over 1 MB, or not a file)
 editor.mod.status.cant_read = {path} can't be read (over 1 MB, or not a file)
-# noxsdl/src/editor/mod_panel.cpp:1027
+# noxsdl/src/editor/mod_panel.cpp:1031
 #@ 4ff5f76f: Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
 editor.mod.status.changed_by = Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
-# noxsdl/src/editor/mod_panel.cpp:730
+# noxsdl/src/editor/map_editor.cpp:147
+#@ 44c67c90: The mod's game data can't be read: {why}
+editor.mod.status.data_failed = The mod's game data can't be read: {why}
+# noxsdl/src/editor/mod_panel.cpp:734
 #@ 37b9ba4d: Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
 editor.mod.status.exported = Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
-# noxsdl/src/editor/mod_panel.cpp:612
+# noxsdl/src/editor/mod_panel.cpp:616
 #@ f35ab0f6: Play-test isn't available here
 editor.mod.status.no_playtest = Play-test isn't available here
-# noxsdl/src/editor/mod_panel.cpp:1022
+# noxsdl/src/editor/mod_panel.cpp:1026
 #@ 0362266a: {files}: not saved in the session (see the session log); your text is kept, unsaved
 editor.mod.status.not_taken = {files}: not saved in the session (see the session log); your text is kept, unsaved
-# noxsdl/src/editor/mod_panel.cpp:330
+# noxsdl/src/editor/mod_panel.cpp:331
 #@ 17e07674: Mod {name} ({path})
 editor.mod.status.opened = Mod {name} ({path})
-# noxsdl/src/editor/mod_panel.cpp:689
+# noxsdl/src/editor/mod_panel.cpp:693
 #@ 14679061: Playing mod {id}: saving a server script reloads it, its state kept
 editor.mod.status.playing = Playing mod {id}: saving a server script reloads it, its state kept
-# noxsdl/src/editor/mod_panel.cpp:691
+# noxsdl/src/editor/mod_panel.cpp:695
 #@ 6f2fafee: Playing mod {id} on {map}: saving a server script reloads it, its state kept
 editor.mod.status.playing_on = Playing mod {id} on {map}: saving a server script reloads it, its state kept
-# noxsdl/src/editor/mod_panel.cpp:687
+# noxsdl/src/editor/mod_panel.cpp:691
 #@ 1b4d8da1: Playing mod {id} on the open map: saving a server script reloads it, its state kept
 editor.mod.status.playing_open = Playing mod {id} on the open map: saving a server script reloads it, its state kept
-# noxsdl/src/editor/mod_panel.cpp:654
+# noxsdl/src/editor/mod_panel.cpp:658
 #@ 9fa4cb41: A play-test is running: stop it first
 editor.mod.status.playtest_running = A play-test is running: stop it first
-# noxsdl/src/editor/mod_panel.cpp:645
+# noxsdl/src/editor/mod_panel.cpp:649
 #@ 5cf514fe: A private test of the session's mod {id} in its own window (the session goes on here)
 editor.mod.status.private_test = A private test of the session's mod {id} in its own window (the session goes on here)
-# noxsdl/src/editor/mod_panel.cpp:378
+# noxsdl/src/editor/mod_panel.cpp:382
 #@ 934f8e46: {mod} is a reference mod: opened as a copy, mods\\{copy}
 editor.mod.status.reference_copy = {mod} is a reference mod: opened as a copy, mods\\{copy}
-# noxsdl/src/editor/mod_panel.cpp:509
+# noxsdl/src/editor/mod_panel.cpp:513
 #@ bb74ba43: Mod {name} saved
 editor.mod.status.saved = Mod {name} saved
-# noxsdl/src/editor/mod_panel.cpp:510
+# noxsdl/src/editor/mod_panel.cpp:514
 #@ 4a0ef167: Mod {name} saved; {reload}
 editor.mod.status.saved_reload = Mod {name} saved; {reload}
-# noxsdl/src/editor/mod_panel.cpp:905
+# noxsdl/src/editor/mod_panel.cpp:909
 #@ 53d60047: The session's mod has a bad id: not opened
 editor.mod.status.session_bad_id = The session's mod has a bad id: not opened
-# noxsdl/src/editor/mod_panel.cpp:861
+# noxsdl/src/editor/mod_panel.cpp:865
 #@ 8b5d1402: The session's mod is closed
 editor.mod.status.session_closed = The session's mod is closed
-# noxsdl/src/editor/mod_panel.cpp:862
+# noxsdl/src/editor/mod_panel.cpp:866
 #@ 215e69ef: The session's mod is closed; not saved, so dropped: {files} (what was saved is in its copy)
 editor.mod.status.session_closed_dropped = The session's mod is closed; not saved, so dropped: {files} (what was saved is in its copy)
-# noxsdl/src/editor/mod_panel.cpp:922
+# noxsdl/src/editor/mod_panel.cpp:926
 #@ 7ec7a8a2: The session's mod {id} has no mode.json to open
 editor.mod.status.session_no_manifest = The session's mod {id} has no mode.json to open
-# noxsdl/src/editor/mod_panel.cpp:619
+# noxsdl/src/editor/mod_panel.cpp:623
 #@ b0f7e44e: In a session, Play Mod plays the session's mod (it carries none here)
 editor.mod.status.session_no_mod = In a session, Play Mod plays the session's mod (it carries none here)
-# noxsdl/src/editor/mod_panel.cpp:931
+# noxsdl/src/editor/mod_panel.cpp:935
 #@ 23fb7542: The session's mod {id}: saves go to the session, pending till its host publishes them
 editor.mod.status.session_opened = The session's mod {id}: saves go to the session, pending till its host publishes them
-# noxsdl/src/editor/mod_panel.cpp:1549
+# noxsdl/src/editor/mod_panel.cpp:1553
 #@ 14a3598b: {path} has unsaved changes: save it (Ctrl+S) first
 editor.mod.status.tab_unsaved = {path} has unsaved changes: save it (Ctrl+S) first
-# noxsdl/src/editor/mod_panel.cpp:858
+# noxsdl/src/editor/mod_panel.cpp:862
 #@ fb502bde: the Mod form
 editor.mod.the_form = the Mod form
 # noxsdl/src/editor/mod_panel.cpp:231
@@ -6282,31 +6292,31 @@ editor.object_list.search_hint = search (type, game name, script name, folder, #
 # noxsdl/src/editor/object_list.cpp:94
 #@ 317b8bde: Select listed
 editor.object_list.select_listed = Select listed
-# noxsdl/src/editor/object_tools.cpp:160
+# noxsdl/src/editor/object_tools.cpp:167
 #@ 8ccd25ff: Can't place {type}: {error}
 editor.objects.cant_place = Can't place {type}: {error}
-# noxsdl/src/editor/object_tools.cpp:481
+# noxsdl/src/editor/object_tools.cpp:488
 #@ d423ac88: prefab {name}
 editor.objects.cursor_prefab = prefab {name}
-# noxsdl/src/editor/object_tools.cpp:482
+# noxsdl/src/editor/object_tools.cpp:489
 #@ 0dbf35ca: random from {folder}
 editor.objects.cursor_random = random from {folder}
-# noxsdl/src/editor/object_tools.cpp:284
+# noxsdl/src/editor/object_tools.cpp:291
 #@ 1f41cf78: Eyedropper: {type}
 editor.objects.eyedropper = Eyedropper: {type}
-# noxsdl/src/editor/object_tools.cpp:206
+# noxsdl/src/editor/object_tools.cpp:213
 #@ 6a55bf2a: Facing {n} degrees
 editor.objects.facing_status = Facing {n} degrees
-# noxsdl/src/editor/object_tools.cpp:215
+# noxsdl/src/editor/object_tools.cpp:222
 #@ 7cd818ce: Nothing selected turns (doors, creatures, NPCs and sentries do)
 editor.objects.nothing_turns = Nothing selected turns (doors, creatures, NPCs and sentries do)
-# noxsdl/src/editor/object_tools.cpp:188
+# noxsdl/src/editor/object_tools.cpp:195
 #@ 981250bf: Pick something to place in the Content Browser
 editor.objects.pick_something = Pick something to place in the Content Browser
-# noxsdl/src/editor/object_tools.cpp:248
+# noxsdl/src/editor/object_tools.cpp:255
 #@ 3efaa562: Scatter: add types to the list (or pick one in the browser)
 editor.objects.scatter_no_types = Scatter: add types to the list (or pick one in the browser)
-# noxsdl/src/editor/object_tools.cpp:269
+# noxsdl/src/editor/object_tools.cpp:276
 #@ 0bd6c4fb: Scatter: nothing fitted (spacing, walls or holes)
 editor.objects.scatter_nothing = Scatter: nothing fitted (spacing, walls or holes)
 # noxcore/include/noxcore/mapedit/op_label.hpp:53
@@ -6668,7 +6678,7 @@ editor.play.behind_editor = (full window, behind the editor)
 # noxsdl/src/editor/play_view.cpp:269, noxsdl/src/editor/play_view.cpp:313
 #@ 48db4540: (click the game to play)
 editor.play.click_to_play = (click the game to play)
-# noxsdl/src/editor_glue.cpp:737
+# noxsdl/src/editor_glue.cpp:769
 #@ e01f1fe1: couldn't start {program}: {error}
 editor.play.couldnt_start = couldn't start {program}: {error}
 # noxsdl/src/editor/play_view.cpp:258
@@ -6680,7 +6690,7 @@ editor.play.edit_f2_tip = Back to editing: your character stands aside as an obs
 # noxsdl/src/editor/play_view.cpp:265, noxsdl/src/editor/play_view.cpp:309
 #@ 502cba0c: ({key} frees the mouse)
 editor.play.frees_mouse = ({key} frees the mouse)
-# noxsdl/src/editor_glue.cpp:231, noxsdl/src/editor_glue.cpp:618
+# noxsdl/src/editor_glue.cpp:260, noxsdl/src/editor_glue.cpp:650
 #@ 1700be1d: a game is already running here
 editor.play.game_running = a game is already running here
 # noxsdl/src/editor/play_view.cpp:197
@@ -6701,10 +6711,10 @@ editor.play.hint_session_click = Click the game to play,  F2 edits
 # noxsdl/src/editor/play_view.cpp:183
 #@ 6c88cc30: F2 edits,  {key} frees the mouse
 editor.play.hint_session_release = F2 edits,  {key} frees the mouse
-# noxsdl/src/editor_glue.cpp:254
+# noxsdl/src/editor_glue.cpp:283
 #@ 9de6eb6a: the mod {mod} doesn't load: {why}
 editor.play.mod_doesnt_load = the mod {mod} doesn't load: {why}
-# noxsdl/src/editor_glue.cpp:258
+# noxsdl/src/editor_glue.cpp:287
 #@ be04e1cd: no mod {mod} in {folder}
 editor.play.no_mod = no mod {mod} in {folder}
 # noxsdl/src/editor/play_view.cpp:286
@@ -6731,7 +6741,7 @@ editor.play.playing_in_session = Playing in the session
 # noxsdl/src/editor/play_view.cpp:231
 #@ 86e4e260: Private Test
 editor.play.private_test = Private Test
-# noxsdl/src/editor_glue.cpp:698
+# noxsdl/src/editor_glue.cpp:730
 #@ 25fb2827: a private test is running already (close its window first)
 editor.play.private_test_running = a private test is running already (close its window first)
 # noxsdl/src/editor/play_view.cpp:234
@@ -6962,28 +6972,28 @@ editor.polygons.title = Polygon: {name}
 # noxsdl/src/editor/marker_tools.cpp:1722
 #@ 5b7db5d2: Move the selected polygon up: earlier polygons win where they overlap.
 editor.polygons.up_help = Move the selected polygon up: earlier polygons win where they overlap.
-# noxsdl/src/editor/object_tools.cpp:611
+# noxsdl/src/editor/object_tools.cpp:618
 #@ 27696404: Prefab {name} kept for this session (no user folder to save it in)
 editor.prefab.kept_session = Prefab {name} kept for this session (no user folder to save it in)
-# noxsdl/src/editor/object_tools.cpp:633
+# noxsdl/src/editor/object_tools.cpp:640
 #@ 20aa61ae: their links between each other (teleporters, elevators, movers, waypoints) kept.
 editor.prefab.links_kept = their links between each other (teleporters, elevators, movers, waypoints) kept.
-# noxsdl/src/editor/object_tools.cpp:635
+# noxsdl/src/editor/object_tools.cpp:642
 #@ 8d39bde6: name
 editor.prefab.name_hint = name
-# noxsdl/src/editor/object_tools.cpp:620
+# noxsdl/src/editor/object_tools.cpp:627
 #@ 350eeef1: Prefab not saved: {error}
 editor.prefab.not_saved = Prefab not saved: {error}
-# noxsdl/src/editor/object_tools.cpp:617
+# noxsdl/src/editor/object_tools.cpp:624
 #@ 84242726: Saved prefab {name} ({n} objects) to {path}
 editor.prefab.saved = Saved prefab {name} ({n} objects) to {path}
-# noxsdl/src/editor/object_tools.cpp:604
+# noxsdl/src/editor/object_tools.cpp:611
 #@ 9d546e88: Select what the prefab holds first
 editor.prefab.select_first = Select what the prefab holds first
-# noxsdl/src/editor/object_tools.cpp:632
+# noxsdl/src/editor/object_tools.cpp:639
 #@ 9449dba3: {n} selected: they're saved with their places relative to each other,
 editor.prefab.selected = {n} selected: they're saved with their places relative to each other,
-# noxsdl/src/editor/object_tools.cpp:627, noxsdl/src/editor/object_tools.cpp:630
+# noxsdl/src/editor/object_tools.cpp:634, noxsdl/src/editor/object_tools.cpp:637
 #@ 0263058a: Save Prefab
 editor.prefab.title = Save Prefab
 # noxsdl/src/editor/map_editor_ui.cpp:627
@@ -10542,7 +10552,7 @@ editor.session.in_session = In the session: {map}
 # noxsdl/src/editor/session_panel.cpp:388
 #@ 59439eaf: In step with the session: {map}
 editor.session.in_step = In step with the session: {map}
-# noxsdl/src/editor_glue.cpp:883
+# noxsdl/src/editor_glue.cpp:915
 #@ de861393: This game is a map editor session: F2 opens the editor (/edit asks the host for edit rights).
 editor.session.joined_notice = This game is a map editor session: F2 opens the editor (/edit asks the host for edit rights).
 # noxsdl/src/editor/session_panel.cpp:105
@@ -10633,7 +10643,7 @@ editor.session.no_maps = No maps found.
 # noxsdl/src/editor/session_setup.cpp:151
 #@ 5eca17a1: No map matches.
 editor.session.no_match = No map matches.
-# noxsdl/src/editor_glue.cpp:600
+# noxsdl/src/editor_glue.cpp:632
 #@ a73c491d: The edit session wasn't hosted: {error}
 editor.session.not_hosted = The edit session wasn't hosted: {error}
 # noxsdl/src/editor/session_panel.cpp:275
@@ -10855,25 +10865,25 @@ editor.settings.ui_scale = Interface scale
 # noxsdl/src/editor/map_editor_ui.cpp:1305
 #@ d18c8e65: On top of the display's own scale.
 editor.settings.ui_scale_help = On top of the display's own scale.
-# noxsdl/src/editor/map_editor.cpp:375
+# noxsdl/src/editor/map_editor.cpp:413
 #@ 8c39631a: Autosave failed: {error}
 editor.status.autosave_failed = Autosave failed: {error}
-# noxsdl/src/editor/map_editor.cpp:373
+# noxsdl/src/editor/map_editor.cpp:411
 #@ 9ac1a1e2: Autosaved a recovery copy
 editor.status.autosaved = Autosaved a recovery copy
 # noxsdl/src/editor/map_editor_view.cpp:197
 #@ aa357976: The map can't be drawn: {error}
 editor.status.cant_draw = The map can't be drawn: {error}
-# noxsdl/src/editor/map_editor.cpp:562
+# noxsdl/src/editor/map_editor.cpp:600
 #@ 5829b7c8: Can't redo: {why}
 editor.status.cant_redo = Can't redo: {why}
-# noxsdl/src/editor/map_editor.cpp:550
+# noxsdl/src/editor/map_editor.cpp:588
 #@ 0f594f61: Can't redo: {element} is being edited by {who}
 editor.status.cant_redo_held = Can't redo: {element} is being edited by {who}
-# noxsdl/src/editor/map_editor.cpp:515
+# noxsdl/src/editor/map_editor.cpp:553
 #@ 8b7ab356: Can't undo: {why}
 editor.status.cant_undo = Can't undo: {why}
-# noxsdl/src/editor/map_editor.cpp:501
+# noxsdl/src/editor/map_editor.cpp:539
 #@ 109019c3: Can't undo: {element} is being edited by {who}
 editor.status.cant_undo_held = Can't undo: {element} is being edited by {who}
 # noxsdl/src/editor/map_editor_view.cpp:583
@@ -10882,141 +10892,141 @@ editor.status.copied_area = Copied an area: {walls} walls, {tiles} tiles, {objec
 # noxsdl/src/editor/map_editor_view.cpp:588
 #@ 4e278e6a: ({n} skipped: being edited by others)
 editor.status.copied_area_skipped = ({n} skipped: being edited by others)
-# noxsdl/src/editor/map_editor.cpp:936
+# noxsdl/src/editor/map_editor.cpp:974
 #@ c22680fe: Copied extents: {list}
 editor.status.copied_extents = Copied extents: {list}
-# noxsdl/src/editor/map_editor.cpp:705
+# noxsdl/src/editor/map_editor.cpp:743
 #@ b6028b91: Copied {n} item | Copied {n} items
 editor.status.copied_items[one] = Copied {n} item
 editor.status.copied_items[other] = Copied {n} items
-# noxsdl/src/editor/map_editor.cpp:928, noxsdl/src/editor/map_editor_view.cpp:626, noxsdl/src/editor/marker_tools.cpp:2739
+# noxsdl/src/editor/map_editor.cpp:966, noxsdl/src/editor/map_editor_view.cpp:626, noxsdl/src/editor/marker_tools.cpp:2739
 #@ 7dfc2402: Copied {text}
 editor.status.copied_text = Copied {text}
-# noxsdl/src/editor/map_editor.cpp:944
+# noxsdl/src/editor/map_editor.cpp:982
 #@ e2e8f4f8: Copied waypoint ids: {list}
 editor.status.copied_waypoints = Copied waypoint ids: {list}
 # noxsdl/src/editor/map_editor_ui.cpp:468
 #@ 3601fa7a: (copy area)
 editor.status.copy_area = (copy area)
-# noxsdl/src/editor/map_editor.cpp:918
+# noxsdl/src/editor/map_editor.cpp:956
 #@ d9666974: Copy area: drag a box on the map (Escape cancels)
 editor.status.copy_area_armed = Copy area: drag a box on the map (Escape cancels)
-# noxsdl/src/editor/map_editor.cpp:967
+# noxsdl/src/editor/map_editor.cpp:1005
 #@ 63b6ec16: Copy area cancelled
 editor.status.copy_area_cancelled = Copy area cancelled
 # noxsdl/src/editor/map_editor_view.cpp:579
 #@ 3c3f05ac: Copy area: nothing of the ticked layers in it
 editor.status.copy_area_empty = Copy area: nothing of the ticked layers in it
-# noxsdl/src/editor/map_editor.cpp:705
+# noxsdl/src/editor/map_editor.cpp:743
 #@ c3dcfbb9: Cut {n} item | Cut {n} items
 editor.status.cut_items[one] = Cut {n} item
 editor.status.cut_items[other] = Cut {n} items
 # noxsdl/src/editor/map_editor_view.cpp:142
 #@ f9926018: Drag cancelled
 editor.status.drag_cancelled = Drag cancelled
-# noxsdl/src/editor/map_editor.cpp:1073
+# noxsdl/src/editor/map_editor.cpp:1111
 #@ 2350a7ef: Edges: nothing to change
 editor.status.edges_unchanged = Edges: nothing to change
-# noxsdl/src/editor/map_editor.cpp:193
+# noxsdl/src/editor/map_editor.cpp:231
 #@ c96f8308: editor {n}
 editor.status.editor_n = editor {n}
-# noxsdl/src/editor/map_editor.cpp:478
+# noxsdl/src/editor/map_editor.cpp:516
 #@ d6f0234e: {action} failed: {error}
 editor.status.failed = {action} failed: {error}
-# noxsdl/src/editor/map_editor.cpp:658
+# noxsdl/src/editor/map_editor.cpp:696
 #@ d1857494: {element} is being edited by {who}
 editor.status.held_by = {element} is being edited by {who}
 # noxsdl/src/editor/map_editor_view.cpp:486
 #@ 8c642a36: Being edited by another editor
 editor.status.held_other = Being edited by another editor
-# noxsdl/src/editor/map_editor.cpp:1453
+# noxsdl/src/editor/map_editor.cpp:1491
 #@ cd34693c: Layout {name}
 editor.status.layout_loaded = Layout {name}
 # noxsdl/src/editor/map_editor_ui.cpp:307
 #@ b825e741: Layout saved as {name}
 editor.status.layout_saved = Layout saved as {name}
-# noxsdl/src/editor/map_editor.cpp:1455
+# noxsdl/src/editor/map_editor.cpp:1493
 #@ 8acb01ea: Layout {name} can't be read
 editor.status.layout_unreadable = Layout {name} can't be read
 # noxsdl/src/editor/map_editor_ui.cpp:493
 #@ d5b147f3: New map
 editor.status.new_map = New map
-# noxsdl/src/editor/map_editor.cpp:234
+# noxsdl/src/editor/map_editor.cpp:272
 #@ 8498b844: Started a new map ({n} x {n} cells of floor)
 editor.status.new_map_floor = Started a new map ({n} x {n} cells of floor)
-# noxsdl/src/editor/map_editor.cpp:235
+# noxsdl/src/editor/map_editor.cpp:273
 #@ 47ca0a6b: Started a new map (no floor)
 editor.status.new_map_no_floor = Started a new map (no floor)
-# noxsdl/src/editor/map_editor.cpp:890
+# noxsdl/src/editor/map_editor.cpp:928
 #@ bea34a55: No autosave to recover
 editor.status.no_autosave = No autosave to recover
 # noxsdl/src/editor/map_editor_ui.cpp:493
 #@ e2da1e45: No unsaved changes
 editor.status.no_unsaved = No unsaved changes
-# noxsdl/src/editor/map_editor.cpp:699
+# noxsdl/src/editor/map_editor.cpp:737
 #@ 1b8109d1: Nothing selected to copy
 editor.status.nothing_to_copy = Nothing selected to copy
-# noxsdl/src/editor/map_editor.cpp:741
+# noxsdl/src/editor/map_editor.cpp:779
 #@ d2feae9d: Nothing selected to duplicate
 editor.status.nothing_to_duplicate = Nothing selected to duplicate
-# noxsdl/src/editor/map_editor.cpp:723
+# noxsdl/src/editor/map_editor.cpp:761
 #@ f2571234: Nothing to paste
 editor.status.nothing_to_paste = Nothing to paste
-# noxsdl/src/editor/map_editor.cpp:568
+# noxsdl/src/editor/map_editor.cpp:606
 #@ 3c82a749: Nothing left to redo in {action}: {note}
 editor.status.nothing_to_redo = Nothing left to redo in {action}: {note}
-# noxsdl/src/editor/map_editor.cpp:844
+# noxsdl/src/editor/map_editor.cpp:882
 #@ a3313f1b: {where}: nothing on the map to show
 editor.status.nothing_to_show = {where}: nothing on the map to show
-# noxsdl/src/editor/map_editor.cpp:521
+# noxsdl/src/editor/map_editor.cpp:559
 #@ fd10a6b3: Nothing left to undo in {action}: {note}
 editor.status.nothing_to_undo = Nothing left to undo in {action}: {note}
-# noxsdl/src/editor/map_editor.cpp:245
+# noxsdl/src/editor/map_editor.cpp:283
 #@ ef0ecb04: Open failed: {error}
 editor.status.open_failed = Open failed: {error}
-# noxsdl/src/editor/map_editor.cpp:271
+# noxsdl/src/editor/map_editor.cpp:309
 #@ f0541065: Opened {path}
 editor.status.opened = Opened {path}
-# noxsdl/src/editor/map_editor.cpp:270
+# noxsdl/src/editor/map_editor.cpp:308
 #@ b23d5276: Opened {path} (its name doesn't fit the game's 8 characters: Save asks for a new one)
 editor.status.opened_rename = Opened {path} (its name doesn't fit the game's 8 characters: Save asks for a new one)
-# noxsdl/src/editor/map_editor.cpp:269
+# noxsdl/src/editor/map_editor.cpp:307
 #@ 8b790a53: Opened {path} (a stock map: Save asks for a new name)
 editor.status.opened_stock = Opened {path} (a stock map: Save asks for a new name)
-# noxsdl/src/editor/map_editor.cpp:692
+# noxsdl/src/editor/map_editor.cpp:730
 #@ a41cad1b: Pick cancelled
 editor.status.pick_cancelled = Pick cancelled
 # noxsdl/src/editor/map_editor_view.cpp:1111
 #@ 3889d400: Nothing of that kind there: {prompt}
 editor.status.pick_nothing = Nothing of that kind there: {prompt}
-# noxsdl/src/editor/map_editor.cpp:685
+# noxsdl/src/editor/map_editor.cpp:723
 #@ b4e41bc7: {prompt} (right click or Escape cancels)
 editor.status.pick_prompt = {prompt} (right click or Escape cancels)
-# noxsdl/src/editor/map_editor.cpp:894
+# noxsdl/src/editor/map_editor.cpp:932
 #@ 040de769: Recovered {path}: Save asks for a name
 editor.status.recovered = Recovered {path}: Save asks for a name
-# noxsdl/src/editor/map_editor.cpp:571, noxsdl/src/editor/map_editor.cpp:575
+# noxsdl/src/editor/map_editor.cpp:609, noxsdl/src/editor/map_editor.cpp:613
 #@ 61e215dd: Redid {action}
 editor.status.redid = Redid {action}
-# noxsdl/src/editor/map_editor.cpp:572
+# noxsdl/src/editor/map_editor.cpp:610
 #@ 17895e90: Redid {action} ({note})
 editor.status.redid_note = Redid {action} ({note})
-# noxsdl/src/editor/map_editor.cpp:578
+# noxsdl/src/editor/map_editor.cpp:616
 #@ e2b5e004: Redo failed: {error}
 editor.status.redo_failed = Redo failed: {error}
-# noxsdl/src/editor/map_editor.cpp:468
+# noxsdl/src/editor/map_editor.cpp:506
 #@ 6c281a4f: {action} refused: {why}
 editor.status.refused = {action} refused: {why}
-# noxsdl/src/editor/map_editor.cpp:456
+# noxsdl/src/editor/map_editor.cpp:494
 #@ 9f9d18e0: {action} refused: {element} is being edited by {who}
 editor.status.refused_held = {action} refused: {element} is being edited by {who}
-# noxsdl/src/editor/map_editor.cpp:336
+# noxsdl/src/editor/map_editor.cpp:374
 #@ 8e652581: Saved {path}. Leftover save files are in {folder}.
 editor.status.save_cleanup = Saved {path}. Leftover save files are in {folder}.
-# noxsdl/src/editor/map_editor.cpp:341
+# noxsdl/src/editor/map_editor.cpp:379
 #@ 0685388d: Save failed
 editor.status.save_failed = Save failed
-# noxsdl/src/editor/map_editor.cpp:334
+# noxsdl/src/editor/map_editor.cpp:372
 #@ 45b405e1: Saved {path}
 editor.status.saved = Saved {path}
 # noxsdl/src/editor/map_editor_ui.cpp:489
@@ -11025,32 +11035,32 @@ editor.status.sending = ({n} sending)
 # noxsdl/src/editor/map_editor_ui.cpp:487
 #@ fa770f64: Session {name}
 editor.status.session = Session {name}
-# noxsdl/src/editor/map_editor.cpp:401
+# noxsdl/src/editor/map_editor.cpp:439
 #@ ad043fb6: In a session the map is the session's (leave the game to open another)
 editor.status.session_map = In a session the map is the session's (leave the game to open another)
-# noxsdl/src/editor/map_editor.cpp:1093
+# noxsdl/src/editor/map_editor.cpp:1131
 #@ ff75eca2: Showing the published map (G: the working copy)
 editor.status.showing_published = Showing the published map (G: the working copy)
-# noxsdl/src/editor/map_editor.cpp:1096
+# noxsdl/src/editor/map_editor.cpp:1134
 #@ d20ca99e: Showing the working copy (G: the published map)
 editor.status.showing_working = Showing the working copy (G: the published map)
-# noxsdl/src/editor/map_editor.cpp:262
+# noxsdl/src/editor/map_editor.cpp:300
 #@ 8a3f6a00: Sidecar ignored: {error}
 editor.status.sidecar_ignored = Sidecar ignored: {error}
-# noxsdl/src/editor/map_editor.cpp:642
+# noxsdl/src/editor/map_editor.cpp:680
 #@ 2a082f15: {n} item skipped: being edited by others | {n} items skipped: being edited by others
 editor.status.skipped[one] = {n} item skipped: being edited by others
 editor.status.skipped[other] = {n} items skipped: being edited by others
-# noxsdl/src/editor/map_editor.cpp:193
+# noxsdl/src/editor/map_editor.cpp:231
 #@ 39dac2c6: the host
 editor.status.the_host = the host
 # noxsdl/src/editor/map_editor_ui.cpp:477
 #@ 2b310ae0: tile {x},{y}
 editor.status.tile_cell = tile {x},{y}
-# noxsdl/src/editor/map_editor.cpp:675
+# noxsdl/src/editor/map_editor.cpp:713
 #@ 955d8372: Took over {element}
 editor.status.took_over = Took over {element}
-# noxsdl/src/editor/map_editor.cpp:674
+# noxsdl/src/editor/map_editor.cpp:712
 #@ 7a04d098: Took over {element} from {who}
 editor.status.took_over_from = Took over {element} from {who}
 # noxsdl/src/editor/map_editor_view.cpp:1186
@@ -11080,13 +11090,13 @@ editor.status.under_waypoint = waypoint {id}
 # noxsdl/src/editor/map_editor_view.cpp:1187
 #@ a172b7dd: window
 editor.status.under_window = window
-# noxsdl/src/editor/map_editor.cpp:524, noxsdl/src/editor/map_editor.cpp:528
+# noxsdl/src/editor/map_editor.cpp:562, noxsdl/src/editor/map_editor.cpp:566
 #@ 991214cf: Undid {action}
 editor.status.undid = Undid {action}
-# noxsdl/src/editor/map_editor.cpp:525
+# noxsdl/src/editor/map_editor.cpp:563
 #@ 22d942b2: Undid {action} ({note})
 editor.status.undid_note = Undid {action} ({note})
-# noxsdl/src/editor/map_editor.cpp:531
+# noxsdl/src/editor/map_editor.cpp:569
 #@ 764fc39e: Undo failed: {error}
 editor.status.undo_failed = Undo failed: {error}
 # noxsdl/src/editor/map_editor_ui.cpp:492
@@ -11098,118 +11108,118 @@ editor.status.validating = Validating...
 # noxsdl/src/editor/map_editor_ui.cpp:474
 #@ 40aec5e4: wall {x},{y}
 editor.status.wall_cell = wall {x},{y}
-# noxsdl/src/editor/object_tools.cpp:538, noxsdl/src/editor/object_tools.cpp:545
+# noxsdl/src/editor/object_tools.cpp:545, noxsdl/src/editor/object_tools.cpp:552
 #@ 0a77a91f: Action
 editor.summary.action = Action
-# noxsdl/src/editor/object_tools.cpp:537
+# noxsdl/src/editor/object_tools.cpp:544
 #@ 962ae74d: Aggression
 editor.summary.aggression = Aggression
-# noxsdl/src/editor/object_tools.cpp:563
+# noxsdl/src/editor/object_tools.cpp:570
 #@ 244c9369: Amount
 editor.summary.amount = Amount
-# noxsdl/src/editor/object_tools.cpp:579
+# noxsdl/src/editor/object_tools.cpp:586
 #@ 0e32111a: Beam
 editor.summary.beam = Beam
-# noxsdl/src/editor/object_tools.cpp:579
+# noxsdl/src/editor/object_tools.cpp:586
 #@ 761b60b5: {position} rad, speed {speed}
 editor.summary.beam_value = {position} rad, speed {speed}
-# noxsdl/src/editor/object_tools.cpp:533
+# noxsdl/src/editor/object_tools.cpp:540
 #@ 61fefc0a: Direction
 editor.summary.direction = Direction
-# noxsdl/src/editor/object_tools.cpp:569
+# noxsdl/src/editor/object_tools.cpp:576
 #@ 4f9951c6: Durability
 editor.summary.durability = Durability
-# noxsdl/src/editor/object_tools.cpp:522
+# noxsdl/src/editor/object_tools.cpp:529
 #@ f922e8ef: Facing
 editor.summary.facing = Facing
-# noxsdl/src/editor/object_tools.cpp:523
+# noxsdl/src/editor/object_tools.cpp:530
 #@ b2a4dd6a: {n} degrees (Q / E turn it)
 editor.summary.facing_value = {n} degrees (Q / E turn it)
-# noxsdl/src/editor/object_tools.cpp:514
+# noxsdl/src/editor/object_tools.cpp:521
 #@ 06357afd: Folder
 editor.summary.folder = Folder
-# noxsdl/src/editor/object_tools.cpp:535, noxsdl/src/editor/object_tools.cpp:543
+# noxsdl/src/editor/object_tools.cpp:542, noxsdl/src/editor/object_tools.cpp:550
 #@ 986145af: Health
 editor.summary.health = Health
-# noxsdl/src/editor/object_tools.cpp:553
+# noxsdl/src/editor/object_tools.cpp:560
 #@ 53b4f9aa: Intensity
 editor.summary.intensity = Intensity
-# noxsdl/src/editor/object_tools.cpp:554
+# noxsdl/src/editor/object_tools.cpp:561
 #@ b712f75b: {intensity}, colour {r} {g} {b}
 editor.summary.intensity_value = {intensity}, colour {r} {g} {b}
-# noxsdl/src/editor/object_tools.cpp:587
+# noxsdl/src/editor/object_tools.cpp:594
 #@ bec1fd30: Kinds
 editor.summary.kinds = Kinds
-# noxsdl/src/editor/object_tools.cpp:559, noxsdl/src/editor/object_tools.cpp:561
+# noxsdl/src/editor/object_tools.cpp:566, noxsdl/src/editor/object_tools.cpp:568
 #@ f542084f: Links to
 editor.summary.links_to = Links to
-# noxsdl/src/editor/object_tools.cpp:532
+# noxsdl/src/editor/object_tools.cpp:539
 #@ 71b42d62: Lock
 editor.summary.lock = Lock
-# noxsdl/src/editor/object_tools.cpp:530
+# noxsdl/src/editor/object_tools.cpp:537
 #@ ec66d793: gold
 editor.summary.lock_gold = gold
-# noxsdl/src/editor/object_tools.cpp:531
+# noxsdl/src/editor/object_tools.cpp:538
 #@ 4f23c9f6: mechanism
 editor.summary.lock_mechanism = mechanism
-# noxsdl/src/editor/object_tools.cpp:529
+# noxsdl/src/editor/object_tools.cpp:536
 #@ ada7afdb: none
 editor.summary.lock_none = none
-# noxsdl/src/editor/object_tools.cpp:530
+# noxsdl/src/editor/object_tools.cpp:537
 #@ 1c14db4d: ruby
 editor.summary.lock_ruby = ruby
-# noxsdl/src/editor/object_tools.cpp:531
+# noxsdl/src/editor/object_tools.cpp:538
 #@ 3c527d9b: sapphire
 editor.summary.lock_sapphire = sapphire
-# noxsdl/src/editor/object_tools.cpp:529
+# noxsdl/src/editor/object_tools.cpp:536
 #@ b554f920: silver
 editor.summary.lock_silver = silver
-# noxsdl/src/editor/object_tools.cpp:565
+# noxsdl/src/editor/object_tools.cpp:572
 #@ 4078ad2a: Mana
 editor.summary.mana = Mana
-# noxsdl/src/editor/object_tools.cpp:557
+# noxsdl/src/editor/object_tools.cpp:564
 #@ 44a7f051: Map
 editor.summary.map = Map
-# noxsdl/src/editor/object_tools.cpp:574
+# noxsdl/src/editor/object_tools.cpp:581
 #@ c70786b9: Modifiers
 editor.summary.modifiers = Modifiers
-# noxsdl/src/editor/object_tools.cpp:548
+# noxsdl/src/editor/object_tools.cpp:555
 #@ 705293c5: Pressed
 editor.summary.pressed = Pressed
-# noxsdl/src/editor/object_tools.cpp:550
+# noxsdl/src/editor/object_tools.cpp:557
 #@ 3a8111d3: Radius
 editor.summary.radius = Radius
-# noxsdl/src/editor/object_tools.cpp:541
+# noxsdl/src/editor/object_tools.cpp:548
 #@ 28742cc9: Shop
 editor.summary.shop = Shop
-# noxsdl/src/editor/object_tools.cpp:541
+# noxsdl/src/editor/object_tools.cpp:548
 #@ a7ac0303: {n} items
 editor.summary.shop_items = {n} items
-# noxsdl/src/editor/object_tools.cpp:536
+# noxsdl/src/editor/object_tools.cpp:543
 #@ 7d3a775e: Sight
 editor.summary.sight = Sight
-# noxsdl/src/editor/object_tools.cpp:547
+# noxsdl/src/editor/object_tools.cpp:554
 #@ a6478e7c: Size
 editor.summary.size = Size
-# noxsdl/src/editor/object_tools.cpp:539
+# noxsdl/src/editor/object_tools.cpp:546
 #@ cdfbacee: Spells
 editor.summary.spells = Spells
-# noxsdl/src/editor/object_tools.cpp:540
+# noxsdl/src/editor/object_tools.cpp:547
 #@ 41b6a0d6: (its type's)
 editor.summary.spells_type = (its type's)
-# noxsdl/src/editor/object_tools.cpp:583
+# noxsdl/src/editor/object_tools.cpp:590
 #@ 43cafb88: Templates
 editor.summary.templates = Templates
-# noxsdl/src/editor/object_tools.cpp:567
+# noxsdl/src/editor/object_tools.cpp:574
 #@ 3e142d5e: Text
 editor.summary.text = Text
-# noxsdl/src/editor/object_tools.cpp:512
+# noxsdl/src/editor/object_tools.cpp:519
 #@ d155d06d: Type
 editor.summary.type = Type
-# noxsdl/src/editor/object_tools.cpp:544
+# noxsdl/src/editor/object_tools.cpp:551
 #@ 27d1a499: Voice
 editor.summary.voice = Voice
-# noxsdl/src/editor/object_tools.cpp:515
+# noxsdl/src/editor/object_tools.cpp:522
 #@ 47d31f50: Xfer
 editor.summary.xfer = Xfer
 # noxsdl/src/editor/theme.cpp:25
@@ -11221,16 +11231,16 @@ editor.theme.light = Light
 # noxsdl/src/editor/theme.cpp:23
 #@ 09be5f96: Medium
 editor.theme.medium = Medium
-# noxsdl/src/editor/map_editor.cpp:178
+# noxsdl/src/editor/map_editor.cpp:216
 #@ 7146eab8: {name} (copy)
 editor.title.copy = {name} (copy)
-# noxsdl/src/editor/map_editor.cpp:180
+# noxsdl/src/editor/map_editor.cpp:218
 #@ 351bec44: {name} - NoX Core Map Editor
 editor.title.map = {name} - NoX Core Map Editor
-# noxsdl/src/editor/map_editor.cpp:175
+# noxsdl/src/editor/map_editor.cpp:213
 #@ 3f6240e1: [EDIT] {name} (session) - NoX Core Map Editor
 editor.title.session = [EDIT] {name} (session) - NoX Core Map Editor
-# noxsdl/src/editor/map_editor.cpp:179
+# noxsdl/src/editor/map_editor.cpp:217
 #@ 2e35a678: Untitled
 editor.title.untitled = Untitled
 # noxsdl/src/editor/map_editor_ui.cpp:403, noxsdl/src/editor/map_editor_ui.cpp:464
@@ -12500,19 +12510,19 @@ editor.window.map_info = Map Info
 # noxsdl/src/editor/map_editor_ui.cpp:177, noxsdl/src/editor/marker_tools.cpp:2510
 #@ 3553bee4: Minimap
 editor.window.minimap = Minimap
-# noxsdl/src/editor/map_editor_ui.cpp:184, noxsdl/src/editor/mod_panel.cpp:421, noxsdl/src/editor/mod_panel.cpp:1188 ...
+# noxsdl/src/editor/map_editor_ui.cpp:184, noxsdl/src/editor/mod_panel.cpp:425, noxsdl/src/editor/mod_panel.cpp:1192 ...
 #@ 44a37323: Mod
 editor.window.mod = Mod
-# noxsdl/src/editor/map_editor_ui.cpp:186, noxsdl/src/editor/mod_panel.cpp:1186, noxsdl/src/editor/mod_panel.cpp:1464
+# noxsdl/src/editor/map_editor_ui.cpp:186, noxsdl/src/editor/mod_panel.cpp:1190, noxsdl/src/editor/mod_panel.cpp:1468
 #@ 29bc2cb0: Mod Code
 editor.window.mod_code = Mod Code
-# noxsdl/src/editor/map_editor_ui.cpp:185, noxsdl/src/editor/mod_panel.cpp:1187, noxsdl/src/editor/mod_panel.cpp:1374
+# noxsdl/src/editor/map_editor_ui.cpp:185, noxsdl/src/editor/mod_panel.cpp:1191, noxsdl/src/editor/mod_panel.cpp:1378
 #@ 8500dfc4: Mod Files
 editor.window.mod_files = Mod Files
-# noxsdl/src/editor/map_editor_ui.cpp:188, noxsdl/src/editor/mod_panel.cpp:1623
+# noxsdl/src/editor/map_editor_ui.cpp:188, noxsdl/src/editor/mod_panel.cpp:1627
 #@ df5318f3: Mod Preview
 editor.window.mod_preview = Mod Preview
-# noxsdl/src/editor/map_editor_ui.cpp:187, noxsdl/src/editor/mod_panel.cpp:1565
+# noxsdl/src/editor/map_editor_ui.cpp:187, noxsdl/src/editor/mod_panel.cpp:1569
 #@ 09ec8296: Mod Reference
 editor.window.mod_reference = Mod Reference
 # noxsdl/src/editor/map_editor_ui.cpp:165, noxsdl/src/editor/object_list.cpp:24
@@ -12570,50 +12580,50 @@ game.cursor.talk = TALK
 # noxsdl/src/cursor_labels.hpp:35
 #@ 9a6bdc14: USE
 game.cursor.use = USE
-# noxsdl/src/game_data_swap.cpp:105
+# noxsdl/src/game_data_swap.cpp:116
 #@ 7007f0e1: another game is hosted here
 game.data.hosting_other = another game is hosted here
 # noxsdl/src/game_session.cpp:48
 #@ 67d33758: Asked the host for edit rights.
 game.edit_session.asked_rights = Asked the host for edit rights.
-# noxsdl/src/main.cpp:2135
+# noxsdl/src/main.cpp:2139
 #@ 418078d1: Couldn't join {host}
 game.join.couldnt_join = Couldn't join {host}
-# noxsdl/src/main.cpp:2108
+# noxsdl/src/main.cpp:2112
 #@ 816435c2: Couldn't join {host} (see noxcore-log.txt)
 game.join.couldnt_join_log = Couldn't join {host} (see noxcore-log.txt)
-# noxsdl/src/main.cpp:2112
+# noxsdl/src/main.cpp:2116
 #@ 7c8e565d: Couldn't join {host}: {why}
 game.join.couldnt_join_why = Couldn't join {host}: {why}
-# noxsdl/src/main.cpp:2143
+# noxsdl/src/main.cpp:2147
 #@ 1b57fb62: Left {host}
 game.join.left = Left {host}
-# noxsdl/src/main.cpp:2138
+# noxsdl/src/main.cpp:2142
 #@ f23ced59: Couldn't join {host}: it asks for a password
 game.join.needs_password = Couldn't join {host}: it asks for a password
-# noxsdl/src/main.cpp:2122
+# noxsdl/src/main.cpp:2126
 #@ 7db65b67: Couldn't join {host}: its content packs ({packs}) add object types, and yours add other ones. Install the same packs in the mods folder to join.
 game.join.packs_differ = Couldn't join {host}: its content packs ({packs}) add object types, and yours add other ones. Install the same packs in the mods folder to join.
-# noxsdl/src/main.cpp:2125
+# noxsdl/src/main.cpp:2129
 #@ a65b206e: Couldn't join {host}: its content packs ({packs}) add object types. Install the same packs in the mods folder to join.
 game.join.packs_missing = Couldn't join {host}: its content packs ({packs}) add object types. Install the same packs in the mods folder to join.
-# noxsdl/src/main.cpp:2137
+# noxsdl/src/main.cpp:2141
 #@ 8eb8d1c3: Couldn't join {host}: the password was wrong
 game.join.wrong_password = Couldn't join {host}: the password was wrong
 # noxsdl/src/leaving_notice.hpp:44
 #@ 00c5ff51: Leaving the game: the server isn't answering.\n\nWaiting up to 20 seconds for it to confirm...\n\n{n} second left | Leaving the game: the server isn't answering.\n\nWaiting up to 20 seconds for it to confirm...\n\n{n} seconds left
 game.leaving.notice[one] = Leaving the game: the server isn't answering.\n\nWaiting up to 20 seconds for it to confirm...\n\n{n} second left
 game.leaving.notice[other] = Leaving the game: the server isn't answering.\n\nWaiting up to 20 seconds for it to confirm...\n\n{n} seconds left
-# noxsdl/src/main.cpp:1220
+# noxsdl/src/main.cpp:1221
 #@ 41598c12: {error}\n\nGame folder: {folder}\nNox wasn't found where it's usually installed. Pass --game-dir (or set NOX_DATA) to the folder with GAME.EXE and thing.bin.
 game.load_failed.error_other = {error}\n\nGame folder: {folder}\nNox wasn't found where it's usually installed. Pass --game-dir (or set NOX_DATA) to the folder with GAME.EXE and thing.bin.
-# noxsdl/src/main.cpp:1216
+# noxsdl/src/main.cpp:1217
 #@ a52d10c8: {error}\n\nGame folder: {folder}\nPut noxcore.exe (with its files) in your Nox folder, the one with GAME.EXE and thing.bin, or pass --game-dir (or set NOX_DATA) to that folder.
 game.load_failed.error_windows = {error}\n\nGame folder: {folder}\nPut noxcore.exe (with its files) in your Nox folder, the one with GAME.EXE and thing.bin, or pass --game-dir (or set NOX_DATA) to that folder.
 # noxsdl/src/main.cpp:699
 #@ da4003ab: Nox wasn't found.\n\nPut noxcore.exe (with its files) in your Nox folder, the one with GAME.EXE and thing.bin, or pass --game-dir (or set NOX_DATA) to that folder.
 game.load_failed.no_game = Nox wasn't found.\n\nPut noxcore.exe (with its files) in your Nox folder, the one with GAME.EXE and thing.bin, or pass --game-dir (or set NOX_DATA) to that folder.
-# noxsdl/src/main.cpp:698, noxsdl/src/main.cpp:1225
+# noxsdl/src/main.cpp:698, noxsdl/src/main.cpp:1226
 #@ 28bae6e6: NoX Core: loading failed
 game.load_failed.title = NoX Core: loading failed
 # noxsdl/src/map_vote_window.cpp:184
@@ -12717,10 +12727,10 @@ game.screenshot.failed = screenshot: couldn't write {path}
 #@ 0941a2e6: screenshot: {path}
 game.screenshot.saved = screenshot: {path}
 
-# noxsdl/src/hud.cpp:597
+# noxsdl/src/hud.cpp:652
 #@ 5b298c95: Spell Set {n}
 hud.quickbar.spell_set = Spell Set {n}
-# noxsdl/src/hud.cpp:578
+# noxsdl/src/hud.cpp:633
 #@ f7fa068e: Trap Set {n}
 hud.quickbar.trap_set = Trap Set {n}
 
@@ -12761,16 +12771,16 @@ lobby.browser.xwis_logging_in = XWIS: logging in as {nick}
 # noxcore/src/lobby/browser.cpp:283
 #@ a1d5c981: XWIS: timed out
 lobby.browser.xwis_timed_out = XWIS: timed out
-# noxsdl/src/menus.cpp:1175
+# noxsdl/src/menus.cpp:1176
 #@ 639e2803: Log in to XWIS (a new name makes a new account with this password)
 lobby.login.go_tip = Log in to XWIS (a new name makes a new account with this password)
 # noxsdl/src/wol_screens.hpp:35
 #@ 7d20314c: Log in with your XWIS account. A new name becomes your account with the password you type; for a name registered at xwis.net, use the game password from xwis.net/ga. Skip Login plays with no name (a game you host is listed under a generated one).
 lobby.login.help = Log in with your XWIS account. A new name becomes your account with the password you type; for a name registered at xwis.net, use the game password from xwis.net/ga. Skip Login plays with no name (a game you host is listed under a generated one).
-# noxsdl/src/menus.cpp:1170
+# noxsdl/src/menus.cpp:1171
 #@ 68ee0803: Skip Login
 lobby.login.skip = Skip Login
-# noxsdl/src/menus.cpp:1171
+# noxsdl/src/menus.cpp:1172
 #@ f4f63f02: Go to the game list with no login name (a game you host is listed on XWIS under a generated one)
 lobby.login.skip_tip = Go to the game list with no login name (a game you host is listed on XWIS under a generated one)
 # noxcore/src/lobby/servserv.cpp:282, noxcore/src/lobby/servserv.cpp:293, noxcore/src/lobby/servserv.cpp:430
@@ -12960,10 +12970,10 @@ menus.common.cancel = Cancel
 # noxsdl/src/menus_servers.cpp:220
 #@ cd86acc3: Close
 menus.common.close = Close
-# noxsdl/src/menus.cpp:180, noxsdl/src/quit_menu.cpp:84, noxsdl/src/quit_menu.cpp:105
+# noxsdl/src/menus.cpp:181, noxsdl/src/quit_menu.cpp:84, noxsdl/src/quit_menu.cpp:105
 #@ e26d8706: \s- WIP
 menus.common.wip_suffix = \s- WIP
-# noxsdl/src/menus.cpp:386
+# noxsdl/src/menus.cpp:387
 #@ 40a44dac: Your NoX Core is too out of date for this game.
 menus.dialog.client_too_old = Your NoX Core is too out of date for this game.
 # noxsdl/src/host_listing.hpp:60
@@ -12981,7 +12991,7 @@ menus.host_listing.why_no_xwis = XWIS is off here (--no-xwis)
 # noxsdl/src/host_listing.hpp:42
 #@ 353cc175: you aren't logged in to XWIS (Online > Network), and XWIS lists a game under its host's login
 menus.host_listing.why_not_logged_in = you aren't logged in to XWIS (Online > Network), and XWIS lists a game under its host's login
-# noxsdl/src/menus.cpp:447, noxsdl/src/menus_modes.cpp:480
+# noxsdl/src/menus.cpp:448, noxsdl/src/menus_modes.cpp:480
 #@ 291bbe93: Game Modes
 menus.main.game_modes = Game Modes
 # noxsdl/src/menus_modes.cpp:412
@@ -13107,25 +13117,25 @@ menus.restore.restore = Restore
 # noxsdl/src/menus_restore.cpp:89
 #@ 493204fe: Saved game {slot}
 menus.restore.slot = Saved game {slot}
-# noxsdl/src/menus.cpp:2685
+# noxsdl/src/menus.cpp:2687
 #@ 034ee216: Check that your save folder is writable and has free space. See the log for details.
 menus.save_failed.body = Check that your save folder is writable and has free space. See the log for details.
-# noxsdl/src/menus.cpp:2684
+# noxsdl/src/menus.cpp:2686
 #@ 0685388d: Save failed
 menus.save_failed.title = Save failed
 # noxsdl/src/menus_servers.cpp:154, noxsdl/src/menus_servers.cpp:217
 #@ 9dc3aa14: Add
 menus.servers.add = Add
-# noxsdl/src/menus.cpp:683
+# noxsdl/src/menus.cpp:684
 #@ 02f448d1: Add/Remove
 menus.servers.add_remove = Add/Remove
-# noxsdl/src/menus.cpp:685
+# noxsdl/src/menus.cpp:686
 #@ 06e309b3: Add or remove saved server addresses
 menus.servers.add_remove_tip = Add or remove saved server addresses
 # noxsdl/src/menus_servers.cpp:188
 #@ 858b3346: Server added.
 menus.servers.added = Server added.
-# noxsdl/src/menus.cpp:2229
+# noxsdl/src/menus.cpp:2230
 #@ aa489a85: Address not found. Refresh to try again.
 menus.servers.address_not_found_refresh = Address not found. Refresh to try again.
 # noxsdl/src/menus_servers.cpp:215
@@ -13149,13 +13159,13 @@ menus.servers.confirm_remove = Remove saved address?
 # noxsdl/src/menus_servers.cpp:101
 #@ 435c2969: Add/Remove Servers
 menus.servers.dialog_title = Add/Remove Servers
-# noxsdl/src/menus.cpp:695, noxsdl/src/menus_modes.cpp:480
+# noxsdl/src/menus.cpp:696, noxsdl/src/menus_modes.cpp:480
 #@ c67511e6: Host Custom
 menus.servers.host_custom = Host Custom
-# noxsdl/src/menus.cpp:1431
+# noxsdl/src/menus.cpp:1432
 #@ 6a810ecf: Saved server
 menus.servers.info_saved_server = Saved server
-# noxsdl/src/menus.cpp:1431
+# noxsdl/src/menus.cpp:1432
 #@ 6d7302f2: Server
 menus.servers.info_server = Server
 # noxsdl/src/menus_servers.cpp:120
@@ -13180,31 +13190,31 @@ menus.servers.write_failed = Could not change servers.txt. Check that it is writ
 #@ 3f618f8b: Campaign: {campaign}
 menus.solo.campaign_line = Campaign: {campaign}
 
-# noxsdl/src/script_mode_ui.cpp:1290
+# noxsdl/src/script_mode_ui.cpp:1364
 #@ 6b3a255a: {button} is no button
 mode_ui.hotkey_no_button = {button} is no button
-# noxsdl/src/script_mode_ui.cpp:1279
+# noxsdl/src/script_mode_ui.cpp:1353
 #@ 35e6dc18: {key} is no key
 mode_ui.hotkey_no_key = {key} is no key
-# noxsdl/src/script_mode_ui.cpp:1275, noxsdl/src/script_mode_ui.cpp:1297
+# noxsdl/src/script_mode_ui.cpp:1349, noxsdl/src/script_mode_ui.cpp:1371
 #@ 896a6f76: the hotkey "{title}"
 mode_ui.hotkey_other = the hotkey "{title}"
-# noxsdl/src/script_mode_ui.cpp:1355
+# noxsdl/src/script_mode_ui.cpp:1429
 #@ 44a4e47c: {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
 mode_ui.hotkey_refused = {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
-# noxsdl/src/script_mode_ui.cpp:1266
+# noxsdl/src/script_mode_ui.cpp:1340
 #@ 0b75b453: {key} is already {user}'s
 mode_ui.hotkey_taken = {key} is already {user}'s
-# noxsdl/src/script_mode_ui.cpp:1317
+# noxsdl/src/script_mode_ui.cpp:1391
 #@ 9b7d357e: the game
 mode_ui.hotkey_user_game = the game
-# noxsdl/src/script_mode_ui.cpp:1320
+# noxsdl/src/script_mode_ui.cpp:1394
 #@ 53648aea: a chat macro
 mode_ui.hotkey_user_macro = a chat macro
-# noxsdl/src/script_mode_ui.cpp:1326
+# noxsdl/src/script_mode_ui.cpp:1400
 #@ 69710245: the modifier
 mode_ui.hotkey_user_modifier = the modifier
-# noxsdl/src/script_mode_ui.cpp:1323
+# noxsdl/src/script_mode_ui.cpp:1397
 #@ d8bc1240: the ability strip
 mode_ui.hotkey_user_strip = the ability strip
 
@@ -13779,7 +13789,7 @@ osk.quick.title = Quick chat
 #@ 8151f533: Wait!
 osk.quick.wait = Wait!
 
-# noxsdl/src/menus.cpp:393, noxsdl/src/editor/map_editor.cpp:275
+# noxsdl/src/menus.cpp:394, noxsdl/src/editor/map_editor.cpp:313
 #@ db79a3a6: {map} uses memory tricks of the original game that NoX Core does not run. Look for a NoX Core version of it.
 script.memory_tricks = {map} uses memory tricks of the original game that NoX Core does not run. Look for a NoX Core version of it.
 
@@ -13885,6 +13895,9 @@ server.hosting.forward_port = Players outside your network may not be able to jo
 # noxsdl/src/hosting.cpp:210
 #@ e86ff947: Port {asked} is in use on this computer (another game or server): this game is on port {port}.
 server.hosting.port_moved = Port {asked} is in use on this computer (another game or server): this game is on port {port}.
+# noxcore/src/server/game_host.cpp:161
+#@ c6bd4fb9: This game uses a NoX Core game mode. Get NoX Core at noxhub.net
+server.stock_refusal = This game uses a NoX Core game mode. Get NoX Core at noxhub.net
 # noxsdl/src/port_mapper.cpp:139
 #@ 42515a52: the router is behind another NAT (its address {address})
 server.upnp.double_nat = the router is behind another NAT (its address {address})

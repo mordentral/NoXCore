@@ -493,7 +493,7 @@ struct ScriptedMode::Impl {
     void clientReady(std::uint8_t peer);
     void onUiMessage(std::uint8_t peer, std::span<const std::uint8_t> m);
     /// A mod ability's use from `peer` (kUseAbility's payload): checked, asked of onModAbility.
-    void useAbility(std::uint8_t peer, std::span<const std::uint8_t> payload);
+    void useAbility(std::uint8_t peer, std::span<const std::uint8_t> payload, bool byId);
     /// onModAbility's "end" for `peer`'s held `def` (its hold ran out, or its player left play).
     void abilityEnded(std::uint8_t peer, int def);
     /// The UI's source to each player due it, a few blocks a frame.
@@ -4403,8 +4403,8 @@ void Impl::resendUi()
 void Impl::onUiMessage(std::uint8_t peer, std::span<const std::uint8_t> m)
 {
     const auto p = uimsg::parse(m);
-    if (p && p->first == uimsg::kUseAbility) {
-        useAbility(peer, p->second); // (any mode's player with a strip: a UI or none)
+    if (p && (p->first == uimsg::kUseAbility || p->first == uimsg::kUseAbilityId)) {
+        useAbility(peer, p->second, p->first == uimsg::kUseAbilityId); // (any mode's player with a strip: a UI or none)
         return;
     }
     const auto u = ui.find(peer);
@@ -4459,20 +4459,32 @@ void Impl::onUiMessage(std::uint8_t peer, std::span<const std::uint8_t> m)
     }
 }
 
-void Impl::useAbility(std::uint8_t peer, std::span<const std::uint8_t> payload)
+void Impl::useAbility(std::uint8_t peer, std::span<const std::uint8_t> payload, bool byId)
 {
-    // A mod ability's use (ui_proto.hpp's kUseAbility): only from a player sent a strip; checked
+    // A mod ability's use (ui_proto.hpp's kUseAbility; kUseAbilityId from a client of client level
+    // 18, by its id: the book's or the quickbar's): only from a player sent a strip; checked
     // here (granted, the rate, its cooldown, a release of what's held), then the player (in play,
     // alive; a press not while busy), then asked of the mode, whose false refuses a press.
     if (!host || !ModAbilities::reaches(*host, peer)) {
         return;
     }
-    const auto use = uimsg::decodeAbilityUse(payload);
-    if (!use) {
-        return;
-    }
     server::World& world = host->server().world();
-    const auto asked = parts.abilities.heard(peer, *use, world.frameNow);
+    std::optional<ModAbilities::Asked> asked;
+    std::uint16_t x = 0, y = 0;
+    if (byId) {
+        if (host->clientLevel(peer) < uimsg::kModAbilityLevel) {
+            return;
+        }
+        if (const auto use = uimsg::decodeAbilityUseId(payload)) {
+            asked = parts.abilities.heard(peer, *use, world.frameNow);
+            x = use->x;
+            y = use->y;
+        }
+    } else if (const auto use = uimsg::decodeAbilityUse(payload)) {
+        asked = parts.abilities.heard(peer, *use, world.frameNow);
+        x = use->x;
+        y = use->y;
+    }
     if (!asked) {
         return;
     }
@@ -4498,8 +4510,8 @@ void Impl::useAbility(std::uint8_t peer, std::span<const std::uint8_t> payload)
         lua_pushnumber(L, unit->extent);
         lua_pushlstring(L, id.data(), id.size());
         // (A client's point kept to the map: a spoofed one never reaches the toolbox's checks.)
-        lua_pushnumber(L, std::min<int>(use->x, kMapExtent));
-        lua_pushnumber(L, std::min<int>(use->y, kMapExtent));
+        lua_pushnumber(L, std::min<int>(x, kMapExtent));
+        lua_pushnumber(L, std::min<int>(y, kMapExtent));
         lua_pushstring(L, asked->release ? "release" : "press");
         if (finish("onModAbility", 5, 1)) {
             allowed = !(lua_isboolean(L, -1) && !lua_toboolean(L, -1));
@@ -5426,10 +5438,7 @@ fs::path ScriptedMode::configure(server::GameHost::Options& o)
     // A NoX Core-only mod (mode.json's "stockClients": false): stock GAME.EXE players held out, told why and put out by the host; the script never hears
     // of them.
     if (impl.package->manifest.refuseStock) {
-        o.stockRefusal = server::GameHost::Options::StockRefusal{
-            "This game is a NoX Core mod (" + impl.package->manifest.info.name +
-                "). Get the free NoX Core client from noxhub.net and join again.",
-            15000};
+        o.stockRefusal = server::GameHost::Options::StockRefusal{server::stockRefusalNotice(), 15000};
     }
     // A mod that needs a newer NoX Core (mode.json's "minClientLevel"): an older one refused at its
     // join with the too-old notice, as the host's own --min-client-level (the higher of the two).
@@ -5602,7 +5611,7 @@ void ScriptedMode::tick(server::GameHost& host, std::uint32_t)
         for (const auto& [peer, def] : impl.parts.abilities.step(inPlay)) {
             impl.guarded("onModAbility", [&] { impl.abilityEnded(peer, def); });
         }
-        impl.parts.abilities.flush(host);
+        impl.parts.abilities.flush(host, impl.package->manifest.info.id);
     }
     if (impl.parts.spins.active()) {
         impl.parts.spins.step(host); // (the spins under way told to clients that came to know their things)

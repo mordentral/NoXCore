@@ -4,12 +4,19 @@
 #include "app.hpp"
 #include "book_award.hpp"
 
+#include "mode_ui.hpp"
+
+#include "noxcore/client/mod_bars.hpp"
 #include "noxcore/io/file.hpp"
+#include "noxcore/modes/registry.hpp"
+#include "noxcore/modes/script/script_ui.hpp"
+#include "noxcore/modes/script/ui_proto.hpp"
 #include "noxcore/server/solo.hpp"
 #include "noxcore/things/field_guide.hpp"
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -79,6 +86,7 @@ BookContext bookContext(const App& app)
     c.frame = clockFrame(); // (the exe's input sequence, not the game frame: book_award.hpp)
     c.multiclass = multiclass(app);
     c.modeOwnsBook = client.modeOwnsBook();
+    c.mods = app.modBookEntries;
     return c;
 }
 
@@ -116,6 +124,44 @@ void storeLastSlot(App& app, int slot)
 
 } // namespace
 
+namespace {
+
+/// (Client level 18) The mod ability numbered `barId` on the bars used now, at the cursor's world
+/// point, through the mode's UI (ModeUi::useModAbility: a "hold" one held while `key`, or the left
+/// button when `byMouse`, is down); the "can't" sound when it isn't granted now.
+void useModSlot(App& app, std::uint32_t barId, std::optional<SDL_Scancode> key, bool byMouse)
+{
+    const std::uint32_t ref = nox::client::modAbilityRef(barId);
+    if (ref < app.modBarAbilities.size() && app.modBarAbilities[ref].granted != 0xFF) {
+        for (auto& [id, ui] : app.modeUis) {
+            if (ui->useModAbility(app, app.modBarAbilities[ref].id, key, byMouse)) {
+                return;
+            }
+        }
+    }
+    uiSound(app, 0xE7);
+}
+
+/// (Client level 18) A mod ability clicked on the bars or the book's page: one that needs no
+/// point (target "none") at once; any other waits for a click where it's to go, as an aimed
+/// ability does.
+void clickModAbility(App& app, std::uint32_t barId)
+{
+    const std::uint32_t ref = nox::client::modAbilityRef(barId);
+    if (ref >= app.modBarAbilities.size() || app.modBarAbilities[ref].granted == 0xFF) {
+        uiSound(app, 0xE7);
+        return;
+    }
+    uiSound(app, 0x2FE);
+    if (app.modBarAbilities[ref].target == static_cast<std::uint8_t>(nox::modes::script::uimsg::AbilityTarget::None)) {
+        useModSlot(app, barId, std::nullopt, true);
+        return;
+    }
+    app.armed = App::Armed{barId, true};
+}
+
+} // namespace
+
 /// Casts the spell (or uses the ability) in quickbar slot `i` of the set in use: its key
 /// (client_invokeSpellSlot), the slot's flag saying whether it goes on us.
 void castSlot(App& app, std::size_t i)
@@ -125,7 +171,9 @@ void castSlot(App& app, std::size_t i)
         return;
     }
     const auto slot = app.bars.current()[i];
-    if (isWarrior(app)) {
+    if (nox::client::isModAbility(slot.id)) {
+        useModSlot(app, slot.id, app.controlKey, false); // (noxcpp: a mod's ability, client level 18)
+    } else if (isWarrior(app)) {
         client.useAbility(static_cast<std::uint8_t>(slot.id));
     } else if (nox::client::isTaggedAbility(slot.id)) {
         client.useAbility(static_cast<std::uint8_t>(nox::client::untagged(slot.id))); // (multiclass)
@@ -414,7 +462,10 @@ bool barsMouse(App& app, bool down, float x, float y)
         const auto at = app.hud->slotAt(q, x, y, w, h);
         if (at && at->first == drag.set && at->second == drag.slot) {
             // A click on it.
-            if (isWarrior(app) || nox::client::isTaggedAbility(from.id)) {
+            if (nox::client::isModAbility(from.id)) {
+                clickModAbility(app, from.id);
+                storeLastSlot(app, drag.slot);
+            } else if (isWarrior(app) || nox::client::isTaggedAbility(from.id)) {
                 clickAbility(app, nox::client::untagged(from.id)); // (a multiclass ability's tagged)
                 storeLastSlot(app, drag.slot);
             } else if (Hud::spellAllowed(client.world(), from.id)) {
@@ -443,7 +494,7 @@ bool barsMouse(App& app, bool down, float x, float y)
     switch (hit->kind) {
     case HudHit::Kind::Slot: {
         const auto& slot = app.bars.rows[static_cast<std::size_t>(hit->set)][static_cast<std::size_t>(hit->index)];
-        if (slot.id != 0 && (isWarrior(app) || Hud::spellAllowed(client.world(), slot.id))) {
+        if (slot.id != 0 && (isWarrior(app) || nox::client::isModAbility(slot.id) || Hud::spellAllowed(client.world(), slot.id))) {
             app.barDrag = App::BarDrag{hit->set, hit->index, slot};
             uiSound(app, 0x319); // SpellPickup
         }
@@ -552,6 +603,8 @@ Spellbook::Actions bookActions(App& app)
     a.click = [&app](std::uint32_t id) {
         if (app.armed) {
             app.armed.reset(); // clicked again: put down (bookWndFn)
+        } else if (nox::client::isModAbility(id)) {
+            clickModAbility(app, id);
         } else if (isWarrior(app) || nox::client::isTaggedAbility(id)) {
             clickAbility(app, nox::client::untagged(id)); // (a multiclass ability's tagged)
         } else {
@@ -956,6 +1009,7 @@ void loadBars(App& app)
     app.lastSlot = -1;
     app.armed.reset();
     app.barDrag.reset();
+    app.modBarsMod.clear(); // (a mod's kept slots put in again: ScriptModeUi::update)
     bool loaded = false;
     if (!app.characterFile.empty()) {
         try {
@@ -989,11 +1043,170 @@ void loadBars(App& app)
     }
 }
 
+namespace {
+
+/// The character file whose bars we play (a co-op guest's campaign character's, else the one we
+/// joined with).
+const std::filesystem::path& barsFile(const App& app)
+{
+    return app.guestBarsFile.empty() ? app.characterFile : app.guestBarsFile;
+}
+
+/// (Client level 18) The mod slots on the bars kept beside the character's file, when it's the
+/// mod's own (mod_bars.hpp); any other's last the game.
+void saveModBars(App& app)
+{
+    const std::filesystem::path& plr = barsFile(app);
+    if (app.modBarsMod.empty() || plr.empty() || !modBarsKept(app, app.modBarsMod)) {
+        return;
+    }
+    std::vector<nox::client::modbars::Placed> kept;
+    for (std::size_t r = 0; r < app.bars.rows.size(); ++r) {
+        for (std::size_t i = 0; i < app.bars.rows[r].size(); ++i) {
+            const std::uint32_t id = app.bars.rows[r][i].id;
+            const std::uint32_t ref = nox::client::modAbilityRef(id);
+            if (nox::client::isModAbility(id) && ref < app.modBarAbilities.size()) {
+                const App::ModBarAbility& a = app.modBarAbilities[ref];
+                kept.push_back({static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(i), a.id, a.title, a.icon});
+            }
+        }
+    }
+    if (!nox::client::modbars::write(plr, app.modBarsMod, kept)) {
+        SDL_Log("spell bars: %s's mod slots couldn't be kept beside %s", app.modBarsMod.c_str(), nox::pathUtf8(plr).c_str());
+    }
+}
+
+} // namespace
+
+Hud::ModLook modSlotLook(App& app, std::uint32_t id)
+{
+    Hud::ModLook look;
+    const std::uint32_t ref = nox::client::modAbilityRef(id);
+    if (!nox::client::isModAbility(id) || ref >= app.modBarAbilities.size()) {
+        return look;
+    }
+    const App::ModBarAbility& a = app.modBarAbilities[ref];
+    look.title = a.title;
+    look.granted = a.granted != 0xFF;
+    look.cooldown = a.cooldown;
+    look.dark = look.granted && a.cooldown > 0 && a.left > 0 ? static_cast<float>(a.left) / static_cast<float>(a.cooldown) : 0.0f;
+    if (!a.icon.empty()) {
+        if (app.scriptUi && app.scriptUi->assets() && app.renderer) {
+            if (!app.modImages) {
+                app.modImages = std::make_unique<ModImages>(app.renderer); // (made at the first such draw)
+            }
+            look.picture = app.modImages->get(app.scriptUi->assets(), a.icon); // (the mod's picture of that name)
+        }
+        if (!look.picture && app.hud) {
+            if (const auto game = nox::modes::script::gameIconId(a.icon)) {
+                look.gameIcon = app.hud->icon(*game, false);
+            }
+        }
+    }
+    return look;
+}
+
+std::uint32_t modBarId(App& app, std::string_view id)
+{
+    for (std::size_t i = 0; i < app.modBarAbilities.size(); ++i) {
+        if (app.modBarAbilities[i].id == id) {
+            return nox::client::kModAbilityTag | static_cast<std::uint32_t>(i);
+        }
+    }
+    if (app.modBarAbilities.size() >= App::kMaxModBarAbilities || id.empty()) {
+        return 0;
+    }
+    if (app.modBarAbilities.capacity() < App::kMaxModBarAbilities) {
+        app.modBarAbilities.reserve(App::kMaxModBarAbilities); // (never moved: the book's titles are views of them)
+    }
+    App::ModBarAbility a;
+    a.id = std::string(id);
+    app.modBarAbilities.push_back(std::move(a));
+    return nox::client::kModAbilityTag | static_cast<std::uint32_t>(app.modBarAbilities.size() - 1);
+}
+
+void placeModAbility(App& app, std::string_view id, std::uint8_t set, std::uint8_t slot)
+{
+    const std::uint32_t barId = modBarId(app, id);
+    if (barId == 0 || app.bars.contains(barId)) {
+        return;
+    }
+    std::optional<std::pair<int, int>> at;
+    if (set < 5) {
+        const auto& row = app.bars.rows[set];
+        if (slot < 5 && row[slot].id == 0) {
+            at = std::pair{static_cast<int>(set), static_cast<int>(slot)};
+        }
+        for (int i = 0; i < 5 && !at; ++i) {
+            if (row[static_cast<std::size_t>(i)].id == 0) {
+                at = std::pair{static_cast<int>(set), i};
+            }
+        }
+    }
+    if (!at) {
+        at = app.bars.firstEmpty();
+    }
+    if (at) {
+        app.bars.rows[static_cast<std::size_t>(at->first)][static_cast<std::size_t>(at->second)] = {barId, false};
+    }
+}
+
+bool modBarsKept(const App& app, std::string_view mod)
+{
+    (void)mod; // (any mod's folder: a campaign mod's characters are its, whatever mode runs it)
+    if (app.scriptUi && app.scriptUi->modCharacter()) {
+        return true; // (the server said: nox.modCharacter)
+    }
+    const std::filesystem::path& plr = barsFile(app);
+    if (plr.empty()) {
+        return false;
+    }
+    // A mod's saves folder (its campaign's slots, its co-op characters), or a campaign mod's saves
+    // where its own folder can't be written (the mode's saves' Mods\<id>, while it's hosted).
+    for (const nox::modes::Mode* m : nox::modes::registry().all()) {
+        if (!m->folder.empty() && nox::client::modbars::inFolder(plr, m->folder / nox::modes::kModSavesFolder)) {
+            return true;
+        }
+    }
+    if (app.modeKeptRoot.empty() || !nox::client::modbars::inFolder(plr, app.saveRoot)) {
+        return false;
+    }
+    std::string parent = nox::pathUtf8(app.saveRoot.parent_path().filename());
+    std::ranges::transform(parent, parent.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return parent == "mods";
+}
+
+void loadModBars(App& app, std::string_view mod)
+{
+    if (app.modBarsMod == mod) {
+        return;
+    }
+    app.modBarsMod = std::string(mod);
+    if (!modBarsKept(app, mod)) {
+        return;
+    }
+    for (const nox::client::modbars::Placed& p : nox::client::modbars::read(barsFile(app), mod)) {
+        auto& slot = app.bars.rows[p.set][p.slot];
+        const std::uint32_t barId = modBarId(app, p.id);
+        if (barId == 0 || slot.id != 0 || app.bars.contains(barId)) {
+            continue;
+        }
+        App::ModBarAbility& a = app.modBarAbilities[nox::client::modAbilityRef(barId)];
+        if (a.granted == 0xFF) {
+            a.title = p.title; // (drawn as it was kept till the mode grants it)
+            a.icon = p.icon;
+        }
+        slot = {barId, false};
+    }
+    SDL_Log("spell bars: %s's kept mod slots put in", app.modBarsMod.c_str());
+}
+
 /// The bars back into the character's .plr when the game is left (the client's sections):
 /// its Gui section replaced, the rest as it was.
 void saveBars(App& app)
 {
     expandBars(app, false);
+    saveModBars(app); // (noxcpp: a mod's own character's mod slots, beside it; never in the .plr)
     // (A co-op guest's: its campaign character's, kept beside the file it joined with: coop_ui.cpp.
     // Only into a file the campaign's save made; the one it joined with is never written.)
     const bool guest = !app.guestBarsFile.empty();
@@ -1081,6 +1294,8 @@ bool leftMouse(App& app, bool down, float x, float y)
                                  static_cast<int>(app.camera.top() + y / app.camera.zoom));
                 if (a.trap) {
                     buildTrap(app); // where the cursor is
+                } else if (nox::client::isModAbility(a.id)) {
+                    useModSlot(app, a.id, std::nullopt, true); // (noxcpp: a mod's, at the click)
                 } else if (a.ability) {
                     client.useAbility(static_cast<std::uint8_t>(a.id));
                 } else {

@@ -28,6 +28,9 @@
 
 #include "noxcore/things/thing_db.hpp"
 
+#include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -94,9 +97,17 @@ struct ThingPatchResult {
     std::vector<std::string> problems;
     std::vector<std::string> warnings;
 };
+/// (Client level 18) A mod's own picture's number by its name in its video.idx (data_files.hpp's
+/// kModImageBase on); none: it has no picture of that name.
+using ModImageLookup = std::function<std::optional<std::int32_t>(std::string_view name)>;
 /// `modOwned`: a mod's own thing.patch (things/data_files.hpp), applied for its games alone and
 /// checked to give the same table on the host and every client: a type's CLASS, XFER, FLAGS,
-/// COLLIDE and MENUICON may change there too (the mod's maps and saves are made for them).
-ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, bool modOwned = false);
+/// COLLIDE and MENUICON may change there too (the mod's maps and saves are made for them), and its
+/// DRAW: `DRAW = StaticDraw <picture>` (WeaponDraw, ArmorDraw, BaseDraw likewise) or
+/// `DRAW = AnimateDraw <frame delay 0-255> <kind: Loop, OneShot...> <picture> ...` (1-255 frames;
+/// WeaponAnimateDraw, ArmorAnimateDraw likewise). A picture (MENUICON, PRETTYIMAGE, DRAW's) is a
+/// video.bag number, or with `modImages` (the mod's own video.bag) `mod:<name>`, its picture of
+/// that name (its number from kModImageBase).
+ThingPatchResult applyThingPatch(things::ThingDb& db, const ThingPatch& patch, bool modOwned = false, const ModImageLookup& modImages = {});
 
 } // namespace nox::content

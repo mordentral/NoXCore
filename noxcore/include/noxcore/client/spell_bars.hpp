@@ -33,6 +33,15 @@ inline constexpr std::uint32_t kAbilityTag = 0x10000;
 inline constexpr bool isTaggedAbility(std::uint32_t id) { return (id & kAbilityTag) != 0; }
 inline constexpr std::uint32_t untagged(std::uint32_t id) { return id & 0xFFFF; }
 
+/// (noxcpp, client level 18) A script mode's ability on the bars (nox.grantAbility; the book's mod
+/// tab): this tag and the ability's place in the client's table of the game's mod abilities by id
+/// (the program's: an id keeps its number for the game). Never written into the .plr's Gui section
+/// (toGui writes it as GAME.EXE's invalid name, as it does any id it has no name for); the mod's
+/// own characters keep them in a file beside the .plr (mod_bars.hpp).
+inline constexpr std::uint32_t kModAbilityTag = 0x20000;
+inline constexpr bool isModAbility(std::uint32_t id) { return (id & kModAbilityTag) != 0; }
+inline constexpr std::uint32_t modAbilityRef(std::uint32_t id) { return id & 0xFFFF; }
+
 /// The ability names, by id; 0 is ABILITY_INVALID.
 inline constexpr std::array<const char*, 6> kAbilityNames{"ABILITY_INVALID",       "ABILITY_BERSERKER_CHARGE",
                                                           "ABILITY_WARCRY",        "ABILITY_HARPOON",

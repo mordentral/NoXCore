@@ -13,6 +13,13 @@
 //            client loads the map only once it has them all.
 //   2 kWant  (C->S): u8 count, then count kinds: the files it has no copy of (by size, CRC and SHA-256).
 //   3 kChunk (S->C): u8 kind, u32 offset, then up to kChunkBytes of the file, in order.
+//   4 kWantFrom (C->S, client level 18, in place of kWant when the set has a mod's pictures or
+//            texts): u8 count, then count {u8 kind, u32 offset}: as kWant, each file from that
+//            offset (a big one's download taken up where a client that left kept it: its cache's
+//            ".partial"); the server sends from there, the client checks the whole file as ever.
+//
+// (Client level 18: lobby::kModArtLevel) A set may also hold a mod's own pictures (video.idx,
+// video.bag) and texts (strings.patch); such a game lets in no client below 18.
 //
 // A client below lobby::kGameDataLevel never joins such a game (its join is refused with the
 // too-old notice), nor does a stock client (held out with the NoX Core-only notice).
@@ -32,6 +39,7 @@ namespace nox::net::gamedata {
 inline constexpr std::uint8_t kSet = 1;
 inline constexpr std::uint8_t kWant = 2;
 inline constexpr std::uint8_t kChunk = 3;
+inline constexpr std::uint8_t kWantFrom = 4;
 
 /// A chunk's most bytes of file (its message under a reliable packet's 1024: net::kMaxReliablePayload).
 inline constexpr std::size_t kChunkBytes = 960;
@@ -66,6 +74,15 @@ std::optional<Framed> unframe(std::span<const std::uint8_t> m);
 std::optional<Set> decodeSet(std::span<const std::uint8_t> rest);
 /// A kWant's kinds (known ones, each once); none: it isn't one.
 std::optional<std::vector<things::DataFile>> decodeWant(std::span<const std::uint8_t> rest);
+struct WantFrom {
+    things::DataFile kind = things::DataFile::Things;
+    std::uint32_t offset = 0;
+    bool operator==(const WantFrom&) const = default;
+};
+std::vector<std::uint8_t> encodeWantFrom(std::span<const WantFrom> files);
+/// A kWantFrom's files (known kinds, each once); none: it isn't one. (The offsets are the server's
+/// to check against each file's size.)
+std::optional<std::vector<WantFrom>> decodeWantFrom(std::span<const std::uint8_t> rest);
 struct Chunk {
     things::DataFile kind = things::DataFile::Things;
     std::uint32_t offset = 0;

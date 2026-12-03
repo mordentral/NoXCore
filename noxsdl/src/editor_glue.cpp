@@ -13,6 +13,7 @@
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/modes/builtin.hpp"
+#include "noxcore/server/mode_data.hpp"
 #include "noxcore/strings/l10n.hpp"
 
 #include <SDL3/SDL.h>
@@ -65,6 +66,34 @@ void openEditor(App& app, const std::string& map)
     c.gameData = &app.gameData;
     c.gameDir = app.gameDir;
     c.imagePack = app.sprites && app.sprites->usingPack() ? app.imagePack : fs::path();
+    // (noxcpp, client level 18) An open mod project's own game data, the program's while it's open
+    // (game_data_swap.hpp, as a game of the mod reads it): its types and pictures in the browser.
+    c.modData = [&app](const fs::path& dataDir) -> std::string {
+        if (dataDir.empty()) {
+            useInstallData(app);
+            return {};
+        }
+        std::string why;
+        const auto data = nox::server::ModeData::read(dataDir, why);
+        if (!why.empty()) {
+            useInstallData(app);
+            return why;
+        }
+        std::vector<nox::things::DataFileBytes> files;
+        if (data) {
+            for (const nox::things::DataFileBytes& f : data->files()) {
+                if (nox::things::clientReadsDataFile(f.kind)) {
+                    files.push_back(f);
+                }
+            }
+        }
+        if (files.empty()) {
+            useInstallData(app);
+            return {};
+        }
+        return useGameData(app, data->hash(), files);
+    };
+    c.modImages = [&app]() -> std::shared_ptr<nox::video::VideoBag> { return app.sprites ? app.sprites->modImages() : nullptr; };
     c.userDir = app.editorUserDir;
     const fs::path mapsDir = !app.editorMapsDir.empty() ? app.editorMapsDir : app.gameDir / "maps";
     c.mapsDir = mapsDir;
@@ -528,6 +557,9 @@ void endPlayTest(App& app)
     }
     LocalHost::retire(std::move(app.host)); // (a session's players told it ended: MSG_SERVER_QUIT, SERVER_CLOSE)
     useInstallData(app); // (a mod's own game data: the install's tables and added types again, its host let go first)
+    if (app.editor) {
+        app.editor->reapplyModData(); // (noxcpp: an open mod project's again: its content browser)
+    }
     if (app.playTest || app.sessionHosting) {
         app.mapCache = app.playTestSavedCache; // (the cache the test or our edit session swapped in)
     }

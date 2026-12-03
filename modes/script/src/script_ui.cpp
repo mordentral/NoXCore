@@ -171,9 +171,19 @@ struct ScriptUiClient::Impl {
         std::uint8_t hold = uimsg::kNoHold;
     };
     std::vector<AnimNow> anims;
-    /// (Client level 8) The server's last ability bar (kAbilityBar) and when it came.
-    std::vector<uimsg::AbilitySlot> abilityBar;
-    std::uint64_t abilityBarAtMs = 0;
+    /// (Client level 8) Our mod abilities by slot, each with when it came: the server's last
+    /// kAbilityBar, or (level 18) its kAbilitySet's and kAbilityGone's (`abilityList`).
+    struct HeldAbility {
+        uimsg::AbilitySlot a;
+        std::uint64_t atMs = 0;
+    };
+    std::vector<HeldAbility> abilityBar;
+    bool abilityList = false;
+    std::uint32_t abilitiesVersion = 0;
+    std::vector<UiBarPlace> barPlaces;
+    std::optional<uimsg::ModCharacter> modCharacter;
+    std::vector<uimsg::AbilitySlot> abilityView; ///< (modAbilities': made again only when they change)
+    std::uint32_t abilityViewVersion = ~0u;
     std::uint64_t nowMs = 0;
     std::string error;
     // API 2's.
@@ -2021,8 +2031,42 @@ void Impl::onMessage(std::span<const std::uint8_t> m)
         // (Client level 8; whatever the UI's state.) The whole strip, in place of the last.
         if (auto bar = uimsg::decodeAbilityBar(rest)) {
             std::ranges::sort(*bar, {}, &uimsg::AbilitySlot::slot);
-            abilityBar = std::move(*bar);
-            abilityBarAtMs = nowMs;
+            abilityBar.clear();
+            for (uimsg::AbilitySlot& a : *bar) {
+                abilityBar.push_back({std::move(a), nowMs});
+            }
+            abilityList = false;
+            ++abilitiesVersion;
+        }
+        break;
+    case uimsg::kAbilitySet:
+        // (Client level 18; whatever the UI's state.) One slot, in place of what it held; a bar
+        // place for an ability new to us (none of ours has its id), for the program to take.
+        if (auto s = uimsg::decodeAbilitySet(rest)) {
+            abilityList = true;
+            const bool known = std::ranges::any_of(abilityBar, [&](const HeldAbility& h) { return h.a.id == s->ability.id; });
+            const auto at = std::ranges::lower_bound(abilityBar, s->ability.slot, {}, [](const HeldAbility& h) { return h.a.slot; });
+            if (at != abilityBar.end() && at->a.slot == s->ability.slot) {
+                *at = {s->ability, nowMs};
+            } else {
+                abilityBar.insert(at, {s->ability, nowMs});
+            }
+            if (!known && s->barSet != uimsg::kNoBarPlace && barPlaces.size() < uimsg::kMaxGranted) {
+                barPlaces.push_back({std::move(s->ability.id), s->barSet, s->barSlot});
+            }
+            ++abilitiesVersion;
+        }
+        break;
+    case uimsg::kAbilityGone:
+        if (const auto slot = uimsg::decodeAbilityGone(rest)) {
+            abilityList = true;
+            std::erase_if(abilityBar, [&](const HeldAbility& h) { return *slot == 0xFF || h.a.slot == *slot; });
+            ++abilitiesVersion;
+        }
+        break;
+    case uimsg::kModCharacter:
+        if (auto m = uimsg::decodeModCharacter(rest)) {
+            modCharacter = std::move(*m);
         }
         break;
     case uimsg::kToBars:
@@ -2500,12 +2544,58 @@ std::optional<std::uint32_t> gameIconId(std::string_view name)
 std::vector<UiAbility> ScriptUiClient::abilities() const
 {
     std::vector<UiAbility> out;
-    out.reserve(impl_->abilityBar.size());
-    const std::uint64_t gone = impl_->nowMs > impl_->abilityBarAtMs ? (impl_->nowMs - impl_->abilityBarAtMs) * 30 / 1000 : 0;
-    for (const uimsg::AbilitySlot& a : impl_->abilityBar) {
-        out.push_back({a, static_cast<std::uint16_t>(a.left > gone ? a.left - gone : 0)});
+    out.reserve(std::min(impl_->abilityBar.size(), uimsg::kAbilitySlots));
+    for (const Impl::HeldAbility& h : impl_->abilityBar) {
+        if (h.a.slot < uimsg::kAbilitySlots) {
+            out.push_back({h.a, abilityLeft(h.a.slot)});
+        }
     }
     return out;
+}
+
+std::span<const uimsg::AbilitySlot> ScriptUiClient::modAbilities() const
+{
+    // (A view of the slots as they came, made again only when they change: the program reads each
+    // one's frames left by abilityLeft.)
+    if (impl_->abilityViewVersion != impl_->abilitiesVersion) {
+        impl_->abilityViewVersion = impl_->abilitiesVersion;
+        impl_->abilityView.clear();
+        for (const Impl::HeldAbility& h : impl_->abilityBar) {
+            impl_->abilityView.push_back(h.a);
+        }
+    }
+    return impl_->abilityView;
+}
+
+std::uint16_t ScriptUiClient::abilityLeft(std::uint8_t slot) const
+{
+    for (const Impl::HeldAbility& h : impl_->abilityBar) {
+        if (h.a.slot == slot) {
+            const std::uint64_t gone = impl_->nowMs > h.atMs ? (impl_->nowMs - h.atMs) * 30 / 1000 : 0;
+            return static_cast<std::uint16_t>(h.a.left > gone ? h.a.left - gone : 0);
+        }
+    }
+    return 0;
+}
+
+std::uint32_t ScriptUiClient::abilitiesVersion() const noexcept
+{
+    return impl_->abilitiesVersion;
+}
+
+std::vector<UiBarPlace> ScriptUiClient::takeBarPlaces()
+{
+    return std::exchange(impl_->barPlaces, {});
+}
+
+bool ScriptUiClient::modCharacter() const noexcept
+{
+    return impl_->modCharacter && impl_->modCharacter->own;
+}
+
+std::string_view ScriptUiClient::abilitiesMod() const noexcept
+{
+    return impl_->modCharacter ? std::string_view(impl_->modCharacter->mod) : std::string_view{};
 }
 
 void ScriptUiClient::useAbility(std::uint8_t slot, bool release, std::uint16_t x, std::uint16_t y)
@@ -2513,6 +2603,22 @@ void ScriptUiClient::useAbility(std::uint8_t slot, bool release, std::uint16_t x
     const auto m = uimsg::abilityUseMessage({slot, release, x, y});
     const auto p = uimsg::parse(m);
     impl_->send(uimsg::kUseAbility, p->second);
+}
+
+bool ScriptUiClient::useAbilityId(std::string_view id, bool release, std::uint16_t x, std::uint16_t y)
+{
+    const auto it = std::ranges::find_if(impl_->abilityBar, [&](const Impl::HeldAbility& h) { return h.a.id == id; });
+    if (it == impl_->abilityBar.end()) {
+        return false;
+    }
+    if (!impl_->abilityList) {
+        useAbility(it->a.slot, release, x, y); // (an older server's strip: by its slot)
+        return true;
+    }
+    const auto m = uimsg::abilityUseIdMessage({std::string(id), release, x, y});
+    const auto p = uimsg::parse(m);
+    impl_->send(uimsg::kUseAbilityId, p->second);
+    return true;
 }
 
 std::vector<UiSpin> ScriptUiClient::spins() const

@@ -133,6 +133,33 @@ std::optional<std::vector<things::DataFile>> decodeWant(std::span<const std::uin
     return out;
 }
 
+std::vector<std::uint8_t> encodeWantFrom(std::span<const WantFrom> files)
+{
+    std::vector<std::uint8_t> body;
+    body.push_back(static_cast<std::uint8_t>(files.size()));
+    for (const WantFrom& f : files) {
+        body.push_back(static_cast<std::uint8_t>(f.kind));
+        putU32(body, f.offset);
+    }
+    return frame(kWantFrom, body);
+}
+
+std::optional<std::vector<WantFrom>> decodeWantFrom(std::span<const std::uint8_t> rest)
+{
+    if (rest.empty() || rest.size() != 1u + 5u * rest[0] || rest[0] > things::kDataFileCount) {
+        return std::nullopt;
+    }
+    std::vector<WantFrom> out;
+    for (std::size_t i = 0; i < rest[0]; ++i) {
+        const auto kind = kindOf(rest[1 + 5 * i]);
+        if (!kind || std::ranges::any_of(out, [&](const WantFrom& w) { return w.kind == *kind; })) {
+            return std::nullopt;
+        }
+        out.push_back({*kind, u32At(rest, 2 + 5 * i)});
+    }
+    return out;
+}
+
 std::optional<Chunk> decodeChunk(std::span<const std::uint8_t> rest)
 {
     if (rest.size() < 6 || rest.size() > 5 + kChunkBytes) {

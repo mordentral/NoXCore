@@ -103,6 +103,18 @@
 //   kFxLightOff   u16 id (0: every one)
 // A UI of API 7 (kBegin's api byte 7) and everything of it go only to a client at client level 17
 // or above (kUiApi7Level) that named ModeUi and ModeUi2; the bytes are API 2's.
+// and, only to a client at client level 18 or above (kModAbilityLevel) that named ModeUi, its mod
+// abilities, up to kMaxGranted (the strip shows slots 0-3; the book's mod tab lists them all, and
+// they go on the quickbar), each slot as it changes, in place of kAbilityBar:
+//   kAbilitySet   u8 slot (0-23), u8 target, u16 cooldown, u16 frames left, str id, str title,
+//                 str icon (as kAbilityBar's), u8 bar set (0-4; 0xFF: none), u8 bar slot (0-4;
+//                 0xFF: the set's first empty) (where the mode puts it on the bars when it's new
+//                 to the client and no slot holds it)
+//   kAbilityGone  u8 slot (0xFF: every one)
+//   kModCharacter u8 flags (1: the player's character is the mod's own: its client keeps the mod
+//                 abilities' places on its bars between games), str the mode's id (1-32 of a-z,
+//                 0-9, _: what the client keeps them by) (sent before the first kAbilitySet, and
+//                 again when the flag changes)
 // Client -> server:
 //   kReady  u8 1 when the UI draws views itself (it has onView), else 0     (it runs)
 //   kSend   a value from the UI, for the server script's onUiMessage
@@ -110,6 +122,8 @@
 //   kFailed str why (too big, a compile or run error)                        (views stay text)
 //   kUseAbility u8 slot (0-3), u8 phase (0 press, 1 release), u16 x, u16 y (the cursor's world
 //               point)                                       (client level 8: its kAbilityBar's)
+//   kUseAbilityId str id, u8 phase, u16 x, u16 y                (client level 18: a granted one by id,
+//               from the book or the quickbar)
 // A str is u16 its length, then its UTF-8 bytes.
 #pragma once
 
@@ -164,6 +178,10 @@ enum Sub : std::uint8_t {
     kFxStop = 31,
     kFxLight = 32,
     kFxLightOff = 33,
+    kAbilitySet = 34,
+    kAbilityGone = 35,
+    kUseAbilityId = 36,
+    kModCharacter = 37,
 };
 
 /// The most UI source a server sends, and a client takes (section 10.3's cap).
@@ -831,6 +849,142 @@ inline std::optional<std::string> decodeCharacterNote(std::span<const std::uint8
     }
     line.resize(std::min(line.size(), kMaxCharacterNoteBytes));
     return line;
+}
+
+/// (Client level 18) A player's mod abilities beyond the strip: up to kMaxGranted, each slot sent
+/// as it changes (kAbilitySet, kAbilityGone) in place of kAbilityBar, the strip the first
+/// kAbilitySlots of them; the spell book's mod tab lists them, and the quickbar holds them
+/// (client::kModAbilityTag) and uses them by id (kUseAbilityId). kModCharacter: whether the
+/// player's character is the mod's own (its client keeps their bar places between games).
+inline constexpr std::uint16_t kModAbilityLevel = 18;
+inline constexpr std::size_t kMaxGranted = 24;
+inline constexpr std::uint8_t kNoBarPlace = 0xFF;
+struct AbilitySet {
+    AbilitySlot ability; ///< (its slot 0 to kMaxGranted - 1)
+    std::uint8_t barSet = kNoBarPlace;  ///< 0-4; kNoBarPlace: none
+    std::uint8_t barSlot = kNoBarPlace; ///< 0-4; kNoBarPlace: the set's first empty
+    bool operator==(const AbilitySet&) const = default;
+};
+struct AbilityUseId {
+    std::string id;
+    bool release = false;
+    std::uint16_t x = 0, y = 0;
+    bool operator==(const AbilityUseId&) const = default;
+};
+
+inline std::vector<std::uint8_t> abilitySetMessage(const AbilitySet& s)
+{
+    Writer w;
+    const AbilitySlot& a = s.ability;
+    const auto text = [&](const std::string& t) { w.str(std::string_view(t).substr(0, kMaxAbilityText)); };
+    w.u8(a.slot);
+    w.u8(static_cast<std::uint8_t>(a.target));
+    w.u16(a.cooldown);
+    w.u16(a.left);
+    text(a.id);
+    text(a.title);
+    text(a.icon);
+    w.u8(s.barSet);
+    w.u8(s.barSlot);
+    return message(kAbilitySet, w.out);
+}
+
+/// A kAbilitySet payload read; none: cut short, a slot past kMaxGranted, a target past Hold, an
+/// empty id, or a bar place out of its range. Texts past kMaxAbilityText are cut to it; bytes past
+/// the place left for later versions.
+inline std::optional<AbilitySet> decodeAbilitySet(std::span<const std::uint8_t> payload)
+{
+    Reader r{payload};
+    AbilitySet s;
+    AbilitySlot& a = s.ability;
+    a.slot = r.u8();
+    const std::uint8_t target = r.u8();
+    a.cooldown = r.u16();
+    a.left = r.u16();
+    a.id = r.str().substr(0, kMaxAbilityText);
+    a.title = r.str().substr(0, kMaxAbilityText);
+    a.icon = r.str().substr(0, kMaxAbilityText);
+    s.barSet = r.u8();
+    s.barSlot = r.u8();
+    if (!r.ok || a.slot >= kMaxGranted || target > static_cast<std::uint8_t>(AbilityTarget::Hold) || a.id.empty() ||
+        (s.barSet != kNoBarPlace && s.barSet > 4) || (s.barSlot != kNoBarPlace && s.barSlot > 4)) {
+        return std::nullopt;
+    }
+    a.target = static_cast<AbilityTarget>(target);
+    return s;
+}
+
+inline std::vector<std::uint8_t> abilityGoneMessage(std::uint8_t slot)
+{
+    const std::uint8_t b[1] = {slot};
+    return message(kAbilityGone, b);
+}
+
+/// A kAbilityGone payload read: the slot (kNoBarPlace's 0xFF: every one); none: cut short or a slot
+/// past kMaxGranted.
+inline std::optional<std::uint8_t> decodeAbilityGone(std::span<const std::uint8_t> payload)
+{
+    if (payload.empty() || (payload[0] >= kMaxGranted && payload[0] != 0xFF)) {
+        return std::nullopt;
+    }
+    return payload[0];
+}
+
+inline std::vector<std::uint8_t> abilityUseIdMessage(const AbilityUseId& use)
+{
+    Writer w;
+    w.str(std::string_view(use.id).substr(0, kMaxAbilityText));
+    w.u8(use.release ? 1 : 0);
+    w.u16(use.x);
+    w.u16(use.y);
+    return message(kUseAbilityId, w.out);
+}
+
+/// A kUseAbilityId payload read (bytes past it left for later versions); none: cut short, an id
+/// empty or past kMaxAbilityText, or a phase past 1.
+inline std::optional<AbilityUseId> decodeAbilityUseId(std::span<const std::uint8_t> payload)
+{
+    Reader r{payload};
+    AbilityUseId u;
+    u.id = r.str();
+    const std::uint8_t phase = r.u8();
+    u.x = r.u16();
+    u.y = r.u16();
+    if (!r.ok || u.id.empty() || u.id.size() > kMaxAbilityText || phase > 1) {
+        return std::nullopt;
+    }
+    u.release = phase == 1;
+    return u;
+}
+
+struct ModCharacter {
+    bool own = false;
+    std::string mod; ///< the mode's id
+    bool operator==(const ModCharacter&) const = default;
+};
+inline constexpr std::size_t kMaxModIdBytes = 32;
+
+inline std::vector<std::uint8_t> modCharacterMessage(const ModCharacter& m)
+{
+    Writer w;
+    w.u8(m.own ? 1 : 0);
+    w.str(std::string_view(m.mod).substr(0, kMaxModIdBytes));
+    return message(kModCharacter, w.out);
+}
+
+/// A kModCharacter payload read (other flag bits, and bytes past the id, left for later
+/// versions); none: cut short, or an id that isn't 1-32 of a-z, 0-9 and _.
+inline std::optional<ModCharacter> decodeModCharacter(std::span<const std::uint8_t> payload)
+{
+    Reader r{payload};
+    ModCharacter m;
+    m.own = (r.u8() & 1) != 0;
+    m.mod = r.str();
+    if (!r.ok || m.mod.empty() || m.mod.size() > kMaxModIdBytes ||
+        !std::ranges::all_of(m.mod, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; })) {
+        return std::nullopt;
+    }
+    return m;
 }
 
 } // namespace nox::modes::script::uimsg

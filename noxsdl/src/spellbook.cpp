@@ -7,6 +7,7 @@
 #include "hud.hpp"
 
 #include "noxcore/client/spell_bars.hpp"
+#include "noxcore/strings/l10n.hpp"
 #include "noxcore/things/field_guide.hpp"
 #include "noxcore/things/spell_ids.hpp"
 
@@ -31,6 +32,10 @@ constexpr SDL_Color kInk{15, 15, 15, 255};      ///< bookSetColor
 constexpr SDL_Color kDisabled{0x73, 100, 100, 255};
 
 using box::inside;
+
+/// (noxcpp, client level 18) The mod abilities' tab, under the spells' on the book's edge: the
+/// book's art has no third tab, so it's drawn here.
+constexpr float kModTabX = 0xFD, kModTabY = 0x69, kModTabW = 0x1B, kModTabH = 0x28;
 
 /// Case-insensitive, as the list's sort compares titles.
 bool titleLess(const std::string& a, const std::string& b)
@@ -120,6 +125,12 @@ bool Spellbook::canSummon(const BookContext& ctx) const
 
 bool Spellbook::sort(const BookContext& ctx)
 {
+    if (mod_) {
+        // (noxcpp) The mod's abilities granted to us, in the mode's order.
+        entries_.assign(ctx.mods.begin(), ctx.mods.end());
+        listed_ = static_cast<int>(entries_.size());
+        return !entries_.empty();
+    }
     entries_.clear();
     std::size_t unlisted = 0;
     const auto& self = ctx.world->self();
@@ -218,6 +229,9 @@ void Spellbook::toggle(const BookContext& ctx)
 
 void Spellbook::show(const BookContext& ctx)
 {
+    if (mod_ && ctx.mods.empty()) {
+        mod_ = false; // (none granted now: the spells' tab)
+    }
     if (!sort(ctx)) {
         if (say_) {
             say_(text("EmptyBook"));
@@ -280,6 +294,7 @@ std::optional<std::uint32_t> Spellbook::event(const nox::client::BookEvent& e, c
     case Kind::RevokeAbility:
         hide(true);
         guide_ = false;
+        mod_ = false;
         sort(ctx);
         return std::nullopt;
     default:
@@ -293,6 +308,7 @@ std::optional<std::uint32_t> Spellbook::event(const nox::client::BookEvent& e, c
         return std::nullopt;
     }
     guide_ = e.kind == Kind::Creature;
+    mod_ = false;
     sort(ctx);
     if (!e.show) {
         return std::nullopt;
@@ -398,6 +414,9 @@ void Spellbook::padSpots(int w, int h, std::vector<PadSpot>& out) const
     }
     add(PadSpotKind::GuideTab, 0, 0x101, 0xF, 0x1B, 0x28);
     add(PadSpotKind::SpellsTab, 0, 0xFD, 0x3D, 0x1B, 0x28);
+    if (modTabShown_) {
+        add(PadSpotKind::ModTab, 0, kModTabX, kModTabY, kModTabW, kModTabH);
+    }
 }
 
 std::uint32_t Spellbook::padSpell(const PadSpot& spot, const BookContext& ctx) const
@@ -438,6 +457,9 @@ std::string Spellbook::tooltip(float x, float y, int w, int h, const BookContext
     if (inside(gx, gy, 0x101, 0xF, 0x1B, 0x28)) {
         return text("ToolTipGuideTab");
     }
+    if (!ctx.mods.empty() && inside(gx, gy, kModTabX, kModTabY, kModTabW, kModTabH)) {
+        return NOX_TR("book.mod_tab", "Mod Abilities");
+    }
     return {};
 }
 
@@ -458,16 +480,22 @@ bool Spellbook::mouseDown(float x, float y, int w, int h, const BookContext& ctx
     // The tabs (bookChildWndProcMB).
     const bool spellsTab = inside(gx, gy, 0xFD, 0x3D, 0x1B, 0x28);
     const bool guideTab = inside(gx, gy, 0x101, 0xF, 0x1B, 0x28);
+    const bool modTab = !ctx.mods.empty() && inside(gx, gy, kModTabX, kModTabY, kModTabW, kModTabH); // (noxcpp)
     // A tab switches sides (refused with NoCanDo when that side has no entries) and turns
     // back to the first list page.
-    if (spellsTab || guideTab) {
+    if (spellsTab || guideTab || modTab) {
         grab_.reset(); // (a tab's own window)
         const bool toGuide = guideTab;
+        const bool toMod = modTab && !guideTab;
         bool switched = false;
-        if (guide_ != toGuide) {
+        if (guide_ != toGuide || mod_ != toMod) {
+            const bool wasGuide = guide_;
+            const bool wasMod = mod_;
             guide_ = toGuide;
+            mod_ = toMod;
             if (!sort(ctx)) {
-                guide_ = !toGuide;
+                guide_ = wasGuide;
+                mod_ = wasMod;
                 sort(ctx);
                 sound(0x39D); // NoCanDo
                 return true;
@@ -478,7 +506,7 @@ bool Spellbook::mouseDown(float x, float y, int w, int h, const BookContext& ctx
             listMode_ = true;
             listPage_ = 0;
             sound(0x314);
-            turn(toGuide && switched ? Anim::Forward : Anim::Backward, ctx);
+            turn((toGuide || toMod) && switched ? Anim::Forward : Anim::Backward, ctx);
             drag_ = 0;
         }
         return true;
@@ -514,6 +542,8 @@ bool Spellbook::mouseDown(float x, float y, int w, int h, const BookContext& ctx
                 if (canSummon(ctx)) {
                     id = nox::things::guideSummonSpell(static_cast<int>(e));
                 }
+            } else if (mod_) {
+                id = e; // (noxcpp: a mod's ability)
             } else if (entryClass(e, ctx) == 0 || !(nox::client::spellFlags(things_, e) & 0x15000)) {  // 0x15000: the summon and mark spells, which aren't picked up
                 id = e; // (a multiclass ability's tagged)
             }
@@ -675,7 +705,26 @@ void Spellbook::draw(SDL_Renderer* renderer, const BookContext& ctx, int w, int 
 
     // bookDrawList: the book, its lit tab, then the page, or the turning page over it.
     drawNamed("BookOfKnowledge", o.x - 0x18, o.y - 0x4C);
-    drawNamed(guide_ ? "GuideTabLit" : "SpellTabLit", o.x - 0x18, o.y - 0x4C);
+    if (!mod_) {
+        drawNamed(guide_ ? "GuideTabLit" : "SpellTabLit", o.x - 0x18, o.y - 0x4C);
+    }
+    modTabShown_ = !ctx.mods.empty();
+    if (mod_ && !modTabShown_) {
+        mod_ = false; // (none granted now: back to the spells)
+        listMode_ = true;
+        listPage_ = 0;
+        sort(ctx);
+    }
+    if (modTabShown_) {
+        // (noxcpp) The mod abilities' tab: a leather tab with the first one's picture, lit while open.
+        const SDL_FRect tab{(o.x + kModTabX) * s, (o.y + kModTabY) * s, kModTabW * s, kModTabH * s};
+        SDL_SetRenderDrawColor(renderer, mod_ ? 150 : 96, mod_ ? 104 : 62, mod_ ? 52 : 30, 255);
+        SDL_RenderFillRect(renderer, &tab);
+        SDL_SetRenderDrawColor(renderer, mod_ ? 236 : 170, mod_ ? 200 : 140, mod_ ? 120 : 80, 255);
+        SDL_RenderRect(renderer, &tab);
+        const float icon = 0x14 * s;
+        hud_.drawModIcon(renderer, sprites_, font_, ctx.mods.front(), SDL_FRect{tab.x + (tab.w - icon) / 2, tab.y + (tab.h - icon) / 2, icon, icon});
+    }
     bool turning = false;
     if (anim_ != Anim::None) {
         const auto* def = image(anim_ == Anim::Forward ? "BookPageForward" : "BookPageBackward");
@@ -710,6 +759,12 @@ void Spellbook::draw(SDL_Renderer* renderer, const BookContext& ctx, int w, int 
             }
             const auto e = entries_[static_cast<std::size_t>(index)];
             SDL_Color c = kInk;
+            if (mod_) {
+                const std::string t(hud_.modLook(e).title); // (noxcpp: a mod's ability)
+                say(t, x - measure(t) / 2, y, c);
+                y += kLine;
+                continue;
+            }
             if (guide_) {
                 if ((cls == 2 || ctx.multiclass) && !Hud::spellAllowed(*ctx.world, nox::things::guideSummonSpell(static_cast<int>(e)))) {
                     c = kDisabled;
@@ -723,6 +778,21 @@ void Spellbook::draw(SDL_Renderer* renderer, const BookContext& ctx, int w, int 
         }
     // One entry's page: its heading, then the spell's details or the creature's picture, and
     // the description on the facing page.
+    } else if (!turning && entry_ < n && mod_) {
+        // (noxcpp) A mod ability's page: its title, its cooldown, its picture to drag.
+        const std::uint32_t e = entries_[static_cast<std::size_t>(entry_)];
+        const std::string t(hud_.modLook(e).title);
+        const auto [tw, th] = box(t, 0x6C);
+        paragraph(t, th > kFontHeight ? o.x + 0x18 : o.x + 0x18 + (0x6C - tw) / 2, o.y + 0x35, 0x6C, kInk);
+        {
+            const std::uint16_t cooldown = hud_.modLook(e).cooldown;
+            if (cooldown > 0) {
+                const std::string line = nox::l10n::format(NOX_TR("book.mod_cooldown", "Cooldown {s} s"),
+                                                           {{"s", static_cast<int>((cooldown + 29) / 30)}});
+                centred(line, o.y + 0x37 + th + 2);
+            }
+        }
+        hud_.drawModIcon(renderer, sprites_, font_, e, SDL_FRect{(o.x + 0x3F) * s, (o.y + 0x13) * s, 30 * s, 30 * s});
     } else if (!turning && entry_ < n) {
         const auto tagged = entries_[static_cast<std::size_t>(entry_)];
         const auto e = nox::client::untagged(tagged); // (a multiclass ability's entry: its id)

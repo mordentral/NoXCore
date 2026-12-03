@@ -237,4 +237,81 @@ BagWriteResult writeVideoBag(VideoBag& source, const std::map<std::uint32_t, std
     return result;
 }
 
+BagWriteResult writeNewVideoBag(const std::vector<NewBagImage>& images, const std::filesystem::path& bag, const std::filesystem::path& idx,
+                                std::uint32_t segmentBufferSize)
+{
+    if (images.empty()) {
+        throw FormatError("video.bag: no images to write");
+    }
+    std::vector<BagImage> infos;
+    infos.reserve(images.size());
+    for (const NewBagImage& img : images) {
+        if (img.name.empty() || img.name.size() > 255) {
+            throw FormatError("video.bag: an image's name is 1-255 bytes (" + img.name + ")");
+        }
+        if (img.bytes.empty() || img.bytes.size() > std::numeric_limits<std::int32_t>::max()) {
+            throw FormatError("video.bag: image " + img.name + " has no bytes, or too many");
+        }
+        BagImage b;
+        b.name = b.storedName = img.name;
+        b.type = img.type;
+        infos.push_back(std::move(b));
+    }
+    BagWriteResult result;
+    const auto bagPart = partPath(bag);
+    const auto idxPart = partPath(idx);
+    try {
+        Writer w(bagPart, true);
+        // Images in order, as many to a segment as fit a slot; one bigger than a slot alone.
+        std::vector<std::uint8_t> group;
+        std::vector<OutImage> groupImages;
+        const auto flush = [&] {
+            if (!groupImages.empty()) {
+                w.rebuilt(0, group, groupImages, false);
+                group.clear();
+                groupImages.clear();
+            }
+        };
+        for (std::size_t k = 0; k < images.size(); ++k) {
+            const OutImage o{&infos[k], static_cast<std::uint32_t>(images[k].bytes.size()), 0};
+            if (images[k].bytes.size() > segmentBufferSize) {
+                flush();
+                w.rebuilt(0, images[k].bytes, {o}, true);
+                continue;
+            }
+            if (group.size() + images[k].bytes.size() > segmentBufferSize) {
+                flush();
+            }
+            group.insert(group.end(), images[k].bytes.begin(), images[k].bytes.end());
+            groupImages.push_back(o);
+        }
+        flush();
+        if (w.segments() > kMaxSegments) {
+            throw FormatError("video.bag would have more than 65535 segments");
+        }
+        result.segmentsWritten = w.segments();
+        result.imagesReplaced = images.size();
+        w.close();
+        ByteWriter header;
+        header.u32(kMagicCompressed);
+        header.u32(0); // the index's size, below
+        header.u32(static_cast<std::uint32_t>(w.segments()));
+        header.u32(segmentBufferSize);
+        header.u32(0);
+        header.u32(static_cast<std::uint32_t>(w.images()));
+        header.bytes(w.records());
+        header.patchU32(4, static_cast<std::uint32_t>(header.size()));
+        result.idxCrc = packCrc(header.data());
+        writeFileBytes(idxPart, header.data());
+    } catch (...) {
+        std::error_code ec;
+        std::filesystem::remove(bagPart, ec);
+        std::filesystem::remove(idxPart, ec);
+        throw;
+    }
+    std::filesystem::rename(bagPart, bag);
+    std::filesystem::rename(idxPart, idx);
+    return result;
+}
+
 } // namespace nox::video

@@ -8,7 +8,9 @@
 #include "hd_kept_originals.hpp"
 #include "pending_look.hpp"
 
+#include "noxcore/io/byte_reader.hpp"
 #include "noxcore/io/file.hpp"
+#include "noxcore/things/data_files.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -1288,6 +1290,38 @@ const nox::video::PackEntry* SpriteCache::hdEntry(std::int32_t index) const
     return hd && !keptOriginal(index) ? &e : nullptr;
 }
 
+namespace {
+/// (Level 18) A mod's video.bag's segment's key in the list: its number with this bit.
+constexpr std::uint32_t kModSegment = 0x80000000u;
+} // namespace
+
+void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
+{
+    if (images == modImages_) {
+        return;
+    }
+    // The last set's pictures let go (a new set's numbers name others), everything else kept: what
+    // holds a sprite of the game's (a window's, the HUD's) holds it still.
+    const std::int32_t base = nox::things::kModImageBase;
+    for (auto it = sprites_.lower_bound(base); it != sprites_.end(); it = sprites_.erase(it)) {
+        release(it->second);
+    }
+    for (auto it = materials_.lower_bound(base); it != materials_.end(); it = materials_.erase(it)) {
+        release(it->second);
+    }
+    std::erase_if(mono_, [&](auto& kv) {
+        if (kv.first.first < base) {
+            return false;
+        }
+        release(kv.second);
+        return true;
+    });
+    std::erase_if(shaderTints_, [&](const auto& kv) { return kv.second.first >= base; });
+    decoded_.erase(decoded_.lower_bound(base), decoded_.end());
+    std::erase_if(segments_, [](const auto& s) { return (s.first & kModSegment) != 0; });
+    modImages_ = std::move(images);
+}
+
 // A video.bag segment's decompressed bytes, from a short most-recently-used list (kSegmentCache).
 const std::vector<std::uint8_t>& SpriteCache::segment(std::uint32_t index)
 {
@@ -1297,7 +1331,7 @@ const std::vector<std::uint8_t>& SpriteCache::segment(std::uint32_t index)
             return segments_.front().second;
         }
     }
-    segments_.emplace_front(index, bag_.readSegment(index));
+    segments_.emplace_front(index, (index & kModSegment) ? modImages_->readSegment(index & ~kModSegment) : bag_.readSegment(index));
     if (segments_.size() > kSegmentCache) {
         segments_.pop_back();
     }
@@ -1459,6 +1493,27 @@ const nox::video::DecodedImage* SpriteCache::decoded(std::int32_t imageIndex)
     // Only what the pack improves comes from it: a slot video.bag has is read from video.bag
     // unless the pack holds it in high definition (get()); a same-size frame the pack adds after
     // video.bag's images (an in-between) is read here.
+    if (imageIndex >= nox::things::kModImageBase) {
+        // (noxcpp, client level 18) A mod's own picture: from its video.bag alone.
+        const auto i = static_cast<std::size_t>(imageIndex - nox::things::kModImageBase);
+        if (!modImages_ || i >= modImages_->images().size()) {
+            return nullptr;
+        }
+        auto [it, created] = decoded_.try_emplace(imageIndex);
+        if (created) {
+            try {
+                const auto& info = modImages_->images()[i];
+                const auto& data = segment(kModSegment | info.segment);
+                if (std::size_t{info.offset} + info.size > data.size()) {
+                    throw nox::FormatError("its bytes run past its segment");
+                }
+                it->second = nox::video::decodeImage(std::span(data).subspan(info.offset, info.size), info.type);
+            } catch (const std::exception& ex) {
+                SDL_Log("mod image %zu: %s", i, ex.what());
+            }
+        }
+        return it->second ? &*it->second : nullptr;
+    }
     const bool bagImage = imageIndex >= 0 && static_cast<std::size_t>(imageIndex) < bag_.images().size();
     const bool packOnly = !bagImage && pack_ && imageIndex >= 0 && static_cast<std::uint32_t>(imageIndex) < pack_->size();
     if (!bagImage && !packOnly) {

@@ -343,11 +343,16 @@ end
 -- client level 15; an older or stock client is sent nothing): its level and act. Only a character
 -- its join names (store.keyFor: the player's own .plr's name and class); a server character
 -- (roster.luau, characters=server) is the server's record, never the player's .plr: nothing told.
+-- Such a character is the Delve's own (nox.modCharacter, client level 18): its client keeps where
+-- Leap Slam and Whirlwind sit on its quickbar between games.
 local function tellNote(h: any)
 	if h.server or not nox.characterNote then
 		return
 	end
 	nox.characterNote(h.unit, string.format("level %d, act %d", h.record.level.level, h.record.world.act or 1))
+	if nox.modCharacter then
+		nox.modCharacter(h.unit, true)
+	end
 end
 
 -- The record set on the unit: what it carried taken away (for this game only: the player's own

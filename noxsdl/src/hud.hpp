@@ -62,10 +62,12 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace noxsdl {
@@ -192,7 +194,26 @@ public:
     /// The app's thing.bin was replaced (game_data_swap.hpp): its named images looked up again.
     void tablesChanged();
 
+    /// (noxcpp, client level 18) A mod ability's slot (client::kModAbilityTag) as the running mode
+    /// shows it: its picture (the mod's, else a game icon), title, the cooldown's share left, and
+    /// whether it's granted now (else drawn dimmed: a kept slot waiting for its grant).
+    struct ModLook {
+        const Sprite* picture = nullptr;
+        std::optional<nox::things::ImageRef> gameIcon;
+        std::string_view title;
+        float dark = 0;
+        bool granted = false;
+        std::uint16_t cooldown = 0; ///< frames
+    };
+    void setModLook(std::function<ModLook(std::uint32_t id)> look) { modLook_ = std::move(look); }
+    ModLook modLook(std::uint32_t id) const { return modLook_ ? modLook_(id) : ModLook{}; }
+    /// A mod ability's icon in the box `dst` (output pixels): its picture, else its game icon, else
+    /// its title's first letters (with `font`); its cooldown's dark part from the top as the
+    /// bar's; dimmed when it isn't granted now.
+    void drawModIcon(SDL_Renderer* renderer, SpriteCache& sprites, Font* font, std::uint32_t id, const SDL_FRect& dst) const;
+
 private:
+    std::function<ModLook(std::uint32_t id)> modLook_;
     struct Bubble {
         int x = 0;
         int y16 = 0; ///< from the top, in 16ths

@@ -9,6 +9,7 @@
 #include "noxcore/audio/sound_names.hpp"
 #include "noxcore/bot/bot.hpp"
 #include "noxcore/content/content_pack.hpp"
+#include "noxcore/content/csf_document.hpp"
 #include "noxcore/strings/l10n.hpp"
 
 #include <SDL3/SDL.h>
@@ -81,6 +82,16 @@ void restoreInstall(App& app, bool bases)
     app.gameData = std::move(app.installTables->gameData);
     app.installTables.reset();
     app.gameDataHash = 0;
+    // (Client level 18) The mod's own pictures and texts go with its tables.
+    if (app.sprites) {
+        app.sprites->setModImages(nullptr);
+    }
+    if (app.strings) {
+        for (const auto& [label, text] : app.modStrings) {
+            app.strings->clearOverlay(label);
+        }
+    }
+    app.modStrings.clear();
     remakeFromTables(app);
     if (app.audio) {
         app.audio->useGameSounds(app.things, {}); // (the install's sound events, if a mod's thing.bin's were the game's)
@@ -116,6 +127,22 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
     app.gameData = tables.gameData ? std::move(*tables.gameData) : install->gameData;
     app.installTables = std::move(install);
     app.gameDataHash = hash;
+    // (Client level 18) The mod's own pictures (numbered after the game's), and its texts over
+    // nox.csf for the game.
+    if (app.sprites) {
+        app.sprites->setModImages(tables.images);
+    }
+    if (!tables.strings.empty()) {
+        for (const nox::content::StringsPatchLine& l : nox::content::parseStringsPatch(tables.strings)) {
+            if (l.op == nox::content::StringsPatchLine::Set || l.op == nox::content::StringsPatchLine::Add) {
+                const auto it = std::ranges::find_if(app.modStrings, [&](const auto& s) { return s.first == l.label; });
+                if (it == app.modStrings.end()) {
+                    app.modStrings.emplace_back(l.label, l.text); // (a label's first text: the overlay holds one)
+                }
+            }
+        }
+        applyModStrings(app);
+    }
     nox::things::useAddedTypeBases(tables); // (the mod's new types' stock types, for this game; a whole thing.bin's: none)
     remakeFromTables(app);
     if (app.audio) {
@@ -123,6 +150,16 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
     }
     SDL_Log("game data: this game's mod's own (%zu files) in place of the install's", files.size());
     return {};
+}
+
+void applyModStrings(App& app)
+{
+    if (!app.strings) {
+        return;
+    }
+    for (const auto& [label, text] : app.modStrings) {
+        app.strings->setOverlay(label, text);
+    }
 }
 
 void useInstallData(App& app)

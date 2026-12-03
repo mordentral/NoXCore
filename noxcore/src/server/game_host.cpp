@@ -8,6 +8,7 @@
 #include "noxcore/io/byte_reader.hpp"
 #include "noxcore/io/byte_writer.hpp"
 #include "noxcore/io/file.hpp"
+#include "noxcore/strings/l10n.hpp"
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/map/map_file.hpp"
 #include "noxcore/map/sections.hpp"
@@ -143,12 +144,24 @@ GameHost::Options requireGameData(GameHost::Options o)
     if (o.modeData && std::ranges::any_of(o.modeData->files(), [](const things::DataFileBytes& f) { return things::clientReadsDataFile(f.kind); })) {
         o.minClientLevel = std::max(o.minClientLevel, lobby::kGameDataLevel);
         if (!o.stockRefusal) {
-            o.stockRefusal = GameHost::Options::StockRefusal{
-                "This game is a NoX Core mod with its own game data. Get the free NoX Core client from noxhub.net and join again."};
+            o.stockRefusal = GameHost::Options::StockRefusal{stockRefusalNotice()};
         }
+    }
+    // (Client level 18) A mod's own pictures or texts: only a client that reads them.
+    if (o.modeData && std::ranges::any_of(o.modeData->files(), [](const things::DataFileBytes& f) { return things::isModArtFile(f.kind); })) {
+        o.minClientLevel = std::max(o.minClientLevel, lobby::kModArtLevel);
     }
     return o;
 }
+
+} // namespace
+
+const std::string& stockRefusalNotice()
+{
+    return NOX_TR("server.stock_refusal", "This game uses a NoX Core game mode. Get NoX Core at noxhub.net");
+}
+
+namespace {
 
 /// (noxcpp's) Whether `thing` is within GameHost::kServerReach of the player's `unit`, centre to
 /// centre (as the stock client measures its 75).
@@ -2065,23 +2078,36 @@ void GameHost::onNoxcppGameData(std::uint8_t peer, std::span<const std::uint8_t>
 {
     // A client's kWant: the files of the set it has no copy of, sent in order. Anything else (a
     // game without the data, a kind the set hasn't, a second ask while one goes) is let go.
+    // (Client level 18) kWantFrom: each from an offset, a big file's download taken up again.
     const auto framed = net::gamedata::unframe(m);
-    if (!framed || framed->sub != net::gamedata::kWant || !options_.modeData || !transport_.identified(peer) ||
-        dataSenders_.contains(peer)) {
+    if (!framed || (framed->sub != net::gamedata::kWant && framed->sub != net::gamedata::kWantFrom) || !options_.modeData ||
+        !transport_.identified(peer) || dataSenders_.contains(peer)) {
         return;
     }
-    const auto kinds = net::gamedata::decodeWant(framed->rest);
-    if (!kinds || kinds->empty()) {
+    std::optional<std::vector<net::gamedata::WantFrom>> wants;
+    if (framed->sub == net::gamedata::kWantFrom) {
+        if (transport_.clientLevel(peer) >= lobby::kModArtLevel) {
+            wants = net::gamedata::decodeWantFrom(framed->rest);
+        }
+    } else if (const auto kinds = net::gamedata::decodeWant(framed->rest)) {
+        wants.emplace();
+        for (const things::DataFile k : *kinds) {
+            wants->push_back({k, 0});
+        }
+    }
+    if (!wants || wants->empty()) {
         return;
     }
     DataSender s;
-    for (const things::DataFile k : *kinds) {
-        const things::DataFileBytes* f = things::clientReadsDataFile(k) ? options_.modeData->find(k) : nullptr;
-        if (!f) {
+    for (const net::gamedata::WantFrom& w : *wants) {
+        const things::DataFileBytes* f = things::clientReadsDataFile(w.kind) ? options_.modeData->find(w.kind) : nullptr;
+        if (!f || w.offset >= f->bytes.size()) {
             return;
         }
         s.files.push_back(f);
+        s.starts.push_back(w.offset);
     }
+    s.offset = s.starts.front();
     dataSenders_.emplace(peer, std::move(s));
     // The player watches its download, as a map request's does (watchForDownload: back in play as
     // after one, a mode's say at its ready). A client with every file at hand never asks.
@@ -2105,7 +2131,8 @@ void GameHost::dataSendFrame()
             s.offset += static_cast<std::uint32_t>(n);
             if (s.offset >= f->bytes.size()) {
                 s.files.erase(s.files.begin());
-                s.offset = 0;
+                s.starts.erase(s.starts.begin());
+                s.offset = s.starts.empty() ? 0 : s.starts.front();
             }
         }
         it = s.files.empty() ? dataSenders_.erase(it) : std::next(it);

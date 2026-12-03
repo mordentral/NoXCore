@@ -23,6 +23,18 @@
 // reader; a text table must give a record; an override must parse without a problem). The install's
 // content packs (content_pack.hpp) never apply to a mod's game: its tables are the install's raw
 // files with the mod's overrides, or the mod's files, the same on the host and every client.
+//
+// (noxcpp, client level 18) Beside them a mod may ship its own pictures and texts, read by every
+// NoX Core client of its games (never a stock one, which can't show them: such a game lets none in):
+//   - video.bag + video.idx: the game's own picture archive format (video/video_bag.hpp; the
+//     writer video::writeNewVideoBag makes one from PNG frames), both or neither.
+//     Its images are numbered after the game's: from kModImageBase, in the index's order
+//     (modImageNumber), the same on every side; thing.patch names them `mod:<name>` (MENUICON,
+//     PRETTYIMAGE, and a new type's DRAW: content/thing_patch.hpp). They never go into the
+//     install's video.bag, the HD pack doesn't cover them.
+//   - strings.patch: texts for the mod's things (a new type's PRETTYNAME and DESCRIPTION keys), the
+//     content packs' csf patch format (content/csf_document.hpp), applied over each client's own
+//     string table for the game alone (its language's text where the patch gives one).
 #pragma once
 
 #include "noxcore/things/game_data.hpp"
@@ -30,9 +42,11 @@
 #include "noxcore/things/monster_db.hpp"
 #include "noxcore/things/sound_sets.hpp"
 #include "noxcore/things/thing_db.hpp"
+#include "noxcore/video/video_bag.hpp"
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -56,8 +70,23 @@ enum class DataFile : std::uint8_t {
     GameDataPatch = 7,  ///< gamedata.patch
     MonstersPatch = 8,  ///< monster.patch
     SoundSetsPatch = 9, ///< soundset.patch
+    VideoIdx = 10,      ///< (client level 18) video.idx: the mod's pictures' index
+    VideoBag = 11,      ///< (client level 18) video.bag: the mod's pictures
+    StringsPatch = 12,  ///< (client level 18) strings.patch: texts for the mod's things
 };
-inline constexpr std::size_t kDataFileCount = 10;
+inline constexpr std::size_t kDataFileCount = 13;
+/// The kinds a client below lobby::kModArtLevel reads (Things ... SoundSetsPatch).
+inline constexpr std::size_t kGameDataFileCount = 10;
+/// Whether it's one of the mod's pictures or texts (client level 18: lobby::kModArtLevel).
+inline constexpr bool isModArtFile(DataFile file) noexcept
+{
+    return static_cast<std::size_t>(file) >= kGameDataFileCount;
+}
+/// (Client level 18) The first number of a mod's own pictures (its video.idx's first image), past
+/// any the game's video.bag or the HD pack can have.
+inline constexpr std::int32_t kModImageBase = 0x100000;
+/// The most pictures a mod's video.idx may hold.
+inline constexpr std::size_t kMaxModImages = 0x10000;
 /// The game's files themselves (Things ... SoundSets).
 inline constexpr std::size_t kDataTableCount = 5;
 
@@ -71,8 +100,9 @@ bool isDataPatch(DataFile file) noexcept;
 DataFile dataTableOf(DataFile file) noexcept;
 /// The most bytes it may have (thing.bin 8 MB; the text tables and every override 1 MB).
 std::size_t dataFileMaxBytes(DataFile file) noexcept;
-/// The most a set of them may have together.
-inline constexpr std::size_t kMaxDataFilesBytes = 12u << 20;
+/// The most a set of them may have together (a level 16 or 17 client's sets: kGameDataFilesBytes).
+inline constexpr std::size_t kMaxDataFilesBytes = 80u << 20;
+inline constexpr std::size_t kGameDataFilesBytes = 12u << 20;
 /// Whether a client reads it (thing, modifier and gamedata, whole or override); the server reads all.
 bool clientReadsDataFile(DataFile file) noexcept;
 
@@ -109,6 +139,12 @@ struct DataTables {
     /// or that one's when it names a type added before it), in order: what the game's class tables
     /// and modifier.bin answer them by (setAddedTypeBases).
     std::vector<std::pair<std::string, std::string>> addedBases;
+    /// (Client level 18) The mod's own pictures (its video.bag in memory; numbered from
+    /// kModImageBase); null: none. Read by a client (`clientOnly`) or a reader that's given the bag;
+    /// the server reads the index alone (`images` then holds no bag: its names for thing.patch).
+    std::shared_ptr<video::VideoBag> images;
+    /// (Client level 18) The mod's strings.patch as read (its text, for the program's string table).
+    std::string strings;
 };
 /// The set's tables read (`clientOnly`: the client's three alone). An override is applied over the
 /// install's file in `installDir` (its raw file: no content pack). A file whose `merged` isn't 0

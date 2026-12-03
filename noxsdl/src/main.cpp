@@ -964,6 +964,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         }
         app->hud = std::make_unique<Hud>(app->things, *app->art);
         app->hud->setGameData(&app->gameData); // the trap costs, cooldowns
+        app->hud->setModLook([a = app](std::uint32_t id) { return modSlotLook(*a, id); }); // (client level 18)
         app->minimap = std::make_unique<Minimap>(app->things);
         app->minimap->setModifiers(&app->modifiers);
         app->profile = opts.profile;
@@ -1579,7 +1580,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         // In a game, the bindings (nox.cfg); a bound key goes no further.
         if (live && app->input && !event->key.repeat) {
             if (const auto code = InputBindings::keyCode(event->key.scancode)) {
-                if (liveControls(*app, app->input->press(*code))) {
+                app->controlKey = event->key.scancode; // (a mod ability's slot held with it: quickbar.cpp)
+                const bool did = liveControls(*app, app->input->press(*code));
+                app->controlKey.reset();
+                if (did) {
                     break;
                 }
                 // A chat macro the console bound to the key (bind KEY "line").

@@ -376,6 +376,13 @@ struct UiAbility {
     uimsg::AbilitySlot slot;
     std::uint16_t left = 0; ///< cooldown frames left now (counted down from what the server sent)
 };
+/// (Client level 18) Where the mode puts a mod ability on our bars (kAbilitySet's place: set 0-4,
+/// slot 0-4 or uimsg::kNoBarPlace for the set's first empty), for an ability new to us.
+struct UiBarPlace {
+    std::string id;
+    std::uint8_t set = 0;
+    std::uint8_t slot = uimsg::kNoBarPlace;
+};
 
 /// (Client level 5) A thing's draw scale the server told (ui_proto.hpp's kDrawScale).
 struct UiDrawScale {
@@ -581,12 +588,34 @@ public:
     /// past its frames is let go in frame(), a new one for the same thing replaces it, 0 frames
     /// stops it.
     std::vector<UiAnim> anims() const;
-    /// (Client level 8) Our mod abilities (the server's last kAbilityBar), by slot, each cooldown
-    /// counted down at 30 frames a second from the last frame()'s time since the bar came.
+    /// (Client level 8) Our mod abilities on the strip (the server's last kAbilityBar; from a server
+    /// of client level 18, the slots 0-3 of its kAbilitySet's), by slot, each cooldown counted down
+    /// at 30 frames a second from the last frame()'s time since its slot came.
     std::vector<UiAbility> abilities() const;
+    /// (Client level 18) Every mod ability of ours (the strip's and the rest, up to
+    /// uimsg::kMaxGranted), by slot, as the server sent them (their `left` as sent: abilityLeft
+    /// counts it down). Valid till the next receive(); made again only when they change
+    /// (abilitiesVersion).
+    std::span<const uimsg::AbilitySlot> modAbilities() const;
+    /// The cooldown frames left now of our ability in `slot` (0: ready, or none there).
+    std::uint16_t abilityLeft(std::uint8_t slot) const;
+    /// A number that changes whenever our mod abilities do (a slot set or gone).
+    std::uint32_t abilitiesVersion() const noexcept;
+    /// (Client level 18) Where the server asked our new mod abilities put on the bars since the
+    /// last take, in order (at most uimsg::kMaxGranted wait).
+    std::vector<UiBarPlace> takeBarPlaces();
+    /// (Client level 18) Whether the server said our character is the mod's own (kModCharacter:
+    /// nox.modCharacter), so the mod abilities' places on the bars are kept between games.
+    bool modCharacter() const noexcept;
+    /// (Client level 18) The id of the mode whose abilities they are (kModCharacter's; "": not told
+    /// yet, or a server below 18): what their kept places are kept by.
+    std::string_view abilitiesMod() const noexcept;
     /// (Client level 8) A use of the ability in `slot` sent to the server (kUseAbility): a press,
     /// or a held one's release, at the cursor's world point (x, y).
     void useAbility(std::uint8_t slot, bool release, std::uint16_t x, std::uint16_t y);
+    /// A use of our ability `id` (the book's or the quickbar's): kUseAbilityId to a server of
+    /// client level 18, else kUseAbility by its strip slot. False: we have no ability of that id.
+    bool useAbilityId(std::string_view id, bool release, std::uint16_t x, std::uint16_t y);
     /// (API 3) This frame's tooltip (empty: none).
     const std::vector<UiTooltipLine>& tooltip() const noexcept;
     /// (API 3) The labels, in the order set.

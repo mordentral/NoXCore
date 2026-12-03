@@ -29,5 +29,8 @@ struct App;
 std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::things::DataFileBytes>& files);
 /// The install's tables again, if a mod's are in their place (a game left, another joined).
 void useInstallData(App& app);
+/// (Client level 18) The game's mod's own texts (App::modStrings) put over nox.csf again (a mode's
+/// bind clears the overlay: mode_ui.cpp).
+void applyModStrings(App& app);
 
 } // namespace noxsdl
