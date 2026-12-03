@@ -8704,6 +8704,32 @@ menus.modes.settings_heading = {name} 설정
 menus.modes.start = 시작
 #@ b3a43630 mt: Yes
 menus.modes.yes = 예
+#@ d29d8613 mt: Replays
+menus.replays.button = 리플레이
+#@ 2bd11a65 mt: Delete this replay? It can't be brought back.
+menus.replays.confirm_delete = 이 리플레이를 삭제할까요? 되돌릴 수 없습니다.
+#@ 5797ea6a mt: Delete
+menus.replays.delete = 삭제
+#@ 555cbe68 mt: Keep
+menus.replays.keep = 보관
+#@ 4f40de79 mt: Kept
+menus.replays.kept_mark = 보관됨
+#@ 519354e1 mt: +{n} map | +{n} maps
+menus.replays.more_maps[other] = +맵 {n}개
+#@ f5a34173 mt: Recorded with a newer NoX Core
+menus.replays.newer = 더 새로운 NoX Core로 녹화됨
+#@ 407de373 mt: No replays yet: turn on Record Games in Options (More).
+menus.replays.none = 아직 리플레이가 없습니다: 옵션(더 보기)에서 게임 녹화를 켜세요.
+#@ 7d3ff7b9 mt: {n} player | {n} players
+menus.replays.players[other] = 플레이어 {n}명
+#@ d29d8613 mt: Replays
+menus.replays.title = 리플레이
+#@ e646a226 mt: Don't Keep
+menus.replays.unkeep = 보관 해제
+#@ aefd7d7e mt: Not a replay this version can read
+menus.replays.unreadable = 이 버전에서 읽을 수 없는 리플레이
+#@ ec266ec8 mt: Watch
+menus.replays.watch = 보기
 #@ 8d575a75 mt: Restore backup...
 menus.restore.button = 백업 복원...
 #@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
@@ -9039,6 +9065,8 @@ options.switch.mouse_accel = Windows 마우스 가속
 options.switch.original_fonts = 원작 스타일 글꼴
 #@ 32e553bf mt: Pixel Light
 options.switch.pixel_light = 픽셀 조명
+#@ 9beee0c7 mt: Record Games
+options.switch.record_games = 게임 녹화
 #@ 640ca085 mt: Smooth Spell FX
 options.switch.smooth_fx = 부드러운 주문 효과
 #@ bae3823f mt: Check for Updates at Start
@@ -9077,6 +9105,8 @@ options.tip.mouse_speed = 커서 이동 속도: x0.25~x3. x1.00이면 마우스 
 options.tip.original_fonts = 게임 텍스트를 Nox 스타일 글꼴로 표시합니다: 원작의 글자를\nHD 이미지 사용 시 매끄럽게 그립니다.\n끄면: 책 글꼴인 Caudex와, 부족한 문자는 Noto Sans.
 #@ 46422cf8 mt: Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 options.tip.pixel_light = 조명이 모든 픽셀을 매끄럽게 비춥니다.\n+ 계단 현상 없는 부드러운 조명.\n- 끄면: 원작의 거친 조명 격자.
+#@ 8dd66cb3 mt: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again from the main menu's Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+options.tip.record_games = 플레이하는 모든 게임(싱글, 호스트, 참가)을 리플레이로\n녹화하여 메인 메뉴의 리플레이에서 다시 볼 수 있습니다.\nreplays 폴더에 최근 20개가 보관됩니다. 영구 보관하려면\n그곳에서 보관을 누르세요(게임 중에는 F8).\n리플레이에는 게임이 보낸 내용이 채팅까지 담깁니다.
 #@ a39596a7 mt: Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).
 options.tip.smooth_fx = 불꽃, 광선, 빛, 선, 점을 화면 해상도에 맞춰\n매끄럽게 그리고, 연기 폭발은 부드러운 먼지로 그립니다.\n+ 더 깔끔한 불꽃, 광선, 빛.\n- 끄면: 원작의 픽셀 모양.\n독구름과 역장은 HD 효과에 있습니다\n(기타 탭).
 #@ fa78311a mt: How movement between the server's 30 updates a second is drawn.\nOff: in the server's 30 steps a second, at your frame rate.\nSmooth Movement: each step spread over the frames between updates.\nSmooth Network: everything drawn between updates (adds latency).\nMatch Server: follow server updates; normally 60 FPS in solo play.
@@ -9168,6 +9198,45 @@ osk.quick.thanks = 고마워!
 osk.quick.title = 빠른 채팅
 #@ 8151f533 mt: Wait!
 osk.quick.wait = 기다려!
+
+#@ 95e4ca85 mt: Chat hidden
+replay.chat_hidden = 채팅 숨김
+#@ 73f5a502 mt: Chat shown
+replay.chat_shown = 채팅 표시
+#@ 1d51cfdd mt: Camera on the player
+replay.follow_camera = 플레이어 시점
+#@ 1128d00d mt: Following {name}
+replay.following = {name} 따라가는 중
+#@ 2b3243a5 mt: Free camera: W A S D or the right button to move
+replay.free_camera = 자유 카메라: W A S D 또는 마우스 오른쪽 버튼으로 이동
+#@ a39926ca mt: Free camera
+replay.free_camera_short = 자유 카메라
+#@ 60de9c11 mt: This game's replay will be kept.
+replay.kept = 이 게임의 리플레이가 보관됩니다.
+#@ f3053391 mt: Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free camera - Tab player - Esc leave
+replay.keys = Space 일시정지 - 왼쪽 / 오른쪽 5초 (Shift 30초) - [ ] 속도 - C 채팅 - H HUD - B 막대 - F 자유 카메라 - Tab 플레이어 - Esc 나가기
+#@ 555774a6 mt: (no sound)
+replay.muted = (소리 없음)
+#@ 0ddcba7f mt: This game isn't being recorded (Options, More: Record Games).
+replay.not_recording = 이 게임은 녹화되고 있지 않습니다 (옵션, 더 보기: 게임 녹화).
+#@ de281feb mt: Paused
+replay.paused = 일시정지
+#@ df450ad5 mt: Playing
+replay.playing = 재생 중
+#@ 6bfca051 mt: This replay is empty.
+replay.refused.empty = 이 리플레이는 비어 있습니다.
+#@ e7b04375 mt: This replay needs the map {map} (CRC {crc}), which isn't installed.
+replay.refused.map = 이 리플레이에는 설치되지 않은 맵 {map}(CRC {crc})이 필요합니다.
+#@ fd646579 mt: This replay was recorded with a newer NoX Core. Update NoX Core to watch it.
+replay.refused.newer = 이 리플레이는 더 새로운 NoX Core로 녹화되었습니다. 보려면 NoX Core를 업데이트하세요.
+#@ 1032010f mt: This replay was recorded with content packs that add other object types than yours. Install the same packs in the mods folder to watch it.
+replay.refused.types = 이 리플레이는 당신과 다른 오브젝트 종류를 추가하는 콘텐츠 팩으로 녹화되었습니다. 보려면 같은 팩을 mods 폴더에 설치하세요.
+#@ 939e4ab6 mt: This file isn't a replay this version can read.
+replay.refused.unreadable = 이 파일은 이 버전이 읽을 수 있는 리플레이가 아닙니다.
+#@ ea2f45b3 mt: Speed {speed}
+replay.speed = 속도 {speed}
+#@ b41f9edc mt: Replay: {player} on {map}
+replay.title = 리플레이: {map}의 {player}
 
 #@ db79a3a6 mt: {map} uses memory tricks of the original game that NoX Core does not run. Look for a NoX Core version of it.
 script.memory_tricks = {map}은(는) NoX Core가 실행하지 않는 원작 게임의 메모리 트릭을 씁니다. 이 맵의 NoX Core 버전을 찾아보세요.

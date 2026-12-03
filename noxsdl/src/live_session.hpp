@@ -4,12 +4,15 @@
 #include "identify_wait.hpp"
 
 #include "noxcore/client/headless_client.hpp"
+#include "noxcore/client/replay_file.hpp"
+#include "noxcore/client/replay_player.hpp"
 #include "noxcore/lobby/client_keys.hpp"
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/net/udp_socket.hpp"
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -17,6 +20,8 @@
 #include <vector>
 
 namespace noxsdl {
+
+struct ReplayClock;
 
 class LiveSession {
 public:
@@ -35,6 +40,24 @@ public:
     LiveSession(const std::string& hostAndPort, nox::client::PlayerProfile profile, const nox::things::ThingDb& things,
                 const std::filesystem::path& gameDir, const std::filesystem::path& mapCache, bool identifyFirst = false,
                 bool knownStock = false, std::uint64_t realm = 0, bool stockShaped = false);
+
+    /// (noxcpp) A replay's session (replay_view.hpp): no host, nothing sent; each update feeds the
+    /// client what `playback` has due by `clock`'s time. `extended`: the recorded host's reply. The
+    /// program attaches the client to the playback once its handlers are set.
+    struct ReplayTag {};
+    LiveSession(ReplayTag, std::shared_ptr<nox::client::replay::Playback> playback, std::shared_ptr<ReplayClock> clock,
+                nox::client::PlayerProfile profile, const nox::things::ThingDb& things, const std::filesystem::path& gameDir,
+                const std::filesystem::path& mapCache, std::optional<nox::lobby::ExtendedServer> extended);
+    ~LiveSession();
+    bool replaying() const noexcept { return playback_ != nullptr; }
+    nox::client::replay::Playback* playback() const noexcept { return playback_.get(); }
+
+    /// (noxcpp) This game recorded (replay_file.hpp): every payload the client takes from now, the
+    /// maps it loads, its players; the file closed with the session.
+    void record(std::unique_ptr<nox::client::replay::Writer> writer);
+    nox::client::replay::Writer* recorder() const noexcept { return recorder_.get(); }
+    /// The recording's clock: ms since it began.
+    std::uint32_t recordMs() const;
 
     /// Receives, runs the client and sends. Call every frame.
     void update();
@@ -71,6 +94,15 @@ public:
     bool tooOld() const noexcept { return tooOld_; }
 
 private:
+    /// The client's events since the last call: logged, the MOTD kept, onEvent.
+    void takeEvents();
+    /// (noxcpp) The recording's per-update part: the maps loaded, the players, the blocks' flush.
+    void recordUpdate(const nox::client::ClientEvent& e);
+    std::shared_ptr<nox::client::replay::Playback> playback_;
+    std::shared_ptr<ReplayClock> clock_;
+    std::unique_ptr<nox::client::replay::Writer> recorder_;
+    std::uint32_t recordStart_ = 0;
+    bool recordStopLogged_ = false;
     std::optional<nox::lobby::ExtendedServer> extended_;
     std::string motd_;
     bool motdNew_ = false;

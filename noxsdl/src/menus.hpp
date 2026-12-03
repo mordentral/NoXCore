@@ -69,6 +69,7 @@
 
 #include "noxcore/client/character_notes.hpp"
 #include "noxcore/client/headless_client.hpp"
+#include "noxcore/client/replay_file.hpp"
 #include "noxcore/client/solo_menu.hpp"
 #include "noxcore/client/solo_saves.hpp"
 #include "noxcore/io/wol_login.hpp"
@@ -159,6 +160,9 @@ public:
         /// (noxcpp) The character screen's switch changed: its characters for the game's mode alone
         /// (`on`) or every one, for `screen` ("host", "join", "local": noxcore.cfg keeps each).
         std::function<void(const std::string& screen, bool on)> characterListModeOnly;
+        /// (noxcpp) The Replays screen's Watch (menus_replays.cpp): the replay played; why not when
+        /// it can't be (a newer NoX Core's, a map that's missing...), the screen staying.
+        std::function<std::optional<std::string>(const std::filesystem::path& replay)> playReplay;
     };
 
     /// `gameDir` is the Nox folder (its window and Save folders). `profile` supplies what the
@@ -170,6 +174,8 @@ public:
     Menus& operator=(const Menus&) = delete;
 
     void showMainMenu();
+    /// (noxcpp) The Replays screen (the main menu on the back stack): a replay's end.
+    void showReplays();
     /// Straight to the game browser (main menu and online / network on the back stack).
     void showGameBrowser();
     /// (Tests: --fake-wol-chat) The chat lobby as a login leaves it, with made-up lobbies, users and
@@ -412,6 +418,14 @@ private:
     void enterRestore();
     void fillRestoreList();
     bool onRestore(gui::Window& from);
+    // (noxcpp) Replays (menus_replays.cpp): the main menu's "Replays" and the screen listing them.
+    void addReplaysButton(nox::gui::WindowDef& def);
+    void drawReplaysButton();
+    void enterReplays();
+    void fillReplaysList();
+    bool onReplays(gui::Window& from);
+    /// The selected replay's line (-1: none).
+    int selectedReplay() const;
     /// The character as SelColor makes it: name, colours, clothes,
     /// class; false-y name: the screen isn't up.
     nox::player::FileInfo madeCharacter(std::u16string& name) const;
@@ -485,6 +499,7 @@ private:
     std::vector<nox::client::solo_saves::Slot> soloSlots_; ///< the solo list's 14 (savegame_sub)
     std::string deleteName_;    ///< the remembered save name (solo_menu.hpp soloDelete)
     RestoreTarget restore_;     ///< (noxcpp) the save whose copies the restore screen lists
+    std::vector<nox::client::replay::Info> replays_; ///< (noxcpp) the Replays screen's, newest first
     std::vector<nox::player::save_backups::Copy> restoreCopies_; ///< ...its copies, newest first
     std::vector<std::filesystem::path> restoreTargets_; ///< ...where each goes (the save, or a deleted character's file)
     std::vector<bool> hasCopies_; ///< (noxcpp) by the character screen's line: its save has copies

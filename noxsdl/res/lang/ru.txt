@@ -8796,6 +8796,36 @@ menus.modes.settings_heading = Настройки {name}
 menus.modes.start = Начать
 #@ b3a43630 mt: Yes
 menus.modes.yes = Да
+#@ d29d8613 mt: Replays
+menus.replays.button = Повторы
+#@ 2bd11a65 mt: Delete this replay? It can't be brought back.
+menus.replays.confirm_delete = Удалить этот повтор? Вернуть его будет нельзя.
+#@ 5797ea6a mt: Delete
+menus.replays.delete = Удалить
+#@ 555cbe68 mt: Keep
+menus.replays.keep = Хранить
+#@ 4f40de79 mt: Kept
+menus.replays.kept_mark = Хранится
+#@ 519354e1 mt: +{n} map | +{n} maps
+menus.replays.more_maps[one] = +{n} карта
+menus.replays.more_maps[few] = +{n} карты
+menus.replays.more_maps[many] = +{n} карт
+#@ f5a34173 mt: Recorded with a newer NoX Core
+menus.replays.newer = Записан более новой версией NoX Core
+#@ 407de373 mt: No replays yet: turn on Record Games in Options (More).
+menus.replays.none = Повторов пока нет: включите «Запись игр» в Настройках (Ещё).
+#@ 7d3ff7b9 mt: {n} player | {n} players
+menus.replays.players[one] = {n} игрок
+menus.replays.players[few] = {n} игрока
+menus.replays.players[many] = {n} игроков
+#@ d29d8613 mt: Replays
+menus.replays.title = Повторы
+#@ e646a226 mt: Don't Keep
+menus.replays.unkeep = Не хранить
+#@ aefd7d7e mt: Not a replay this version can read
+menus.replays.unreadable = Эта версия не может прочитать этот повтор
+#@ ec266ec8 mt: Watch
+menus.replays.watch = Смотреть
 #@ 8d575a75 mt: Restore backup...
 menus.restore.button = Восстановить копию...
 #@ cb7d6384 mt: Put this copy in place of the save? The save as it is now is kept as a copy first.
@@ -9133,6 +9163,8 @@ options.switch.mouse_accel = Ускорение мыши Win
 options.switch.original_fonts = Шрифты как в оригинале
 #@ 32e553bf mt: Pixel Light
 options.switch.pixel_light = Попиксельный свет
+#@ 9beee0c7 mt: Record Games
+options.switch.record_games = Запись игр
 #@ 640ca085 mt: Smooth Spell FX
 options.switch.smooth_fx = Плавные эффекты заклинаний
 #@ bae3823f mt: Check for Updates at Start
@@ -9171,6 +9203,8 @@ options.tip.mouse_speed = Скорость курсора: от x0.25 до x3. �
 options.tip.original_fonts = Текст игры шрифтами в стиле Nox: буквы оригинала,\nгладкие с «HD-изображениями».\nВыкл.: Caudex, книжный шрифт, с Noto Sans для недостающих символов.
 #@ 46422cf8 mt: Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 options.tip.pixel_light = Свет затеняет каждый пиксель, плавно.\n+ Плавное освещение без ступенчатых краев.\n- Выкл.: более грубая сетка освещения оригинала.
+#@ 8dd66cb3 mt: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again from the main menu's Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+options.tip.record_games = Записывает каждую вашу игру (одиночную, свою или чужую)\nкак повтор, чтобы посмотреть её снова через «Повторы»\nв главном меню. В папке replays хранятся последние 20;\nотметьте повтор «Хранить» (или нажмите F8 в игре),\nчтобы сохранить его навсегда.\nПовтор показывает то, что вам прислала игра, включая чат.
 #@ a39596a7 mt: Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).
 options.tip.smooth_fx = Искры, лучи, свечение, линии и точки рисуются гладко\nв разрешении вашего экрана, а взрыв дыма — мягкой пылью.\n+ Более чистые искры, лучи и свечение.\n- Выкл.: пиксельные формы оригинала.\nЯдовитое облако и Силовое поле — это «HD-эффекты»\n(на вкладке «Прочее»).
 #@ fa78311a mt: How movement between the server's 30 updates a second is drawn.\nOff: in the server's 30 steps a second, at your frame rate.\nSmooth Movement: each step spread over the frames between updates.\nSmooth Network: everything drawn between updates (adds latency).\nMatch Server: follow server updates; normally 60 FPS in solo play.
@@ -9262,6 +9296,45 @@ osk.quick.thanks = Спасибо!
 osk.quick.title = Быстрый чат
 #@ 8151f533 mt: Wait!
 osk.quick.wait = Подожди!
+
+#@ 95e4ca85 mt: Chat hidden
+replay.chat_hidden = Чат скрыт
+#@ 73f5a502 mt: Chat shown
+replay.chat_shown = Чат показан
+#@ 1d51cfdd mt: Camera on the player
+replay.follow_camera = Камера на игроке
+#@ 1128d00d mt: Following {name}
+replay.following = Камера следует за {name}
+#@ 2b3243a5 mt: Free camera: W A S D or the right button to move
+replay.free_camera = Свободная камера: W A S D или правая кнопка мыши
+#@ a39926ca mt: Free camera
+replay.free_camera_short = Свободная камера
+#@ 60de9c11 mt: This game's replay will be kept.
+replay.kept = Повтор этой игры будет сохранён.
+#@ f3053391 mt: Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free camera - Tab player - Esc leave
+replay.keys = Пробел пауза - Влево / Вправо 5 с (Shift 30 с) - [ ] скорость - C чат - H интерфейс - B полоса - F свободная камера - Tab игрок - Esc выход
+#@ 555774a6 mt: (no sound)
+replay.muted = (без звука)
+#@ 0ddcba7f mt: This game isn't being recorded (Options, More: Record Games).
+replay.not_recording = Эта игра не записывается (Настройки, Ещё: Запись игр).
+#@ de281feb mt: Paused
+replay.paused = Пауза
+#@ df450ad5 mt: Playing
+replay.playing = Воспроизведение
+#@ 6bfca051 mt: This replay is empty.
+replay.refused.empty = Этот повтор пуст.
+#@ e7b04375 mt: This replay needs the map {map} (CRC {crc}), which isn't installed.
+replay.refused.map = Для этого повтора нужна карта {map} (CRC {crc}), которая не установлена.
+#@ fd646579 mt: This replay was recorded with a newer NoX Core. Update NoX Core to watch it.
+replay.refused.newer = Этот повтор записан более новой версией NoX Core. Обновите NoX Core, чтобы его посмотреть.
+#@ 1032010f mt: This replay was recorded with content packs that add other object types than yours. Install the same packs in the mods folder to watch it.
+replay.refused.types = Этот повтор записан с наборами контента, которые добавляют другие типы объектов, чем ваши. Установите те же наборы в папку mods, чтобы его посмотреть.
+#@ 939e4ab6 mt: This file isn't a replay this version can read.
+replay.refused.unreadable = Этот файл не является повтором, который может прочитать эта версия.
+#@ ea2f45b3 mt: Speed {speed}
+replay.speed = Скорость {speed}
+#@ b41f9edc mt: Replay: {player} on {map}
+replay.title = Повтор: {player} на {map}
 
 #@ db79a3a6 mt: {map} uses memory tricks of the original game that NoX Core does not run. Look for a NoX Core version of it.
 script.memory_tricks = {map} использует трюки с памятью оригинальной игры, которые NoX Core не выполняет. Поищите версию этой карты для NoX Core.

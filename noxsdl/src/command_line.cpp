@@ -93,6 +93,31 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             (a == "--fake-xwis-games" ? opts.fakeXwisGames : opts.fakeWolConnecting) = true;
             continue;
         }
+        // (noxcpp) Replays (replay_view.hpp): --replay FILE played; --replays, the menus' Replays
+        // screen; --replay-seek S, --replay-speed X and --replay-hide-chat for --replay's (tests);
+        // --record, Record Games for this run. (Out of the chain below: it's as deep as it goes.)
+        if (a == "--replay" || a == "--replays" || a == "--replay-seek" || a == "--replay-speed" || a == "--replay-hide-chat" ||
+            a == "--record") {
+            if (a == "--replay") {
+                opts.replay = next();
+            } else if (a == "--replays") {
+                opts.openReplays = true;
+            } else if (a == "--replay-seek") {
+                opts.replaySeekMs = static_cast<std::uint32_t>(std::max(0.0f, std::strtof(next(), nullptr)) * 1000);
+            } else if (a == "--replay-speed") {
+                const float x = std::strtof(next(), nullptr);
+                int index = 0;
+                while (index + 1 < static_cast<int>(ReplayClock::kSpeeds.size()) && ReplayClock::kSpeeds[static_cast<std::size_t>(index)] < x) {
+                    ++index;
+                }
+                opts.replaySpeed = index;
+            } else if (a == "--replay-hide-chat") {
+                opts.replayChatHidden = true;
+            } else {
+                app.recordRun = true;
+            }
+            continue;
+        }
         if (a == "--host-coop-campaign") {
             // Tests: --host-coop with mod ID's campaign (its row's Campaign choice), from its first map.
             hosting().solo = true;
@@ -168,6 +193,7 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             opts.mapGiven = true;
         } else if (a == "--browse") {
             opts.browse = true;
+
         } else if (a == "--map-editor") {
             // The map editor straight away (no menus), with a map if one follows.
             app.editorDirect = true;

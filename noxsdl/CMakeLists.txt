@@ -139,6 +139,7 @@ add_executable(noxsdl WIN32
     src/mods_folder.cpp
     src/menus_modes.cpp
     src/menus_restore.cpp
+    src/menus_replays.cpp
     src/updater.cpp
     src/mode_list.cpp
     src/script_mode_ui.cpp
@@ -176,6 +177,7 @@ add_executable(noxsdl WIN32
     src/quickbar.cpp
     src/quit_menu.cpp
     src/rank_board.cpp
+    src/replay_view.cpp
     src/screen_particles.cpp
     src/server_options.cpp
     src/server_options_advanced.cpp

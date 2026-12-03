@@ -50,7 +50,7 @@ constexpr std::int32_t kAdvancedTemplate = 2040; // Render GUI: the checkbox nox
 // noxsdl's switches, added below them
 constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kPerPixelLight = 2902, kSmoothEffects = 2903, kHdSpellFx = 2904,
                        kHdImages = 2905, kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
-                       kOriginalFonts = 2960, kUpdateCheck = 2961;
+                       kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962;
 /// Those switches in the order they're stacked: their label (not a string-table id) and the
 /// Extras field each turns on and off.
 using Extras = OptionsWindow::Extras;
@@ -59,7 +59,7 @@ struct Switch {
     nox::l10n::Key label;
     bool Extras::*field;
 };
-constexpr std::array<Switch, 12> kSwitches{{
+constexpr std::array<Switch, 13> kSwitches{{
     {kFrameRate, NOX_TRK("options.switch.frame_rate", "Frame Rate"), &Extras::frameRate},
     {kBloom, NOX_TRK("options.switch.bloom", "Bloom"), &Extras::bloom},
     {kPerPixelLight, NOX_TRK("options.switch.pixel_light", "Pixel Light"), &Extras::perPixelLight},
@@ -72,6 +72,7 @@ constexpr std::array<Switch, 12> kSwitches{{
     {kExactMaths, NOX_TRK("options.switch.exact_maths", "Exact Original Maths"), &Extras::exactMaths},
     {kOriginalFonts, NOX_TRK("options.switch.original_fonts", "Original Style Fonts"), &Extras::originalFonts},
     {kUpdateCheck, NOX_TRK("options.switch.update_check", "Check for Updates at Start"), &Extras::updateCheck},
+    {kRecordGames, NOX_TRK("options.switch.record_games", "Record Games"), &Extras::recordGames},
 }};
 // Mouse speed: its label (with the speed) and slider (Extras::mouseSpeed, percent; with the 3D
 // view on, Extras::mouseSpeed3D)
@@ -105,7 +106,7 @@ constexpr int kPageTop = 3 + kTabHeight + 2; // the pages' first row, under the 
 int pageOf(std::int32_t id)
 {
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
-                   id == kOriginalFonts || id == kUpdateCheck || id == kWeatherLabel || id == kWeatherBox
+                   id == kOriginalFonts || id == kUpdateCheck || id == kRecordGames || id == kWeatherLabel || id == kWeatherBox
                ? 1
                : 0;
 }
@@ -284,6 +285,13 @@ std::string_view extraTooltip(std::int32_t id)
                       "(or newer HD images) is out, and offers to update.\n"
                       "Nothing is downloaded unless you say so.\n"
                       "- Greyed in a build without the release's updateloc.txt.");
+    case kRecordGames:
+        return NOX_TR("options.tip.record_games",
+                      "Records every game you play (solo, hosted or joined) as a\n"
+                      "replay, to watch again from the main menu's Replays.\n"
+                      "The last 20 are kept in the replays folder; mark one Keep\n"
+                      "there (or press F8 in the game) to keep it for good.\n"
+                      "A replay shows what the game sent you: chat included.");
     case kWeatherLabel:
     case kWeatherBox:
         return NOX_TR("options.tip.weather",

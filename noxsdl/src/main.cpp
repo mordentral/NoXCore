@@ -367,6 +367,8 @@ namespace {
 Menus::Callbacks menusCallbacks(App* app, const StartOptions& opts)
 {
     Menus::Callbacks callbacks;
+    // (noxcpp) The Replays screen's Watch.
+    callbacks.playReplay = [app](const fs::path& file) { return startReplay(*app, file); };
     callbacks.join = [app, xwis = opts.browserOptions.xwis, account = opts.profile.account](
                          const std::string& host, const nox::client::PlayerProfile& chosen) {
         // (Westwood Online's list; a game joined from Network's, LAN play, isn't online)
@@ -1171,6 +1173,24 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                                                listing("USA Midwest #1", "!TakRP", 18792, 1, 15),
                                                listing("User_Game", "DD_0A", 18793, 1, 3),
                                                listing("Waystation", "estate", 18794, 0, 16)});
+            } else if (!opts.replay.empty() || opts.openReplays) {
+                // (noxcpp) --replay FILE: played at once (the Replays screen after it, or when it
+                // can't be: the log says why); --replays: that screen.
+                startMainMenu(*app);
+                if (opts.replay.empty()) {
+                    app->menus->showReplays();
+                } else if (const auto why = startReplay(*app, opts.replay)) {
+                    SDL_Log("replay: %s", why->c_str());
+                    app->menus->showReplays();
+                } else {
+                    if (opts.replaySeekMs) {
+                        seekReplay(*app, *opts.replaySeekMs);
+                    }
+                    if (opts.replaySpeed) {
+                        app->replay->clock->speedIndex = *opts.replaySpeed;
+                    }
+                    app->replay->chatHidden = opts.replayChatHidden;
+                }
             } else if (!opts.movieArg.empty()) {
                 app->movie->play(opts.movieArg, movies::Skip::AnyInput, [app] { startMainMenu(*app); });
             } else if (automated) {
@@ -1440,6 +1460,23 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         app->menus->handleEvent(*event, app->camera.viewWidth, app->camera.viewHeight, SDL_GetTicks());
         return app->quitRequested ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
     }
+    // (noxcpp) A replay: its keys and bar (replay_view.hpp); the game's controls do nothing.
+    if (app->replay && app->live) {
+        if (event->type == SDL_EVENT_QUIT) {
+            return SDL_APP_SUCCESS;
+        }
+        // (A briefing up, as the recorded player saw it: a click on it puts it away here too.)
+        if ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP) && app->cinematics &&
+            app->cinematics->screenUp() && app->cinematics->handleEvent(*event, app->camera.viewWidth, app->camera.viewHeight)) {
+            return SDL_APP_CONTINUE;
+        }
+        if (app->replay->handleEvent(*app, *event) || padEdge) {
+            return SDL_APP_CONTINUE;
+        }
+        if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            return SDL_APP_CONTINUE;
+        }
+    }
     Camera& cam = app->camera;
     const bool live = app->live != nullptr;
     // Releases reach the bindings whatever has the input, so nothing is left held down.
@@ -1605,6 +1642,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                 return SDL_APP_CONTINUE;
             }
             return SDL_APP_SUCCESS;
+        case SDLK_F8:
+            // (noxcpp) This game's replay kept (never rotated out), while it's recorded; a binding
+            // or a mod's hotkey on F8 took it before here.
+            if (live && keepReplay(*app)) {
+                centredMessage(*app, NOX_TR("replay.kept", "This game's replay will be kept."));
+            }
+            break;
         // The map viewer's switches; in a game these letters are the game's (an unbound one did
         // nothing in the original, and here N turned everyone's name off without a word).
         case SDLK_L:
@@ -2099,6 +2143,39 @@ SDL_AppResult gameLeft(App& app, JoinWaitEnd joinEnd = JoinWaitEnd::None)
     // (MSG_SERVER_QUIT, then SERVER_CLOSE as it goes), in the background (LocalHost::retire).
     const bool ownGame = app.host != nullptr;
     LocalHost::retire(std::move(app.host));
+    if (app.replay) {
+        // ((noxcpp) a replay's end: back to the Replays screen; nothing of it kept)
+        app.book.reset();
+        app.cinematics.reset();
+        unbindModeClients(app);
+        app.live.reset();
+        app.replay.reset();
+        app.view.reset();
+        useInstallData(app);
+        if (app.sprites) {
+            app.sprites->beginMap({});
+            app.sprites->setHolding(false);
+        }
+        app.mapHeldSinceMs = 0;
+        app.mapHeld = false;
+        app.renderGui = true;
+        if (app.audio) {
+            app.audio->leaveGame();
+        }
+        app.speaking.clear();
+        if (app.chant) {
+            app.chant->clear();
+        }
+        if (!app.menus || app.shotTaken) {
+            return SDL_APP_SUCCESS;
+        }
+        gui::setShellUp(true);
+        app.menus->showReplays();
+        handMouseTo(app, MouseOwner::Menus);
+        app.logMenuPointer = true;
+        SDL_StartTextInput(app.window);
+        return SDL_APP_CONTINUE;
+    }
     const bool failed = app.live->client().stage() == nox::client::HeadlessClient::Stage::Failed || app.live->tooOld();
     using EndReason = nox::client::HeadlessClient::EndReason;
     const EndReason endReason = app.live->client().endReason();
@@ -2149,6 +2226,7 @@ SDL_AppResult gameLeft(App& app, JoinWaitEnd joinEnd = JoinWaitEnd::None)
         saveBars(app);
         app.book.reset();
         app.cinematics.reset();
+        app.hostCallRecorder.reset(); // ((noxcpp) after the cinematics it called into)
         unbindModeClients(app);   // (the modes' UIs let go of their client sides, before the client that has them goes)
         endSoloScreensHost(app); // (a campaign mode host's saves' root back)
         app.live.reset();
@@ -2821,8 +2899,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         // (A stock server rounds our own place to even units; a noxcpp one, that answered our
         // extended query, sends it whole: the averaging only for the first.)
         app->interpolator.setSelfRounded(!app->live->extended().has_value());
-        app->interpolator.update(client, static_cast<double>(SDL_GetTicksNS()) / 1e6);
-        if (app->smoothing == 3 && app->view) {
+        // ((noxcpp) a replay's on its own clock: paused, slowed, sped up)
+        app->interpolator.update(client, app->replay ? app->replay->clock->ms : static_cast<double>(SDL_GetTicksNS()) / 1e6);
+        if (app->smoothing == 3 && app->view && !app->replay) {
             // Match Server follows base game frames and movement substeps (a paused solo game's
             // frames count too). It shows the latest state without interpolation, or redraws after
             // 50 ms without one.
@@ -2843,8 +2922,11 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         }
         if (app->audio) {
             // Sounds come with the frame they belong to, played as the drawing reaches it.
+            const bool replayMuted = app->replay && app->replay->clock->muted(); // ((noxcpp) a replay paused or above 2x)
             for (const auto& cue : client.takeAudio()) {
-                app->audio->cue(cue);
+                if (!replayMuted) {
+                    app->audio->cue(cue);
+                }
             }
             app->audio->releaseCues(app->interpolator.gameTime());
         } else {
@@ -2885,6 +2967,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         for (auto& [id, ui] : app->modeUis) {
             ui->cameraSet(*app); // (a mode guest's view on the scene's actor while its bars are up)
         }
+        if (app->replay) {
+            app->replay->camera(*app); // ((noxcpp) the replay's: another player's, or free)
+        }
         if (app->traceSelf && client.stage() == nox::client::HeadlessClient::Stage::InGame) {
             // --trace-self (tests): each render frame, the camera, our drawable as the server last
             // put it and where it's drawn, and its animation, to see a hitch in our own motion.
@@ -2897,7 +2982,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
                         d.anim, d.animState, d.frame ? static_cast<int>(*d.frame) : -1, d.lastSeenFrame);
             }
         }
-        sendGameInput(*app);
+        if (!app->replay) {
+            sendGameInput(*app);
+        }
         const bool inGame = client.stage() == nox::client::HeadlessClient::Stage::InGame && app->view;
         // questStartRul: SrvNet_OnClientReady for the host (0x1F) in a chat game opens its server
         // options (guiServerOptsLoad), whose first load in a quest runs
@@ -2925,8 +3012,10 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         }
         if (inGame && app->inGameSinceMs == 0) {
             app->inGameSinceMs = SDL_GetTicks();
-            characterPlayedHere(*app); // (noxcpp: a mode's game in the labels of the character we joined with: character_play.hpp)
-            if (app->joinTeam != 0) {
+            if (!app->replay) { // ((noxcpp) a replay writes nothing)
+                characterPlayedHere(*app); // (noxcpp: a mode's game in the labels of the character we joined with: character_play.hpp)
+            }
+            if (app->joinTeam != 0 && !app->replay) {
                 client.joinTeam(app->joinTeam);
             }
         }
@@ -3018,7 +3107,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         drawMinionDots(*app);
         drawDamageNumbers(*app);
         if (app->renderBubbles) {
-            drawChatBubbles(*app, gameFrame(*app));
+            if (!(app->replay && app->replay->chatHidden)) { // ((noxcpp) a replay's chat hidden: its bubbles too)
+                drawChatBubbles(*app, gameFrame(*app));
+            }
         }
         if (app->live) {
             for (auto& [id, ui] : app->modeUis) {
@@ -3103,6 +3194,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     if (briefing) {
         // A briefing or the load menu, over the windows.
         app->cinematics->drawScreens(app->renderer, app->camera.viewWidth, app->camera.viewHeight);
+    }
+    if (app->replay && app->live) {
+        app->replay->draw(*app); // ((noxcpp) the replay's bar and notes, over the game's windows and briefings)
     }
     app->tipItem = 0; // (liveTooltip's to set)
     if (app->options && app->options->isOpen()) {

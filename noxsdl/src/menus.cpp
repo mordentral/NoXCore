@@ -43,6 +43,8 @@ namespace {
 // MainMenu.wnd
 constexpr std::int32_t kMainTop = 110, kMainBottom = 120;
 constexpr std::int32_t kSolo = 111, kMultiplay = 112, kSoloQuest = 131, kIntro = 121, kCredits = 122;
+// (noxcpp) The main menu's Replays (menus_replays.cpp's; no game window file uses the id).
+constexpr std::int32_t kReplaysButton = 4296;
 // ArnaMain.wnd
 constexpr std::int32_t kOnlineTop = 410, kOnlineBottom = 420, kWestwoodOnline = 411, kNetwork = 421;
 // OptsBack.wnd
@@ -435,11 +437,15 @@ void Menus::enter(State s)
         }
     };
     switch (s) {
-    case State::MainMenu:
-        // game_showMainMenu: the top half from 270 above, the bottom half from 510 down.
-        screen_ = gui_.load(windowDir_ / "MainMenu.wnd", [this](gui::Window&, int message, gui::Window& from) {
+    case State::MainMenu: {
+        // game_showMainMenu: the top half from 270 above, the bottom half from 510 down. (noxcpp:
+        // "Replays" in the bottom half, under its buttons: menus_replays.cpp.)
+        nox::gui::WindowDef def = nox::gui::loadWindowFile(windowDir_ / "MainMenu.wnd");
+        addReplaysButton(def);
+        screen_ = gui_.load(def, [this](gui::Window&, int message, gui::Window& from) {
             return shellSound(message) && message == gui::Clicked && onMainMenu(from);
         });
+        drawReplaysButton();
         slide(kMainTop, {0, -270}, {0, 20}, {0, -40});
         slide(kMainBottom, {0, 510}, {0, -20}, {0, 40});
         if (gui::Window* modes = screen_->find(kSoloQuest)) {
@@ -449,6 +455,7 @@ void Menus::enter(State s)
         }
         optsBack_->show(true);
         break;
+    }
     case State::Options:
         // game_showOptions: no screen of the menus' own; the Options window slides in from 480
         // above over the background, the bar's Back reads "Back" and its Options is greyed.
@@ -727,6 +734,9 @@ void Menus::enter(State s)
     case State::Restore:
         enterRestore(); // (noxcpp: menus_restore.cpp)
         break;
+    case State::Replays:
+        enterReplays(); // (noxcpp: menus_replays.cpp)
+        break;
     }
 }
 
@@ -831,6 +841,10 @@ bool Menus::onMainMenu(gui::Window& from)
     }
     if (from.id == kCredits) {
         onCredits();
+        return true;
+    }
+    if (from.id == kReplaysButton) {
+        leave([this] { enter(State::Replays); }); // ((noxcpp) menus_replays.cpp)
         return true;
     }
     return false;

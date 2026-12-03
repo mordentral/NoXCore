@@ -156,6 +156,34 @@ public:
     using Tracer = std::function<void(bool outgoing, std::span<const std::uint8_t> message)>;
     void setTracer(Tracer tracer) { tracer_ = std::move(tracer); }
 
+    // ---- (noxcpp) replays (replay_file.hpp, replay_player.hpp)
+    /// Called with each payload the transport hands the decoder (decrypted, in order, each once),
+    /// before it's decoded: a recorder's tap.
+    using PayloadTap = std::function<void(std::span<const std::uint8_t> payload)>;
+    void setPayloadTap(PayloadTap tap) { payloadTap_ = std::move(tap); }
+    /// A replay's client: no transport and nothing sent; connected from the start (waiting for its
+    /// map), the server's leave, kick or timeout only noted, the silence never watched.
+    void startReplay(std::uint32_t nowMs);
+    bool replaying() const noexcept { return replay_; }
+    /// A recorded payload, decoded as if received at `nowMs`.
+    void replayPayload(std::span<const std::uint8_t> payload, std::uint32_t nowMs)
+    {
+        nowMs_ = nowMs;
+        handlePayload(payload);
+    }
+    /// USE_MAP's CRC of the map asked for last.
+    std::uint32_t mapCrc() const noexcept { return mapCrc_; }
+    /// Each NoX Core mode message as it goes to its handler (setNoxcppHandler's), for a replay to
+    /// hand them again after a seek (replayNoxcppMessage).
+    void setNoxcppTap(std::function<void(std::span<const std::uint8_t>)> tap) { noxcppTap_ = std::move(tap); }
+    /// A mode message handed to its handler again (a replay's seek: the modes' sides caught up).
+    void replayNoxcppMessage(std::span<const std::uint8_t> m);
+    /// What the decoder knows of the game (the world, aliases, frame, players, map...), copied: a
+    /// replay's keyframes. Never written to a file (it's this build's own).
+    struct DecodeState;
+    std::shared_ptr<const DecodeState> saveDecodeState() const;
+    void restoreDecodeState(const DecodeState& state);
+
     // ---- actions
     void say(std::string_view utf8, bool teamOnly = false);
     /// Runs toward `direction` (0-255, Nox's facing units) until stopped with nullopt.
@@ -727,6 +755,11 @@ private:
     /// Our own sends (SAVE_SERVER), the server's xfer.hpp; made at the first.
     std::unique_ptr<server::Xfers> sends_;
     bool closingForSave_ = false; ///< the client marked closing (questQuit)
+    // (noxcpp) Replays.
+    PayloadTap payloadTap_;
+    std::function<void(std::span<const std::uint8_t>)> noxcppTap_;
+    bool replay_ = false;
+    std::uint32_t mapCrc_ = 0;
 };
 
 } // namespace nox::client

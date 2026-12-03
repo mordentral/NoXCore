@@ -79,6 +79,7 @@
 #include "quest_windows.hpp"
 #include "quit_menu.hpp"
 #include "rank_board.hpp"
+#include "replay_view.hpp"
 #include "screen_particles.hpp"
 #include "server_options.hpp"
 #include "sight.hpp"
@@ -410,6 +411,15 @@ struct App {
     nox::client::PlayerProfile profile;     ///< for joining from the browser
     std::filesystem::path mapCache;
     std::unique_ptr<LiveSession> live;
+    /// (noxcpp) A replay being watched (replay_view.hpp): `live` is its session; null in a game.
+    std::unique_ptr<ReplayView> replay;
+    /// (noxcpp) Record Games (Options' More page; noxcore.cfg's RecordGames, off unless set): every
+    /// game played recorded into replays\ (replay_file.hpp). --record turns it on for one run.
+    bool recordGames = false;
+    bool recordRun = false; ///< --record
+    /// (noxcpp) Our host's calls into our client, recorded as they run (replay_host_calls.hpp), while
+    /// a game we host is recorded.
+    std::unique_ptr<nox::server::HostClient> hostCallRecorder;
     /// Each mode's UI (mode_ui.hpp), by its mode's id: made with the game windows, for the program's life.
     std::vector<std::pair<std::string, std::unique_ptr<ModeUi>>> modeUis;
     /// A mode's --fake-* screen asked for (fakeScreen kFakeModeScreen): its flag as typed.
@@ -997,6 +1007,14 @@ void sendChat(App& app, const std::string& typed, bool team);
 void clientQuit(App& app);
 void joinLive(App& app, const std::string& host);
 void startLive(App& app, const std::string& host);
+/// (noxcpp) Replays (replay_view.hpp): the replay `file` played (the menus' Watch, --replay); why not
+/// when it can't be. A game's recording begun (Record Games), at its join.
+std::optional<std::string> startReplay(App& app, const std::filesystem::path& file);
+/// The replay watched moved to `ms` (forward: decoded on; back: started again from a keyframe).
+void seekReplay(App& app, std::uint32_t ms);
+/// This game's replay kept (never rotated out): F8 in a game, "replay keep" in the console. False:
+/// none is being recorded.
+bool keepReplay(App& app);
 
 // quickbar.cpp
 void noteCast(App& app, std::uint32_t spell);

@@ -310,7 +310,8 @@ void drawKillFeed(App& app)
                             app.font->measure(victim, size);
         // The row centred on the screen, on a half-dark bar 5 game pixels wider each side.
         float x = (static_cast<float>(w) - total) / 2;
-        const float top = static_cast<float>(row) * kRow * s;
+        // ((noxcpp) under a replay's bar)
+        const float top = static_cast<float>(row) * kRow * s + (app.replay ? app.replay->barHeight() : 0.0f);
         SDL_SetRenderDrawBlendMode(app.renderer, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 128);
         const SDL_FRect bar{x - 5 * s, top, total + 10 * s, kRow * s};

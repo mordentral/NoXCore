@@ -339,3 +339,5 @@ noxsdl/src/character_play.cpp: "Save"
 # (script_mode_ui.cpp words them for the player with NOX_TR)
 file noxsdl/src/mod_hotkeys.cpp
 file noxsdl/src/mod_hotkeys.hpp
+# (noxcpp) a replay header's build name when no release package names it (replay_file.hpp; never shown)
+noxsdl/src/game_session.cpp: "source build"

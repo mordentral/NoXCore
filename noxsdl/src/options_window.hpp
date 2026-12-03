@@ -103,6 +103,9 @@ public:
         /// (updater.hpp), on by default; greyed without updateLocation (a package's updateloc.txt).
         bool updateCheck = true;
         bool updateLocation = false;
+        /// (noxcpp) Record Games (replay_file.hpp): every game played recorded into the replays
+        /// folder; off unless set.
+        bool recordGames = false;
         /// Display: 0 a window, 1 fullscreen windowed (borderless, the desktop's size), 2 fullscreen
         /// (exclusive, the desktop's display mode).
         int display = 0;

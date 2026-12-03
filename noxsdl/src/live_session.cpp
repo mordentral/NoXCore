@@ -2,7 +2,11 @@
 // client pumped from them each frame.
 #include "live_session.hpp"
 
+#include "replay_clock.hpp"
+
 #include "noxcore/content/content_pack.hpp"
+#include "noxcore/io/file.hpp"
+#include "noxcore/mapedit/document.hpp"
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/net/transport.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -177,6 +181,90 @@ LiveSession::LiveSession(const std::string& hostAndPort, nox::client::PlayerProf
     started_ = true;
 }
 
+LiveSession::LiveSession(ReplayTag, std::shared_ptr<nox::client::replay::Playback> playback, std::shared_ptr<ReplayClock> clock,
+                         nox::client::PlayerProfile profile, const nox::things::ThingDb& things, const fs::path& gameDir,
+                         const fs::path& mapCache, std::optional<nox::lobby::ExtendedServer> extended)
+    : playback_(std::move(playback))
+    , clock_(std::move(clock))
+    , extended_(std::move(extended))
+    , client_(std::move(profile), &things, gameDir / "maps", mapCache)
+    , lobby_(nox::net::UdpSocket::open(0, true)) // (never used: a replay talks to no one)
+    , game_(nox::net::UdpSocket::open(0, true))
+    , mapsDir_(gameDir / "maps")
+    , mapCache_(mapCache)
+    , keyring_(gameDir / "noxcore_keys.txt")
+{
+    started_ = true;
+    joinLogging_ = false;
+    if (extended_) {
+        client_.setUnicodeLink(nox::lobby::unicodeTextWith(*extended_)); // (the recorded link's text)
+    }
+}
+
+LiveSession::~LiveSession()
+{
+    if (playback_) {
+        playback_->detach();
+    }
+    if (recorder_) {
+        recorder_->close(recordMs());
+        SDL_Log("replay: %s, %llu bytes (%llu recorded)%s", nox::pathUtf8(recorder_->file()).c_str(),
+                static_cast<unsigned long long>(recorder_->writtenBytes()), static_cast<unsigned long long>(recorder_->rawBytes()),
+                recorder_->kept() ? ", kept" : "");
+    }
+}
+
+void LiveSession::record(std::unique_ptr<nox::client::replay::Writer> writer)
+{
+    recorder_ = std::move(writer);
+    recordStart_ = nowMs();
+    if (!recorder_) {
+        client_.setPayloadTap({});
+        return;
+    }
+    // (The tap's time: the recording's own clock, read as each payload comes.)
+    client_.setPayloadTap([this](std::span<const std::uint8_t> payload) {
+        recorder_->add(recordMs(), nox::client::replay::Kind::PayloadIn, payload);
+    });
+}
+
+std::uint32_t LiveSession::recordMs() const
+{
+    return nowMs() - recordStart_;
+}
+
+void LiveSession::recordUpdate(const nox::client::ClientEvent& e)
+{
+    using Kind = nox::client::ClientEvent::Kind;
+    if (e.kind == Kind::InGame) {
+        // The map the client loaded: named, and embedded unless it's the game's own stock map.
+        nox::client::replay::Writer::MapLoaded loaded;
+        std::string stem = client_.mapName();
+        if (const auto dot = stem.rfind('.'); dot != std::string::npos) {
+            stem.resize(dot);
+        }
+        loaded.map = {stem, client_.mapCrc()};
+        loaded.file = client_.mapPath();
+        if (nox::mapedit::isStockMapName(stem)) {
+            loaded.stockFile = mapsDir_ / stem / (stem + ".map");
+        }
+        if (extended_) {
+            loaded.modeName = extended_->modeName;
+            loaded.extended = nox::lobby::encodeExtendedReply(0, *extended_);
+        }
+        loaded.gameFlags = client_.world().game().gameFlags;
+        recorder_->mapChanged(recordMs(), std::move(loaded));
+    }
+    if (e.kind == Kind::InGame || e.kind == Kind::PlayerJoined || e.kind == Kind::PlayerLeft) {
+        std::vector<std::string> names;
+        names.reserve(client_.players().size());
+        for (const auto& [netCode, name] : client_.players()) {
+            names.push_back(name);
+        }
+        recorder_->players(recordMs(), names);
+    }
+}
+
 std::vector<std::uint8_t> LiveSession::query(std::uint64_t realm)
 {
     // Our script mode UI's features (API 2 with its assets too), our content packs' added object
@@ -193,6 +281,14 @@ std::vector<std::uint8_t> LiveSession::query(std::uint64_t realm)
 
 void LiveSession::update()
 {
+    if (playback_) {
+        // (noxcpp) A replay: what's due by the clock's time fed to the client; nothing sent.
+        const std::uint32_t at = clock_->advance(SDL_GetTicks());
+        playback_->advanceTo(at);
+        (void)client_.takeOutgoing();
+        takeEvents();
+        return;
+    }
     const std::uint32_t now = nowMs();
     std::uint8_t buffer[nox::net::kDatagramBufferSize];
     // Lobby packets from our server's address (from any port, as the 1.2b client's lobby receive
@@ -307,7 +403,21 @@ void LiveSession::update()
             joinLogging_ = false;
         }
     }
+    takeEvents();
+    if (recorder_) {
+        recorder_->tick(recordMs());
+        if (recorder_->stopped() && !std::exchange(recordStopLogged_, true)) {
+            SDL_Log("replay: the recording stopped (the disk refused it, or it fell behind)");
+        }
+    }
+}
+
+void LiveSession::takeEvents()
+{
     for (const auto& e : client_.takeEvents()) {
+        if (recorder_) {
+            recordUpdate(e);
+        }
         if (e.name.empty()) {
             SDL_Log("[%s] %s", kindName(e.kind), e.text.c_str());
         } else {
@@ -328,7 +438,7 @@ void LiveSession::quit()
     if (!quitting_) {
         quitting_ = true;
         quitAt_ = nowMs();
-        if (started_) {
+        if (started_ && !playback_) {
             client_.quit();
         }
     }
@@ -336,6 +446,9 @@ void LiveSession::quit()
 
 bool LiveSession::done() const
 {
+    if (playback_) {
+        return quitting_; // ((noxcpp) a replay ends when its viewer leaves it)
+    }
     if (!started_ && (quitting_ || tooOld_)) {
         return true; // (left before the join began, or the host's lowest client level above ours)
     }

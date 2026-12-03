@@ -5,8 +5,13 @@
 #include "game_data_swap.hpp"
 #include "new_game.hpp"
 #include "pad/pad_panels.hpp"
+#include "replay_host_calls.hpp"
 
 #include "noxcore/client/inform_text.hpp"
+#include "noxcore/client/replay_file.hpp"
+#include "noxcore/content/content_pack.hpp"
+#include "noxcore/map/map_file.hpp"
+#include "noxcore/update/update.hpp"
 #include "noxcore/client/solo_saves.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/server/mode_data.hpp"
@@ -16,6 +21,7 @@
 #include "noxcore/version.hpp"
 
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <functional>
 #include <utility>
@@ -60,6 +66,9 @@ namespace {
 void consoleEvent(App& app, const nox::client::ClientEvent& e)
 {
     using Kind = nox::client::ClientEvent::Kind;
+    if (app.replay && app.replay->chatHidden && !replay_calls::shownWithChatHidden(e)) {
+        return; // ((noxcpp) a replay's chat hidden: replay_view.hpp)
+    }
     if (e.kind == Kind::PlayerLeft) {
         app.muted.erase(e.netCode); // (the player's record goes, and its status with it)
     }
@@ -622,7 +631,18 @@ void startCinematics(App& app)
                                         app.cinematics->flushMessages();
                                     }
                                 });
-        app.host->setHostClient(&app.cinematics->hostClient());
+        // ((noxcpp) a recorded game's: its calls noted as they run, for its replay: replay_host_calls.hpp)
+        nox::server::HostClient* to = &app.cinematics->hostClient();
+        app.hostCallRecorder.reset();
+        if (app.live->recorder()) {
+            app.hostCallRecorder = std::make_unique<replay_calls::RecordingHostClient>(*to, [&app](std::span<const std::uint8_t> call) {
+                if (app.live && app.live->recorder()) {
+                    app.live->recorder()->add(app.live->recordMs(), nox::client::replay::Kind::HostCall, call);
+                }
+            });
+            to = app.hostCallRecorder.get();
+        }
+        app.host->setHostClient(to);
     }
     // Every message from the server also goes to the cinematics and to the centred-message texts.
     app.live->client().setTracer([&app](bool outgoing, std::span<const std::uint8_t> m) {
@@ -703,8 +723,16 @@ void setUpLiveSession(App& app, const std::string& host)
     app.live->client().setModifiers(&app.modifiers);
     // A mod's own game data (game_data_swap.hpp): read in place of the install's for this game,
     // before its first map; the host's own client takes the host's files, never downloads them.
-    app.live->client().setGameDataHandler(
-        [&app](std::uint32_t hash, const std::vector<nox::things::DataFileBytes>& files) { return useGameData(app, hash, files); });
+    app.live->client().setGameDataHandler([&app](std::uint32_t hash, const std::vector<nox::things::DataFileBytes>& files) {
+        if (app.live && app.live->recorder()) {
+            // ((noxcpp) a recorded game's: the set in its replay, which may have had it from the host
+            // or our cache rather than the wire)
+            for (const auto& f : files) {
+                app.live->recorder()->embed(nox::client::replay::EmbeddedKind::GameData, {}, f.crc, static_cast<std::uint8_t>(f.kind), f.bytes);
+            }
+        }
+        return useGameData(app, hash, files);
+    });
     if (auto data = app.host ? app.host->modeData() : nullptr) {
         app.live->client().setHostGameData([data](nox::things::DataFile kind, std::uint32_t crc) -> std::optional<std::vector<std::uint8_t>> {
             const nox::things::DataFileBytes* f = data->find(kind);
@@ -722,7 +750,225 @@ void setUpLiveSession(App& app, const std::string& host)
     startCinematics(app);
 }
 
+/// (noxcpp) This build's name for a replay's header: the release package's (updateloc.txt beside
+/// the exe), else "source build".
+std::string buildName()
+{
+    if (const char* base = SDL_GetBasePath()) {
+        try {
+            const auto bytes = nox::readFileBytes(fs::path(reinterpret_cast<const char8_t*>(base)) / nox::update::kLocationFile);
+            if (const auto loc = nox::update::parseLocation(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()))) {
+                return loc->package;
+            }
+        } catch (const std::exception&) {
+        }
+    }
+    return "source build";
+}
+
+/// (noxcpp) The game being joined recorded (Record Games): from its first payload, into the replays folder
+/// (replay_file.hpp; the file made with its first map).
+void startRecording(App& app, const std::string& host)
+{
+    namespace replay = nox::client::replay;
+    replay::Writer::Options o;
+    o.folder = replay::folderOf(app.gameDir);
+    o.header.clientLevel = nox::lobby::kClientLevel;
+    o.header.build = buildName();
+    o.header.startUtc = static_cast<std::uint64_t>(std::time(nullptr));
+    o.header.player = app.profile.name;
+    o.header.screenW = static_cast<std::uint16_t>(app.profile.screenWidth);
+    o.header.screenH = static_cast<std::uint16_t>(app.profile.screenHeight);
+    o.header.host = app.host ? std::string() : host;
+    o.header.game = app.host ? replay::GameKind::Hosted : replay::GameKind::Joined;
+    o.header.typesHash = nox::content::newThingTypes().hash;
+    o.header.language = nox::l10n::language();
+    app.live->record(std::make_unique<replay::Writer>(std::move(o)));
+    SDL_Log("replay: recording this game (into %s)", nox::pathUtf8(replay::folderOf(app.gameDir)).c_str());
+}
+
+/// (noxcpp) The interpolator as a new game's (startLive's), for a replay: our movement never
+/// predicted (there are no inputs).
+void freshInterpolator(App& app)
+{
+    app.interpolator = Interpolator{};
+    app.interpolator.setSmoothing(app.smoothMotion);
+    app.interpolator.setScrolling(app.smoothScrolling);
+    app.interpolator.setEasing(app.smoothing == 1);
+    app.interpolator.setPrediction(app.predictMovement && !app.replay);
+    setOtherUnits(app);
+}
+
+/// (noxcpp) What a replay's decoding made that's no longer wanted (a seek's catch-up): its
+/// effects, sounds, book awards and events.
+void dropReplayBacklog(App& app)
+{
+    auto& client = app.live->client();
+    (void)client.takeEffects();
+    (void)client.takeAudio();
+    (void)client.takeBookEvents();
+    (void)client.takeEvents();
+    app.effects->clear();
+}
+
+/// (noxcpp) The replay's session made (its first start, or again for a seek back) and played from
+/// `ms`. A seek back keeps the map view when the map is the same.
+void beginReplaySession(App& app, std::uint32_t ms, bool first)
+{
+    ReplayView& view = *app.replay;
+    if (first) {
+        SDL_StopTextInput(app.window); // the keys are the replay's
+        gui::setShellUp(false);
+        freshGameState(app);
+        app.view.reset();
+        app.liveMap.clear();
+        app.liveMapLoads = 0;
+        app.serverOptionsLoad = 0;
+    } else {
+        app.book.reset();
+        app.cinematics.reset();
+        unbindModeClients(app);
+        app.live.reset();
+        freshGameState(app);
+    }
+    app.effects->clear();
+    freshInterpolator(app);
+    const auto& h = view.header();
+    nox::client::PlayerProfile profile = app.profile;
+    profile.name = h.player;
+    profile.screenWidth = h.screenW ? h.screenW : profile.screenWidth;
+    profile.screenHeight = h.screenH ? h.screenH : profile.screenHeight;
+    std::optional<nox::lobby::ExtendedServer> extended;
+    if (!h.extended.empty()) {
+        if (const auto reply = nox::lobby::decodeExtendedReply(h.extended)) {
+            extended = reply->server;
+        }
+    }
+    app.live = std::make_unique<LiveSession>(LiveSession::ReplayTag{}, view.playback, view.clock, profile, app.things, app.gameDir,
+                                             app.mapCache, extended);
+    setUpLiveSession(app, view.file.stem().string());
+    auto& client = app.live->client();
+    client.setSaveDataHandler({}); // (a replay never writes a character)
+    client.setHostMaps([&app](std::string_view stem) -> std::optional<fs::path> {
+        return app.replay ? app.replay->mapFile(stem) : std::nullopt;
+    });
+    client.setHostGameData([&app](nox::things::DataFile kind, std::uint32_t crc) -> std::optional<std::vector<std::uint8_t>> {
+        return app.replay ? app.replay->gameData(static_cast<std::uint8_t>(kind), crc) : std::nullopt;
+    });
+    view.playback->onHostCall = [&app](std::span<const std::uint8_t> call) {
+        if (app.cinematics) {
+            replay_calls::play(call, app.cinematics->hostClient());
+        }
+    };
+    view.playback->attach(client, ms);
+    view.clock->ms = ms;
+    if (!first) {
+        dropReplayBacklog(app);
+        // The same map: its view kept (no reload, no wait for its images); its walls as now.
+        if (app.view && client.mapName() == app.liveMap && client.mapPath().filename().string() == app.viewMap) {
+            app.liveMapLoads = client.mapLoads();
+        }
+        app.wallsApplied.reset();
+    }
+}
+
 } // namespace
+
+std::optional<std::string> startReplay(App& app, const fs::path& file)
+{
+    namespace replay = nox::client::replay;
+    replay::Problem problem = replay::Problem::None;
+    auto loaded = replay::load(file, &problem);
+    const auto newer = [] {
+        return NOX_TR("replay.refused.newer", "This replay was recorded with a newer NoX Core. Update NoX Core to watch it.");
+    };
+    if (!loaded) {
+        SDL_Log("replay: %s can't be read (%s)", nox::pathUtf8(file).c_str(), problem == replay::Problem::NewerFormat ? "a newer format" : "not a replay");
+        return problem == replay::Problem::NewerFormat ? newer()
+                                                       : NOX_TR("replay.refused.unreadable", "This file isn't a replay this version can read.");
+    }
+    const auto& h = loaded->info.header;
+    switch (replay::playable(h, nox::lobby::kClientLevel, nox::content::newThingTypes().hash)) {
+    case replay::Problem::None:
+        break;
+    case replay::Problem::OtherTypes:
+        return NOX_TR("replay.refused.types",
+                      "This replay was recorded with content packs that add other object types than yours. Install the same packs "
+                      "in the mods folder to watch it.");
+    default:
+        return newer();
+    }
+    if (loaded->records.empty()) {
+        return NOX_TR("replay.refused.empty", "This replay is empty.");
+    }
+    // Each map it plays: inside it, or the game's own of that CRC.
+    for (const auto& r : loaded->records) {
+        if (r.kind != replay::Kind::MapChange) {
+            continue;
+        }
+        const auto map = replay::readMapChange(loaded->bytes(r));
+        if (!map || loaded->find(replay::EmbeddedKind::Map, map->name, map->crc)) {
+            continue;
+        }
+        bool have = false;
+        for (const fs::path& dir : {app.gameDir / "maps", app.mapCache}) {
+            try {
+                have = have || (!dir.empty() && nox::map::loadMapFile(nox::resolveNoCase(dir / map->name / (map->name + ".map"))).crc == map->crc);
+            } catch (const std::exception&) {
+            }
+        }
+        if (!have) {
+            char crc[16];
+            std::snprintf(crc, sizeof(crc), "%08X", map->crc);
+            return nox::l10n::format(NOX_TR("replay.refused.map", "This replay needs the map {map} (CRC {crc}), which isn't installed."),
+                                     {{"map", map->name}, {"crc", crc}});
+        }
+    }
+    if (loaded->problem == replay::Problem::Damaged) {
+        SDL_Log("replay: %s is damaged after %u ms: it plays up to there", nox::pathUtf8(file).c_str(), loaded->lengthMs);
+    }
+    SDL_Log("replay: %s: %s on %s, %u ms, %zu records, recorded by %s (client level %u)", nox::pathUtf8(file).c_str(), h.player.c_str(),
+            h.map.c_str(), loaded->lengthMs, loaded->records.size(), h.build.c_str(), h.clientLevel);
+    auto playback = std::make_shared<replay::Playback>(std::make_shared<replay::Loaded>(std::move(*loaded)));
+    app.replay = std::make_unique<ReplayView>(playback, file);
+    beginReplaySession(app, 0, true);
+    if (app.audio) {
+        app.audio->enterGame();
+    }
+    return std::nullopt;
+}
+
+void seekReplay(App& app, std::uint32_t ms)
+{
+    if (!app.replay || !app.live) {
+        return;
+    }
+    ReplayView& view = *app.replay;
+    ms = view.clock->clampTo(ms);
+    const auto started = SDL_GetTicksNS();
+    if (ms >= view.playback->position()) {
+        // On: decoded on in this session.
+        view.clock->ms = ms;
+        view.playback->advanceTo(ms);
+        dropReplayBacklog(app);
+        freshInterpolator(app);
+    } else {
+        // Back: the session again from the keyframe before it.
+        beginReplaySession(app, ms, false);
+    }
+    SDL_Log("replay: to %u ms in %.1f ms (%zu keyframes)", ms, static_cast<double>(SDL_GetTicksNS() - started) / 1e6,
+            view.playback->keyframes());
+}
+
+bool keepReplay(App& app)
+{
+    if (!app.live || !app.live->recorder()) {
+        return false;
+    }
+    app.live->recorder()->setKept(true);
+    SDL_Log("replay: this game's replay is kept");
+    return true;
+}
 
 /// Joins `host` as app.profile: the live session made, its hooks and the game's windows set up
 /// (setUpLiveSession), the audio into the game (startLive, and --connect at start).
@@ -756,6 +1002,9 @@ void joinLive(App& app, const std::string& host)
         const bool stockShaped = isListed && joinStockShaped(listed);
         app.live = std::make_unique<LiveSession>(host, app.profile, app.things, app.gameDir, app.mapCache, identifyFirst,
                                                  knownStock, realm, stockShaped);
+    }
+    if (app.recordGames || app.recordRun) {
+        startRecording(app, host);
     }
     setUpLiveSession(app, host);
     if (app.audio) {

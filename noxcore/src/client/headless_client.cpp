@@ -252,8 +252,157 @@ void HeadlessClient::receive(std::span<const std::uint8_t> datagram, std::uint32
     silence_.heard(nowMs); // (the client's packet handler: the time noted, the icon and lag window gone)
     conn_.receive(datagram, nowMs);
     for (const auto& payload : conn_.takeReceived()) {
+        if (payloadTap_) {
+            payloadTap_(payload); // ((noxcpp) a recorder's: replay_file.hpp)
+        }
         handlePayload(payload);
     }
+}
+
+// ------------------------------------------------------------------------------------ (noxcpp) replays
+
+// The decoder's state (saveDecodeState): every field the payloads change, nothing of the transport
+// or our own controls.
+struct HeadlessClient::DecodeState {
+    Stage stage = Stage::Idle;
+    World world;
+    net::AliasTable aliases;
+    bool unicodeLink = false;
+    std::uint32_t frame = 0;
+    std::uint16_t netCode = 0;
+    std::string mapName;
+    std::uint32_t mapCrc = 0;
+    std::optional<std::pair<int, int>> position;
+    std::uint32_t snapshots = 0, frameUpdates = 0, lateUpdates = 0;
+    double substep = 0;
+    int substepsPerFrame = 1;
+    std::map<std::uint16_t, std::string> players;
+    std::map<std::uint8_t, XferIn> xfers;
+    std::uint16_t seqNext = 0;
+    std::map<std::uint16_t, SeqPending> seqPending;
+    MapVoteState mapVote;
+    bool multiclass = false, modeOwnsBook = false;
+    std::filesystem::path mapPath;
+    NavGrid nav;
+    std::vector<MapObject> mapObjects;
+    std::uint32_t mapLoads = 0;
+    std::vector<std::pair<int, int>> breakableCells;
+    std::vector<std::pair<std::pair<int, int>, bool>> secretCells;
+    std::uint32_t navWallsVersion = 0;
+    std::uint16_t lastQuiver = 0, previousSecondary = 0, swappingOut = 0, pendingSecondary = 0;
+    SwapLate swapLate;
+    Download download;
+    GameDataIn gameData;
+    std::uint32_t gameDataHash = 0;
+    bool gameDataRefused = false;
+    EndReason endReason = EndReason::None;
+    bool closingForSave = false;
+};
+
+void HeadlessClient::startReplay(std::uint32_t nowMs)
+{
+    replay_ = true;
+    nowMs_ = nowMs;
+    stage_ = Stage::WaitingMap;
+    setWatchSilence(false);
+}
+
+void HeadlessClient::replayNoxcppMessage(std::span<const std::uint8_t> m)
+{
+    if (m.empty()) {
+        return;
+    }
+    if (const auto h = noxcppHandlers_.find(m[0]); h != noxcppHandlers_.end() && h->second) {
+        h->second(m);
+    }
+}
+
+std::shared_ptr<const HeadlessClient::DecodeState> HeadlessClient::saveDecodeState() const
+{
+    auto s = std::make_shared<DecodeState>();
+    s->stage = stage_;
+    s->world = world_;
+    s->aliases = aliases_;
+    s->unicodeLink = unicodeLink_;
+    s->frame = frame_;
+    s->netCode = netCode_;
+    s->mapName = mapName_;
+    s->mapCrc = mapCrc_;
+    s->position = position_;
+    s->snapshots = snapshots_;
+    s->frameUpdates = frameUpdates_;
+    s->lateUpdates = lateUpdates_;
+    s->substep = substep_;
+    s->substepsPerFrame = substepsPerFrame_;
+    s->players = players_;
+    s->xfers = xfers_;
+    s->seqNext = seqNext_;
+    s->seqPending = seqPending_;
+    s->mapVote = mapVote_;
+    s->multiclass = multiclass_;
+    s->modeOwnsBook = modeOwnsBook_;
+    s->mapPath = mapPath_;
+    s->nav = nav_;
+    s->mapObjects = mapObjects_;
+    s->mapLoads = mapLoads_;
+    s->breakableCells = breakableCells_;
+    s->secretCells = secretCells_;
+    s->navWallsVersion = navWallsVersion_;
+    s->lastQuiver = lastQuiver_;
+    s->previousSecondary = previousSecondary_;
+    s->swappingOut = swappingOut_;
+    s->pendingSecondary = pendingSecondary_;
+    s->swapLate = swapLate_;
+    s->download = download_;
+    s->gameData = gameData_;
+    s->gameDataHash = gameDataHash_;
+    s->gameDataRefused = gameDataRefused_;
+    s->endReason = endReason_;
+    s->closingForSave = closingForSave_;
+    return s;
+}
+
+void HeadlessClient::restoreDecodeState(const DecodeState& s)
+{
+    stage_ = s.stage;
+    world_ = s.world;
+    aliases_ = s.aliases;
+    unicodeLink_ = s.unicodeLink;
+    frame_ = s.frame;
+    netCode_ = s.netCode;
+    mapName_ = s.mapName;
+    mapCrc_ = s.mapCrc;
+    position_ = s.position;
+    snapshots_ = s.snapshots;
+    frameUpdates_ = s.frameUpdates;
+    lateUpdates_ = s.lateUpdates;
+    substep_ = s.substep;
+    substepsPerFrame_ = s.substepsPerFrame;
+    players_ = s.players;
+    xfers_ = s.xfers;
+    seqNext_ = s.seqNext;
+    seqPending_ = s.seqPending;
+    mapVote_ = s.mapVote;
+    multiclass_ = s.multiclass;
+    modeOwnsBook_ = s.modeOwnsBook;
+    mapPath_ = s.mapPath;
+    nav_ = s.nav;
+    mapObjects_ = s.mapObjects;
+    mapLoads_ = s.mapLoads;
+    breakableCells_ = s.breakableCells;
+    secretCells_ = s.secretCells;
+    navWallsVersion_ = s.navWallsVersion;
+    lastQuiver_ = s.lastQuiver;
+    previousSecondary_ = s.previousSecondary;
+    swappingOut_ = s.swappingOut;
+    pendingSecondary_ = s.pendingSecondary;
+    swapLate_ = s.swapLate;
+    download_ = s.download;
+    gameData_ = s.gameData;
+    gameDataHash_ = s.gameDataHash;
+    gameDataRefused_ = s.gameDataRefused;
+    endReason_ = s.endReason;
+    closingForSave_ = s.closingForSave;
 }
 
 void HeadlessClient::setWatchSilence(bool on)
@@ -276,6 +425,12 @@ void HeadlessClient::lagWait()
 
 void HeadlessClient::dropped(EndReason why, const char* text)
 {
+    if (replay_) {
+        // ((noxcpp) a replay: the recorded game ended for us here; its picture stays)
+        endReason_ = why;
+        event(ClientEvent::Kind::Log, text);
+        return;
+    }
     stage_ = Stage::Failed;
     endReason_ = why;
     silence_.reset();
@@ -296,6 +451,9 @@ void HeadlessClient::tick(std::uint32_t nowMs)
     if (!seqPending_.empty()) {
         std::uint32_t frame = 0;
         drainSeqImportant(frame); // (one waited on too long goes now)
+    }
+    if (replay_) {
+        return; // ((noxcpp) a replay's: nothing to send, no transport)
     }
     using CS = ClientConnection::State;
     // Joining: move on as the connection's lobby and handshake state does.
@@ -1256,6 +1414,9 @@ void HeadlessClient::handleMessage(std::span<const std::uint8_t> m, std::uint32_
     case Op::NoxcppCoop:
     case Op::NoxcppModeUi: // (a script mode's UI: modes/script's UI client, when we asked for it)
         // (a mode's own, by its opcode: setNoxcppHandler)
+        if (noxcppTap_) {
+            noxcppTap_(m); // ((noxcpp) a replay's: replayNoxcppMessage after a seek)
+        }
         if (const auto h = noxcppHandlers_.find(m[0]); h != noxcppHandlers_.end() && h->second) {
             h->second(m);
         }
@@ -1412,7 +1573,9 @@ void HeadlessClient::handleMessage(std::span<const std::uint8_t> m, std::uint32_
         // CliNet_OnPacket's 0xC7: MSG_SERVER_QUIT_ACK sent at once on its own (Net_Send flags 2),
         // then Game_FinishQuit: the game left as any leave is (the client's teardown sends
         // OUTGOING_CLIENT and waits for its ack: quit()).
-        if (stage_ == Stage::WaitingMap || stage_ == Stage::Downloading || stage_ == Stage::InGame) {
+        if (replay_) {
+            event(ClientEvent::Kind::Log, "the host has ended the game"); // ((noxcpp) a replay: noted)
+        } else if (stage_ == Stage::WaitingMap || stage_ == Stage::Downloading || stage_ == Stage::InGame) {
             const std::uint8_t ack[] = {static_cast<std::uint8_t>(Op::ServerQuitAck)};
             conn_.sendUnreliableNow(ack);
             endReason_ = EndReason::ServerQuit;
@@ -1790,6 +1953,7 @@ void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
 {
     const auto useMap = decode<msg::UseMap>(m);
     mapName_ = readAscii(useMap.mapName);
+    mapCrc_ = useMap.crc;
     std::string stem = mapName_;
     if (const auto dot = stem.rfind('.'); dot != std::string::npos) {
         stem.resize(dot);
@@ -2385,6 +2549,9 @@ void HeadlessClient::gameFrame(std::uint32_t nowMs)
 
 void HeadlessClient::queueUnreliable(std::vector<std::uint8_t> bytes)
 {
+    if (replay_) {
+        return; // ((noxcpp) a replay sends nothing)
+    }
     if (tracer_) {
         tracer_(true, bytes);
     }
@@ -2397,6 +2564,9 @@ void HeadlessClient::queueUnreliable(std::vector<std::uint8_t> bytes)
 
 void HeadlessClient::queueReliable(std::vector<std::uint8_t> bytes)
 {
+    if (replay_) {
+        return;
+    }
     if (tracer_) {
         tracer_(true, bytes);
     }

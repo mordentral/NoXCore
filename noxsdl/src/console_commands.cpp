@@ -4,6 +4,7 @@
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/lobby/listing.hpp"
+#include "noxcore/strings/l10n.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/text.hpp"
 #include "noxcore/version.hpp"
@@ -267,6 +268,39 @@ std::vector<Console::Command> consoleCommands(App& app)
                   {"time", 1, "", hostOnly},        {"weapon", 1, "", hostOnly},
                   {"weapons", 0x11, "", hostOnly},  {"team", 0x31, "", hostOnly},
                   {"mode", 0x31, "", hostOnly}}});
+    // (noxcpp) "replay keep": this game's replay kept, as F8 (replay_file.hpp). While one is watched
+    // (replay_view.hpp): "replay seek S" to S seconds in, "replay speed X", "replay chat" hidden or shown.
+    c.push_back({"replay", 3, "", {},
+                 {{"keep", 3, "", [&app, &con](const Args&) {
+                      con.print(keepReplay(app) ? NOX_TR("replay.kept", "This game's replay will be kept.")
+                                                : NOX_TR("replay.not_recording", "This game isn't being recorded (Options, More: Record Games)."),
+                                Yellow);
+                  }},
+                  {"seek", 3, "", [&app](const Args& a) {
+                       if (app.replay && !a.empty()) {
+                           seekReplay(app, static_cast<std::uint32_t>(std::max(0.0, std::atof(a[0].c_str())) * 1000));
+                       }
+                   }},
+                  {"speed", 3, "", [&app](const Args& a) {
+                       if (app.replay && !a.empty()) {
+                           const double x = std::atof(a[0].c_str());
+                           auto& c = *app.replay->clock;
+                           c.speedIndex = 0;
+                           while (c.speedIndex + 1 < static_cast<int>(ReplayClock::kSpeeds.size()) && c.speed() < x) {
+                               ++c.speedIndex;
+                           }
+                       }
+                   }},
+                  {"pause", 3, "", [&app](const Args&) {
+                       if (app.replay) {
+                           app.replay->clock->togglePause();
+                       }
+                   }},
+                  {"chat", 3, "", [&app](const Args&) {
+                       if (app.replay) {
+                           app.replay->chatHidden = !app.replay->chatHidden;
+                       }
+                   }}}});
     c.push_back({"show", 3, "", {},
                  {{"bindings", 3, "", [&app, &con](const Args&) {
                        // The chat macros.
