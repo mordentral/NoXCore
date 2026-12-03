@@ -46,13 +46,14 @@ std::optional<nox::config::Config> InputConfigWindow::readFile(const char* name)
     }
 }
 
-void InputConfigWindow::open(const nox::config::Config& config)
+void InputConfigWindow::open(const nox::config::Config& config, std::vector<modkeys::Row> modRows)
 {
     if (open_) {
         return;
     }
     open_ = true;
     config_ = config;
+    modRows_ = std::move(modRows);
     capture_.reset();
     const auto proc = [this](gui::Window&, int message, gui::Window& from) { return onMessage(message, from); };
     window_ = gui_.load(gameDir_ / "window" / "InputCfg.wnd", proc);
@@ -89,7 +90,19 @@ void InputConfigWindow::close(bool save)
         // a key a binding, second key then first, for each row; Esc = ToggleQuitMenu.
         nox::config::Config out = config_;
         out.bindings.clear();
+        std::vector<std::pair<std::string, std::optional<std::uint32_t>>> modKeys;
         for (const Row& r : rows_) {
+            if (r.heading) {
+                continue;
+            }
+            if (r.mod >= 0) {
+                // (noxcpp) A mod's hotkey: its key the player's, kept by the program.
+                const modkeys::Row& m = modRows_[static_cast<std::size_t>(r.mod)];
+                if (r.keys[0] != m.key) {
+                    modKeys.emplace_back(m.setting, r.keys[0]);
+                }
+                continue;
+            }
             for (const int k : {1, 0}) {
                 if (r.keys[k]) {
                     out.bindings.push_back({{*r.keys[k]}, {r.control}});
@@ -101,6 +114,9 @@ void InputConfigWindow::close(bool save)
         }
         if (callbacks_.onSave) {
             callbacks_.onSave(out);
+        }
+        if (!modKeys.empty() && callbacks_.onSaveModKeys) {
+            callbacks_.onSaveModKeys(modKeys);
         }
     }
     open_ = false;
@@ -149,6 +165,25 @@ void InputConfigWindow::fill(const nox::config::Config& config)
         }
         rows_.push_back(std::move(r));
     }
+    // (noxcpp) The running mod's hotkeys, under a heading of its name (each mod's in turn).
+    for (std::size_t i = 0; i < modRows_.size(); ++i) {
+        if (i == 0 || modRows_[i].section != modRows_[i - 1].section) {
+            Row h;
+            h.heading = true;
+            h.mod = static_cast<int>(i);
+            rows_.push_back(std::move(h));
+        }
+        Row r;
+        r.mod = static_cast<int>(i);
+        r.keys[0] = modRows_[i].key;
+        // (A key the game's rows hold, the player's own since: theirs.)
+        for (const Row& other : rows_) {
+            if (other.mod < 0 && r.keys[0] && (other.keys[0] == r.keys[0] || other.keys[1] == r.keys[0])) {
+                r.keys[0].reset();
+            }
+        }
+        rows_.push_back(std::move(r));
+    }
     config_.mousePickup = config.mousePickup;
     for (int i = 0; i < 3; ++i) {
         if (gui::Window* radio = window_->find(kPickupLeft + i)) {
@@ -174,9 +209,21 @@ void InputConfigWindow::showRows()
         }
     }
     for (const Row& r : rows_) {
-        titles->lines.push_back({gui_.text("bindevent:" + r.control), titles->textColor});
-        first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
-        second->lines.push_back({keyTitle(r.keys[1]), second->textColor});
+        if (r.heading) {
+            // (noxcpp) A mod's section: its name, in the game's highlight colour.
+            titles->lines.push_back({modRows_[static_cast<std::size_t>(r.mod)].section, nox::gui::Color{240, 180, 42}});
+            first->lines.push_back({"", first->textColor});
+            second->lines.push_back({"", second->textColor});
+        } else if (r.mod >= 0) {
+            const modkeys::Row& m = modRows_[static_cast<std::size_t>(r.mod)];
+            titles->lines.push_back({m.title, titles->textColor});
+            first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
+            second->lines.push_back({m.pad, second->textColor});
+        } else {
+            titles->lines.push_back({gui_.text("bindevent:" + r.control), titles->textColor});
+            first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
+            second->lines.push_back({keyTitle(r.keys[1]), second->textColor});
+        }
         if (list) {
             list->lines.push_back({" ", list->textColor});
         }
@@ -255,13 +302,15 @@ bool InputConfigWindow::onMessage(int message, gui::Window& from)
         return true;
     case kFirst:
     case kSecond:
-        if (from.selectedLine >= 0 && from.selectedLine < static_cast<int>(rows_.size())) {
+        if (from.selectedLine >= 0 && from.selectedLine < static_cast<int>(rows_.size()) &&
+            cellTakes(rows_[static_cast<std::size_t>(from.selectedLine)], from.id == kFirst ? 0 : 1)) {
             // "Press a key" with the control's title, over everything until it comes.
             capture_ = std::pair{from.id == kFirst ? 0 : 1, from.selectedLine};
             if (popup_) {
                 if (gui::Window* text = popup_->find(kPopupText)) {
+                    const Row& row = rows_[static_cast<std::size_t>(from.selectedLine)];
                     const std::string control =
-                        gui_.text("bindevent:" + rows_[static_cast<std::size_t>(from.selectedLine)].control);
+                        row.mod >= 0 ? modRows_[static_cast<std::size_t>(row.mod)].title : gui_.text("bindevent:" + row.control);
                     text->text = gui_.text("InputCfg.wnd:PressKey") + "\n'" + control + "'";
                 }
                 popup_->show(true);

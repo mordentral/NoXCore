@@ -19,6 +19,8 @@
 #include "pad/pad_panels.hpp"
 #include "pad/pad_play.hpp"
 #include "gui_nav.hpp"
+#include "mode_ui.hpp"
+#include "mod_hotkeys.hpp"
 
 #include "noxcore/io/file.hpp"
 
@@ -304,6 +306,11 @@ std::optional<pad::PadEdge> padEventFirst(App& app, SDL_Event& event)
 void padRelease(App& app, const pad::PadEdge& edge)
 {
     followReleases(app);
+    for (auto& [id, ui] : app.modeUis) {
+        if (ui->padButton(app, edge.button, false, false)) {
+            return; // (a mod's hotkey held on it: its release the hotkey's)
+        }
+    }
     const auto e = app.padRouter.release(edge.button);
     if (e.code && app.input) {
         app.input->release(e.code);
@@ -322,6 +329,15 @@ void padPress(App& app, const pad::PadEdge& edge)
         return;
     }
     const auto modifier = app.padRouter.modifier();
+    // (noxcpp) A mod's hotkey (UI API 7) on a button with nothing of the player's on that layer.
+    if (const bool layer = modifier && app.pads.isDown(*modifier) && edge.button != *modifier;
+        modkeys::padUser(edge.button, layer, app.padConfig).empty()) {
+        for (auto& [id, ui] : app.modeUis) {
+            if (ui->padButton(app, edge.button, layer, true)) {
+                return;
+            }
+        }
+    }
     const auto e = app.padRouter.press(edge.button, modifier && app.pads.isDown(*modifier));
     std::vector<std::string> controls = e.code ? app.input->press(e.code) : std::vector<std::string>{};
     // (noxcpp, VD-85) A warrior's spell sets: its weapon swap and cure poison.

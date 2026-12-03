@@ -82,6 +82,11 @@ declare nox: {
     sound: (name: string, volume: number?) -> (),
     --- Plays one of the game's own sounds by name, volume 0-100 (UI API 2).
     gameSound: (name: string, volume: number?) -> (),
+    --- # Hotkeys (UI API 7)
+    --- A global hotkey: `key` (nox.cfg's name: "H", "F5", "KP_1"; nil: none but what the player picks) works wherever the mouse is while no chat or console line is typed, `pad` ("North", "LT + North") on a game controller; given only when nothing of the game's or the player's has it, else false and why (the player is told too, and may pick another key in Options, Input Config). The same id again changes it; 16 at most (UI API 7).
+    hotkey: (id: string, title: string, key: string?, pad: string?) -> (boolean, string?),
+    --- The key and pad button hotkey `id` has now (nil: none), to show the player (UI API 7).
+    hotkeyName: (id: string) -> (string?, string?),
     --- # The client
     --- The window under the mouse and the mouse in its units; nothing when it's over none (UI API 2).
     mouse: () -> (string?, number?, number?),
@@ -107,5 +112,6 @@ declare nox: {
 --- @hook wheel(window, x, y, steps) | (UI API 3) The wheel over a window: steps > 0 up, < 0 down (the UI's, taken or not).
 --- @hook labelClick(object) | (UI API 5) A left click on a label set with click = true (the topmost where labels overlap): its object's net code. The click never reaches the game.
 --- @hook itemTip(code, where) | (UI API 5) Each frame the game would name an item under the mouse: its net code and "inventory", "weapon" (the weapon panel) or "ground"; nox.tooltip in it shows those lines in the name's place, none keeps the game's name.
+--- @hook hotkey(id, down) | (UI API 7) A hotkey's key or pad button went down (true) or up (false), wherever the mouse is.
 --- @hook onMessage(value) | A value the server script sent (nox.send).
 --- @hook onView(view) | A view as data ({ kind = "say" | "choice" | "table", ... }): true draws it (else it's shown as text).

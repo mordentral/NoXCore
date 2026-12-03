@@ -4,7 +4,9 @@
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/client/spell_bars.hpp"
 #include "noxcore/modes/script/manifest.hpp"
+#include "noxcore/modes/script/fx_proto.hpp"
 #include "noxcore/modes/script/ui_proto.hpp"
+#include "noxcore/config/nox_config.hpp"
 #include "noxcore/modes/script/weather.hpp"
 #include "noxcore/strings/string_table.hpp"
 #include "noxcore/things/object_class.hpp"
@@ -268,8 +270,35 @@ struct ScriptUiClient::Impl {
     // texts kept nowhere), and a long text's pieces so far (kTextMore).
     strings::StringTable* overlayTable = nullptr;
     std::string textKey, textSoFar;
+    // (Client level 17) The script mode's client-side effects (kFxEmitter...), and where a followed
+    // thing is (objectPlace's: made once).
+    FxSim fx;
+    FxSim::Where fxWhere;
+    // (API 7) The UI's global hotkeys (nox.hotkey), and the program's binder.
+    std::vector<UiHotkey> hotkeys;
+    std::function<UiHotkeyBinding(const UiHotkey&)> hotkeyBinder;
+    bool hasHotkey = false;
+    void bindHotkey(UiHotkey& h) const
+    {
+        if (!hotkeyBinder) {
+            h.boundKey = h.key;
+            h.boundPad = h.pad;
+            h.refused.clear();
+            return;
+        }
+        UiHotkeyBinding b = hotkeyBinder(h);
+        h.boundKey = std::move(b.key);
+        h.boundPad = std::move(b.pad);
+        h.refused = std::move(b.refused);
+    }
 
-    Impl(client::HeadlessClient* c, LuauVm::Limits l) : client(c), limits(l) {}
+    Impl(client::HeadlessClient* c, LuauVm::Limits l) : client(c), limits(l)
+    {
+        fxWhere = [this](std::uint16_t code) -> std::optional<std::pair<float, float>> {
+            const auto at = objectPlace(code);
+            return at ? std::optional<std::pair<float, float>>({at->x, at->y}) : std::nullopt;
+        };
+    }
 
     /// A kTextSet's piece: a whole text (its last piece) set over the table's.
     void textPiece(uimsg::TextPiece&& t)
@@ -340,6 +369,8 @@ struct ScriptUiClient::Impl {
         itemTipSet = false;
         itemTipAsked = 0;
         itemTip.clear();
+        hotkeys.clear();
+        hasHotkey = false;
     }
 
     /// (API 3) A map loaded since the labels were set: they all go (the new map's objects are
@@ -1361,6 +1392,84 @@ int uiView(lua_State* L)
     return 1;
 }
 
+/// (API 7) Whether `id` is a hotkey's id: 1-32 of a-z, 0-9 and _.
+bool hotkeyId(std::string_view id)
+{
+    return !id.empty() && id.size() <= 32 &&
+           std::ranges::all_of(id, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
+}
+
+/// (API 7) Whether `pad` is a pad button's name as nox.hotkey takes it: a name ("North", "DpadUp":
+/// letters and digits, at most 16), or two joined by " + " (the second on the first's layer).
+bool padSpec(std::string_view pad)
+{
+    const auto name = [](std::string_view n) {
+        return !n.empty() && n.size() <= 16 && std::ranges::all_of(n, [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        });
+    };
+    if (const auto plus = pad.find(" + "); plus != std::string_view::npos) {
+        return name(pad.substr(0, plus)) && name(pad.substr(plus + 3));
+    }
+    return name(pad);
+}
+
+int uiHotkey(lua_State* L)
+{
+    // nox.hotkey(id, title, key [, pad]) -> given, why: a global hotkey (script_ui.hpp's API 7).
+    Impl& impl = implOf(L);
+    size_t n = 0;
+    const char* idText = luaL_checklstring(L, 1, &n);
+    const std::string_view id(idText, n);
+    luaL_argcheck(L, hotkeyId(id), 1, "a hotkey's id: 1-32 of a-z, 0-9 and _");
+    const char* titleText = luaL_checklstring(L, 2, &n);
+    luaL_argcheck(L, n > 0 && n <= 64, 2, "a title of 1-64 bytes");
+    const std::string title(titleText, n);
+    std::string key;
+    if (!lua_isnoneornil(L, 3)) {
+        const char* k = luaL_checklstring(L, 3, &n);
+        key.assign(k, n);
+        luaL_argcheck(L, ::nox::config::findKey(std::string_view(key)) != nullptr, 3, "a key as nox.cfg names it (\"H\", \"F5\", \"KP_1\")");
+    }
+    std::string pad;
+    if (!lua_isnoneornil(L, 4)) {
+        const char* p = luaL_checklstring(L, 4, &n);
+        pad.assign(p, n);
+        luaL_argcheck(L, padSpec(pad), 4, "a pad button (\"North\", \"LT + North\")");
+    }
+    auto it = std::ranges::find(impl.hotkeys, id, &UiHotkey::id);
+    if (it == impl.hotkeys.end()) {
+        luaL_argcheck(L, impl.hotkeys.size() < kUiMaxHotkeys, 1, "a UI has at most 16 hotkeys");
+        impl.hotkeys.push_back({});
+        it = impl.hotkeys.end() - 1;
+        it->id = std::string(id);
+    }
+    it->title = title;
+    it->key = std::move(key);
+    it->pad = std::move(pad);
+    impl.bindHotkey(*it);
+    const bool asked = !it->key.empty() || !it->pad.empty();
+    lua_pushboolean(L, !asked || it->refused.empty());
+    if (it->refused.empty()) {
+        return 1;
+    }
+    lua_pushlstring(L, it->refused.data(), it->refused.size());
+    return 2;
+}
+
+int uiHotkeyName(lua_State* L)
+{
+    // nox.hotkeyName(id) -> key, pad: what hotkey `id` has now (nil: none).
+    const Impl& impl = implOf(L);
+    size_t n = 0;
+    const char* idText = luaL_checklstring(L, 1, &n);
+    const auto it = std::ranges::find(impl.hotkeys, std::string_view(idText, n), &UiHotkey::id);
+    const auto push = [&](const std::string* s) { s && !s->empty() ? lua_pushlstring(L, s->data(), s->size()) : lua_pushnil(L); };
+    push(it != impl.hotkeys.end() ? &it->boundKey : nullptr);
+    push(it != impl.hotkeys.end() ? &it->boundPad : nullptr);
+    return 2;
+}
+
 /// An API 3 hook that may take what it's told: `push` its arguments (`nargs` of them).
 template <class Push>
 bool callTaking(Impl& impl, const char* hook, int nargs, Push&& push)
@@ -1470,9 +1579,12 @@ void Impl::start()
         {"gameImage", uiGameImage}, {"gameImageSize", uiGameImageSize}, {"gameImageIndex", uiGameImageIndex}, {"panel", uiPanel}, {"clip", uiClip},
         {"view", uiView},
     };
+    static constexpr std::pair<const char*, lua_CFunction> kToolbox7[] = {
+        {"hotkey", uiHotkey}, {"hotkeyName", uiHotkeyName},
+    };
     lua_createtable(L, 0,
                     static_cast<int>(std::size(kToolbox) + std::size(kToolbox2) + std::size(kToolbox3) + std::size(kToolbox4) + std::size(kToolbox5) +
-                                     std::size(kToolbox6)) +
+                                     std::size(kToolbox6) + std::size(kToolbox7)) +
                         1);
     for (const auto& [name, fn] : kToolbox) {
         lua_pushcfunction(L, fn, name);
@@ -1504,6 +1616,12 @@ void Impl::start()
     }
     if (uiApi >= 6) {
         for (const auto& [name, fn] : kToolbox6) {
+            lua_pushcfunction(L, fn, name);
+            lua_setfield(L, -2, name);
+        }
+    }
+    if (uiApi >= 7) {
+        for (const auto& [name, fn] : kToolbox7) {
             lua_pushcfunction(L, fn, name);
             lua_setfield(L, -2, name);
         }
@@ -1541,6 +1659,7 @@ void Impl::start()
     hasTick = uiApi >= 4 && has("tick");
     hasLabelClick = uiApi >= 5 && has("labelClick");
     hasItemTip = uiApi >= 5 && has("itemTip");
+    hasHotkey = uiApi >= 7 && has("hotkey");
     lua_pop(L, 1);
     // Ready told before start runs, so what start sends (nox.send) reaches the server's script: it
     // lets a UI's sends through only after its ready. (Start failing: its kFailed follows.)
@@ -1924,6 +2043,28 @@ void Impl::onMessage(std::span<const std::uint8_t> m)
             overlayTable->clearOverlay(*prefix);
         }
         break;
+    case uimsg::kFxEmitter:
+        // (Client level 17; whatever the UI's state: a mode with no UI sends them too.)
+        if (const auto e = uimsg::decodeFxEmitter(rest)) {
+            fx.emitter(*e, nowMs);
+        }
+        break;
+    case uimsg::kFxStop:
+        if (const std::uint16_t id = r.u16(); r.ok) {
+            const std::uint8_t flags = r.u8();
+            fx.stop(id, r.ok && (flags & uimsg::kFxStopNow) != 0);
+        }
+        break;
+    case uimsg::kFxLight:
+        if (const auto l = uimsg::decodeFxLight(rest)) {
+            fx.light(*l, nowMs);
+        }
+        break;
+    case uimsg::kFxLightOff:
+        if (const std::uint16_t id = r.u16(); r.ok) {
+            fx.lightOff(id);
+        }
+        break;
     case uimsg::kCharacterNote:
         // (Client level 15; whatever the UI's state.) The latest kept, as sent: the program cleans it.
         if (auto line = uimsg::decodeCharacterNote(rest)) {
@@ -1986,6 +2127,7 @@ void ScriptUiClient::frame(std::uint64_t nowMs)
     std::erase_if(impl.leaps, [&](const Impl::LeapNow& l) { return nowMs >= l.startMs + l.durationMs; });
     std::erase_if(impl.spinning, [&](const Impl::SpinNow& s) { return nowMs >= s.startMs + s.durationMs; });
     std::erase_if(impl.anims, [&](const Impl::AnimNow& a) { return nowMs >= a.startMs + a.durationMs; });
+    impl.fx.step(nowMs, impl.fxWhere); // (client level 17: a UI running or not)
     if (!impl.vm) {
         return;
     }
@@ -2095,6 +2237,58 @@ bool ScriptUiClient::click(std::string_view windowId, float x, float y, int butt
         impl.stop(std::string("the UI failed: ") + e.what());
         return false;
     }
+}
+
+void ScriptUiClient::setHotkeyBinder(std::function<UiHotkeyBinding(const UiHotkey&)> binder)
+{
+    impl_->hotkeyBinder = std::move(binder);
+}
+
+const std::vector<UiHotkey>& ScriptUiClient::hotkeys() const noexcept
+{
+    return impl_->hotkeys;
+}
+
+void ScriptUiClient::rebindHotkeys()
+{
+    for (UiHotkey& h : impl_->hotkeys) {
+        impl_->bindHotkey(h);
+    }
+}
+
+bool ScriptUiClient::hotkey(std::string_view id, bool down)
+{
+    Impl& impl = *impl_;
+    if (!impl.vm || !impl.hasHotkey || std::ranges::find(impl.hotkeys, id, &UiHotkey::id) == impl.hotkeys.end()) {
+        return false;
+    }
+    try {
+        if (!impl.begin("hotkey")) {
+            return false;
+        }
+        lua_State* L = impl.vm->thread();
+        lua_pushlstring(L, id.data(), id.size());
+        lua_pushboolean(L, down ? 1 : 0);
+        return impl.finish("hotkey", 2, 0);
+    } catch (const std::exception& e) {
+        impl.stop(std::string("the UI failed: ") + e.what());
+        return false;
+    }
+}
+
+const std::string& ScriptUiClient::modeId() const noexcept
+{
+    return impl_->modeId;
+}
+
+const FxSim& ScriptUiClient::fx() const noexcept
+{
+    return impl_->fx;
+}
+
+FxSim& ScriptUiClient::fx() noexcept
+{
+    return impl_->fx;
 }
 
 bool ScriptUiClient::key(std::string_view windowId, std::string_view keyName)

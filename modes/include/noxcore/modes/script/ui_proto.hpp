@@ -94,6 +94,15 @@
 // script mode's line about the player's character (nox.characterNote: its level, how far it has
 // come), which the client keeps in the .plr of the character it joined with for its character screens:
 //   kCharacterNote str the line (UTF-8, plain text, at most kMaxCharacterNoteBytes; "": none)
+// and, only to a client at client level 17 or above (kFxLevel) that named ModeUi, a script mode's
+// client-side effects (nox.particles, nox.light: fx_proto.hpp has the payloads), each map's, the
+// live set again to a client at its ready (each with the frames it has run):
+//   kFxEmitter    a particle emitter (the same id again replaces it)
+//   kFxStop       u16 id (0: every one), u8 flags (1: its particles gone now too)
+//   kFxLight      a light the script made (the same id again replaces it)
+//   kFxLightOff   u16 id (0: every one)
+// A UI of API 7 (kBegin's api byte 7) and everything of it go only to a client at client level 17
+// or above (kUiApi7Level) that named ModeUi and ModeUi2; the bytes are API 2's.
 // Client -> server:
 //   kReady  u8 1 when the UI draws views itself (it has onView), else 0     (it runs)
 //   kSend   a value from the UI, for the server script's onUiMessage
@@ -151,6 +160,10 @@ enum Sub : std::uint8_t {
     kTextSet = 27,
     kTextClear = 28,
     kCharacterNote = 29,
+    kFxEmitter = 30,
+    kFxStop = 31,
+    kFxLight = 32,
+    kFxLightOff = 33,
 };
 
 /// The most UI source a server sends, and a client takes (section 10.3's cap).
@@ -179,6 +192,11 @@ inline constexpr std::uint16_t kUiApi5Level = 6;
 /// The lowest client level a server sends a UI of API 6 to (the game's pictures, clipping, the
 /// view: as kUiApi3Level's).
 inline constexpr std::uint16_t kUiApi6Level = 11;
+/// The lowest client level a server sends a UI of API 7 to (global hotkeys: as kUiApi3Level's).
+inline constexpr std::uint16_t kUiApi7Level = 17;
+/// The lowest client level a server sends a script's client-side effects to (kFxEmitter, kFxStop,
+/// kFxLight, kFxLightOff; with ModeUi named).
+inline constexpr std::uint16_t kFxLevel = 17;
 /// The lowest client level a server sends kDrawScale to (with ModeUi named).
 inline constexpr std::uint16_t kDrawScaleLevel = 5;
 /// The lowest client level a server sends kDataBegin and kDataChunk to (a big value).

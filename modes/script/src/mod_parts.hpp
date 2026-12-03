@@ -6,6 +6,7 @@
 #include "mod_abilities.hpp"
 #include "mod_draw_scale.hpp"
 #include "mod_events.hpp"
+#include "mod_fx.hpp"
 #include "mod_generate.hpp"
 #include "mod_leap.hpp"
 #include "mod_scheduler.hpp"
@@ -42,6 +43,8 @@ struct Parts {
     ModAbilities abilities;
     /// nox.setText's overlay: nothing kept or sent till the mode first calls it.
     Texts texts;
+    /// nox.particles' and nox.light's: each map's live set (nothing kept or sent till the mode calls them).
+    ModFx fx;
     /// nox.store's (opened at the first call; none while the host keeps no store).
     std::shared_ptr<ModStore> store;
     /// This game's locks' token (nox.store.lock).
@@ -53,7 +56,8 @@ struct Parts {
 /// The parts' toolbox functions set in the `nox` table on top of L's stack: the scheduler's, the
 /// events', the store's (nox.store when the host keeps one), the records' (nox.records when the
 /// host keeps the mode's records: ServerContext::records), the items', the players', the
-/// generator's, the weather's, the draw scales', the observer camera's (mod_camera.hpp).
+/// generator's, the weather's, the draw scales', the observer camera's (mod_camera.hpp), the client
+/// effects' (mod_fx.hpp).
 void addPartsToolbox(lua_State* L, bool store, bool records);
 
 /// The toolbox's nox.records table pushed (its functions: mod_records.cpp).

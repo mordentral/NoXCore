@@ -74,7 +74,7 @@ namespace nox::modes::script {
 /// The script API this build gives (a mode.json's "api"; another's is refused, with its reason).
 inline constexpr int kScriptApi = 1;
 /// The newest UI API this build gives (a mode.json's "uiApi", 1 to this; script_ui.hpp).
-inline constexpr int kUiApi = 6;
+inline constexpr int kUiApi = 7;
 
 struct Manifest {
     ModeInfo info;

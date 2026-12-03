@@ -209,6 +209,13 @@ private:
     int focusOpened_ = 0;               ///< (a mod opened: its windows' tabs to the front of their docks, one a frame)
     int focusMap_ = 0;                  ///< (Play Mod: the Map panel, where the game is, to the front)
     std::uint64_t filesCheckMs_ = 0;    ///< when Mod Files next looks at the folder
+    /// Play Mod's errors at run time ("mode errors N" asked once a second while it runs): the newest
+    /// number heard, whether an ask is out, when the next goes, and the errors (the newest kept).
+    std::vector<editor::RuntimeProblem> runtime_;
+    std::uint32_t runtimeSeen_ = 0;
+    bool runtimeAsked_ = false;
+    std::uint64_t runtimePollMs_ = 0;
+    void pollRuntimeErrors(std::uint64_t now);
     bool newOpen_ = false, openOpen_ = false, closeAsk_ = false;
     char newId_[32] = {};
     char newName_[40] = {};

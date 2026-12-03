@@ -334,3 +334,8 @@ noxsdl/src/thing_art.cpp: "NPCDraw"
 # noxsdl/src/trade_screens.cpp: thing names
 noxsdl/src/trade_screens.cpp: "Shopkeeper"
 noxsdl/src/character_play.cpp: "Save"
+
+# noxsdl/src/mod_hotkeys.*: noxcore.cfg's setting names and values, and the tokens for what holds a key
+# (script_mode_ui.cpp words them for the player with NOX_TR)
+file noxsdl/src/mod_hotkeys.cpp
+file noxsdl/src/mod_hotkeys.hpp

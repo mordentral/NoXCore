@@ -12,9 +12,14 @@
 //              with Esc = ToggleQuitMenu, written to nox.cfg; the radios:
 //              the mouse button that picks items up (MousePickup).
 // Rebuilt this way a control keeps at most two single-key bindings, as in the game.
+// (noxcpp) In a game whose mod UI has hotkeys (UI API 7, mod_hotkeys.hpp), a section for the mod
+// after the game's controls: its name, then each hotkey with its key (a cell like the others: a key
+// put there leaves every other cell, and one put elsewhere leaves it) and its pad button (shown, not
+// set here). Back gives the hotkeys whose key changed to onSaveModKeys (noxcore.cfg's, never nox.cfg).
 #pragma once
 
 #include "gui.hpp"
+#include "mod_hotkeys.hpp"
 
 #include "noxcore/config/nox_config.hpp"
 
@@ -36,13 +41,15 @@ public:
         std::function<void(const nox::config::Config&)> onSave;
         /// The window went (after Back or Escape): Options comes back.
         std::function<void()> onClose;
+        /// (noxcpp) Back: the mod hotkeys whose key changed, by setting name (none: no key).
+        std::function<void(const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>&)> onSaveModKeys;
     };
 
     InputConfigWindow(gui::Resources res, std::filesystem::path gameDir, Callbacks callbacks);
 
     bool isOpen() const { return open_; }
-    /// Opens it on `config`'s bindings.
-    void open(const nox::config::Config& config);
+    /// Opens it on `config`'s bindings, and (noxcpp) the running mod's hotkeys `modRows`.
+    void open(const nox::config::Config& config, std::vector<modkeys::Row> modRows = {});
     /// Shuts it; with `save`, the bindings go to onSave first.
     void close(bool save);
 
@@ -55,7 +62,12 @@ private:
     struct Row {
         std::string control;
         std::optional<std::uint32_t> keys[2];
+        // (noxcpp) A mod's hotkey's row (`mod` its index in modRows_), or its section's heading.
+        int mod = -1;
+        bool heading = false;
     };
+    /// Whether a row's cell takes a key (not a heading's, nor a hotkey's second: its pad button).
+    bool cellTakes(const Row& r, int column) const { return !r.heading && (r.mod < 0 || column == 0); }
 
     bool onMessage(int message, gui::Window& from);
     /// The rows from a configuration's bindings.
@@ -76,6 +88,7 @@ private:
     bool open_ = false;
     nox::config::Config config_;
     std::vector<Row> rows_;
+    std::vector<modkeys::Row> modRows_; ///< (noxcpp: as they were when it opened)
     gui::Window* window_ = nullptr;
     gui::Window* popup_ = nullptr;
     /// The cell waiting for a key: its column (0 first key, 1 second) and row.

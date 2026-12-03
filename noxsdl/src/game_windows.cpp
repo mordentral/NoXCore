@@ -2,6 +2,7 @@
 // chat, the in-game menu, the host's Server Settings, the message of the day, the lag window, the
 // scoreboard, the map vote, the modes' own UIs (mode_ui.hpp), the map download.
 #include "app.hpp"
+#include "mode_ui.hpp"
 
 #include <string>
 #include <vector>
@@ -211,7 +212,14 @@ void makeGameWindows(App* app, const gui::Resources& res)
     };
     optionCallbacks.onInputConfig = [app] {
         if (app->inputConfig && app->input) {
-            app->inputConfig->open(app->input->config());
+            // (noxcpp) With the running mod's hotkeys (UI API 7) in a section of their own.
+            std::vector<modkeys::Row> modRows;
+            if (app->live) {
+                for (const auto& [id, ui] : app->modeUis) {
+                    ui->hotkeyRows(*app, modRows);
+                }
+            }
+            app->inputConfig->open(app->input->config(), std::move(modRows));
         }
     };
     optionCallbacks.onController = [app] {
@@ -227,6 +235,20 @@ void makeGameWindows(App* app, const gui::Resources& res)
         if (app->input) {
             app->input->setConfig(c);
             saveSettings(*app);
+            for (auto& [id, ui] : app->modeUis) {
+                ui->keysChanged(*app); // (a key a mod's hotkey had may be the game's now)
+            }
+        }
+    };
+    // (noxcpp) The keys the player gave a mod's hotkeys: noxcore.cfg's, in use at once.
+    inputCallbacks.onSaveModKeys = [app](const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>& keys) {
+        for (const auto& [setting, code] : keys) {
+            const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
+            app->modHotkeys[setting] = k ? std::string(k->name) : std::string(modkeys::kNoKey);
+        }
+        saveExtras(*app, currentExtras(*app));
+        for (auto& [id, ui] : app->modeUis) {
+            ui->keysChanged(*app);
         }
     };
     inputCallbacks.onClose = [app] { openOptions(*app); };

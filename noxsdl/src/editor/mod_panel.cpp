@@ -681,6 +681,8 @@ void ModPanel::playMod(const std::string& map)
     }
     playing_ = hooks.running && hooks.running();
     lastReload_.clear();
+    runtime_.clear(); // (the last test's errors at run time: this one's from now)
+    runtimeSeen_ = 0;
     if (playing_) {
         focusMap_ = 2; // (the game is drawn in the Map panel: in front of a tab sharing its dock, the preview's)
         ed_.status(map == "open"   ? nox::l10n::format(NOX_TR("editor.mod.status.playing_open", "Playing mod {id} on the open map: saving a server script reloads it, its state kept"),
@@ -1075,6 +1077,7 @@ void ModPanel::tick()
     if (playing_ && ed_.ctx_.playTest.running && !ed_.ctx_.playTest.running()) {
         playing_ = false;
     }
+    pollRuntimeErrors(now);
     if (project_ && showFiles_ && now >= filesCheckMs_) {
         // Files put in from outside (a picture copied into assets\ with the system's file browser):
         // the tree follows, looked at once a second.
@@ -1094,6 +1097,40 @@ void ModPanel::tick()
     }
 }
 
+void ModPanel::pollRuntimeErrors(std::uint64_t now)
+{
+    // (Play Mod's errors at run time: the running mode asked for those since the last heard, once a
+    // second, one ask out at a time; its answer comes on this thread a frame or so later.)
+    auto& hooks = ed_.ctx_.playTest;
+    if (!playing_ || !hooks.modeCommand || runtimeAsked_ || now < runtimePollMs_) {
+        return;
+    }
+    runtimeAsked_ = true;
+    runtimePollMs_ = now + 1000;
+    hooks.modeCommand("mode errors " + std::to_string(runtimeSeen_), [this](std::vector<std::string> lines) {
+        runtimeAsked_ = false;
+        const auto got = editor::readModeErrors(lines, form_.uiScript);
+        if (!got) {
+            return;
+        }
+        if (got->newest < runtimeSeen_) {
+            runtimeSeen_ = 0; // (another game's mode: its numbers start again)
+        }
+        for (const editor::RuntimeProblem& p : got->problems) {
+            if (p.serial <= runtimeSeen_) {
+                continue;
+            }
+            if (std::ranges::none_of(runtime_, [&](const editor::RuntimeProblem& q) { return q.message == p.message && q.ui == p.ui; })) {
+                if (runtime_.size() >= 50) {
+                    runtime_.erase(runtime_.begin());
+                }
+                runtime_.push_back(p);
+            }
+        }
+        runtimeSeen_ = std::max(runtimeSeen_, got->newest);
+    });
+}
+
 void ModPanel::problems()
 {
     if (!project_) {
@@ -1102,7 +1139,7 @@ void ModPanel::problems()
     editor::json::Value doc = project_->manifestDoc();
     editor::applyManifestForm(doc, form_);
     const auto manifest = nox::modes::script::readManifest(editor::json::write(doc));
-    if (manifest.manifest && diagnostics_.empty() && prefixProblem().empty()) {
+    if (manifest.manifest && diagnostics_.empty() && prefixProblem().empty() && runtime_.empty()) {
         return;
     }
     ImGui::SeparatorText(nox::l10n::format(NOX_TR("editor.mod.problems.heading", "Mod {name}"), {{"name", project_->folderName()}}).c_str());
@@ -1139,6 +1176,14 @@ void ModPanel::problems()
         }
         for (const editor::ModDiagnostic& d : diagnostics_) {
             line(d.error, d.file + " " + std::to_string(d.line) + ":" + std::to_string(d.col), d.message, d.file, d.line, d.col);
+        }
+        // Play Mod's errors at run time (the server script's, and the players' UIs').
+        for (const editor::RuntimeProblem& p : runtime_) {
+            const std::string where = p.file.empty() ? std::string(p.ui ? NOX_TR("editor.mod.problems.play_ui", "Play Mod: UI")
+                                                                        : NOX_TR("editor.mod.problems.play_server", "Play Mod: server"))
+                                                     : nox::l10n::format(NOX_TR("editor.mod.problems.play_at", "Play Mod: {file} {line}"),
+                                                                         {{"file", p.file}, {"line", std::to_string(p.line)}});
+            line(true, where, p.message, p.file, p.line, 1);
         }
         ImGui::EndTable();
     }
@@ -1267,10 +1312,10 @@ void ModPanel::formWindow()
                      NOX_TRC("editor.mod.form.ui_api_help",
                              "1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, "
                              "drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept "
-                             "out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD (each sent "
-                             "only to clients that run it; the rest get text)."));
-    int api = std::clamp(form_.uiApi, 1, 6) - 1;
-    if (ImGui::Combo("##uiapi", &api, "1\0" "2\0" "3\0" "4\0" "5\0" "6\0")) form_.uiApi = api + 1;
+                             "out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global "
+                             "hotkeys (each sent only to clients that run it; the rest get text)."));
+    int api = std::clamp(form_.uiApi, 1, 7) - 1;
+    if (ImGui::Combo("##uiapi", &api, "1\0" "2\0" "3\0" "4\0" "5\0" "6\0" "7\0")) form_.uiApi = api + 1;
 
     ImGui::SeparatorText(NOX_TRC("editor.mod.form.options", "Options"));
     help(NOX_TRC("editor.mod.form.options_help", "Settings shown under the mode's row in Host Custom; a script reads them with nox.option(key)."));

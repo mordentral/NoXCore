@@ -3884,8 +3884,8 @@ editor.mod.form.stock_clients = 원본 클라이언트
 editor.mod.form.stock_clients_help = GAME.EXE 플레이어의 참가 허용 여부(끄면 NoX Core 플레이어만 가능하며, 원본 클라이언트는 이유를 안내받고 거절됩니다).
 #@ 130929bb mt: UI API
 editor.mod.form.ui_api = UI API
-#@ 49c08710 mt: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD (each sent only to clients that run it; the rest get text).
-editor.mod.form.ui_api_help = 1: 상자, 윤곽선, 텍스트, 클릭. 2: 이미지, 사운드, 키 등. 3: 선, 툴팁, 오브젝트 위 라벨, HUD 띠, 드래그와 휠. 4: 게임의 주문 아이콘, 히트 영역, 틱, 유지되는 라벨. 5: 상자 밖에 유지되는 게임의 왼쪽 위 아이콘. 6: 게임 자체의 그림과 창 모양, 클리핑, 전체 화면, HUD 덮기(각각 이를 실행하는 클라이언트에게만 보내며, 나머지는 텍스트로 받음).
+#@ db50380f mt: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
+editor.mod.form.ui_api_help = 1: 상자, 윤곽선, 텍스트, 클릭. 2: 이미지, 사운드, 키 등. 3: 선, 툴팁, 오브젝트 위 라벨, HUD 띠, 드래그와 휠. 4: 게임의 주문 아이콘, 히트 영역, 틱, 유지되는 라벨. 5: 상자 밖에 유지되는 게임의 왼쪽 위 아이콘. 6: 게임 자체의 그림과 창 모양, 클리핑, 전체 화면, HUD 덮기. 7: 전역 단축키(각각 이를 실행하는 클라이언트에게만 보내며, 나머지는 텍스트로 받음).
 #@ b85326ae mt: UI script
 editor.mod.form.ui_script = UI 스크립트
 #@ e6b11334 mt: The UI sent to NoX Core players (empty: none; everyone gets the views as text).
@@ -3988,6 +3988,12 @@ editor.mod.problems.error = 오류
 editor.mod.problems.heading = MOD {name}
 #@ af033a5b mt: mapPrefix "{prefix}": {why}
 editor.mod.problems.map_prefix = mapPrefix "{prefix}": {why}
+#@ a76df603 mt: Play Mod: {file} {line}
+editor.mod.problems.play_at = 모드 플레이: {file} {line}
+#@ a53a3f02 mt: Play Mod: server
+editor.mod.problems.play_server = 모드 플레이: 서버
+#@ 5249f00b mt: Play Mod: UI
+editor.mod.problems.play_ui = 모드 플레이: UI
 #@ 448c5c7c mt: Problem
 editor.mod.problems.problem = 문제
 #@ 37c4fc8f mt: Warning
@@ -8739,6 +8745,25 @@ menus.servers.select_saved = 저장된 주소 선택
 menus.servers.write_failed = servers.txt를 바꿀 수 없습니다. 쓰기 가능한지 확인하고 다시 시도하세요.
 #@ 3f618f8b mt: Campaign: {campaign}
 menus.solo.campaign_line = 캠페인: {campaign}
+
+#@ 6b3a255a mt: {button} is no button
+mode_ui.hotkey_no_button = {button}은(는) 버튼이 아닙니다
+#@ 35e6dc18 mt: {key} is no key
+mode_ui.hotkey_no_key = {key}은(는) 키가 아닙니다
+#@ 896a6f76 mt: the hotkey "{title}"
+mode_ui.hotkey_other = 단축키 "{title}"
+#@ 44a4e47c mt: {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
+mode_ui.hotkey_refused = {mod}: 단축키 "{title}"이(가) 지정되지 않았습니다: {why}. 옵션의 입력 설정에서 키를 지정하세요.
+#@ 0b75b453 mt: {key} is already {user}'s
+mode_ui.hotkey_taken = {key}은(는) 이미 {user}에서 사용 중입니다
+#@ 9b7d357e mt: the game
+mode_ui.hotkey_user_game = 게임
+#@ 53648aea mt: a chat macro
+mode_ui.hotkey_user_macro = 채팅 매크로
+#@ 69710245 mt: the modifier
+mode_ui.hotkey_user_modifier = 보조 버튼
+#@ d8bc1240 mt: the ability strip
+mode_ui.hotkey_user_strip = 능력 막대
 
 #@ a1cf2fd3 mt: Campaign
 modes.coop.campaign = 캠페인

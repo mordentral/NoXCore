@@ -764,6 +764,9 @@ struct App {
     /// codes nox.cfg's names stand for (InputBindings::keyCode's; 0: none).
     std::array<std::string, 4> modAbilityKeyNames{"3", "4", "5", "6"};
     std::array<std::uint32_t, 4> modAbilityKeys{0x04, 0x05, 0x06, 0x07};
+    /// (noxcpp) The keys the player gave mods' hotkeys (UI API 7, mod_hotkeys.hpp; noxcore.cfg's
+    /// ModHotkey.<mod>.<hotkey> lines, Extras): by setting name to nox.cfg's key name (None: no key).
+    std::map<std::string, std::string> modHotkeys;
     /// The game text's faces (text.hpp's GameFonts: before the Fonts, so it outlives them), and the
     /// Fonts that stand for default.fnt (`font`, most text) and large.fnt (`largeFont`, the menus'
     /// large text). Their faces are switched in place by Original Style Fonts and Use HD Images

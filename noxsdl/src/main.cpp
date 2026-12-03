@@ -2439,6 +2439,11 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         if (app.effects) {
             app.effects->setLight(light);
             app.effects->drawParticles(app.renderer, app.camera, sight, app.renderGlow);
+            if (app.live) {
+                for (auto& [id, ui] : app.modeUis) {
+                    ui->drawEffects(app, app.renderer, false); // (a script mode's particles: client level 17)
+                }
+            }
             // Bloom: the effects again into the bloom target, blurred and added over the scene.
             // Before them, the bright parts of the light sources' sprites the scene drew, less what
             // was drawn in front of them, in the scene's own order.
@@ -2469,6 +2474,11 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
                     }
                 }
                 app.effects->drawParticles(app.renderer, app.camera, sight, app.renderGlow, false, true);
+                if (app.live) {
+                    for (auto& [id, ui] : app.modeUis) {
+                        ui->drawEffects(app, app.renderer, true);
+                    }
+                }
                 app.bloom->end(app.renderer);
             }
         }

@@ -37,6 +37,11 @@ modes/coop/ui/coop_ui.cpp: "Save"
 # The script UI's errors: a mod's Luau errors and asset/API refusals, sent to the server (kFailed) and
 # shown to the mod's author in the map editor's UI preview; tests match their English.
 modes/script/src/script_ui.cpp: "a colour: a name or { r, g, b [, a] }"
+modes/script/src/script_ui.cpp: "a hotkey's id: 1-32 of a-z, 0-9 and _"
+modes/script/src/script_ui.cpp: "a title of 1-64 bytes"
+modes/script/src/script_ui.cpp: "a key as nox.cfg names it (\"H\", \"F5\", \"KP_1\")"
+modes/script/src/script_ui.cpp: "a pad button (\"North\", \"LT + North\")"
+modes/script/src/script_ui.cpp: "a UI has at most 16 hotkeys"
 modes/script/src/script_ui.cpp: "a colour's name: gold, bright, dim, grey, white, black, red, green or blue"
 modes/script/src/script_ui.cpp: "a sound's name"
 modes/script/src/script_ui.cpp: "a text size is 1-4"

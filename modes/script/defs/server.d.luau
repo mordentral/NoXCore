@@ -16,6 +16,17 @@ type NoxModifier = { name: string, section: string, position: string, color: { r
 type NoxItemStats = { type: string, name: string?, durability: number, charges: number, damageMin: number?, damageCoefficient: number?, requiredStrength: number?, range: number?, damageType: string?, armor: number?, classes: { warrior: boolean, wizard: boolean, conjurer: boolean } }
 type NoxEvents = { death: number, destroyed: number, damage: number, damaged: number, drop: number, equip: number, use: number, pickup: number }
 type NoxWeather = { kind: string, strength: number?, wind: { angle: number?, speed: number? }?, fade: number? }
+-- A particle emitter (nox.particles): shape "point" | "ring" | "cone" | "line"; radius, length in world units;
+-- direction (degrees, 0 east, clockwise on the screen) and arc (degrees of spread: 360 all round, a cone's 30); count at
+-- once, rate a second, duration (s; 0 till stopped); life (s) and speed (world units a second) a number or { min, max };
+-- rise (upward speed), gravity (pulling down), z (its height); colour and endColour { r, g, b, a } (endColour: colour faded
+-- out), size and endSize (world units); look "glow" | "dot" | "puff" | "line", or image = a mod picture's name;
+-- additive; light = { colour = { r, g, b }, intensity = 1-63, reach = world units } lights its point while it makes them.
+type NoxParticles = { shape: string?, radius: number?, direction: number?, arc: number?, length: number?, count: number?, rate: number?, duration: number?, life: (number | { number })?, speed: (number | { number })?, rise: number?, gravity: number?, z: number?, colour: { number }?, endColour: { number }?, size: number?, endSize: number?, look: string?, image: string?, additive: boolean?, light: { colour: { number }?, intensity: number?, reach: number? }? }
+-- A light a script makes (nox.light): colour { r, g, b }, intensity 1-63 (20, as the game's lights), reach (world units:
+-- how far it lights; none: as far as the intensity takes it), duration (s; 0 till taken off), flicker, fade (out over its
+-- last second).
+type NoxLight = { colour: { number }?, intensity: number?, reach: number?, duration: number?, flicker: boolean?, fade: boolean? }
 type NoxGenerate ={ map: string, module: string?, fn: string?, params: any?, arena: { [string]: any }?, seed: number?, title: string?, ahead: boolean? }
 type NoxStore = {
     get: (key: string) -> (any, string?),
@@ -480,6 +491,17 @@ declare nox: {
     --- # Weather
     --- NoX Core players' weather (peer nil: everyone, and who comes later); wind.angle in degrees clockwise on screen, 0 blowing toward the top; strength, wind.speed 0-1; fade in frames.
     weather: (peer: number?, weather: NoxWeather) -> (),
+    --- # Client effects (client level 17)
+    --- A particle emitter NoX Core clients of level 17 run and draw at (x, y), or riding on the thing `x` names (y nil); the map's own (gone at its load); its id, nil past 64 a map. Nothing in the game changes; other clients see none.
+    particles: (spec: NoxParticles, x: number, y: number?) -> number?,
+    --- An emitter (nox.particles' id) makes no more; now = true: its particles gone too.
+    stopParticles: (id: number, now: boolean?) -> (),
+    --- A light NoX Core clients of level 17 add to the game's at (x, y), or on the thing `x` names (y nil); the map's own; its id, nil past 64 a map.
+    light: (spec: NoxLight, x: number, y: number?) -> number?,
+    --- A light (nox.light's id) gone.
+    removeLight: (id: number) -> (),
+    --- Every emitter and light of the map gone.
+    clearEffects: () -> (),
     --- # Storage
     --- The mod's own key-value store on the host (nil when this host keeps none).
     store: NoxStore?,

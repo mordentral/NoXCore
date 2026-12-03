@@ -189,7 +189,13 @@ struct ClientSecret {
 ///      a game whose mod ships thing.bin, modifier.bin or gamedata.bin, or an override of one (server/mode_data.hpp), sends
 ///      them before the first map, and the client reads them for that game alone; such a game
 ///      lets in no NoX Core client below 16 (the too-old notice) and no stock client
-inline constexpr std::uint16_t kClientLevel = 16;
+///  17  UI API 7 (mode.json's "uiApi": 7: nox.hotkey and nox.hotkeyName, a UI's global hotkeys), a UI
+///      of it sent only to a client of level 17 or above that named ModeUi and ModeUi2 (ui_proto.hpp's
+///      kUiApi7Level), any other gets the views as text; and a script mode's client-side effects
+///      (nox.particles, nox.light: MSG_NOXCPP_MODEUI's kFxEmitter, kFxStop, kFxLight, kFxLightOff,
+///      particle emitters and lights the client runs and draws), sent only to a client of level 17 or
+///      above that named ModeUi (ui_proto.hpp's kFxLevel); any other is sent nothing and sees none
+inline constexpr std::uint16_t kClientLevel = 17;
 /// The client level that reads a mod's own game data files (kClientLevel's list, 16): a game
 /// that has them lets in none below it.
 inline constexpr std::uint16_t kGameDataLevel = 16;

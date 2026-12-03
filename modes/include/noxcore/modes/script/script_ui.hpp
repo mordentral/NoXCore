@@ -157,6 +157,26 @@
 //                                    buffs' row, the summon cage, the mod's ability strip) are
 //                                    neither drawn nor take the mouse (coversHud)
 //
+// UI API 7 (mode.json's "uiApi": 7; sent only to a client at client level 17 or above that names
+// ModeUi and ModeUi2: ui_proto.hpp's kUiApi7Level) adds, beside nox.api being 7:
+//   nox.hotkey(id, title, key [, pad]) -> given, why  a global hotkey: `key` (nox.cfg's name of a key,
+//                                    "H", "F5", "KP_1"; nil: none but what the player picks) works
+//                                    wherever the mouse is, while no chat or console line is typed;
+//                                    `pad` ("North", "LT + North": a button alone or on the
+//                                    modifier's layer) on a game controller. The program gives it
+//                                    only when nothing of the game's or the player's has it (its
+//                                    bindings, chat macros, the ability strip's keys, the pad's
+//                                    layer), else refuses it (false and why; the player told too):
+//                                    never a key taken from the player. The player may give it
+//                                    another key (the Input Config's section for the mod). The same
+//                                    id again changes it; at most kUiMaxHotkeys
+//   nox.hotkeyName(id) -> key, pad   the key and pad button it has now (nil: none), for a UI to
+//                                    show
+//   ui.hotkey(id, down)              its key or button went down (true) or up (false)
+//
+// Whatever the UI (or none), a client at client level 17 that named ModeUi also runs the script
+// mode's client-side effects (ui_proto.hpp's kFxEmitter...; fx_sim.hpp): fx().
+//
 // The program calls frame() once a frame and draws windows(); a click in one goes to click().
 // Without a server (the map editor's UI preview), runLocal starts a UI from its source, useAssets
 // hands it a mod's assets, receive() feeds it messages as a server would, setSender takes what it
@@ -164,6 +184,7 @@
 #pragma once
 
 #include "noxcore/modes/mode.hpp"
+#include "noxcore/modes/script/fx_sim.hpp"
 #include "noxcore/modes/script/luau_vm.hpp"
 #include "noxcore/modes/script/mod_assets.hpp"
 #include "noxcore/modes/script/ui_proto.hpp"
@@ -334,6 +355,22 @@ struct UiAnim {
 };
 inline constexpr std::size_t kUiMaxAnims = 64;
 
+/// (API 7) A global hotkey a UI asked for (nox.hotkey), and what the program gave it.
+struct UiHotkey {
+    std::string id;    ///< (a-z, 0-9, _; at most 32 bytes)
+    std::string title; ///< (at most 64 bytes)
+    std::string key;   ///< the key asked for (nox.cfg's name; "": none)
+    std::string pad;   ///< the pad button asked for ("North", "LT + North"; "": none)
+    std::string boundKey; ///< the key it has now ("": none)
+    std::string boundPad; ///< the pad button it has now ("": none)
+    std::string refused;  ///< why what it asked for wasn't given ("": given, or nothing asked)
+};
+inline constexpr std::size_t kUiMaxHotkeys = 16;
+/// What the program gives a hotkey (ScriptUiClient::setHotkeyBinder).
+struct UiHotkeyBinding {
+    std::string key, pad, refused;
+};
+
 /// (Client level 8) A mod ability on our strip (ui_proto.hpp's kAbilityBar: nox.grantAbility).
 struct UiAbility {
     uimsg::AbilitySlot slot;
@@ -461,6 +498,24 @@ public:
     bool coversHud() const noexcept;
     /// (API 2) The sounds the UI asked for since the last call.
     std::vector<UiSound> takeSounds();
+
+    /// (API 7) The program's answer to a hotkey asked for (or asked again: rebindHotkeys): the key
+    /// and pad button it gets, or why not. Unset: what it asks for, given.
+    void setHotkeyBinder(std::function<UiHotkeyBinding(const UiHotkey&)> binder);
+    /// (API 7) The running UI's hotkeys, in the order asked (none with no UI of API 7 running).
+    const std::vector<UiHotkey>& hotkeys() const noexcept;
+    /// (API 7) Each hotkey given again by the binder (the player changed a key).
+    void rebindHotkeys();
+    /// (API 7) Hotkey `id`'s key or button went down (or up): told to ui.hotkey; false: no such
+    /// hotkey, or no hook.
+    bool hotkey(std::string_view id, bool down);
+    /// The mode's id as the server sent it (its UI's; "": none yet).
+    const std::string& modeId() const noexcept;
+    /// (Client level 17) The script mode's client-side effects (kFxEmitter...: nox.particles,
+    /// nox.light), stepped in frame() whatever the UI (followed things by setObjectAt's lookup, else
+    /// the client's world); a map's load on the client clears none (the server does).
+    const FxSim& fx() const noexcept;
+    FxSim& fx() noexcept;
 
     /// (API 3) A drag of `button`, pressed in window `id`, at (x, y) in its units: whether the UI
     /// took it (no ui.drag: false).

@@ -92,9 +92,15 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
             continue;
         }
         // The formula's parts: the radius it reaches, floor(I) for the falloff, and min(I, 31) + 4 over it.
-        const float radius = lightRadius(intensity);
-        const float whole = std::floor(intensity);
+        float radius = lightRadius(intensity);
+        float whole = std::floor(intensity);
         const float numerator = std::min(intensity, kIntensityCap) + kThreshold;
+        if (light.reach > 0 && !light.cone) {
+            // (noxcpp) A reach of its own: floor(I) in the falloff stood in for by the width at which
+            // the formula reaches the threshold at `reach` (numerator / (1 + falloff r^2 / w^2) = 4).
+            radius = light.reach;
+            whole = radius * std::sqrt(kFalloff / (numerator / kThreshold - 1));
+        }
         Resolved& resolved = resolved_.emplace_back(Resolved{light.x, light.y, radius, whole, numerator, light.color, light.anti});
         // A cone's kite reaches the drawable's whole radius (LightRadius: truncated).
         const int coneRadius = light.cone ? lightcone::radiusOf(intensity) : 0;

@@ -37,6 +37,7 @@ target_include_directories(noxmodes PRIVATE common/src/mapgen)
 # Script modes (script/): mods' folders run in sandboxed Luau VMs, whatever modes are built in.
 target_sources(noxmodes PRIVATE
     script/src/gen_runtime.cpp
+    script/src/fx_sim.cpp
     script/src/json.cpp
     script/src/luau_vm.cpp
     script/src/manifest.cpp
@@ -47,6 +48,7 @@ target_sources(noxmodes PRIVATE
     script/src/mod_draw_scale.cpp
     script/src/mod_events.cpp
     script/src/mod_fields.cpp
+    script/src/mod_fx.cpp
     script/src/mod_generate.cpp
     script/src/mod_items.cpp
     script/src/mod_leap.cpp

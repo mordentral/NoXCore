@@ -187,6 +187,7 @@ void addPartsToolbox(lua_State* L, bool store, bool records)
     addCreaturesToolbox(L);
     addTextsToolbox(L);
     addFieldsToolbox(L);
+    addFxToolbox(L);
 }
 
 void applyHostOptions(lua_State* L, int t, server::GameHost::Options& o, const Generation& gen, const std::string& firstMap)

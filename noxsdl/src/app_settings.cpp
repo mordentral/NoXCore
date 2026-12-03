@@ -5,6 +5,7 @@
 #include "backend_hooks.hpp"
 #include "effects_draw.hpp"
 #include "language_pick.hpp"
+#include "mod_hotkeys.hpp"
 #include "snapshot_pacing.hpp"
 
 #include "noxcore/io/file.hpp"
@@ -198,6 +199,13 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             e.charactersModeOnlyLocal = on;
         } else if (name == "WeatherEffects") {
             e.weather = std::clamp(std::atoi(line.c_str() + eq + 1), 0, 2);
+        } else if (name.starts_with("ModHotkey.")) {
+            // (A mod's hotkey's key as the player gave it: nox.cfg's name, or None.)
+            std::string key = line.substr(eq + 1);
+            std::erase_if(key, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
+            if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
+                e.modHotkeys[name] = key;
+            }
         } else if (name.size() == 14 && name.starts_with("ModAbilityKey") && name[13] >= '1' && name[13] <= '4') {
             // (A key's name as nox.cfg has it; one the game doesn't know, or none: the default kept.)
             std::string key = line.substr(eq + 1);
@@ -231,6 +239,9 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     }
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
+    }
+    for (const auto& [name, key] : e.modHotkeys) {
+        out << name << " = " << key << "\n";
     }
     if (!out) {
         SDL_Log("noxcore.cfg: couldn't write it");
@@ -268,6 +279,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.pendingView = static_cast<int>(app.pendingView);
     e.weather = app.weatherEffects;
     e.modAbilityKeys = app.modAbilityKeyNames;
+    e.modHotkeys = app.modHotkeys;
     const auto modeOnly = [&app](std::string_view screen) {
         const auto it = app.charactersModeOnly.find(screen);
         return it != app.charactersModeOnly.end() && it->second;
@@ -465,6 +477,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.pendingView = static_cast<nox::mapedit::PendingView>(std::clamp(e.pendingView, 0, 2));
     app.weatherEffects = std::clamp(e.weather, 0, 2);
     app.modAbilityKeyNames = e.modAbilityKeys;
+    app.modHotkeys = e.modHotkeys;
     app.charactersModeOnly = {{"host", e.charactersModeOnlyHost}, {"join", e.charactersModeOnlyJoin}, {"local", e.charactersModeOnlyLocal}};
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         const auto* key = nox::config::findKey(e.modAbilityKeys[i]);

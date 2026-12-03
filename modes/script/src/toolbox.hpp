@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace nox::server {
 class GameHost;
@@ -47,6 +48,9 @@ const things::ThingDb& thingsOf(lua_State* L);
 const things::ModifierDb* modifiersOf(lua_State* L);
 /// The thing whose id is at `idx` (an error: gone).
 server::ServerObject& objectArg(lua_State* L, int idx);
+/// The index of the mod's picture `name` in its asset set (the order the wire carries them: what
+/// a kDecal or kFxEmitter names); none: no such picture, or no set.
+std::optional<std::uint16_t> imageAsset(lua_State* L, std::string_view name);
 /// A player's unit at `idx`, never a held-out stock player's (an error for either).
 server::ServerObject& playerUnitArg(lua_State* L, int idx);
 /// Whether `o` is a held-out stock player's unit (the script never hears of it).

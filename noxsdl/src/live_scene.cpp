@@ -4,6 +4,7 @@
 #include "app.hpp"
 #include "draw_scale.hpp"
 #include "friend_dot.hpp"
+#include "mode_ui.hpp"
 #include "name_plate.hpp"
 #include "pad/pad_play.hpp"
 #include "player_art.hpp"
@@ -1282,6 +1283,9 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
     app.effects->lights(out, app.light.perPixel()); // per-pixel: the glows light the ground too
     if (!app.live) {
         return out;
+    }
+    for (auto& [id, ui] : app.modeUis) {
+        ui->addLights(app, out); // (a script mode's lights and lit emitters: client level 17)
     }
     namespace ObjectClass = nox::things::ObjectClass;
     constexpr std::uint32_t kEnchantLight = 1u << 15;

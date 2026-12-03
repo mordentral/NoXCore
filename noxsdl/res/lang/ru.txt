@@ -3902,8 +3902,8 @@ editor.mod.form.stock_clients = Оригинальные клиенты
 editor.mod.form.stock_clients_help = Могут ли входить игроки GAME.EXE (выкл.: только игроки NoX Core; оригинальным объясняют причину и не пускают).
 #@ 130929bb mt: UI API
 editor.mod.form.ui_api = UI API
-#@ 49c08710 mt: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD (each sent only to clients that run it; the rest get text).
-editor.mod.form.ui_api_help = 1: рамки, контуры, текст, щелчки. 2: изображения, звуки, клавиши и другое. 3: линии, подсказки, подписи над объектами, полосы HUD, перетаскивание и колесо. 4: значки заклинаний игры, области попадания, такт, сохраняемые подписи. 5: значки игры в левом верхнем углу вне рамки. 6: собственные картинки и вид окон игры, обрезка, весь вид, перекрытие HUD (каждый уровень отправляется только клиентам, которые его поддерживают; остальные получают текст).
+#@ db50380f mt: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
+editor.mod.form.ui_api_help = 1: рамки, контуры, текст, щелчки. 2: изображения, звуки, клавиши и другое. 3: линии, подсказки, подписи над объектами, полосы HUD, перетаскивание и колесо. 4: значки заклинаний игры, области попадания, такт, сохраняемые подписи. 5: значки игры в левом верхнем углу вне рамки. 6: собственные картинки и вид окон игры, обрезка, весь вид, перекрытие HUD. 7: глобальные горячие клавиши (каждый уровень отправляется только клиентам, которые его поддерживают; остальные получают текст).
 #@ b85326ae mt: UI script
 editor.mod.form.ui_script = UI-скрипт
 #@ e6b11334 mt: The UI sent to NoX Core players (empty: none; everyone gets the views as text).
@@ -4006,6 +4006,12 @@ editor.mod.problems.error = Ошибка
 editor.mod.problems.heading = Мод {name}
 #@ af033a5b mt: mapPrefix "{prefix}": {why}
 editor.mod.problems.map_prefix = mapPrefix "{prefix}": {why}
+#@ a76df603 mt: Play Mod: {file} {line}
+editor.mod.problems.play_at = Запуск мода: {file} {line}
+#@ a53a3f02 mt: Play Mod: server
+editor.mod.problems.play_server = Запуск мода: сервер
+#@ 5249f00b mt: Play Mod: UI
+editor.mod.problems.play_ui = Запуск мода: интерфейс
 #@ 448c5c7c mt: Problem
 editor.mod.problems.problem = Проблема
 #@ 37c4fc8f mt: Warning
@@ -8831,6 +8837,25 @@ menus.servers.select_saved = Выберите сохраненный адрес
 menus.servers.write_failed = Не удалось изменить servers.txt. Проверьте, что он доступен для записи, и попробуйте снова.
 #@ 3f618f8b mt: Campaign: {campaign}
 menus.solo.campaign_line = Кампания: {campaign}
+
+#@ 6b3a255a mt: {button} is no button
+mode_ui.hotkey_no_button = {button} — это не кнопка
+#@ 35e6dc18 mt: {key} is no key
+mode_ui.hotkey_no_key = {key} — это не клавиша
+#@ 896a6f76 mt: the hotkey "{title}"
+mode_ui.hotkey_other = горячая клавиша «{title}»
+#@ 44a4e47c mt: {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
+mode_ui.hotkey_refused = {mod}: горячая клавиша «{title}» не назначена: {why}. Назначьте ей клавишу в «Параметры» → «Настройка управления».
+#@ 0b75b453 mt: {key} is already {user}'s
+mode_ui.hotkey_taken = {key} уже занята: {user}
+#@ 9b7d357e mt: the game
+mode_ui.hotkey_user_game = игра
+#@ 53648aea mt: a chat macro
+mode_ui.hotkey_user_macro = макрос чата
+#@ 69710245 mt: the modifier
+mode_ui.hotkey_user_modifier = модификатор
+#@ d8bc1240 mt: the ability strip
+mode_ui.hotkey_user_strip = панель умений
 
 #@ a1cf2fd3 mt: Campaign
 modes.coop.campaign = Кампания

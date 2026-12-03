@@ -56,6 +56,10 @@ struct LightSource {
     std::uint32_t seed = 0; ///< varies the flicker between lights
     /// A directional light's cone (its direction and half width, 16-bit angles); nullopt: all round.
     std::optional<lightcone::Cone> cone;
+    /// (noxcpp) How far a round light reaches, world units (a script mode's light, nox.light): its
+    /// falloff stretched so the formula ends there, as bright at its centre; 0: as its intensity
+    /// takes it (lightRadius), as every light of the game's.
+    float reach = 0;
 };
 
 /// Light radius for an intensity (lightRadiusFromIntensity), unrounded. (The game's round light

@@ -45,6 +45,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
@@ -117,6 +118,9 @@ public:
         /// Not shown here: the keys of a mod's ability strip's four buttons (client level 8:
         /// noxcore.cfg's ModAbilityKey1-4, nox.cfg's key names; the stock table leaves 3-6 free).
         std::array<std::string, 4> modAbilityKeys{"3", "4", "5", "6"};
+        /// Not shown here (Input Config's mod section: mod_hotkeys.hpp): the keys the player gave a
+        /// mod's hotkeys, by setting name ("ModHotkey.<mod>.<hotkey>") to nox.cfg's key name (None: no key).
+        std::map<std::string, std::string> modHotkeys;
         /// Not shown here: the character screen's switch (character_labels.hpp), each screen's:
         /// its characters for the game's mode alone, not every one (noxcore.cfg's
         /// CharactersModeOnlyHost, ...Join, ...Local).
