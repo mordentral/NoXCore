@@ -91,9 +91,14 @@ std::optional<std::pair<std::string, std::string>> fromSettingName(std::string_v
         return std::nullopt;
     }
     name.remove_prefix(kPrefix.size());
-    // (A mod's id may hold dots; a hotkey's never does: the last dot parts them.)
-    const auto dot = name.rfind('.');
-    if (dot == std::string_view::npos || dot == 0 || dot + 1 == name.size()) {
+    // A mode's id and a hotkey's are each 1-32 of a-z, 0-9 and _ (the server's and nox.hotkey's
+    // rule): anything else (a server's id with a line break or '=' in it) is no setting's, so never
+    // written to noxcore.cfg.
+    const auto idPart = [](std::string_view s) {
+        return !s.empty() && s.size() <= 32 && std::ranges::all_of(s, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
+    };
+    const auto dot = name.find('.');
+    if (dot == std::string_view::npos || !idPart(name.substr(0, dot)) || !idPart(name.substr(dot + 1))) {
         return std::nullopt;
     }
     return std::pair{std::string(name.substr(0, dot)), std::string(name.substr(dot + 1))};

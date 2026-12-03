@@ -709,6 +709,52 @@ std::optional<ModeErrors> readModeErrors(const std::vector<std::string>& lines, 
     return out;
 }
 
+void RuntimeErrors::restart()
+{
+    problems_.clear();
+    seen_ = 0;
+    ++test_;
+    asked_ = false;
+    nextMs_ = 0;
+}
+
+std::optional<std::pair<std::string, std::uint32_t>> RuntimeErrors::due(std::uint64_t nowMs)
+{
+    if (asked_ || nowMs < nextMs_) {
+        return std::nullopt;
+    }
+    asked_ = true;
+    nextMs_ = nowMs + 1000;
+    return std::pair{"mode errors " + std::to_string(seen_), test_};
+}
+
+void RuntimeErrors::answered(std::uint32_t ticket, const std::vector<std::string>& lines, std::string_view uiScript)
+{
+    if (ticket != test_) {
+        return; // (the last test's: this one asks for itself)
+    }
+    asked_ = false;
+    const auto got = readModeErrors(lines, uiScript);
+    if (!got) {
+        return;
+    }
+    if (got->newest < seen_) {
+        seen_ = 0; // (another game's mode: its numbers start again)
+    }
+    for (const RuntimeProblem& p : got->problems) {
+        if (p.serial <= seen_) {
+            continue;
+        }
+        if (std::ranges::none_of(problems_, [&](const RuntimeProblem& q) { return q.message == p.message && q.ui == p.ui; })) {
+            if (problems_.size() >= 50) {
+                problems_.erase(problems_.begin());
+            }
+            problems_.push_back(p);
+        }
+    }
+    seen_ = std::max(seen_, got->newest);
+}
+
 std::string mapPrefixProblem(std::string_view prefix, const fs::path& modsDir, const fs::path& self, std::string_view selfId,
                              const nox::modes::Registry& registry)
 {

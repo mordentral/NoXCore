@@ -241,7 +241,9 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
     }
     for (const auto& [name, key] : e.modHotkeys) {
-        out << name << " = " << key << "\n";
+        if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
+            out << name << " = " << key << "\n"; // (only a setting's name and a key's: a line each)
+        }
     }
     if (!out) {
         SDL_Log("noxcore.cfg: couldn't write it");

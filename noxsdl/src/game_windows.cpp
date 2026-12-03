@@ -240,16 +240,17 @@ void makeGameWindows(App* app, const gui::Resources& res)
             }
         }
     };
-    // (noxcpp) The keys the player gave a mod's hotkeys: noxcore.cfg's, in use at once.
+    // (noxcpp) The keys the player gave a mod's hotkeys: noxcore.cfg's, in use with onSave's
+    // bindings, which comes next and gives the hotkeys their keys again.
     inputCallbacks.onSaveModKeys = [app](const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>& keys) {
         for (const auto& [setting, code] : keys) {
+            if (!modkeys::fromSettingName(setting)) {
+                continue; // (a server's mode id that names no setting: not kept)
+            }
             const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
             app->modHotkeys[setting] = k ? std::string(k->name) : std::string(modkeys::kNoKey);
         }
         saveExtras(*app, currentExtras(*app));
-        for (auto& [id, ui] : app->modeUis) {
-            ui->keysChanged(*app);
-        }
     };
     inputCallbacks.onClose = [app] { openOptions(*app); };
     app->inputConfig = std::make_unique<InputConfigWindow>(res, gameDir, std::move(inputCallbacks));

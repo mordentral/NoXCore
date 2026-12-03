@@ -41,7 +41,8 @@ public:
         std::function<void(const nox::config::Config&)> onSave;
         /// The window went (after Back or Escape): Options comes back.
         std::function<void()> onClose;
-        /// (noxcpp) Back: the mod hotkeys whose key changed, by setting name (none: no key).
+        /// (noxcpp) Back: the mod hotkeys whose key changed, by setting name (none: no key); told
+        /// before onSave, which follows it.
         std::function<void(const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>&)> onSaveModKeys;
     };
 

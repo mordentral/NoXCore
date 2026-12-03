@@ -3316,16 +3316,16 @@ editor.builtins.sort_usage = Use in stock maps
 # noxsdl/src/editor/map_editor_ui.cpp:60, noxsdl/src/editor/map_editor_ui.cpp:229
 #@ c2c76cb1: Edit
 editor.category.edit = Edit
-# noxsdl/src/editor/map_editor_ui.cpp:59, noxsdl/src/editor/map_editor_ui.cpp:198, noxsdl/src/editor/mod_panel.cpp:789 ...
+# noxsdl/src/editor/map_editor_ui.cpp:59, noxsdl/src/editor/map_editor_ui.cpp:198, noxsdl/src/editor/mod_panel.cpp:788 ...
 #@ 2b183663: File
 editor.category.file = File
-# noxsdl/src/editor/map_editor_ui.cpp:65, noxsdl/src/editor/map_editor_ui.cpp:316, noxsdl/src/editor/mod_panel.cpp:790 ...
+# noxsdl/src/editor/map_editor_ui.cpp:65, noxsdl/src/editor/map_editor_ui.cpp:316, noxsdl/src/editor/mod_panel.cpp:789 ...
 #@ b89df01a: Help
 editor.category.help = Help
-# noxsdl/src/editor/map_editor_ui.cpp:68, noxsdl/src/editor/mod_panel.cpp:194, noxsdl/src/editor/mod_panel.cpp:791
+# noxsdl/src/editor/map_editor_ui.cpp:68, noxsdl/src/editor/mod_panel.cpp:194, noxsdl/src/editor/mod_panel.cpp:790
 #@ 44a37323: Mod
 editor.category.mod = Mod
-# noxsdl/src/editor/map_editor_ui.cpp:67, noxsdl/src/editor/mod_panel.cpp:790, noxsdl/src/editor/script_panel.cpp:277 ...
+# noxsdl/src/editor/map_editor_ui.cpp:67, noxsdl/src/editor/mod_panel.cpp:789, noxsdl/src/editor/script_panel.cpp:277 ...
 #@ 29ab6f83: Play
 editor.category.play = Play
 # noxsdl/src/editor/map_editor_ui.cpp:66, noxsdl/src/editor/script_panel.cpp:276, noxsdl/src/editor/script_panel.cpp:472
@@ -3592,7 +3592,7 @@ editor.cmd.mod.open.label = Open Mod...
 # noxsdl/src/editor/mod_panel.cpp:213
 #@ 1e2e093d: Host the mod here and play it (on its own map, or the open one: the Play Map setting below), as the map's play-test does.
 editor.cmd.mod.play.help = Host the mod here and play it (on its own map, or the open one: the Play Map setting below), as the map's play-test does.
-# noxsdl/src/editor/mod_panel.cpp:212, noxsdl/src/editor/mod_panel.cpp:1236
+# noxsdl/src/editor/mod_panel.cpp:212, noxsdl/src/editor/mod_panel.cpp:1216
 #@ 22441137: Play Mod
 editor.cmd.mod.play.label = Play Mod
 # noxsdl/src/editor/mod_panel.cpp:244
@@ -3604,7 +3604,7 @@ editor.cmd.mod.preview.label = Preview UI
 # noxsdl/src/editor/mod_panel.cpp:218
 #@ 617d4633: (The session's host) Write the session's mod files as they stand now into your mods\\ folder: the pending changes become the mod.
 editor.cmd.mod.publish.help = (The session's host) Write the session's mod files as they stand now into your mods\\ folder: the pending changes become the mod.
-# noxsdl/src/editor/mod_panel.cpp:217, noxsdl/src/editor/mod_panel.cpp:1253
+# noxsdl/src/editor/mod_panel.cpp:217, noxsdl/src/editor/mod_panel.cpp:1233
 #@ a4a0e8cc: Publish Mod
 editor.cmd.mod.publish.label = Publish Mod
 # noxsdl/src/editor/mod_panel.cpp:209
@@ -4210,7 +4210,7 @@ editor.common.close = Close
 # noxsdl/src/editor/content_browser.cpp:590, noxsdl/src/editor/marker_tools.cpp:1229, noxsdl/src/editor/marker_tools.cpp:1380 ...
 #@ 5797ea6a: Delete
 editor.common.delete = Delete
-# noxsdl/src/editor/mod_panel.cpp:2140
+# noxsdl/src/editor/mod_panel.cpp:2120
 #@ c7c2a422: Don't Save
 editor.common.dont_save = Don't Save
 # noxsdl/src/editor/map_editor_ui.cpp:1019
@@ -4228,7 +4228,7 @@ editor.common.none = (none)
 # noxsdl/src/editor/map_editor_ui.cpp:425, noxsdl/src/editor/map_editor_ui.cpp:526
 #@ 0dc6b4aa: Off
 editor.common.off = Off
-# noxsdl/src/editor/map_editor_ui.cpp:864, noxsdl/src/editor/mod_panel.cpp:2036
+# noxsdl/src/editor/map_editor_ui.cpp:864, noxsdl/src/editor/mod_panel.cpp:2016
 #@ 85e4b82f: OK
 editor.common.ok = OK
 # noxsdl/src/editor/map_editor_ui.cpp:390, noxsdl/src/editor/map_editor_ui.cpp:1013
@@ -4237,19 +4237,19 @@ editor.common.open = Open
 # noxsdl/src/editor/map_editor_ui.cpp:394, noxsdl/src/editor/map_editor_ui.cpp:590
 #@ 7412e5e9: Redo
 editor.common.redo = Redo
-# noxsdl/src/editor/mod_panel.cpp:1418
+# noxsdl/src/editor/mod_panel.cpp:1398
 #@ 0815aad4: Refresh
 editor.common.refresh = Refresh
-# noxsdl/src/editor/mod_panel.cpp:1365
+# noxsdl/src/editor/mod_panel.cpp:1345
 #@ 21a5901d: Remove
 editor.common.remove = Remove
-# noxsdl/src/editor/mod_panel.cpp:1413
+# noxsdl/src/editor/mod_panel.cpp:1393
 #@ c80631f3: Rename
 editor.common.rename = Rename
 # noxsdl/src/editor/map_editor_ui.cpp:391, noxsdl/src/editor/map_editor_ui.cpp:1070, noxsdl/src/editor/map_editor_ui.cpp:1095 ...
 #@ 4d2d5d68: Save
 editor.common.save = Save
-# noxsdl/src/editor/mod_panel.cpp:1595, noxsdl/src/editor/script_panel.cpp:1740
+# noxsdl/src/editor/mod_panel.cpp:1575, noxsdl/src/editor/script_panel.cpp:1740
 #@ c646a2c9: Search
 editor.common.search = Search
 # noxsdl/src/editor/map_editor_ui.cpp:950
@@ -5621,53 +5621,53 @@ editor.mod.check.unknown_server = nox.{name} isn't in the server toolbox (the Mo
 # noxsdl/src/editor/mod_analysis.cpp:176
 #@ 4508056a: nox.{name} isn't in the UI API (the Mod Reference lists what is)
 editor.mod.check.unknown_ui = nox.{name} isn't in the UI API (the Mod Reference lists what is)
-# noxsdl/src/editor/mod_panel.cpp:2128
+# noxsdl/src/editor/mod_panel.cpp:2108
 #@ 5a27141b: The mod has unsaved changes.
 editor.mod.close.text = The mod has unsaved changes.
-# noxsdl/src/editor/mod_panel.cpp:2124, noxsdl/src/editor/mod_panel.cpp:2127
+# noxsdl/src/editor/mod_panel.cpp:2104, noxsdl/src/editor/mod_panel.cpp:2107
 #@ 812cd4d8: Close Mod?
 editor.mod.close.title = Close Mod?
-# noxsdl/src/editor/mod_panel.cpp:1510
+# noxsdl/src/editor/mod_panel.cpp:1490
 #@ cb203e76: Luau analysis, {ms} ms
 editor.mod.code.analysis_ms = Luau analysis, {ms} ms
-# noxsdl/src/editor/mod_panel.cpp:1492
+# noxsdl/src/editor/mod_panel.cpp:1472
 #@ c81e2ad5: checking...
 editor.mod.code.checking = checking...
-# noxsdl/src/editor/mod_panel.cpp:1513
+# noxsdl/src/editor/mod_panel.cpp:1493
 #@ 8354d5ea: Double-click a file in Mod Files to open it.
 editor.mod.code.empty = Double-click a file in Mod Files to open it.
-# noxsdl/src/editor/mod_panel.cpp:1497
+# noxsdl/src/editor/mod_panel.cpp:1477
 #@ 92dbbb6b: {n} error, {warnings} warnings (Problems) | {n} errors, {warnings} warnings (Problems)
 editor.mod.code.errors[one] = {n} error, {warnings} warnings (Problems)
 editor.mod.code.errors[other] = {n} errors, {warnings} warnings (Problems)
-# noxsdl/src/editor/mod_panel.cpp:1542
+# noxsdl/src/editor/mod_panel.cpp:1522
 #@ aecc09fc: {name} is editing this file: read-only till they let it go.
 editor.mod.code.held = {name} is editing this file: read-only till they let it go.
-# noxsdl/src/editor/mod_panel.cpp:1504
+# noxsdl/src/editor/mod_panel.cpp:1484
 #@ 8ac64571: no errors
 editor.mod.code.no_errors = no errors
-# noxsdl/src/editor/mod_panel.cpp:1503
+# noxsdl/src/editor/mod_panel.cpp:1483
 #@ 5a69364e: no errors ({warnings} warnings)
 editor.mod.code.no_errors_warnings = no errors ({warnings} warnings)
-# noxsdl/src/editor/mod_panel.cpp:1494
+# noxsdl/src/editor/mod_panel.cpp:1474
 #@ 91f51e0d: not checked yet
 editor.mod.code.not_checked = not checked yet
-# noxsdl/src/editor/mod_panel.cpp:1531
+# noxsdl/src/editor/mod_panel.cpp:1511
 #@ 5377a07e: Changed in the session since its host last published the mod (the host's Publish Mod writes it).
 editor.mod.code.pending_help = Changed in the session since its host last published the mod (the host's Publish Mod writes it).
-# noxsdl/src/editor/mod_panel.cpp:1539
+# noxsdl/src/editor/mod_panel.cpp:1519
 #@ eef02252: You view the session's mod: ask the host to edit (Session panel).
 editor.mod.code.viewer = You view the session's mod: ask the host to edit (Session panel).
-# noxsdl/src/editor/mod_panel.cpp:2092
+# noxsdl/src/editor/mod_panel.cpp:2072
 #@ c2053471: Delete {path}? This can't be undone.
 editor.mod.delete.file = Delete {path}? This can't be undone.
-# noxsdl/src/editor/mod_panel.cpp:2091
+# noxsdl/src/editor/mod_panel.cpp:2071
 #@ 60667dd5: Delete {path} and everything in it? This can't be undone.
 editor.mod.delete.folder = Delete {path} and everything in it? This can't be undone.
-# noxsdl/src/editor/mod_panel.cpp:2086, noxsdl/src/editor/mod_panel.cpp:2088
+# noxsdl/src/editor/mod_panel.cpp:2066, noxsdl/src/editor/mod_panel.cpp:2068
 #@ 542fc223: Delete?##mod
 editor.mod.delete.title = Delete?##mod
-# noxsdl/src/editor/mod_panel.cpp:725
+# noxsdl/src/editor/mod_panel.cpp:724
 #@ c08456aa: can't write {path}
 editor.mod.err.cant_write = can't write {path}
 # noxsdl/src/editor/mod_panel.cpp:374
@@ -5679,10 +5679,10 @@ editor.mod.err.create = The mod can't be made:\n{error}
 # noxsdl/src/editor/mod_panel.cpp:626, noxsdl/src/editor/mod_panel.cpp:661
 #@ bf47dad5: The mod doesn't load:\n{problem}
 editor.mod.err.doesnt_load = The mod doesn't load:\n{problem}
-# noxsdl/src/editor/mod_panel.cpp:728
+# noxsdl/src/editor/mod_panel.cpp:727
 #@ edf2be53: The mod can't be exported:\n{error}
 editor.mod.err.export = The mod can't be exported:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:714
+# noxsdl/src/editor/mod_panel.cpp:713
 #@ 4dae279d: The mod is over 64 MB: not exported.
 editor.mod.err.export_too_big = The mod is over 64 MB: not exported.
 # noxsdl/src/editor/mod_panel.cpp:305
@@ -5703,223 +5703,223 @@ editor.mod.err.save_file = The mod's {path} can't be saved:\n{error}
 # noxsdl/src/editor/mod_panel.cpp:477
 #@ 9a132c18: The mod's mode.json can't be saved:\n{error}
 editor.mod.err.save_manifest = The mod's mode.json can't be saved:\n{error}
-# noxsdl/src/editor/mod_panel.cpp:2034
+# noxsdl/src/editor/mod_panel.cpp:2014
 #@ 67e6ccb4: Parts '/' separated, none empty, ".." or with < > : " \\ | ? *
 editor.mod.file.bad_path = Parts '/' separated, none empty, ".." or with < > : " \\ | ? *
-# noxsdl/src/editor/mod_panel.cpp:2026
+# noxsdl/src/editor/mod_panel.cpp:2006
 #@ 17983a70: A new file ('/' separated, inside the mod):
 editor.mod.file.new_file = A new file ('/' separated, inside the mod):
-# noxsdl/src/editor/mod_panel.cpp:2027
+# noxsdl/src/editor/mod_panel.cpp:2007
 #@ a078a724: A new folder:
 editor.mod.file.new_folder = A new folder:
-# noxsdl/src/editor/mod_panel.cpp:2025
+# noxsdl/src/editor/mod_panel.cpp:2005
 #@ 7570eea9: Rename {path} to:
 editor.mod.file.rename = Rename {path} to:
-# noxsdl/src/editor/mod_panel.cpp:2020, noxsdl/src/editor/mod_panel.cpp:2023
+# noxsdl/src/editor/mod_panel.cpp:2000, noxsdl/src/editor/mod_panel.cpp:2003
 #@ b2678bdf: Mod File
 editor.mod.file.title = Mod File
-# noxsdl/src/editor/mod_panel.cpp:1470
+# noxsdl/src/editor/mod_panel.cpp:1450
 #@ 7bed761f: {path} (deleted, pending)
 editor.mod.files.deleted_pending = {path} (deleted, pending)
-# noxsdl/src/editor/mod_panel.cpp:1408
+# noxsdl/src/editor/mod_panel.cpp:1388
 #@ 152acddd: New File
 editor.mod.files.new_file = New File
-# noxsdl/src/editor/mod_panel.cpp:1410
+# noxsdl/src/editor/mod_panel.cpp:1390
 #@ 8b7aef47: New Folder
 editor.mod.files.new_folder = New Folder
-# noxsdl/src/editor/mod_panel.cpp:1450
+# noxsdl/src/editor/mod_panel.cpp:1430
 #@ da3c5c7f: \s(new, pending)
 editor.mod.files.new_pending = \s(new, pending)
-# noxsdl/src/editor/mod_panel.cpp:1450, noxsdl/src/editor/mod_panel.cpp:1529
+# noxsdl/src/editor/mod_panel.cpp:1430, noxsdl/src/editor/mod_panel.cpp:1509
 #@ 6cd00c1f: \s(pending)
 editor.mod.files.pending = \s(pending)
-# noxsdl/src/editor/mod_panel.cpp:1236
+# noxsdl/src/editor/mod_panel.cpp:1216
 #@ 1b8a7f6b: Back to Game
 editor.mod.form.back_to_game = Back to Game
-# noxsdl/src/editor/mod_panel.cpp:1386
+# noxsdl/src/editor/mod_panel.cpp:1366
 #@ 7628dd69: Changed: Save writes mode.json (a running test takes it at its next start).
 editor.mod.form.changed = Changed: Save writes mode.json (a running test takes it at its next start).
-# noxsdl/src/editor/mod_panel.cpp:1271
+# noxsdl/src/editor/mod_panel.cpp:1251
 #@ 66de7a09: Description
 editor.mod.form.description = Description
-# noxsdl/src/editor/mod_panel.cpp:1272
+# noxsdl/src/editor/mod_panel.cpp:1252
 #@ c2866211: One line for the list (at most 120).
 editor.mod.form.description_help = One line for the list (at most 120).
-# noxsdl/src/editor/mod_panel.cpp:1265
+# noxsdl/src/editor/mod_panel.cpp:1245
 #@ caf0a118: The folder is mods\\{folder}: the game lists the mode as "{id}".
 editor.mod.form.folder_mismatch = The folder is mods\\{folder}: the game lists the mode as "{id}".
-# noxsdl/src/editor/mod_panel.cpp:1260
+# noxsdl/src/editor/mod_panel.cpp:1240
 #@ 36e8b900: Id
 editor.mod.form.id = Id
-# noxsdl/src/editor/mod_panel.cpp:1261
+# noxsdl/src/editor/mod_panel.cpp:1241
 #@ d7e3c3d4: The mode's key (a-z, 0-9 and _, at most 24): the game registers it under this. Its folder's name should match.
 editor.mod.form.id_help = The mode's key (a-z, 0-9 and _, at most 24): the game registers it under this. Its folder's name should match.
-# noxsdl/src/editor/mod_panel.cpp:1284
+# noxsdl/src/editor/mod_panel.cpp:1264
 #@ e75b310a: Levels
 editor.mod.form.levels = Levels
-# noxsdl/src/editor/mod_panel.cpp:1287
+# noxsdl/src/editor/mod_panel.cpp:1267
 #@ a16a96e2: Generated
 editor.mod.form.levels.generated = Generated
-# noxsdl/src/editor/mod_panel.cpp:1287
+# noxsdl/src/editor/mod_panel.cpp:1267
 #@ f2077c6a: Map files
 editor.mod.form.levels.map_files = Map files
-# noxsdl/src/editor/mod_panel.cpp:1285
+# noxsdl/src/editor/mod_panel.cpp:1265
 #@ d10c44d8: Map files (the host's maps), or levels the mode generates itself.
 editor.mod.form.levels_help = Map files (the host's maps), or levels the mode generates itself.
-# noxsdl/src/editor/mod_panel.cpp:1289
+# noxsdl/src/editor/mod_panel.cpp:1269
 #@ 4dca10f7: Map prefix
 editor.mod.form.map_prefix = Map prefix
-# noxsdl/src/editor/mod_panel.cpp:1290
+# noxsdl/src/editor/mod_panel.cpp:1270
 #@ d11a080b: 2-3 capital letters its generated maps' names start with ("DSC": DSC_...), none another mode or mod has. Empty: none.
 editor.mod.form.map_prefix_help = 2-3 capital letters its generated maps' names start with ("DSC": DSC_...), none another mode or mod has. Empty: none.
-# noxsdl/src/editor/mod_panel.cpp:1297
+# noxsdl/src/editor/mod_panel.cpp:1277
 #@ 9072df37: Map prefix: {why}.
 editor.mod.form.map_prefix_problem = Map prefix: {why}.
-# noxsdl/src/editor/mod_panel.cpp:1269
+# noxsdl/src/editor/mod_panel.cpp:1249
 #@ 0fe07306: Name
 editor.mod.form.name = Name
-# noxsdl/src/editor/mod_panel.cpp:1269
+# noxsdl/src/editor/mod_panel.cpp:1249
 #@ 0ac0f4e4: As the mode lists show it (at most 32).
 editor.mod.form.name_help = As the mode lists show it (at most 32).
-# noxsdl/src/editor/mod_panel.cpp:1320
+# noxsdl/src/editor/mod_panel.cpp:1300
 #@ 353e0d45: Options
 editor.mod.form.options = Options
-# noxsdl/src/editor/mod_panel.cpp:1321
+# noxsdl/src/editor/mod_panel.cpp:1301
 #@ aa2f9f01: Settings shown under the mode's row in Host Custom; a script reads them with nox.option(key).
 editor.mod.form.options_help = Settings shown under the mode's row in Host Custom; a script reads them with nox.option(key).
-# noxsdl/src/editor/mod_panel.cpp:1274
+# noxsdl/src/editor/mod_panel.cpp:1254
 #@ 18dd36a9: Players
 editor.mod.form.players = Players
-# noxsdl/src/editor/mod_panel.cpp:1274
+# noxsdl/src/editor/mod_panel.cpp:1254
 #@ f705bd51: The fewest and the most players (1-32).
 editor.mod.form.players_help = The fewest and the most players (1-32).
-# noxsdl/src/editor/mod_panel.cpp:1299
+# noxsdl/src/editor/mod_panel.cpp:1279
 #@ a1b85c70: Plays as
 editor.mod.form.plays_as = Plays as
-# noxsdl/src/editor/mod_panel.cpp:1302
+# noxsdl/src/editor/mod_panel.cpp:1282
 #@ f22a6288: Arena
 editor.mod.form.plays_as.arena = Arena
-# noxsdl/src/editor/mod_panel.cpp:1303
+# noxsdl/src/editor/mod_panel.cpp:1283
 #@ 01741f9c: Capture the Flag
 editor.mod.form.plays_as.ctf = Capture the Flag
-# noxsdl/src/editor/mod_panel.cpp:1302
+# noxsdl/src/editor/mod_panel.cpp:1282
 #@ 52cd764d: Its own
 editor.mod.form.plays_as.own = Its own
-# noxsdl/src/editor/mod_panel.cpp:1300
+# noxsdl/src/editor/mod_panel.cpp:1280
 #@ 6465230f: A stock mode it looks like to the game and the clients (its own rules the script's).
 editor.mod.form.plays_as_help = A stock mode it looks like to the game and the clients (its own rules the script's).
-# noxsdl/src/editor/mod_panel.cpp:1233
+# noxsdl/src/editor/mod_panel.cpp:1213
 #@ 55d488d8: Save mode.json and the open files (Ctrl+S in a file).
 editor.mod.form.save_help = Save mode.json and the open files (Ctrl+S in a file).
-# noxsdl/src/editor/mod_panel.cpp:1305
+# noxsdl/src/editor/mod_panel.cpp:1285
 #@ d79b68d5: Server script
 editor.mod.form.server_script = Server script
-# noxsdl/src/editor/mod_panel.cpp:1306
+# noxsdl/src/editor/mod_panel.cpp:1286
 #@ 1a6193c2: The script the host runs ('/' separated, inside the folder).
 editor.mod.form.server_script_help = The script the host runs ('/' separated, inside the folder).
-# noxsdl/src/editor/mod_panel.cpp:1247
+# noxsdl/src/editor/mod_panel.cpp:1227
 #@ adb67024: The session's mod: saves go to the session ({n} pending)
 editor.mod.form.session_pending = The session's mod: saves go to the session ({n} pending)
-# noxsdl/src/editor/mod_panel.cpp:1280
+# noxsdl/src/editor/mod_panel.cpp:1260
 #@ 555c5249: Stock clients
 editor.mod.form.stock_clients = Stock clients
-# noxsdl/src/editor/mod_panel.cpp:1281
+# noxsdl/src/editor/mod_panel.cpp:1261
 #@ 44c05292: Whether GAME.EXE players can join (off: NoX Core players only; stock ones are told why and turned away).
 editor.mod.form.stock_clients_help = Whether GAME.EXE players can join (off: NoX Core players only; stock ones are told why and turned away).
-# noxsdl/src/editor/mod_panel.cpp:1311
+# noxsdl/src/editor/mod_panel.cpp:1291
 #@ 130929bb: UI API
 editor.mod.form.ui_api = UI API
-# noxsdl/src/editor/mod_panel.cpp:1312
+# noxsdl/src/editor/mod_panel.cpp:1292
 #@ db50380f: 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
 editor.mod.form.ui_api_help = 1: boxes, outlines, text, clicks. 2: images, sounds, keys and more. 3: lines, tooltips, labels over things, HUD strips, drags and the wheel. 4: the game's spell icons, hit areas, a tick, kept labels. 5: the game's top-left icons kept out of a box. 6: the game's own pictures and window look, clipping, the whole view, covering the HUD. 7: global hotkeys (each sent only to clients that run it; the rest get text).
-# noxsdl/src/editor/mod_panel.cpp:1308
+# noxsdl/src/editor/mod_panel.cpp:1288
 #@ b85326ae: UI script
 editor.mod.form.ui_script = UI script
-# noxsdl/src/editor/mod_panel.cpp:1309
+# noxsdl/src/editor/mod_panel.cpp:1289
 #@ e6b11334: The UI sent to NoX Core players (empty: none; everyone gets the views as text).
 editor.mod.form.ui_script_help = The UI sent to NoX Core players (empty: none; everyone gets the views as text).
-# noxsdl/src/editor/mod_panel.cpp:1977
+# noxsdl/src/editor/mod_panel.cpp:1957
 #@ 83756ee0: An id is 1-24 of a-z, 0-9 and _.
 editor.mod.new.bad_id = An id is 1-24 of a-z, 0-9 and _.
-# noxsdl/src/editor/mod_panel.cpp:1982
+# noxsdl/src/editor/mod_panel.cpp:1962
 #@ 990de47d: Create
 editor.mod.new.create = Create
 # noxsdl/src/editor/mod_panel.cpp:103
 #@ 6a575ae6: My Mode
 editor.mod.new.default_name = My Mode
-# noxsdl/src/editor/mod_panel.cpp:1972
+# noxsdl/src/editor/mod_panel.cpp:1952
 #@ 36e8b900: Id
 editor.mod.new.id = Id
-# noxsdl/src/editor/mod_panel.cpp:1973
+# noxsdl/src/editor/mod_panel.cpp:1953
 #@ 816d65b3: Its folder and the mode's key: a-z, 0-9 and _, at most 24.
 editor.mod.new.id_help = Its folder and the mode's key: a-z, 0-9 and _, at most 24.
-# noxsdl/src/editor/mod_panel.cpp:1970
+# noxsdl/src/editor/mod_panel.cpp:1950
 #@ 0fe07306: Name
 editor.mod.new.name = Name
-# noxsdl/src/editor/mod_panel.cpp:1980
+# noxsdl/src/editor/mod_panel.cpp:1960
 #@ 6120e913: mods\\{id} is there already.
 editor.mod.new.taken = mods\\{id} is there already.
-# noxsdl/src/editor/mod_panel.cpp:1965
+# noxsdl/src/editor/mod_panel.cpp:1945
 #@ dc37359e: A new mod in {path}, from the template: mode.json, server/main.luau, ui/main.luau and ui/preview.luau.
 editor.mod.new.text = A new mod in {path}, from the template: mode.json, server/main.luau, ui/main.luau and ui/preview.luau.
-# noxsdl/src/editor/mod_panel.cpp:1961, noxsdl/src/editor/mod_panel.cpp:1964
+# noxsdl/src/editor/mod_panel.cpp:1941, noxsdl/src/editor/mod_panel.cpp:1944
 #@ 62a77d01: New Mod
 editor.mod.new.title = New Mod
-# noxsdl/src/editor/mod_panel.cpp:2009
+# noxsdl/src/editor/mod_panel.cpp:1989
 #@ 6bdb8ec0: (doesn't load)
 editor.mod.open.doesnt_load = (doesn't load)
-# noxsdl/src/editor/mod_panel.cpp:2016
+# noxsdl/src/editor/mod_panel.cpp:1996
 #@ 01d726b8: Double-click a mod to open it.
 editor.mod.open.hint = Double-click a mod to open it.
-# noxsdl/src/editor/mod_panel.cpp:1999
+# noxsdl/src/editor/mod_panel.cpp:1979
 #@ 6d4bbc9a: No mods yet: New Mod makes one.
 editor.mod.open.none = No mods yet: New Mod makes one.
-# noxsdl/src/editor/mod_panel.cpp:2002
+# noxsdl/src/editor/mod_panel.cpp:1982
 #@ 3e8736f9: \s reference: opens as a copy
 editor.mod.open.reference = \s reference: opens as a copy
-# noxsdl/src/editor/mod_panel.cpp:1992, noxsdl/src/editor/mod_panel.cpp:1996
+# noxsdl/src/editor/mod_panel.cpp:1972, noxsdl/src/editor/mod_panel.cpp:1976
 #@ c187c759: Open Mod
 editor.mod.open.title = Open Mod
-# noxsdl/src/editor/mod_panel.cpp:1373
+# noxsdl/src/editor/mod_panel.cpp:1353
 #@ 7d3d3e05: Add Option
 editor.mod.option.add = Add Option
-# noxsdl/src/editor/mod_panel.cpp:1340
+# noxsdl/src/editor/mod_panel.cpp:1320
 #@ 3dac88df: Choices
 editor.mod.option.choices = Choices
-# noxsdl/src/editor/mod_panel.cpp:1340
+# noxsdl/src/editor/mod_panel.cpp:1320
 #@ bdfb19ac: Comma-separated, 1-16 of them.
 editor.mod.option.choices_help = Comma-separated, 1-16 of them.
-# noxsdl/src/editor/mod_panel.cpp:1362
+# noxsdl/src/editor/mod_panel.cpp:1342
 #@ 19dc307e: Default
 editor.mod.option.default = Default
-# noxsdl/src/editor/mod_panel.cpp:1328
+# noxsdl/src/editor/mod_panel.cpp:1308
 #@ cd1ac90c: Key
 editor.mod.option.key = Key
-# noxsdl/src/editor/mod_panel.cpp:1328
+# noxsdl/src/editor/mod_panel.cpp:1308
 #@ bf18bae5: a-z, 0-9 and _ (nox.option's key).
 editor.mod.option.key_help = a-z, 0-9 and _ (nox.option's key).
-# noxsdl/src/editor/mod_panel.cpp:1332
+# noxsdl/src/editor/mod_panel.cpp:1312
 #@ 3ff50c63: Kind
 editor.mod.option.kind = Kind
-# noxsdl/src/editor/mod_panel.cpp:1334
+# noxsdl/src/editor/mod_panel.cpp:1314
 #@ beb61b76: Choice
 editor.mod.option.kind.choice = Choice
-# noxsdl/src/editor/mod_panel.cpp:1335
+# noxsdl/src/editor/mod_panel.cpp:1315
 #@ 61e9eac0: Number
 editor.mod.option.kind.number = Number
-# noxsdl/src/editor/mod_panel.cpp:1335
+# noxsdl/src/editor/mod_panel.cpp:1315
 #@ 3e142d5e: Text
 editor.mod.option.kind.text = Text
-# noxsdl/src/editor/mod_panel.cpp:1334
+# noxsdl/src/editor/mod_panel.cpp:1314
 #@ 6cf1ba25: Toggle
 editor.mod.option.kind.toggle = Toggle
-# noxsdl/src/editor/mod_panel.cpp:1330
+# noxsdl/src/editor/mod_panel.cpp:1310
 #@ 9eccf29d: Label
 editor.mod.option.label = Label
-# noxsdl/src/editor/mod_panel.cpp:1354
+# noxsdl/src/editor/mod_panel.cpp:1334
 #@ 018b427b: Min, max
 editor.mod.option.min_max = Min, max
-# noxsdl/src/editor/mod_panel.cpp:1376
+# noxsdl/src/editor/mod_panel.cpp:1356
 #@ a62ec764: Option {n}
 editor.mod.option.new_label = Option {n}
 # noxsdl/src/editor/mod_panel.cpp:278
@@ -5940,73 +5940,73 @@ editor.mod.play_map.own_help = The map the mode's configure names (Estate when i
 # noxsdl/src/editor/mod_panel.cpp:596
 #@ a352858a: assets: {error}
 editor.mod.preview.assets_error = assets: {error}
-# noxsdl/src/editor/mod_panel.cpp:1666
+# noxsdl/src/editor/mod_panel.cpp:1646
 #@ 0e61643c: None: ui/preview.luau returns { { name = ..., message = ... } }
 editor.mod.preview.no_samples = None: ui/preview.luau returns { { name = ..., message = ... } }
 # noxsdl/src/editor/mod_panel.cpp:600
 #@ 0063653a: The mod has no UI script (mode.json's "ui").
 editor.mod.preview.no_ui = The mod has no UI script (mode.json's "ui").
-# noxsdl/src/editor/mod_panel.cpp:1653
+# noxsdl/src/editor/mod_panel.cpp:1633
 #@ 1a43a2ac: Reload
 editor.mod.preview.reload = Reload
-# noxsdl/src/editor/mod_panel.cpp:1654
+# noxsdl/src/editor/mod_panel.cpp:1634
 #@ 3fd91dd4: Run the UI afresh (it reloads by itself when a UI file is saved).
 editor.mod.preview.reload_help = Run the UI afresh (it reloads by itself when a UI file is saved).
-# noxsdl/src/editor/mod_panel.cpp:1659
+# noxsdl/src/editor/mod_panel.cpp:1639
 #@ 452925ec: Running
 editor.mod.preview.running = Running
-# noxsdl/src/editor/mod_panel.cpp:1674, noxsdl/src/editor/mod_panel.cpp:2209
+# noxsdl/src/editor/mod_panel.cpp:1654, noxsdl/src/editor/mod_panel.cpp:2189
 #@ b3e56c9c: sent {name}
 editor.mod.preview.sent = sent {name}
-# noxsdl/src/editor/mod_panel.cpp:1656
+# noxsdl/src/editor/mod_panel.cpp:1636
 #@ cfc1d0e7: The UI stopped:
 editor.mod.preview.stopped = The UI stopped:
-# noxsdl/src/editor/mod_panel.cpp:1661
+# noxsdl/src/editor/mod_panel.cpp:1641
 #@ ead301b7: Test messages
 editor.mod.preview.test_messages = Test messages
-# noxsdl/src/editor/mod_panel.cpp:1662
+# noxsdl/src/editor/mod_panel.cpp:1642
 #@ a30b469e: ui/preview.luau's: each sent to the UI as the server would send it.
 editor.mod.preview.test_messages_help = ui/preview.luau's: each sent to the UI as the server would send it.
-# noxsdl/src/editor/mod_panel.cpp:1679
+# noxsdl/src/editor/mod_panel.cpp:1659
 #@ 38c06118: The UI sent
 editor.mod.preview.ui_sent = The UI sent
 # noxsdl/src/editor/mod_panel.cpp:601
 #@ 0ff2ddec: {path} can't be read.
 editor.mod.preview.ui_unreadable = {path} can't be read.
-# noxsdl/src/editor/mod_panel.cpp:1671
+# noxsdl/src/editor/mod_panel.cpp:1651
 #@ 34e54e53: \s(view)
 editor.mod.preview.view_suffix = \s(view)
-# noxsdl/src/editor/mod_panel.cpp:1156
+# noxsdl/src/editor/mod_panel.cpp:1136
 #@ f38d9cf1: Error
 editor.mod.problems.error = Error
-# noxsdl/src/editor/mod_panel.cpp:1145
+# noxsdl/src/editor/mod_panel.cpp:1125
 #@ c449fba8: Mod {name}
 editor.mod.problems.heading = Mod {name}
-# noxsdl/src/editor/mod_panel.cpp:1174
+# noxsdl/src/editor/mod_panel.cpp:1154
 #@ af033a5b: mapPrefix "{prefix}": {why}
 editor.mod.problems.map_prefix = mapPrefix "{prefix}": {why}
-# noxsdl/src/editor/mod_panel.cpp:1184
+# noxsdl/src/editor/mod_panel.cpp:1164
 #@ a76df603: Play Mod: {file} {line}
 editor.mod.problems.play_at = Play Mod: {file} {line}
-# noxsdl/src/editor/mod_panel.cpp:1183
+# noxsdl/src/editor/mod_panel.cpp:1163
 #@ a53a3f02: Play Mod: server
 editor.mod.problems.play_server = Play Mod: server
-# noxsdl/src/editor/mod_panel.cpp:1182
+# noxsdl/src/editor/mod_panel.cpp:1162
 #@ 5249f00b: Play Mod: UI
 editor.mod.problems.play_ui = Play Mod: UI
-# noxsdl/src/editor/mod_panel.cpp:1150
+# noxsdl/src/editor/mod_panel.cpp:1130
 #@ 448c5c7c: Problem
 editor.mod.problems.problem = Problem
-# noxsdl/src/editor/mod_panel.cpp:1156
+# noxsdl/src/editor/mod_panel.cpp:1136
 #@ 37c4fc8f: Warning
 editor.mod.problems.warning = Warning
-# noxsdl/src/editor/mod_panel.cpp:1149
+# noxsdl/src/editor/mod_panel.cpp:1129
 #@ 91dad0f8: Where
 editor.mod.problems.where = Where
 # noxsdl/src/editor/mod_project.cpp:362, noxsdl/src/editor/mod_project.cpp:385
 #@ 73c6ba2e: an id is 1-24 of a-z, 0-9 and _
 editor.mod.project.bad_id = an id is 1-24 of a-z, 0-9 and _
-# noxsdl/src/editor/mod_project.cpp:719
+# noxsdl/src/editor/mod_project.cpp:765
 #@ 9114e30a: a map prefix is 2-3 capital letters (A-Z)
 editor.mod.project.bad_prefix = a map prefix is 2-3 capital letters (A-Z)
 # noxsdl/src/editor/mod_project.cpp:405
@@ -6045,34 +6045,34 @@ editor.mod.project.no_manifest = no mode.json in {folder}
 # noxsdl/src/editor/mod_project.cpp:511, noxsdl/src/editor/mod_project.cpp:536, noxsdl/src/editor/mod_project.cpp:557 ...
 #@ b6f47c1e: "{path}" isn't a path inside the mod
 editor.mod.project.outside = "{path}" isn't a path inside the mod
-# noxsdl/src/editor/mod_project.cpp:724
+# noxsdl/src/editor/mod_project.cpp:770
 #@ 09bb8e2e: mods\\{folder} names its maps {prefix}_ too
 editor.mod.project.prefix_taken_mod = mods\\{folder} names its maps {prefix}_ too
-# noxsdl/src/editor/mod_project.cpp:731
+# noxsdl/src/editor/mod_project.cpp:777
 #@ 9f46a236: the mode {mode} names its maps {prefix}_...
 editor.mod.project.prefix_taken_mode = the mode {mode} names its maps {prefix}_...
 # noxsdl/src/editor/mod_project.cpp:515
 #@ b06213c1: over the 1 MB a file the game reads
 editor.mod.project.too_big = over the 1 MB a file the game reads
-# noxsdl/src/editor/mod_panel.cpp:1617
+# noxsdl/src/editor/mod_panel.cpp:1597
 #@ b6ed9202: (click: insert it in the open file)
 editor.mod.ref.click_inserts = (click: insert it in the open file)
-# noxsdl/src/editor/mod_panel.cpp:1608
+# noxsdl/src/editor/mod_panel.cpp:1588
 #@ 4620a987: Globals
 editor.mod.ref.globals = Globals
-# noxsdl/src/editor/mod_panel.cpp:1607
+# noxsdl/src/editor/mod_panel.cpp:1587
 #@ 4579ae7b: Hooks
 editor.mod.ref.hooks = Hooks
-# noxsdl/src/editor/mod_panel.cpp:1589
+# noxsdl/src/editor/mod_panel.cpp:1569
 #@ 04928e89: Server toolbox
 editor.mod.ref.server = Server toolbox
-# noxsdl/src/editor/mod_panel.cpp:1590
+# noxsdl/src/editor/mod_panel.cpp:1570
 #@ b742a88e: What a server script (server/...) has: the global nox, require, and the hooks its table may have.
 editor.mod.ref.server_help = What a server script (server/...) has: the global nox, require, and the hooks its table may have.
-# noxsdl/src/editor/mod_panel.cpp:1592
+# noxsdl/src/editor/mod_panel.cpp:1572
 #@ 130929bb: UI API
 editor.mod.ref.ui = UI API
-# noxsdl/src/editor/mod_panel.cpp:1593
+# noxsdl/src/editor/mod_panel.cpp:1573
 #@ b2262a9c: What a UI script (ui/...) has on a NoX Core client.
 editor.mod.ref.ui_help = What a UI script (ui/...) has on a NoX Core client.
 # noxsdl/src/editor/mod_panel.cpp:527
@@ -6084,28 +6084,28 @@ editor.mod.reloading = reloading the running mode...
 # noxsdl/src/editor/mod_panel.cpp:426
 #@ e6413a54: {path} can't be read (over 1 MB, or not a file)
 editor.mod.status.cant_read = {path} can't be read (over 1 MB, or not a file)
-# noxsdl/src/editor/mod_panel.cpp:1028
+# noxsdl/src/editor/mod_panel.cpp:1027
 #@ 4ff5f76f: Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
 editor.mod.status.changed_by = Changed in the session meanwhile: {files}: your edits are kept (saving them replaces theirs)
-# noxsdl/src/editor/mod_panel.cpp:731
+# noxsdl/src/editor/mod_panel.cpp:730
 #@ 37b9ba4d: Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
 editor.mod.status.exported = Exported {name} ({n} entries) to {path}: unzip it into a mods\\ folder beside noxcore.exe
 # noxsdl/src/editor/mod_panel.cpp:612
 #@ f35ab0f6: Play-test isn't available here
 editor.mod.status.no_playtest = Play-test isn't available here
-# noxsdl/src/editor/mod_panel.cpp:1023
+# noxsdl/src/editor/mod_panel.cpp:1022
 #@ 0362266a: {files}: not saved in the session (see the session log); your text is kept, unsaved
 editor.mod.status.not_taken = {files}: not saved in the session (see the session log); your text is kept, unsaved
 # noxsdl/src/editor/mod_panel.cpp:330
 #@ 17e07674: Mod {name} ({path})
 editor.mod.status.opened = Mod {name} ({path})
-# noxsdl/src/editor/mod_panel.cpp:690
+# noxsdl/src/editor/mod_panel.cpp:689
 #@ 14679061: Playing mod {id}: saving a server script reloads it, its state kept
 editor.mod.status.playing = Playing mod {id}: saving a server script reloads it, its state kept
-# noxsdl/src/editor/mod_panel.cpp:692
+# noxsdl/src/editor/mod_panel.cpp:691
 #@ 6f2fafee: Playing mod {id} on {map}: saving a server script reloads it, its state kept
 editor.mod.status.playing_on = Playing mod {id} on {map}: saving a server script reloads it, its state kept
-# noxsdl/src/editor/mod_panel.cpp:688
+# noxsdl/src/editor/mod_panel.cpp:687
 #@ 1b4d8da1: Playing mod {id} on the open map: saving a server script reloads it, its state kept
 editor.mod.status.playing_open = Playing mod {id} on the open map: saving a server script reloads it, its state kept
 # noxsdl/src/editor/mod_panel.cpp:654
@@ -6123,28 +6123,28 @@ editor.mod.status.saved = Mod {name} saved
 # noxsdl/src/editor/mod_panel.cpp:510
 #@ 4a0ef167: Mod {name} saved; {reload}
 editor.mod.status.saved_reload = Mod {name} saved; {reload}
-# noxsdl/src/editor/mod_panel.cpp:906
+# noxsdl/src/editor/mod_panel.cpp:905
 #@ 53d60047: The session's mod has a bad id: not opened
 editor.mod.status.session_bad_id = The session's mod has a bad id: not opened
-# noxsdl/src/editor/mod_panel.cpp:862
+# noxsdl/src/editor/mod_panel.cpp:861
 #@ 8b5d1402: The session's mod is closed
 editor.mod.status.session_closed = The session's mod is closed
-# noxsdl/src/editor/mod_panel.cpp:863
+# noxsdl/src/editor/mod_panel.cpp:862
 #@ 215e69ef: The session's mod is closed; not saved, so dropped: {files} (what was saved is in its copy)
 editor.mod.status.session_closed_dropped = The session's mod is closed; not saved, so dropped: {files} (what was saved is in its copy)
-# noxsdl/src/editor/mod_panel.cpp:923
+# noxsdl/src/editor/mod_panel.cpp:922
 #@ 7ec7a8a2: The session's mod {id} has no mode.json to open
 editor.mod.status.session_no_manifest = The session's mod {id} has no mode.json to open
 # noxsdl/src/editor/mod_panel.cpp:619
 #@ b0f7e44e: In a session, Play Mod plays the session's mod (it carries none here)
 editor.mod.status.session_no_mod = In a session, Play Mod plays the session's mod (it carries none here)
-# noxsdl/src/editor/mod_panel.cpp:932
+# noxsdl/src/editor/mod_panel.cpp:931
 #@ 23fb7542: The session's mod {id}: saves go to the session, pending till its host publishes them
 editor.mod.status.session_opened = The session's mod {id}: saves go to the session, pending till its host publishes them
-# noxsdl/src/editor/mod_panel.cpp:1569
+# noxsdl/src/editor/mod_panel.cpp:1549
 #@ 14a3598b: {path} has unsaved changes: save it (Ctrl+S) first
 editor.mod.status.tab_unsaved = {path} has unsaved changes: save it (Ctrl+S) first
-# noxsdl/src/editor/mod_panel.cpp:859
+# noxsdl/src/editor/mod_panel.cpp:858
 #@ fb502bde: the Mod form
 editor.mod.the_form = the Mod form
 # noxsdl/src/editor/mod_panel.cpp:231
@@ -12500,19 +12500,19 @@ editor.window.map_info = Map Info
 # noxsdl/src/editor/map_editor_ui.cpp:177, noxsdl/src/editor/marker_tools.cpp:2510
 #@ 3553bee4: Minimap
 editor.window.minimap = Minimap
-# noxsdl/src/editor/map_editor_ui.cpp:184, noxsdl/src/editor/mod_panel.cpp:421, noxsdl/src/editor/mod_panel.cpp:1208 ...
+# noxsdl/src/editor/map_editor_ui.cpp:184, noxsdl/src/editor/mod_panel.cpp:421, noxsdl/src/editor/mod_panel.cpp:1188 ...
 #@ 44a37323: Mod
 editor.window.mod = Mod
-# noxsdl/src/editor/map_editor_ui.cpp:186, noxsdl/src/editor/mod_panel.cpp:1206, noxsdl/src/editor/mod_panel.cpp:1484
+# noxsdl/src/editor/map_editor_ui.cpp:186, noxsdl/src/editor/mod_panel.cpp:1186, noxsdl/src/editor/mod_panel.cpp:1464
 #@ 29bc2cb0: Mod Code
 editor.window.mod_code = Mod Code
-# noxsdl/src/editor/map_editor_ui.cpp:185, noxsdl/src/editor/mod_panel.cpp:1207, noxsdl/src/editor/mod_panel.cpp:1394
+# noxsdl/src/editor/map_editor_ui.cpp:185, noxsdl/src/editor/mod_panel.cpp:1187, noxsdl/src/editor/mod_panel.cpp:1374
 #@ 8500dfc4: Mod Files
 editor.window.mod_files = Mod Files
-# noxsdl/src/editor/map_editor_ui.cpp:188, noxsdl/src/editor/mod_panel.cpp:1643
+# noxsdl/src/editor/map_editor_ui.cpp:188, noxsdl/src/editor/mod_panel.cpp:1623
 #@ df5318f3: Mod Preview
 editor.window.mod_preview = Mod Preview
-# noxsdl/src/editor/map_editor_ui.cpp:187, noxsdl/src/editor/mod_panel.cpp:1585
+# noxsdl/src/editor/map_editor_ui.cpp:187, noxsdl/src/editor/mod_panel.cpp:1565
 #@ 09ec8296: Mod Reference
 editor.window.mod_reference = Mod Reference
 # noxsdl/src/editor/map_editor_ui.cpp:165, noxsdl/src/editor/object_list.cpp:24
@@ -13156,31 +13156,31 @@ menus.servers.write_failed = Could not change servers.txt. Check that it is writ
 #@ 3f618f8b: Campaign: {campaign}
 menus.solo.campaign_line = Campaign: {campaign}
 
-# noxsdl/src/script_mode_ui.cpp:1280
+# noxsdl/src/script_mode_ui.cpp:1290
 #@ 6b3a255a: {button} is no button
 mode_ui.hotkey_no_button = {button} is no button
-# noxsdl/src/script_mode_ui.cpp:1269
+# noxsdl/src/script_mode_ui.cpp:1279
 #@ 35e6dc18: {key} is no key
 mode_ui.hotkey_no_key = {key} is no key
-# noxsdl/src/script_mode_ui.cpp:1265, noxsdl/src/script_mode_ui.cpp:1287
+# noxsdl/src/script_mode_ui.cpp:1275, noxsdl/src/script_mode_ui.cpp:1297
 #@ 896a6f76: the hotkey "{title}"
 mode_ui.hotkey_other = the hotkey "{title}"
-# noxsdl/src/script_mode_ui.cpp:1344
+# noxsdl/src/script_mode_ui.cpp:1355
 #@ 44a4e47c: {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
 mode_ui.hotkey_refused = {mod}: the hotkey "{title}" isn't bound: {why}. Give it a key in Options, Input Config.
-# noxsdl/src/script_mode_ui.cpp:1256
+# noxsdl/src/script_mode_ui.cpp:1266
 #@ 0b75b453: {key} is already {user}'s
 mode_ui.hotkey_taken = {key} is already {user}'s
-# noxsdl/src/script_mode_ui.cpp:1307
+# noxsdl/src/script_mode_ui.cpp:1317
 #@ 9b7d357e: the game
 mode_ui.hotkey_user_game = the game
-# noxsdl/src/script_mode_ui.cpp:1310
+# noxsdl/src/script_mode_ui.cpp:1320
 #@ 53648aea: a chat macro
 mode_ui.hotkey_user_macro = a chat macro
-# noxsdl/src/script_mode_ui.cpp:1316
+# noxsdl/src/script_mode_ui.cpp:1326
 #@ 69710245: the modifier
 mode_ui.hotkey_user_modifier = the modifier
-# noxsdl/src/script_mode_ui.cpp:1313
+# noxsdl/src/script_mode_ui.cpp:1323
 #@ d8bc1240: the ability strip
 mode_ui.hotkey_user_strip = the ability strip
 

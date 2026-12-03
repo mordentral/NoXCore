@@ -112,11 +112,13 @@ void InputConfigWindow::close(bool save)
         if (const auto* esc = nox::config::findKey("ESC")) {
             out.bindings.push_back({{esc->code}, {"ToggleQuitMenu"}});
         }
-        if (callbacks_.onSave) {
-            callbacks_.onSave(out);
-        }
+        // (The mods' keys first: onSave gives every hotkey its key again with both in place, so
+        // none is refused for a key this save took from it or gave it.)
         if (!modKeys.empty() && callbacks_.onSaveModKeys) {
             callbacks_.onSaveModKeys(modKeys);
+        }
+        if (callbacks_.onSave) {
+            callbacks_.onSave(out);
         }
     }
     open_ = false;

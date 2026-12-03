@@ -800,11 +800,18 @@ private:
         return true;
     }
 
+    /// Whether a line is being typed: the chat's, the console's, or a field of the host's Server
+    /// Settings (its keys are text then: no key of a mode's is taken from it).
+    static bool lineTyped(const App& app)
+    {
+        return (app.chat && app.chat->isOpen()) || (app.console && app.console->isOpen()) || (app.serverOptions && app.serverOptions->typing());
+    }
+
     /// (API 2) A key of the fixed set, the mouse over one of its windows, no line being typed:
     /// the UI's when it takes it, else the game's.
     bool keyDown(App& app, const SDL_Event& event)
     {
-        if (ui_->api() < 2 || event.key.repeat || (app.chat && app.chat->isOpen()) || (app.console && app.console->isOpen())) {
+        if (ui_->api() < 2 || event.key.repeat || lineTyped(app)) {
             return false;
         }
         const char* name = keyName(event.key.key);
@@ -1073,8 +1080,8 @@ private:
         }
         if (event.type == SDL_EVENT_KEY_DOWN) {
             const auto code = InputBindings::keyCode(event.key.scancode);
-            if (!code) {
-                return false;
+            if (!code || lineTyped(app)) {
+                return false; // (a line typed: its keys are text)
             }
             for (const auto& a : ui_->abilities()) {
                 if (app.modAbilityKeys[a.slot.slot] == *code) {
@@ -1223,7 +1230,10 @@ private:
     };
     std::vector<HeldKey> heldKeys_;
     std::vector<HeldPad> heldPads_;
-    std::vector<std::string> toldRefusals_; ///< (each refusal told the player once a game: "setting|why")
+    struct ToldRefusal {
+        std::string mode, id, why;
+    };
+    std::vector<ToldRefusal> toldRefusals_; ///< (each refusal told the player once a game: its mode, hotkey and why)
     std::uint32_t hotkeyRuns_ = 0;          ///< (the UI's run whose hotkeys these are)
 
     /// What hotkey `h` gets: the player's key for it (Input Config's) or the mod's, refused when the
@@ -1335,11 +1345,12 @@ private:
             if (h.refused.empty()) {
                 continue;
             }
-            std::string told = modkeys::settingName(ui_->modeId(), h.id) + "|" + h.refused;
-            if (std::ranges::find(toldRefusals_, told) != toldRefusals_.end()) {
+            // (Looked up without making a string: this runs every frame while one is refused.)
+            const std::string& mode = ui_->modeId();
+            if (std::ranges::any_of(toldRefusals_, [&](const ToldRefusal& t) { return t.why == h.refused && t.id == h.id && t.mode == mode; })) {
                 continue;
             }
-            toldRefusals_.push_back(std::move(told));
+            toldRefusals_.push_back({mode, h.id, h.refused});
             const std::string line = nox::l10n::format(
                 NOX_TR("mode_ui.hotkey_refused", "{mod}: the hotkey \"{title}\" isn't bound: {why}. Give it a key in Options, Input Config."),
                 {{"mod", ui_->modeName()}, {"title", h.title}, {"why", h.refused}});
@@ -1395,7 +1406,7 @@ private:
         if (held != heldKeys_.end()) {
             return true; // (its repeats)
         }
-        if (event.key.repeat || (app.chat && app.chat->isOpen()) || (app.console && app.console->isOpen())) {
+        if (event.key.repeat || lineTyped(app)) {
             return false;
         }
         const nox::config::KeyName* k = nox::config::findKey(*code);
@@ -1404,6 +1415,9 @@ private:
         }
         for (const auto& h : ui_->hotkeys()) {
             if (!h.boundKey.empty() && h.boundKey == k->name) {
+                if (app.input && !modkeys::keyUser(*code, app.input->config(), app.macros, app.modAbilityKeys).empty()) {
+                    return false; // (the player's since it was given: a console bind's macro, the strip's key; theirs)
+                }
                 heldKeys_.push_back({*code, h.id});
                 ui_->hotkey(h.id, true);
                 return true;

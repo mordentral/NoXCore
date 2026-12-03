@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nox::modes {
@@ -164,5 +165,30 @@ struct ModeErrors {
     std::vector<RuntimeProblem> problems;
 };
 std::optional<ModeErrors> readModeErrors(const std::vector<std::string>& lines, std::string_view uiScript);
+
+/// Play Mod's errors at run time as the Problems list keeps them: "mode errors N" asked once a second
+/// while a test runs, one ask out at a time, each answer's new errors kept (a text once; the newest
+/// 50). A new test starts afresh: its numbers from the start, an ask of the last test's that is
+/// still out (its answer late, or never come: that test's host gone first) no longer waited for,
+/// and its answer, if it comes, let go.
+class RuntimeErrors {
+public:
+    /// A new test (Play Mod): nothing kept, nothing waited for.
+    void restart();
+    /// The ask due at `nowMs`: the line to send and the ticket its answer is handed back with; none
+    /// while one is out or within a second of the last.
+    std::optional<std::pair<std::string, std::uint32_t>> due(std::uint64_t nowMs);
+    /// The answer to ask `ticket` (readModeErrors' lines; `uiScript` the mod's UI script): its new
+    /// errors kept. An earlier test's is let go.
+    void answered(std::uint32_t ticket, const std::vector<std::string>& lines, std::string_view uiScript);
+    const std::vector<RuntimeProblem>& problems() const noexcept { return problems_; }
+
+private:
+    std::vector<RuntimeProblem> problems_;
+    std::uint32_t seen_ = 0;   ///< the newest number heard
+    std::uint32_t test_ = 0;   ///< (the test's: an ask's ticket)
+    bool asked_ = false;
+    std::uint64_t nextMs_ = 0;
+};
 
 } // namespace noxsdl::editor

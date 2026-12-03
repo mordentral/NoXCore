@@ -149,6 +149,8 @@ public:
     ServerOptions(gui::Resources res, std::filesystem::path windowDir, Callbacks callbacks);
 
     bool isOpen() const { return window_ != nullptr; }
+    /// (noxcpp) Whether one of its fields is being typed in (the keys are text till it's left).
+    bool typing() const { return window_ != nullptr && gui_.focus() != nullptr; }
     /// guiServerOptsLoad: opens it, or (open) closes it.
     void toggle();
     void close();

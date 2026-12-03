@@ -54,7 +54,8 @@ std::string padName(pad::PadButton button, bool modifierLayer, const pad::PadCon
 
 /// noxcore.cfg's setting name for a mod's hotkey: "ModHotkey.<mod>.<hotkey>".
 std::string settingName(std::string_view modId, std::string_view hotkeyId);
-/// A setting's name read back: the mod and the hotkey; none: not one.
+/// A setting's name read back: the mod and the hotkey; none: not one (each part 1-32 of a-z, 0-9
+/// and _; only such a name is kept in noxcore.cfg).
 std::optional<std::pair<std::string, std::string>> fromSettingName(std::string_view name);
 /// The value kept for "no key".
 inline constexpr std::string_view kNoKey = "None";
