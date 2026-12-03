@@ -1057,7 +1057,7 @@ const std::filesystem::path& barsFile(const App& app)
 void saveModBars(App& app)
 {
     const std::filesystem::path& plr = barsFile(app);
-    if (app.modBarsMod.empty() || plr.empty() || !modBarsKept(app, app.modBarsMod)) {
+    if (app.replay || app.modBarsMod.empty() || plr.empty() || !modBarsKept(app, app.modBarsMod)) { // (noxcpp: a replay writes nothing)
         return;
     }
     std::vector<nox::client::modbars::Placed> kept;
@@ -1210,6 +1210,9 @@ void loadModBars(App& app, std::string_view mod)
 /// its Gui section replaced, the rest as it was.
 void saveBars(App& app)
 {
+    if (app.replay) {
+        return; // (noxcpp: a replay's bars are the recorded player's; it writes nothing)
+    }
     expandBars(app, false);
     saveModBars(app); // (noxcpp: a mod's own character's mod slots, beside it; never in the .plr)
     // (A co-op guest's: its campaign character's, kept beside the file it joined with: coop_ui.cpp.

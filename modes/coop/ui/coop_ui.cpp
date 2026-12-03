@@ -70,6 +70,9 @@ std::filesystem::path coopCharacterFolder(const nox::coop::CoopClient* coop)
 /// campaign's goes in `folder` (coopCharacterFolder) instead.
 void keepCoopCharacter(App& app, std::span<const std::uint8_t> data, const std::filesystem::path& folder)
 {
+    if (app.replay) {
+        return; // ((noxcpp) a replay's: the recorded game's character, never written here)
+    }
     if (app.characterFile.empty() || !app.cinematics || !app.live) {
         SDL_Log("coop: no character file to keep the campaign's character beside");
         return;

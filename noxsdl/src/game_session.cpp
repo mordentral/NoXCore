@@ -704,11 +704,13 @@ void setUpLiveSession(App& app, const std::string& host)
     app.liveHost = host;
     // The map editor session's client side (idle unless the server is an edit session: a stock
     // or other noxcpp server never sends MSG_NOXCPP_EDIT). A full publish's map is written to the
-    // map cache, so the map change finds it (the host's CRC) without a download.
+    // map cache, so the map change finds it (the host's CRC) without a download ((noxcpp) not a
+    // replay's: it writes nothing).
     {
         nox::client::HeadlessClient* c = &app.live->client();
         app.editSession = std::make_unique<nox::client::EditSessionClient>(
-            app.things, [c](std::vector<std::uint8_t> bytes, bool reliable) { c->sendEdit(std::move(bytes), reliable); }, app.mapCache);
+            app.things, [c](std::vector<std::uint8_t> bytes, bool reliable) { c->sendEdit(std::move(bytes), reliable); },
+            app.replay ? fs::path() : app.mapCache);
         nox::client::EditSessionClient* e = app.editSession.get();
         c->setEditHandler([e](std::span<const std::uint8_t> m) { e->onMessage(m); });
         app.editSessionOn = c;
@@ -772,7 +774,7 @@ void startRecording(App& app, const std::string& host)
 {
     namespace replay = nox::client::replay;
     replay::Writer::Options o;
-    o.folder = replay::folderOf(app.gameDir);
+    o.folder = replay::folderOf(app.saveRoot); // (beside Save\, where the Replays screen looks)
     o.header.clientLevel = nox::lobby::kClientLevel;
     o.header.build = buildName();
     o.header.startUtc = static_cast<std::uint64_t>(std::time(nullptr));

@@ -50,8 +50,8 @@ void record(const fs::path& plr, charnotes::Notes& labels, const charnotes::Plac
 
 void begin(App& app, charnotes::Place place)
 {
-    if (app.characterFile.empty() || !listedCharacter(app, app.characterFile)) {
-        return; // (a solo game's slot, a campaign mode's save, none: no labels)
+    if (app.replay || app.characterFile.empty() || !listedCharacter(app, app.characterFile)) {
+        return; // (a replay's, a solo game's slot, a campaign mode's save, none: no labels)
     }
     place.id = charnotes::cleanText(place.id, charnotes::kMaxIdBytes);
     place.title = charnotes::cleanText(place.title, charnotes::kMaxTitleBytes);
@@ -115,6 +115,9 @@ void characterPlayedHere(App& app)
 
 void characterPlayedCoop(App& app, std::string_view campaignId, std::string_view title, const fs::path& coopFile)
 {
+    if (app.replay) {
+        return; // (a replay writes nothing: no labels)
+    }
     if (!app.characterPlace) {
         charnotes::Place place;
         place.kind = charnotes::Place::Kind::Coop;

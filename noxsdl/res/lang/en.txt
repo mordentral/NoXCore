@@ -13227,7 +13227,7 @@ menus.servers.select_saved = Select saved address
 # noxsdl/src/menus_servers.cpp:193
 #@ b10cbd09: Could not change servers.txt. Check that it is writable and try again.
 menus.servers.write_failed = Could not change servers.txt. Check that it is writable and try again.
-# noxsdl/src/campaign_line.cpp:46, modes/coop/ui/coop_ui.cpp:274
+# noxsdl/src/campaign_line.cpp:46, modes/coop/ui/coop_ui.cpp:277
 #@ 3f618f8b: Campaign: {campaign}
 menus.solo.campaign_line = Campaign: {campaign}
 
@@ -13262,19 +13262,19 @@ mode_ui.hotkey_user_strip = the ability strip
 # noxsdl/src/mode_list.cpp:28, noxsdl/src/mode_list.cpp:146
 #@ a1cf2fd3: Campaign
 modes.coop.campaign = Campaign
-# modes/coop/ui/coop_ui.cpp:286
+# modes/coop/ui/coop_ui.cpp:289
 #@ 637c4607: Waiting for {n} of {of} to finish the chapter screen.
 modes.coop.chapter.waiting = Waiting for {n} of {of} to finish the chapter screen.
-# modes/coop/ui/coop_ui.cpp:287
+# modes/coop/ui/coop_ui.cpp:290
 #@ 7d2b3238: Waiting for {n} of {of} to finish the chapter screen (type ?skip to go on)
 modes.coop.chapter.waiting_host = Waiting for {n} of {of} to finish the chapter screen (type ?skip to go on)
-# modes/coop/ui/coop_ui.cpp:339
+# modes/coop/ui/coop_ui.cpp:342
 #@ 77b9a097: Conjurer
 modes.coop.class.conjurer = Conjurer
-# modes/coop/ui/coop_ui.cpp:337
+# modes/coop/ui/coop_ui.cpp:340
 #@ 33c476a9: Warrior
 modes.coop.class.warrior = Warrior
-# modes/coop/ui/coop_ui.cpp:338
+# modes/coop/ui/coop_ui.cpp:341
 #@ 42181c2a: Wizard
 modes.coop.class.wizard = Wizard
 # noxsdl/src/mode_list.cpp:31
@@ -13304,10 +13304,10 @@ modes.coop.difficulty_nightmare = Nightmare
 # noxsdl/src/mode_list.cpp:25
 #@ 58de2772: Normal
 modes.coop.difficulty_normal = Normal
-# modes/coop/ui/coop_ui.cpp:340
+# modes/coop/ui/coop_ui.cpp:343
 #@ 755d2cd0: This co-op campaign is for {class} characters only.
 modes.coop.join.class_only = This co-op campaign is for {class} characters only.
-# modes/coop/ui/coop_ui.cpp:343
+# modes/coop/ui/coop_ui.cpp:346
 #@ e62a194a: This co-op campaign doesn't take characters of your class.
 modes.coop.join.class_refused = This co-op campaign doesn't take characters of your class.
 # noxsdl/src/mode_list.cpp:19
@@ -13872,19 +13872,19 @@ replay.paused = Paused
 # noxsdl/src/replay_view.cpp:315
 #@ df450ad5: Playing
 replay.playing = Playing
-# noxsdl/src/game_session.cpp:902
+# noxsdl/src/game_session.cpp:904
 #@ 6bfca051: This replay is empty.
 replay.refused.empty = This replay is empty.
-# noxsdl/src/game_session.cpp:923
+# noxsdl/src/game_session.cpp:925
 #@ e7b04375: This replay needs the map {map} (CRC {crc}), which isn't installed.
 replay.refused.map = This replay needs the map {map} (CRC {crc}), which isn't installed.
-# noxsdl/src/game_session.cpp:883
+# noxsdl/src/game_session.cpp:885
 #@ fd646579: This replay was recorded with a newer NoX Core. Update NoX Core to watch it.
 replay.refused.newer = This replay was recorded with a newer NoX Core. Update NoX Core to watch it.
-# noxsdl/src/game_session.cpp:895
+# noxsdl/src/game_session.cpp:897
 #@ 1032010f: This replay was recorded with content packs that add other object types than yours. Install the same packs in the mods folder to watch it.
 replay.refused.types = This replay was recorded with content packs that add other object types than yours. Install the same packs in the mods folder to watch it.
-# noxsdl/src/game_session.cpp:888
+# noxsdl/src/game_session.cpp:890
 #@ 939e4ab6: This file isn't a replay this version can read.
 replay.refused.unreadable = This file isn't a replay this version can read.
 # noxsdl/src/replay_view.cpp:162, noxsdl/src/replay_view.cpp:168

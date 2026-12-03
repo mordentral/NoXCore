@@ -29,6 +29,10 @@ constexpr std::uint32_t kMaxHeader = 1u << 20;
 // zstd's level for the blocks: measured on a 3-minute, 8-player arena game at 60 updates a second,
 // 15 stores 14% less than 9 and 1% more than 19, a few ms a block on the writer's thread.
 constexpr int kLevel = 15;
+// What comes before the first map and the embedded files (a level 18 mod's game data: up to 80 MB,
+// twice, as payloads and as files) at zstd's quick level: 15 takes about 2 s a 64 MB video.bag, a
+// wait for the game's thread when the session ends soon after.
+constexpr int kFastLevel = 3;
 
 void putU8(std::vector<std::uint8_t>& out, std::uint8_t v)
 {
@@ -410,7 +414,7 @@ std::optional<Info> readInfo(const fs::path& path, Problem* problem, bool scan)
         in.seekg(static_cast<std::streamoff>(size - 12));
         in.read(reinterpret_cast<char*>(end), 12);
         const std::uint64_t at = u64le(end);
-        if (in && std::memcmp(end + 8, kEndMagic, 4) == 0 && at >= headSize && at < size - 12) {
+        if (in && std::memcmp(end + 8, kEndMagic, 4) == 0 && at >= headSize && at < size - 12 && size - 12 - at <= kMaxTrailerBytes) {
             std::vector<std::uint8_t> trailer(static_cast<std::size_t>(size - 12 - at));
             in.seekg(static_cast<std::streamoff>(at));
             in.read(reinterpret_cast<char*>(trailer.data()), static_cast<std::streamsize>(trailer.size()));
@@ -477,10 +481,13 @@ const EmbeddedFile* Loaded::find(EmbeddedKind kind, std::string_view name, std::
     return nullptr;
 }
 
-std::optional<Loaded> load(const fs::path& path, Problem* problem)
+std::optional<Loaded> load(const fs::path& path, Problem* problem, std::uint64_t maxRawBytes, std::size_t maxRecords)
 {
     Problem p = Problem::NotReplay;
-    const auto file = readAll(path);
+    std::error_code ec;
+    const std::uintmax_t fileSize = fs::file_size(path, ec);
+    // (Bigger than any replay can be: never read whole.)
+    const auto file = !ec && fileSize <= kMaxFileBytes ? readAll(path) : std::nullopt;
     if (!file) {
         if (problem) {
             *problem = p;
@@ -502,15 +509,22 @@ std::optional<Loaded> load(const fs::path& path, Problem* problem)
     bool damaged = false;
     const auto blocks = walkBlocks(*file, headSize, damaged);
     std::vector<std::uint8_t> raw;
+    std::uint64_t rawTotal = 0; // (the records and the embedded files: a few bytes of zstd can claim gigabytes)
     for (const BlockRef& b : blocks) {
         const std::uint8_t* at = file->data() + b.offset;
         const std::uint32_t rawSize = u32le(at + 4);
         const std::uint32_t stored = u32le(at + 8);
-        if (out.data.size() + rawSize > kMaxRawBytes || !unpack({at + kBlockHead, stored}, rawSize, raw)) {
+        rawTotal += rawSize;
+        if (rawTotal > maxRawBytes || !unpack({at + kBlockHead, stored}, rawSize, raw)) {
             damaged = true;
             break;
         }
+        bool tooMany = false;
         const bool whole = eachRecord(raw, [&](std::uint32_t ms, Kind kind, std::span<const std::uint8_t> bytes) {
+            if (tooMany || (kind == Kind::Embedded ? out.files.size() >= kMaxEmbedded : out.records.size() >= maxRecords)) {
+                tooMany = true;
+                return;
+            }
             if (kind == Kind::Embedded) {
                 Reader r{bytes};
                 EmbeddedFile f;
@@ -529,7 +543,7 @@ std::optional<Loaded> load(const fs::path& path, Problem* problem)
             out.data.insert(out.data.end(), bytes.begin(), bytes.end());
             out.lengthMs = std::max(out.lengthMs, ms);
         });
-        if (!whole) {
+        if (!whole || tooMany) {
             damaged = true;
             break;
         }
@@ -547,7 +561,7 @@ fs::path folderOf(const fs::path& gameDir)
     return gameDir / kFolder;
 }
 
-std::vector<Info> list(const fs::path& folder)
+std::vector<Info> list(const fs::path& folder, bool scan)
 {
     std::vector<Info> out;
     std::error_code ec;
@@ -556,7 +570,7 @@ std::vector<Info> list(const fs::path& folder)
             continue;
         }
         Problem p = Problem::None;
-        if (auto info = readInfo(it->path(), &p)) {
+        if (auto info = readInfo(it->path(), &p, scan)) {
             out.push_back(std::move(*info));
         } else {
             Info bad;
@@ -601,7 +615,8 @@ bool remove(const fs::path& path)
 
 int rotate(const fs::path& folder, int keepLast, std::uint64_t keepBytes, const fs::path& except)
 {
-    std::vector<Info> all = list(folder); // (newest first)
+    // (Newest first; a file without its trailer isn't walked: its header says all the rotation needs.)
+    std::vector<Info> all = list(folder, false);
     int count = 0;
     std::uint64_t bytes = 0;
     int removed = 0;
@@ -687,9 +702,25 @@ void Writer::add(std::uint32_t ms, Kind kind, std::span<const std::uint8_t> byte
     current_.insert(current_.end(), bytes.begin(), bytes.end());
     raw_ += current_.size() - before;
     if (!started_) {
-        if (current_.size() > kMaxUnstarted) {
+        if (earlyBytes_ + current_.size() > kMaxUnstarted) {
             stopped_ = true; // (no map in all that: let go)
             current_.clear();
+            early_.clear();
+            earlyBytes_ = 0;
+            return;
+        }
+        if (current_.size() >= kBlockBytes) {
+            // (Held as a block of its own, written after the header: no block past the reader's
+            // kMaxBlockBytes, whatever comes before the first map.)
+            Job job;
+            job.type = Job::Block;
+            job.firstMs = currentFirst_;
+            job.lastMs = currentLast_;
+            job.bytes.swap(current_);
+            job.fast = true;
+            earlyBytes_ += job.bytes.size();
+            early_.push_back(std::move(job));
+            current_.reserve(kBlockBytes + 8192);
         }
         return;
     }
@@ -728,6 +759,7 @@ void Writer::handOver()
             spare_.pop_back();
         }
         pending_ += job.bytes.size();
+        job.counted = true;
         jobs_.push_back(std::move(job));
     }
     if (current_.capacity() < kBlockBytes) {
@@ -738,9 +770,10 @@ void Writer::handOver()
 
 void Writer::push(Job job)
 {
+    // (The header, the blocks from before the first map, embedded files, the trailer: outside
+    // kMaxPending, which is for the game's blocks: each of these has its own bound.)
     {
         std::lock_guard lock(mutex_);
-        pending_ += job.bytes.size();
         jobs_.push_back(std::move(job));
     }
     cv_.notify_one();
@@ -779,6 +812,7 @@ void Writer::mapChanged(std::uint32_t ms, MapLoaded loaded)
             push(std::move(early));
         }
         early_.clear();
+        earlyBytes_ = 0;
     }
     addMap(maps_, loaded.map);
     add(ms, Kind::MapChange, mapChangeBytes(loaded.map));
@@ -799,6 +833,7 @@ void Writer::embed(EmbeddedKind kind, std::string name, std::uint32_t crc, std::
     }
     Job job;
     job.type = Job::Embed;
+    job.fast = true;
     std::vector<std::uint8_t> head;
     head.push_back(static_cast<std::uint8_t>(kind));
     putString(head, name);
@@ -851,6 +886,7 @@ void Writer::close(std::uint32_t ms)
     closed_ = true;
     if (!started_) {
         early_.clear(); // (no map ever: nothing on disk)
+        earlyBytes_ = 0;
         return;
     }
     Job job;
@@ -904,7 +940,7 @@ void Writer::run()
         case Job::Block:
         case Job::Embed:
             if (out_) {
-                writeBlock(job.bytes, job.firstMs, job.lastMs);
+                writeBlock(job.bytes, job.firstMs, job.lastMs, job.fast);
                 failed = std::ferror(out_) != 0;
             }
             break;
@@ -932,7 +968,7 @@ void Writer::run()
                         putVarint(raw, static_cast<std::uint32_t>(head.size() + bytes.size()));
                         raw.insert(raw.end(), head.begin(), head.end());
                         raw.insert(raw.end(), bytes.begin(), bytes.end());
-                        writeBlock(raw, 0, 0);
+                        writeBlock(raw, 0, 0, true);
                         failed = std::ferror(out_) != 0;
                     } catch (const std::exception&) {
                         // (the file gone: the replay then names the map only)
@@ -976,7 +1012,9 @@ void Writer::run()
         if (failed) {
             stopped_ = true;
         }
-        pending_ -= std::min(pending_, job.bytes.size());
+        if (job.counted) {
+            pending_ -= std::min(pending_, job.bytes.size());
+        }
         if (job.type == Job::Block && spare_.size() < 4) {
             job.bytes.clear();
             spare_.push_back(std::move(job.bytes));
@@ -991,10 +1029,11 @@ void Writer::run()
     zstd_ = nullptr;
 }
 
-void Writer::writeBlock(std::span<const std::uint8_t> raw, std::uint32_t firstMs, std::uint32_t lastMs)
+void Writer::writeBlock(std::span<const std::uint8_t> raw, std::uint32_t firstMs, std::uint32_t lastMs, bool fast)
 {
     packed_.resize(ZSTD_compressBound(raw.size()));
-    const std::size_t stored = ZSTD_compressCCtx(static_cast<ZSTD_CCtx*>(zstd_), packed_.data(), packed_.size(), raw.data(), raw.size(), kLevel);
+    const std::size_t stored = ZSTD_compressCCtx(static_cast<ZSTD_CCtx*>(zstd_), packed_.data(), packed_.size(), raw.data(), raw.size(),
+                                                 fast ? kFastLevel : kLevel);
     if (ZSTD_isError(stored)) {
         stopped_ = true;
         return;

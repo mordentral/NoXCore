@@ -1815,7 +1815,7 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
                 want.push_back(e.kind);
                 // (A big one's download left part way: taken up from there. Its bytes are checked
                 // with the rest when it's whole.)
-                if (in.resumable && e.size > kPartialStep && !mapCache_.empty()) {
+                if (in.resumable && e.size > kPartialStep && !mapCache_.empty() && !replay_) { // ((noxcpp) a replay's: never the cache's)
                     const std::filesystem::path partial = partialPath(gameDataCachePath(mapCache_, e.kind, e.crc));
                     removeOtherPartials(partial);
                     std::error_code ec;
@@ -1865,7 +1865,8 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
     gameData_.received += chunk->bytes.size();
     std::size_t& written = gameData_.written[at];
     const std::filesystem::path partial =
-        gameData_.resumable && size > kPartialStep && !mapCache_.empty() ? partialPath(gameDataCachePath(mapCache_, f.kind, f.crc)) : std::filesystem::path{};
+        gameData_.resumable && size > kPartialStep && !mapCache_.empty() && !replay_ ? partialPath(gameDataCachePath(mapCache_, f.kind, f.crc))
+                                                                                     : std::filesystem::path{};
     if (f.bytes.size() < size) {
         // (A big one kept as it comes, a step at a time: a client that leaves takes it up there.)
         if (!partial.empty() && written != kNoPartial && f.bytes.size() - written >= kPartialStep) {
@@ -1901,7 +1902,7 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
         failGameData("this mod's " + name + " from the server can't be read: " + bad);
         return;
     }
-    if (!mapCache_.empty()) {
+    if (!mapCache_.empty() && !replay_) { // ((noxcpp) a replay writes nothing)
         // Kept for this mod's next game (a whole file or none: written beside, then renamed).
         const std::filesystem::path path = gameDataCachePath(mapCache_, f.kind, f.crc);
         std::error_code ec;
@@ -2242,6 +2243,10 @@ void HeadlessClient::finishDownload()
         const auto file = map::parseMapFile(plain);
         if (file.crc != download_.expectedCrc) {
             throw FormatError("downloaded map has a different CRC");
+        }
+        if (replay_) {
+            // ((noxcpp) a replay writes nothing: its maps are inside it or installed)
+            throw FormatError("a replay's map isn't kept from its download");
         }
         const auto dir = mapCache_ / download_.name;
         std::filesystem::create_directories(dir);

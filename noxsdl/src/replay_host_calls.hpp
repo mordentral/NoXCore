@@ -9,6 +9,7 @@
 
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/client/replay_file.hpp"
+#include "noxcore/io/file.hpp"
 #include "noxcore/server/host_client.hpp"
 
 #include <cstdint>
@@ -203,10 +204,12 @@ inline bool play(std::span<const std::uint8_t> bytes, nox::server::HostClient& t
     case Call::Voice: {
         const std::string file = r.str();
         const int volume = i32();
-        if (!r.bad) {
-            to.playVoice(file, volume);
+        // (A file of the game's dialog folder: a name that isn't plain would reach outside it.)
+        if (r.bad || !nox::isPlainFileName(file)) {
+            return false;
         }
-        return !r.bad;
+        to.playVoice(file, volume);
+        return true;
     }
     case Call::StopFades: to.stopAllFades(); return true;
     case Call::EndGame: return false;

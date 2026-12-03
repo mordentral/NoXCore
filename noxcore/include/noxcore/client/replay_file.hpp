@@ -56,9 +56,18 @@ inline constexpr std::uint32_t kFlushMs = 10'000;
 /// kKeepBytes together.
 inline constexpr int kKeepLast = 20;
 inline constexpr std::uint64_t kKeepBytes = 256ull << 20;
-/// The most a reader decompresses of one replay, and of one block.
+/// The most a reader decompresses of one replay (its records and embedded files together), and of
+/// one block (a mod's video.bag, 64 MB at most, is one embedded record: its block a little more).
 inline constexpr std::uint64_t kMaxRawBytes = 512ull << 20;
-inline constexpr std::uint32_t kMaxBlockBytes = 64u << 20;
+inline constexpr std::uint32_t kMaxBlockBytes = (64u << 20) + (1u << 20);
+/// The biggest file a reader takes for a replay (its blocks can't come to much more than their raw
+/// bytes), and the most a trailer may have.
+inline constexpr std::uint64_t kMaxFileBytes = kMaxRawBytes + (kMaxRawBytes >> 3);
+inline constexpr std::uint64_t kMaxTrailerBytes = 16u << 20;
+/// The most records and embedded files a reader takes (a day of a 60 Hz game is about 5 million
+/// records; a record can be 6 bytes, so the raw cap alone would allow tens of millions).
+inline constexpr std::size_t kMaxRecords = 8u << 20;
+inline constexpr std::size_t kMaxEmbedded = 4096;
 
 enum class Kind : std::uint8_t {
     PayloadIn = 1, ///< a payload from the server, as the decoder takes it
@@ -174,8 +183,11 @@ struct Loaded {
 };
 
 /// Reads every block of a replay; none when it isn't a replay (`problem` says, NotReplay or
-/// NewerFormat). A damaged block ends the records there (problem Damaged, the rest kept).
-std::optional<Loaded> load(const std::filesystem::path& path, Problem* problem = nullptr);
+/// NewerFormat). A damaged block ends the records there (problem Damaged, the rest kept), as does
+/// one past `maxRawBytes` of records and embedded files together, `maxRecords` records or
+/// kMaxEmbedded embedded files.
+std::optional<Loaded> load(const std::filesystem::path& path, Problem* problem = nullptr, std::uint64_t maxRawBytes = kMaxRawBytes,
+                           std::size_t maxRecords = kMaxRecords);
 
 // ---- record bytes
 void putU16(std::vector<std::uint8_t>& out, std::uint16_t v);
@@ -203,8 +215,8 @@ std::vector<std::string> readPlayers(std::span<const std::uint8_t> bytes);
 /// The replays' folder for the game folder `gameDir`.
 std::filesystem::path folderOf(const std::filesystem::path& gameDir);
 /// The replays there, newest first (by their start), with their summaries (a file without its
-/// trailer scanned). Unreadable ones are listed too, their problem set.
-std::vector<Info> list(const std::filesystem::path& folder);
+/// trailer scanned, unless `scan` is off). Unreadable ones are listed too, their problem set.
+std::vector<Info> list(const std::filesystem::path& folder, bool scan = true);
 /// Marks a replay kept (never rotated out) or not: its header's flag, in place. False: it couldn't.
 bool setKept(const std::filesystem::path& path, bool kept);
 /// Deletes a replay. False: it couldn't.
@@ -222,12 +234,15 @@ std::string fileNameFor(std::uint64_t startUtc, std::string_view map);
 /// into a game leaves no file. Then the file is made (its header, the rotation run), and each block
 /// is handed over as it fills to kBlockBytes or kFlushMs after its first record (tick). The game's
 /// thread only appends to a buffer kept from block to block (no allocation once it has grown);
-/// compression and writing are the writer thread's. At most kMaxPending bytes wait for it (more:
-/// the recording stops, with a log line), and kMaxUnstarted before the first map.
+/// compression and writing are the writer thread's. At most kMaxPending bytes of the game's blocks
+/// wait for it (more: the recording stops, with a log line). Before the first map the records are
+/// held in blocks of kBlockBytes, at most kMaxUnstarted of them (a level 18 mod's game data comes
+/// then, up to things::kMaxDataFilesBytes over the wire); they and the embedded files go to the
+/// writer with the header, outside kMaxPending (each bounded by its own cap).
 class Writer {
 public:
     static constexpr std::size_t kMaxPending = 16u << 20;
-    static constexpr std::size_t kMaxUnstarted = 48u << 20;
+    static constexpr std::size_t kMaxUnstarted = 96u << 20;
     struct Options {
         std::filesystem::path folder;
         Header header; ///< all but the map, mode and game flags (begin's)
@@ -282,11 +297,13 @@ private:
         std::filesystem::path file, stockFile;       ///< EmbedMap's
         std::uint32_t firstMs = 0, lastMs = 0;
         bool flag = false;
+        bool counted = false; ///< a game's block, in pending_ (kMaxPending)
+        bool fast = false;    ///< what came before the first map: compressed quickly (it can be tens of MB)
     };
     void handOver();
     void push(Job job);
     void run();
-    void writeBlock(std::span<const std::uint8_t> raw, std::uint32_t firstMs, std::uint32_t lastMs);
+    void writeBlock(std::span<const std::uint8_t> raw, std::uint32_t firstMs, std::uint32_t lastMs, bool fast = false);
 
     Options options_;
     std::vector<std::uint8_t> current_; ///< the block being filled (its capacity kept)
@@ -299,7 +316,8 @@ private:
     std::vector<std::string> allPlayers_;
     std::vector<MapRef> maps_;
     std::uint32_t lastMs_ = 0;
-    std::vector<Job> early_; ///< files embedded before the first map: written after the header
+    std::vector<Job> early_; ///< blocks and files embedded before the first map: written after the header
+    std::size_t earlyBytes_ = 0; ///< early_'s blocks' bytes (kMaxUnstarted, with current_)
 
     mutable std::mutex mutex_;
     std::condition_variable cv_;

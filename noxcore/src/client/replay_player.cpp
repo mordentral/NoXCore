@@ -62,10 +62,14 @@ void Playback::advanceTo(std::uint32_t ms)
     const auto& records = loaded_->records;
     while (next_ < records.size() && records[next_].ms <= ms) {
         const Record& r = records[next_];
-        // A keyframe as its time passes: the state before this record (every earlier one fed).
-        if (r.ms >= nextKeyframeMs_) {
+        // A keyframe as its time passes: the state before this record (every earlier one fed). Not
+        // while a map or a mod's game data downloads (a copy would hold the bytes so far, up to
+        // 80 MB each): the first one after it, at the time of the last record in it.
+        const auto [got, total] = client_->gameDataProgress();
+        if (r.ms >= nextKeyframeMs_ && got >= total && !client_->downloadPercent()) {
             if (keyframes_.empty() || next_ > keyframes_.back().next) {
-                keyframes_.push_back({nextKeyframeMs_, next_, client_->saveDecodeState()});
+                const std::uint32_t fed = next_ > 0 ? records[next_ - 1].ms : 0;
+                keyframes_.push_back({std::max(nextKeyframeMs_, fed), next_, client_->saveDecodeState()});
             }
             while (nextKeyframeMs_ <= r.ms) {
                 nextKeyframeMs_ += spacingAfter(nextKeyframeMs_);
