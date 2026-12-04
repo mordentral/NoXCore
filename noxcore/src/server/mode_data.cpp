@@ -365,6 +365,13 @@ HostTables hostTables(const ModeData* modeData, bool solo, const fs::path& gameD
                 throw std::runtime_error("monster.patch: NEW " + name + ": thing.bin has no such type (a new creature's type comes from thing.patch's NEW)");
             }
         }
+        // And a missile it gave a creature (or a NEW one has) is a type of it (the game's reader
+        // gives up on the whole file at one that isn't; the install's own are let go, noted).
+        for (const std::string& name : mod ? std::span<const std::string>(mod->patchedMissiles) : std::span<const std::string>()) {
+            if (const things::MonsterDef* def = out.monsters->find(name); def && !def->missile.empty() && !types.findThing(def->missile)) {
+                throw std::runtime_error("monster.patch: " + name + ": MISSILE_NAME " + def->missile + ": thing.bin has no such type");
+            }
+        }
         out.monsters->keepThingTypes(types);
     }
     if (mod && mod->soundSets) {

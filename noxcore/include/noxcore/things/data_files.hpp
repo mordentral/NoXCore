@@ -172,6 +172,9 @@ struct DataTables {
     /// The creatures' records a monster.patch added (`NEW <name> [LIKE <record>]`), by name: each
     /// must be a type of the game's thing table (server::hostTables checks, else the game isn't made).
     std::vector<std::string> addedMonsters;
+    /// The creatures' records whose MISSILE_NAME a monster.patch gave or that it added (NEW), by
+    /// name: each one's missile must be a type of the game's thing table too (server::hostTables).
+    std::vector<std::string> patchedMissiles;
     /// (Client level 18) The mod's own pictures (its video.bag in memory; numbered from
     /// kModImageBase); null: none. Read by a client (`clientOnly`) or a reader that's given the bag;
     /// the server reads the index alone (`images` then holds no bag: its names for thing.patch).

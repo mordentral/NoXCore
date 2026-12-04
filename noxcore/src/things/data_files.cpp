@@ -261,6 +261,41 @@ std::string checkPatch(DataFile file, std::span<const std::uint8_t> bytes)
     }
 }
 
+/// (A mod's monster.patch) The first thing the merged monster.bin's reader noted that the install's
+/// own file, read alone, doesn't give: a strike, die or dead function, a damage type or a word the
+/// game's reader can't take (it would stop the file there; ours passes it over for the install's
+/// own file, as the owner chose). A mod's line must read as written: "" or why not.
+std::string newMonsterProblem(const MonsterDb& merged, std::span<const std::uint8_t> installFile, bool solo)
+{
+    if (merged.problems.empty()) {
+        return {};
+    }
+    // Each problem without its line (the patch moves the install's records' lines).
+    constexpr std::string_view kAt = "monster.bin line ";
+    const auto bare = [&](std::string_view p) {
+        if (p.starts_with(kAt)) {
+            if (const std::size_t comma = p.find(", "); comma != std::string_view::npos) {
+                return std::string(p.substr(comma + 2));
+            }
+        }
+        return std::string(p);
+    };
+    std::map<std::string, int, std::less<>> own;
+    const content::TextTable install = content::TextTable::load(content::TableFormat::Monster, installFile);
+    for (const std::string& p : parseMonsterDb(install.text(), solo).problems) {
+        ++own[bare(p)];
+    }
+    for (const std::string& p : merged.problems) {
+        std::string b = bare(p);
+        if (const auto it = own.find(b); it != own.end() && it->second > 0) {
+            --it->second;
+            continue;
+        }
+        return b + " (refused: the game's reader can't take it)";
+    }
+    return {};
+}
+
 /// The install's file of `table`, its override applied, into `out` with its check; "" or why not.
 std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchBytes, const std::filesystem::path& installDir, bool solo,
                           std::uint32_t expected, DataTables& out)
@@ -326,6 +361,9 @@ std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchByt
                     if (rec.made) {
                         out.addedMonsters.push_back(rec.name);
                     }
+                    if (rec.made || std::ranges::any_of(rec.fields, [](const content::TableField& f) { return util::equalsNoCase(f.key, "MISSILE_NAME"); })) {
+                        out.patchedMissiles.push_back(rec.name);
+                    }
                 }
             }
             const std::string& plain = merged.text();
@@ -333,6 +371,11 @@ std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchByt
             check = check == 0 ? 1u : check;
             if (std::string why = readText(table, plain, solo, out); !why.empty()) {
                 return why;
+            }
+            if (table == DataFile::Monsters && out.monsters) {
+                if (std::string why = newMonsterProblem(*out.monsters, base, solo); !why.empty()) {
+                    return why;
+                }
             }
             if (table == DataFile::Modifiers && out.modifiers && out.modifiers->modifiers.size() > installIds) {
                 things::ModifierDb& db = *out.modifiers;

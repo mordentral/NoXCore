@@ -2216,13 +2216,14 @@ public:
     /// The objects take script ids from `nextScriptId` on (the exe's counter, carried from map to
     /// map) and are put in the world at `frame` (createAt's born frame and timer). `savedCopy`:
     /// the map is a saved game's copy, read under switch-to-solo (switchToSolo set from the
-    /// start: a saved creature keeps its health, as the game's read leaves it). Throws on a
-    /// malformed map.
+    /// start: a saved creature keeps its health, as the game's read leaves it). (noxcpp) `modSounds`:
+    /// the game's mod's own sounds, a saved creature's heard "mod:<name>" read back by them. Throws
+    /// on a malformed map.
     static World load(const map::MapFile& map, const things::ThingDb& things,
                       std::uint32_t gameFlags = GameFlag::Network | GameFlag::Arena, const things::GameData* gameData = nullptr,
                       const things::ModifierDb* modifiers = nullptr, const things::MonsterDb* monsterDb = nullptr,
                       std::int32_t nextScriptId = kFirstScriptId, std::uint32_t frame = 0, std::vector<std::uint32_t> reserved = {},
-                      bool savedCopy = false);
+                      bool savedCopy = false, const things::ModSoundBank* modSounds = nullptr);
     /// noxcpp's map editor session (server/edit_session.hpp; never in a game the exe could host):
     /// objects added to the running world exactly as the map load reads and places them (each
     /// record's object, its inventory, a client-only one not placed, a door's wall), from a

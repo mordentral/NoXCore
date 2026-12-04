@@ -119,7 +119,7 @@ void Server::loadMapKeeping(const map::MapFile& map, World* old, std::string_vie
     const bool savedCopy = old ? old->switchToSolo : firstLoadFromSave_;
     world_ = World::load(map, things_, old ? old->gameFlags & ~(GameFlag::GameOver | 0x4000000u) : options_.gameFlags,
                          options_.gameData, options_.modifiers, options_.monsterDb, scriptIds + (caster ? 1 : 0), clock_.frame(), kept,
-                         savedCopy);
+                         savedCopy, options_.modSounds);
     if (old) {
         // (What the switch told the players on the old map, the trades' and the creatures' ends,
         // goes out with the new map's news, first.)

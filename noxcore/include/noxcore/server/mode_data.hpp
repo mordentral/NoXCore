@@ -113,7 +113,8 @@ struct HostTables {
 /// (null: read from `gameDir`: thing.bin and gamedata.bin, which must be there, and modifier.bin when
 /// it is), monster.bin (`solo` its numbers) and soundset.bin from `gameDir` when they're there.
 /// Throws as ModeData::tables and the readers do, and for a creature's record a monster.patch added
-/// (NEW) whose name is no type of the game's thing table (nothing set then).
+/// (NEW) whose name is no type of the game's thing table, or a MISSILE_NAME a monster.patch gave (or
+/// a NEW record has) that is none (nothing set then).
 HostTables hostTables(const ModeData* modeData, bool solo, const std::filesystem::path& gameDir, const InstallTables* install);
 
 } // namespace nox::server

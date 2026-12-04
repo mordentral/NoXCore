@@ -517,7 +517,12 @@ std::vector<std::uint8_t> buildModSoundBank(const fs::path& folder, std::string&
         }
         const std::string leaf = util::lowered(pathUtf8(it->path().filename()));
         if (it.depth() == 0 && leaf == kModSoundSettingsFile && fs::is_regular_file(s)) {
-            // Its numbers file, read once here.
+            // Its numbers file, read once here. (Two of it, in two cases where names have case: which
+            // one is meant isn't known, so neither.)
+            if (settings) {
+                why = "data\\sounds\\" + rel + ": a second " + std::string(kModSoundSettingsFile) + " (names differing in case only)";
+                return {};
+            }
             const std::uintmax_t size = fs::file_size(it->path(), ec);
             if (ec || size > kMaxModSoundSettingsBytes) {
                 why = "data\\sounds\\" + rel + (ec ? std::string(" can't be read") : ": over " + std::to_string(kMaxModSoundSettingsBytes >> 10) + " KB");

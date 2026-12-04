@@ -1625,7 +1625,7 @@ void World::linkLive(World& w, const std::vector<std::uint32_t>& placed)
 
 World World::load(const map::MapFile& map, const things::ThingDb& things, std::uint32_t gameFlags, const things::GameData* gameData,
                   const things::ModifierDb* modifiers, const things::MonsterDb* monsterDb, std::int32_t nextScriptId, std::uint32_t frame,
-                  std::vector<std::uint32_t> reserved, bool savedCopy)
+                  std::vector<std::uint32_t> reserved, bool savedCopy, const things::ModSoundBank* modSounds)
 {
     World w;
     w.reservedExtents = std::move(reserved);
@@ -1633,6 +1633,7 @@ World World::load(const map::MapFile& map, const things::ThingDb& things, std::u
     w.switchToSolo = savedCopy; // (the map load's switch-to-solo: the creatures' read tests it)
     w.gameData = gameData;
     w.monsterDb = monsterDb;
+    w.modSounds = modSounds; // (before the objects: a saved creature's heard sound by its name)
     w.modifierDb = modifiers;
     w.thingDb = &things;
     w.nextScriptId_ = nextScriptId;
