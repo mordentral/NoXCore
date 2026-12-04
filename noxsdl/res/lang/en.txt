@@ -13748,10 +13748,10 @@ options.switch.update_check = Check for Updates
 # noxsdl/src/options_window.cpp:73
 #@ 2c8815e6: VSync
 options.switch.vsync = VSync
-# noxsdl/src/options_window.cpp:792
+# noxsdl/src/options_window.cpp:789
 #@ 5561fd0b: General
 options.tab.general = General
-# noxsdl/src/options_window.cpp:793
+# noxsdl/src/options_window.cpp:790
 #@ 4f34d900: More
 options.tab.more = More
 # noxsdl/src/options_window.cpp:402

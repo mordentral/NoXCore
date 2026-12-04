@@ -765,15 +765,12 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             w->text = label;
         }
     }
+    // ((noxcpp) The labels beside a list or slider, on both pages, one line each in the small font
+    // alike, whatever their lengths: none falls to the small font by its length while the one
+    // beside it stays large.)
     for (const std::int32_t id : {kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
-            w->oneLine = true; // (a label too long for the large face drops to the small one)
-        }
-    }
-    // ((noxcpp) The More page's labels beside a list or slider in the small font alike, whatever
-    // their lengths: Weather Effects', Interface Size's and Text Size's.)
-    for (const std::int32_t id : {kWeatherLabel, kInterfaceLabel, kTextLabel}) {
-        if (gui::Window* w = advanced_->find(id)) {
+            w->oneLine = true;
             w->largeFont = false;
         }
     }

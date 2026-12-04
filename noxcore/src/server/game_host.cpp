@@ -2344,26 +2344,27 @@ void GameHost::onIncomingClient(std::uint8_t peer)
         camperReset(world, *unit, server_.clock().frame());
     }
     // The message of the day, in a network game not a quest (playerSendMOTD). (noxcpp: a stock
-    // player held out by Options::stockRefusal gets the refusal's notice as its message instead,
-    // in any game: its text line goes too, should a client not show this one.)
+    // player held out by Options::stockRefusal gets the refusal's notice's first line, the English,
+    // as its message instead, in any game: the stock message of the day shows its bytes as Latin-1,
+    // so the host's language's line goes only as a text line. Its text lines go too, should a
+    // client not show this one.)
     if (options_.stockRefusal && refused_.contains(peer)) {
-        // (Each of its lines at most 255 bytes, cut on a whole UTF-8 character: the stock client
-        // copies a line into 256 bytes unchecked, OB-370. The host's own motd.txt goes as it is.)
+        // (At most 255 bytes a line, cut on a whole UTF-8 character: the stock client copies a
+        // line into 256 bytes unchecked, OB-370. The host's own motd.txt goes as it is.)
         std::vector<std::uint8_t> text;
         std::size_t line = 0;
-        const std::string& notice = options_.stockRefusal->notice;
+        const std::string& whole = options_.stockRefusal->notice;
+        const std::string_view notice = std::string_view(whole).substr(0, whole.find('\n'));
         for (std::size_t i = 0; i < notice.size();) {
             const auto c = static_cast<std::uint8_t>(notice[i]);
             const std::size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
             const std::size_t len = std::min(n, notice.size() - i);
-            if (c == '\n') {
-                line = 0;
-            } else if (line + len > 255) {
+            if (line + len > 255) {
                 text.push_back('\n');
                 line = 0;
             }
             text.insert(text.end(), notice.begin() + static_cast<std::ptrdiff_t>(i), notice.begin() + static_cast<std::ptrdiff_t>(i + len));
-            line += c == '\n' ? 0 : len;
+            line += len;
             i += len;
         }
         text.push_back(0);

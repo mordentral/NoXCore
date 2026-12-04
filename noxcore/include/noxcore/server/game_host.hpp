@@ -244,8 +244,9 @@ struct MapRefused : std::runtime_error {
 /// Core-only mod, or one whose game data, pictures or texts a stock client can't show): the English
 /// line always, and when the host's language isn't English (and has the text), that language's as
 /// a second line (a newline between). Each line short enough for the stock client's
-/// message-of-the-day box and text line. (The owner's wording names the site, as the too-old NoX
-/// Core notice doesn't.)
+/// message-of-the-day box and text line. The message of the day carries the first line alone (a
+/// stock client shows other alphabets garbled there); each line goes as a text line. (The owner's
+/// wording names the site, as the too-old NoX Core notice doesn't.)
 std::string stockRefusalNotice();
 
 // The hosted game. The owner feeds it datagrams (receive) and the time (tick) and sends what
@@ -336,8 +337,8 @@ public:
         /// shown). Never in the server info or the WOL record: stock lists see the flags as before.
         std::string modeName;
         /// noxcpp (a NoX Core-only mode's: mode.json's "stockClients": false): a stock client (one
-        /// that didn't identify itself) is let in only to read `notice` (as the message of the day
-        /// and a text line for each of its lines), held out of play as an observer
+        /// that didn't identify itself) is let in only to read `notice` (its first line as the
+        /// message of the day, and a text line for each of its lines), held out of play as an observer
         /// (PlayerControl::heldOut), and put out `holdMs` after its CLIENT_READY (120 s after its
         /// join if it never readies, or when it leaves first). The extended reply says NoxCoreOnly.
         /// None: everyone plays.
