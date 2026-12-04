@@ -392,6 +392,17 @@ void Audio::useGameSounds(const nox::things::ThingDb& things, std::span<const no
             static_cast<std::size_t>(std::ranges::count_if(sounds_.table().events, [](const auto& e) { return e.defined; })));
 }
 
+void Audio::useModSounds(std::vector<nox::audio::SamplePtr> sounds)
+{
+    if (sounds.empty() && engine_.modSounds() == 0) {
+        return;
+    }
+    loops_.clear(); // (their voices go with setModSounds' stop)
+    const std::size_t n = sounds.size();
+    engine_.setModSounds(std::move(sounds));
+    SDL_Log("audio: %zu sounds of the game's mod", n);
+}
+
 void Audio::enterGame()
 {
     stopEffects();

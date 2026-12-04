@@ -150,6 +150,15 @@ players, scripts, and what's wrong if NoX Core wouldn't list it). Test launch st
 with every installed pack and mod, on this computer only: no router port, not listed online.
 noxcore.exe reads the mods folder beside it, so the mod has to be there.
 
+A mod's page also builds its own pictures (data\video.bag and video.idx; NoX Core players of
+client level 18 and above see them, thing.patch names them mod:<name>). Pick a folder of PNGs
+(the mod's pictures folder is picked when it has one): each PNG is a picture, named by its path
+in the folder without .png ("items/axe"), listed with its size, type and draw offsets. Pick one to
+see it over a cross, where the thing stands; change its type or offsets there (Centre on the cross
+puts its middle on it). Save offsets writes them into the .json beside each PNG (read
+again at every build); Build into data\ makes the mod's video.bag and video.idx from
+the pictures as they are on the page. Anything that stops it is shown on the page.
+
 Pictures: the Images and Sprites panels
 ---------------------------------------
 Images lists every picture by number. Type part of a name, or a number (#123, or 100-200) to

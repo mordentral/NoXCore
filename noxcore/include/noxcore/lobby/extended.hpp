@@ -202,7 +202,16 @@ struct ClientSecret {
 ///      and its texts for new things (strings.patch), sent with its game data (MSG_NOXCPP_GAMEDATA)
 ///      before the first map; a game that has them lets in no NoX Core client below 18 and no
 ///      stock client
-inline constexpr std::uint16_t kClientLevel = 18;
+///  19  a mod's own sounds (its data\sounds\ WAVs as one file, MSG_NOXCPP_GAMEDATA's kind 13, played
+///      by MSG_NOXCPP_GAMEDATA's kSound: soundset.patch, thing.patch and the scripts name them
+///      mod:<name>) and its per-language texts (strings.<language>.patch: the client's language's
+///      sent as kind 14, over strings.patch's), with its game data before the first map
+///      (kModSoundLevel); a game that has them lets in no NoX Core client below 19 and no stock
+///      client
+inline constexpr std::uint16_t kClientLevel = 19;
+/// The client level that reads a mod's own sounds and per-language texts with its game data
+/// (kClientLevel's list, 19): a game that has them lets in none below it.
+inline constexpr std::uint16_t kModSoundLevel = 19;
 /// The client level that reads a mod's own pictures and texts with its game data (kClientLevel's
 /// list, 18): a game that has them lets in none below it.
 inline constexpr std::uint16_t kModArtLevel = 18;

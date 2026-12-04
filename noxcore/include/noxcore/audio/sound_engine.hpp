@@ -23,6 +23,10 @@
 //
 // Not copied: Miles' 1 MB sample cache, and the eviction of lower-priority sounds when it is
 // full: samples are decoded once and kept while used.
+//
+// (noxcpp, client level 19) A game's mod's own sounds (setModSounds) are events of their own,
+// numbered from kModSoundBase: one file each, priority 1, full volume, a 600-unit range, no most at
+// once; played, panned, ranked, ducked and looped (a thing's AUDIOLOOP) as any of the game's.
 #pragma once
 
 #include "noxcore/audio/mixer.hpp"
@@ -78,6 +82,10 @@ public:
 
     /// How far a map object's loop of this sound carries, 0 if none.
     std::int32_t range(std::uint32_t id) const;
+    /// (noxcpp) A game's mod's own sounds, decoded (sound i: kModSoundBase + i; none: no mod's).
+    /// Every voice stops first.
+    void setModSounds(std::vector<SamplePtr> sounds);
+    std::size_t modSounds() const { return modSamples_.size(); }
     const SoundEventTable& events() const { return events_; }
 
     struct Stats {
@@ -129,7 +137,11 @@ private:
         std::list<Voice*> ranked;  ///< this frame's voices of the event, by priority
     };
 
-    Voice* newVoice(std::uint32_t id, std::uint64_t nowMs);
+    Voice* newVoice(std::uint32_t id, std::uint64_t nowMs, bool loop = false);
+    /// An event's definition: the table's, or (noxcpp) a mod's sound's (`loop`: its looping one,
+    /// for a thing's AUDIOLOOP); null: none.
+    const SoundEventDef* defOf(std::uint32_t id, bool loop = false) const;
+    EventRuntime& runtimeOf(std::uint32_t id);
     Voice* find(const LoopHandle& h);
     void setVoiceVolume(Voice& v, int volume, bool glide, std::uint64_t nowMs);
     void setVoicePan(Voice& v, int pan, bool glide, std::uint64_t nowMs);
@@ -162,6 +174,11 @@ private:
     std::list<Voice> voices_;
     std::array<Channel, Mixer::kChannels> channels_{};
     std::array<EventRuntime, 1023> runtime_{};
+    // (noxcpp) A mod's own sounds: their samples, their events (one-shot and looping), their runtimes.
+    std::vector<SamplePtr> modSamples_;
+    std::vector<SoundEventDef> modEvents_;
+    std::vector<SoundEventDef> modLoops_;
+    std::vector<EventRuntime> modRuntime_;
     std::uint64_t frame_ = 0;
     std::uint32_t nextSerial_ = 1;
     std::map<std::uint16_t, SamplePtr> cache_;

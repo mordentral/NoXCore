@@ -226,6 +226,7 @@ enum DialogId {
     kDialogReplaceSound,
     kDialogSaveCharacter,
     kDialogSaveText,
+    kDialogModBagFolder,
 };
 
 } // namespace videotools::gui

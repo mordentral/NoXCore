@@ -106,11 +106,20 @@ ModsReport loadMods(const fs::path& modsDir, Registry& registry)
                 bool client = false;
                 bool art = false;
                 for (const things::DataFileBytes& f : package->data->files()) {
-                    names += (names.empty() ? "" : ", ") + std::string(things::dataFileName(f.kind));
+                    names += (names.empty() ? "" : ", ") +
+                             (f.kind == things::DataFile::Sounds && package->data->sounds()
+                                  ? "sounds\\ (" + std::to_string(package->data->sounds()->sounds.size()) + ")"
+                                  : std::string(things::dataFileName(f.kind)));
                     client = client || things::clientReadsDataFile(f.kind);
                     art = art || things::isModArtFile(f.kind);
                 }
-                const std::uint16_t level = art ? lobby::kModArtLevel : lobby::kGameDataLevel;
+                for (const server::ModeData::LanguageFile& l : package->data->languages()) {
+                    names += (names.empty() ? "" : ", ") + ("strings." + l.language + ".patch");
+                    client = true;
+                }
+                const std::uint16_t level = package->data->needsModSoundLevel() ? lobby::kModSoundLevel
+                                            : art                             ? lobby::kModArtLevel
+                                                                              : lobby::kGameDataLevel;
                 report.notes.push_back(
                     {folder, "its own game data (" + names + ") read in place of the install's in its games" +
                                  (client ? std::string("; NoX Core players of level ") + std::to_string(level) +

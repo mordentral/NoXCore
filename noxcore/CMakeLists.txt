@@ -185,6 +185,7 @@ add_library(noxcore
     src/things/draw.cpp
     src/things/field_guide.cpp
     src/things/game_data.cpp
+    src/things/mod_sounds.cpp
     src/things/modifier.cpp
     src/things/monster_db.cpp
     src/things/object_class.cpp

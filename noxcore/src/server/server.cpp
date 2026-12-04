@@ -51,6 +51,7 @@ Server::Server(const things::ThingDb& things, Options options)
     world_.monsterDb = options_.monsterDb;
     world_.strings = options_.strings;
     world_.soundSets = options_.soundSets;
+    world_.modSounds = options_.modSounds;
     world_.soundTable = &soundTable_;
     world_.soundLimit = options_.frameSounds;
     world_.playerAnimations = &playerAnimations_;
@@ -385,6 +386,7 @@ void Server::takeOptions(World* old)
     world_.pickupAnyClass = options_.pickupAnyClass;
     world_.pickupDuplicates = options_.pickupDuplicates;
     world_.soundSets = options_.soundSets;
+    world_.modSounds = options_.modSounds;
     world_.soundTable = &soundTable_;
     world_.soundLimit = options_.frameSounds;
     world_.playerAnimations = &playerAnimations_;
@@ -953,6 +955,7 @@ void Server::frame()
     timedStart.reset();
     if (4096 < world_.sounds().size()) {
         world_.sounds().clear(); // (nobody sending them: a world run without a host)
+        world_.modSoundEvents().clear();
     }
     // The tick's branches: a match over (game flag 8) first; else a map's
     // load asked for (a global's flag) makes this the load's tick; else the update.

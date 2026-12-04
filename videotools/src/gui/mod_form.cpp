@@ -142,6 +142,8 @@ bool RecordPanel::modForm(const content::Record& r)
                                                   {{"map", testMap_}, {"mode", modeId}})
                                     .c_str());
     }
+    // Its own pictures (data\video.bag), built from a folder of PNGs.
+    modBag_.draw(*folder);
     if (mode) {
         ImGui::SeparatorText("mode.json");
         // (Its own ID scope: the editor's buttons are named like this page's, Show in folder.)

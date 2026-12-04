@@ -464,7 +464,7 @@ struct FxEvent {
 /// and the sounds the client's own message handling plays (`Local`: game over, a flag taken...).
 struct AudioCue {
     enum class Kind : std::uint8_t {
-        Sound,       ///< id, volume 0-126, pan -50..50
+        Sound,       ///< id, volume 0-126, pan -50..50 (noxcpp: an id from audio::kModSoundBase, a mod's own)
         PlayerSound, ///< one we made ourselves (two priorities higher)
         Local,       ///< Snd_PlaySound(id, volume)
         Music,       ///< id = track (0 = none), volume 0-100

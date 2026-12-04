@@ -141,7 +141,7 @@ GameHost::Options requireGameData(GameHost::Options o)
     // that read them play, whatever the mode said. An older one is refused at its join (the
     // too-old notice), a stock one held out with the NoX Core-only notice: either would read the
     // install's thing.bin where this game reads another.
-    if (o.modeData && std::ranges::any_of(o.modeData->files(), [](const things::DataFileBytes& f) { return things::clientReadsDataFile(f.kind); })) {
+    if (o.modeData && o.modeData->clientReads()) {
         o.minClientLevel = std::max(o.minClientLevel, lobby::kGameDataLevel);
         if (!o.stockRefusal) {
             o.stockRefusal = GameHost::Options::StockRefusal{stockRefusalNotice()};
@@ -150,6 +150,10 @@ GameHost::Options requireGameData(GameHost::Options o)
     // (Client level 18) A mod's own pictures or texts: only a client that reads them.
     if (o.modeData && std::ranges::any_of(o.modeData->files(), [](const things::DataFileBytes& f) { return things::isModArtFile(f.kind); })) {
         o.minClientLevel = std::max(o.minClientLevel, lobby::kModArtLevel);
+    }
+    // (Client level 19) Its sounds or per-language texts likewise.
+    if (o.modeData && o.modeData->needsModSoundLevel()) {
+        o.minClientLevel = std::max(o.minClientLevel, lobby::kModSoundLevel);
     }
     return o;
 }
@@ -205,6 +209,7 @@ GameHost::GameHost(const things::ThingDb& things, const std::filesystem::path& m
                        .autoRespawn = options_.autoRespawn,
                        .wolGame = options_.wolGame,
                        .soundSets = options_.soundSets,
+                       .modSounds = options_.modeData ? options_.modeData->sounds().get() : nullptr,
                        .frameSounds = 0x80, // (the "AudEvent" class: afterFrame frees it)
                        .questScreens = options_.questScreens,
                        .questSaves = options_.questSaves,
@@ -791,6 +796,7 @@ void GameHost::afterFrame()
         sendReports(peer, *unit);
     }
     server_.world().sounds().clear(); // (the frame's list freed)
+    server_.world().modSoundEvents().clear();
 }
 
 // The frame's sounds a player in the game hears (netUpdateRemotePlr), to it.
@@ -823,6 +829,11 @@ void GameHost::sendHeardSounds(std::uint8_t peer, const HostedPlayer& p, ServerO
     }
     std::vector<std::uint8_t>& heard = updateScratch_.sounds;
     soundsFor(world, server_.soundTable(), l, heard);
+    // (noxcpp, client level 19) The game's mod's own sounds, in NoX Core's own message after the
+    // game's (a game that has them lets in no client below 19).
+    if (world.modSounds && transport_.clientLevel(peer) >= lobby::kModSoundLevel) {
+        modSoundsFor(world, l, heard);
+    }
     if (!heard.empty()) {
         transport_.sendUnreliable(peer, heard); // (Net_QueueMsg: the frame's packet)
     }
@@ -2068,10 +2079,29 @@ void GameHost::sendDataSet(std::uint8_t peer)
             set.files.push_back({f.kind, static_cast<std::uint32_t>(f.bytes.size()), f.crc, merged, f.digest});
         }
     }
+    // (Client level 19) Its texts in the client's language, when the mod has them: the set's hash
+    // tells that language's set from another's (a client keeps a set it has read by its hash).
+    if (const things::DataFileBytes* l = languageFileFor(peer)) {
+        set.files.push_back({l->kind, static_cast<std::uint32_t>(l->bytes.size()), l->crc, 0, l->digest});
+        std::uint32_t h = set.hash;
+        for (int i = 0; i < 4; ++i) {
+            h = (h ^ ((l->crc >> (8 * i)) & 0xFFu)) * 16777619u;
+        }
+        set.hash = h == 0 ? 1u : h;
+    }
     // (The joining player isn't among players_ yet: straight to the transport, as its USE_MAP.)
     if (!set.files.empty() && transport_.identified(peer)) {
         transport_.sendReliable(peer, net::gamedata::encodeSet(set));
     }
+}
+
+const things::DataFileBytes* GameHost::languageFileFor(std::uint8_t peer) const
+{
+    // (Client level 19: only such a client is in a game that has them.)
+    if (!options_.modeData || options_.modeData->languages().empty() || transport_.clientLevel(peer) < lobby::kModSoundLevel) {
+        return nullptr;
+    }
+    return options_.modeData->languageFile(transport_.clientLanguage(peer));
 }
 
 void GameHost::onNoxcppGameData(std::uint8_t peer, std::span<const std::uint8_t> m)
@@ -2100,7 +2130,9 @@ void GameHost::onNoxcppGameData(std::uint8_t peer, std::span<const std::uint8_t>
     }
     DataSender s;
     for (const net::gamedata::WantFrom& w : *wants) {
-        const things::DataFileBytes* f = things::clientReadsDataFile(w.kind) ? options_.modeData->find(w.kind) : nullptr;
+        const things::DataFileBytes* f = w.kind == things::DataFile::StringsLanguage ? languageFileFor(peer)
+                                         : things::clientReadsDataFile(w.kind)        ? options_.modeData->find(w.kind)
+                                                                                      : nullptr;
         if (!f || w.offset >= f->bytes.size()) {
             return;
         }

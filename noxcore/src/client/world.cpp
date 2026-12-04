@@ -3,6 +3,8 @@
 // walls and game state, and queues effects, sounds and spellbook events for a renderer or bot.
 #include "noxcore/client/world.hpp"
 
+#include "noxcore/audio/sound_names.hpp"
+#include "noxcore/net/game_data_proto.hpp"
 #include "noxcore/net/messages.hpp"
 #include "noxcore/strings/string_table.hpp"
 #include "noxcore/things/field_guide.hpp"
@@ -788,6 +790,25 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         c.volume = static_cast<std::uint8_t>((bits & 0xFC00) >> 9);
         c.pan = static_cast<std::int8_t>(m[1]);
         queueAudio(c);
+        break;
+    }
+    case Op::NoxcppGameData: {
+        // (noxcpp, client level 19) A mod's own sound (game_data_proto.hpp's kSound), as an audio
+        // event of its number (audio::kModSoundBase + its place); the rest of the message family
+        // is the client's (its game data).
+        const auto framed = net::gamedata::unframe(m);
+        if (!framed || framed->sub != net::gamedata::kSound) {
+            break;
+        }
+        if (const auto snd = net::gamedata::decodeSound(framed->rest)) {
+            AudioCue c;
+            c.frame = frame;
+            c.kind = snd->own ? AudioCue::Kind::PlayerSound : AudioCue::Kind::Sound;
+            c.id = static_cast<std::uint16_t>(audio::kModSoundBase + snd->index);
+            c.volume = static_cast<std::uint8_t>(snd->volume * 2); // (as MSG_AUDIO_EVENT's volume is read: 0-100)
+            c.pan = snd->pan;
+            queueAudio(c);
+        }
         break;
     }
     case Op::MusicEvent:

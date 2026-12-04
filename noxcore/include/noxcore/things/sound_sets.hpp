@@ -9,6 +9,8 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -65,10 +67,15 @@ struct SoundSets {
     std::size_t indexedOf = static_cast<std::size_t>(-1); ///< (the entries it was made from)
 };
 
-SoundSets parseSoundSets(std::string_view text);
+/// (noxcpp, client level 19) A mod's own sounds by name ("mod:creatures/roar": their numbers from
+/// audio::kModSoundBase, things/mod_sounds.hpp); none: not one of them.
+using ModSoundLookup = std::function<std::optional<std::uint32_t>(std::string_view name)>;
+
+/// `modSounds` (a mod's own data's): a "mod:<name>" sound is its number there (0 when it has none).
+SoundSets parseSoundSets(std::string_view text, const ModSoundLookup& modSounds = {});
 SoundSets loadSoundSets(const std::filesystem::path& path);
 /// The same from the file's bytes (encrypted); `contentPacks` off: the installed content packs not
 /// applied (a mod's own copy, read as it ships on every side: data_files.hpp).
-SoundSets soundSetsFromFile(std::vector<std::uint8_t> file, bool contentPacks);
+SoundSets soundSetsFromFile(std::vector<std::uint8_t> file, bool contentPacks, const ModSoundLookup& modSounds = {});
 
 } // namespace nox::things

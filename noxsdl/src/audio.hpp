@@ -157,6 +157,9 @@ public:
     /// set; `things` the app's thing table now), or the install's again (no files). Any sound
     /// effect or loop playing stops when the table is made anew.
     void useGameSounds(const nox::things::ThingDb& things, std::span<const nox::things::DataFileBytes> files);
+    /// (Client level 19) A game's mod's own sounds (things/mod_sounds.hpp, decoded: sound i played as
+    /// audio::kModSoundBase + i), or none again. Every sound effect and loop stops first.
+    void useModSounds(std::vector<nox::audio::SamplePtr> sounds);
 
 private:
     Audio(SDL_AudioStream* stream, std::uint32_t rate, const std::filesystem::path& gameDir,

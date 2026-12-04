@@ -108,7 +108,7 @@ std::optional<Set> decodeSet(std::span<const std::uint8_t> rest)
         if (e.size == 0 || e.size > things::dataFileMaxBytes(e.kind)) {
             return std::nullopt;
         }
-        total += e.size;
+        total += e.kind == things::DataFile::Sounds ? 0 : e.size; // (the sounds: their own cap)
         s.files.push_back(e);
     }
     if (total > things::kMaxDataFilesBytes) {
@@ -170,6 +170,38 @@ std::optional<Chunk> decodeChunk(std::span<const std::uint8_t> rest)
         return std::nullopt;
     }
     return Chunk{*kind, u32At(rest, 1), rest.subspan(5)};
+}
+
+std::vector<std::uint8_t> encodeSound(const Sound& sound)
+{
+    const std::vector<std::uint8_t> body = {static_cast<std::uint8_t>(sound.index), static_cast<std::uint8_t>(sound.index >> 8),
+                                            sound.volume, static_cast<std::uint8_t>(sound.pan), static_cast<std::uint8_t>(sound.own ? 1 : 0)};
+    return frame(kSound, body);
+}
+
+void appendSound(std::vector<std::uint8_t>& out, const Sound& sound)
+{
+    // (encodeSound's bytes, put after what's there: a frame's sounds in one send, no vector each)
+    out.insert(out.end(), {static_cast<std::uint8_t>(Op::NoxcppGameData), kSound, kSoundBytes, 0, static_cast<std::uint8_t>(sound.index),
+                           static_cast<std::uint8_t>(sound.index >> 8), sound.volume, static_cast<std::uint8_t>(sound.pan),
+                           static_cast<std::uint8_t>(sound.own ? 1 : 0)});
+}
+
+std::optional<Sound> decodeSound(std::span<const std::uint8_t> rest)
+{
+    if (rest.size() != kSoundBytes) {
+        return std::nullopt;
+    }
+    Sound s;
+    s.index = static_cast<std::uint16_t>(rest[0] | rest[1] << 8);
+    s.volume = rest[2];
+    s.pan = static_cast<std::int8_t>(rest[3]);
+    s.own = (rest[4] & 1) != 0;
+    // (The sounds a bank can hold; the loudness and pan the game's own sends can carry.)
+    if (s.index >= things::kMaxModSounds || s.volume > 50 || s.pan < -50 || s.pan > 50 || (rest[4] & ~1u) != 0) {
+        return std::nullopt;
+    }
+    return s;
 }
 
 } // namespace nox::net::gamedata

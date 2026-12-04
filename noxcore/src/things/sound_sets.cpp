@@ -5,6 +5,7 @@
 #include "noxcore/content/content_pack.hpp"
 #include "noxcore/crypto/noxcrypt.hpp"
 #include "noxcore/io/file.hpp"
+#include "noxcore/things/mod_sounds.hpp"
 
 #include <cctype>
 
@@ -79,7 +80,7 @@ const SoundSet* SoundSets::find(std::string_view name) const
     return nullptr;
 }
 
-SoundSets parseSoundSets(std::string_view text)
+SoundSets parseSoundSets(std::string_view text, const ModSoundLookup& modSounds)
 {
     SoundSets out;
     Words words{text};
@@ -106,7 +107,11 @@ SoundSets parseSoundSets(std::string_view text)
                 ok = false; // (fails: the reading stops)
                 break;
             }
-            set.sounds[slot] = audio::soundId(value).value_or(0);
+            if (modSounds && isModSoundName(value)) {
+                set.sounds[slot] = modSounds(value).value_or(0); // (noxcpp: a mod's own sound)
+            } else {
+                set.sounds[slot] = audio::soundId(value).value_or(0);
+            }
         }
         out.sets.push_back(std::move(set));
         if (!ok) {
@@ -122,13 +127,13 @@ SoundSets loadSoundSets(const std::filesystem::path& path)
     return soundSetsFromFile(readFileBytes(path), true);
 }
 
-SoundSets soundSetsFromFile(std::vector<std::uint8_t> data, bool contentPacks)
+SoundSets soundSetsFromFile(std::vector<std::uint8_t> data, bool contentPacks, const ModSoundLookup& modSounds)
 {
     crypto::cipherForKey(crypto::FileKey::SoundSetBin).decrypt(data);
     if (contentPacks) {
         content::applyContentPacks(content::TableFormat::SoundSet, data); // (the installed content packs' changes, once, as it loads; none installed: nothing)
     }
-    return parseSoundSets(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
+    return parseSoundSets(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), modSounds);
 }
 
 } // namespace nox::things

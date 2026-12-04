@@ -12,6 +12,9 @@ namespace nox::audio {
 
 /// Ids 0-1022; 0 is "NULL", which the game treats as no sound.
 inline constexpr std::uint32_t kSoundCount = 1023;
+/// (noxcpp, client level 19) The first number of a mod's own sounds (things/mod_sounds.hpp), past
+/// the game's 10-bit ids: never sent in MSG_AUDIO_EVENT, only in NoX Core's own message.
+inline constexpr std::uint32_t kModSoundBase = 0x400;
 
 /// The sound's name ("SwordHit"), or "" past the table.
 std::string_view soundName(std::uint32_t id) noexcept;

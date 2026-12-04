@@ -737,8 +737,8 @@ void setUpLiveSession(App& app, const std::string& host)
     });
     if (auto data = app.host ? app.host->modeData() : nullptr) {
         app.live->client().setHostGameData([data](nox::things::DataFile kind, std::uint32_t crc) -> std::optional<std::vector<std::uint8_t>> {
-            const nox::things::DataFileBytes* f = data->find(kind);
-            return f && f->crc == crc ? std::optional<std::vector<std::uint8_t>>(f->bytes) : std::nullopt;
+            const nox::things::DataFileBytes* f = data->find(kind, crc); // (a per-language text's among them)
+            return f ? std::optional<std::vector<std::uint8_t>>(f->bytes) : std::nullopt;
         });
     }
     app.inventory = std::make_unique<Inventory>(app.things, *app.art, app.modifiers, app.strings.get(), *app.sprites,

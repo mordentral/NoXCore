@@ -5,9 +5,12 @@
 #include "content/character.hpp"
 #include "content/font_palette.hpp"
 #include "content/text_files.hpp"
+#include "editor/mod_bag.hpp"
 #include "gui/shell.hpp"
 
 #include <cstdint>
+#include <filesystem>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -33,6 +36,41 @@ private:
     std::vector<content::RecordRef> results_;
     bool changedOnly_ = false;
     float rowH_ = 0;
+};
+
+/// (Client level 18) A mod's own pictures on its folder's page (mod_bag_page.cpp): a folder of PNGs
+/// listed with their names, sizes, types and offsets, a picture's type and offsets edited over a
+/// preview (kept in its sidecar), built into the mod's data\video.bag and video.idx (editor/mod_bag.hpp).
+class ModBagPage {
+public:
+    explicit ModBagPage(Workspace& ws) : ws_(ws) {}
+    ~ModBagPage();
+    ModBagPage(const ModBagPage&) = delete;
+    ModBagPage& operator=(const ModBagPage&) = delete;
+    /// Drawn for the mod in `modFolder` (mods\<id>).
+    void draw(const std::filesystem::path& modFolder);
+
+private:
+    void scan();
+    void readBag();
+    void dropPreview();
+
+    Workspace& ws_;
+    std::filesystem::path mod_;
+    std::filesystem::path folder_;
+    std::map<std::filesystem::path, std::filesystem::path> folders_; ///< each mod's folder picked this session
+    std::vector<editor::ModBagFrame> frames_;
+    std::vector<bool> edited_;     ///< changed since read or saved
+    std::string error_;            ///< reading the folder
+    std::string buildError_;       ///< saving or building
+    std::vector<std::string> warnings_;
+    std::string built_;
+    int selected_ = -1;
+    SDL_Texture* tex_ = nullptr;
+    int texFor_ = -1;
+    int zoom_ = 2;
+    std::size_t bagPictures_ = 0;  ///< the mod's data\video.idx's (0: none)
+    std::string bagError_;
 };
 
 /// Record (centre): the selected record's fields as a form, and its raw text where it has one.
@@ -111,6 +149,7 @@ private:
     SDL_Texture* shadeTex_ = nullptr;
     SDL_Texture* blendTex_ = nullptr;
     std::string testMap_; ///< the map a test launch hosts
+    ModBagPage modBag_{ws_}; ///< a mod folder's pictures
     // "New type like this..." (thingForm's popup): the name being typed, the type it's made like.
     void newThingPopup();
     char newThingName_[64] = {};

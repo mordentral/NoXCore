@@ -65,6 +65,7 @@ add_library(videotools_core STATIC
     src/editor/documents.cpp
     src/editor/image_files.cpp
     src/editor/insert.cpp
+    src/editor/mod_bag.cpp
 )
 target_include_directories(videotools_core PUBLIC src)
 target_include_directories(videotools_core SYSTEM PUBLIC ${VIDEOTOOLS_JSON_INCLUDE})
@@ -102,6 +103,7 @@ add_executable(noxcontent WIN32
     src/gui/content_browser.cpp
     src/gui/font_view.cpp
     src/gui/images_view.cpp
+    src/gui/mod_bag_page.cpp
     src/gui/mod_form.cpp
     src/gui/preview_panel.cpp
     src/gui/record_panel.cpp

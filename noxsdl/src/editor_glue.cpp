@@ -86,6 +86,10 @@ void openEditor(App& app, const std::string& map)
                     files.push_back(f);
                 }
             }
+            // (Client level 19) Its texts in our language, as a game of it sends them us.
+            if (const nox::things::DataFileBytes* l = data->languageFile(nox::l10n::language())) {
+                files.push_back(*l);
+            }
         }
         if (files.empty()) {
             useInstallData(app);

@@ -4,6 +4,7 @@
 
 #include "noxcore/audio/sound_names.hpp"
 #include "noxcore/client/spell_bars.hpp"
+#include "noxcore/net/game_data_proto.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/x87.hpp"
 
@@ -82,11 +83,45 @@ bool noRecord(World& world, std::uint32_t id)
     return world.soundLimit <= world.sounds().size();
 }
 
+/// (noxcpp) A mod's sound let go: none of the mod's, or the frame's most of them made already.
+bool modSoundRefused(World& world, std::uint32_t id)
+{
+    return !isModSound(world, id) || world.modSoundEvents().size() >= kMaxModSoundsAFrame;
+}
+
+/// The game's own sound let go (noRecord), or a mod's (modSoundRefused).
+bool refused(World& world, std::uint32_t id)
+{
+    return id >= audio::kModSoundBase ? modSoundRefused(world, id) : noRecord(world, id);
+}
+
+/// The frame's list a sound goes in: the game's, or (noxcpp) the mod's own sounds'.
+std::vector<SoundEvent>& listOf(World& world, std::uint32_t id)
+{
+    return id >= audio::kModSoundBase ? world.modSoundEvents() : world.sounds();
+}
+
+/// The loudness and pan a mod's sound is heard by (a sound of the game's with no numbers of its own).
+const SoundInfo kModSoundInfo{600, 0, 0, 1, 2, 0};
+
 } // namespace
+
+bool isModSound(const World& world, std::uint32_t id)
+{
+    return id >= audio::kModSoundBase && world.modSounds && id - audio::kModSoundBase < world.modSounds->sounds.size();
+}
+
+std::uint32_t soundNumber(const World& world, std::string_view name)
+{
+    if (things::isModSoundName(name)) {
+        return world.modSounds ? world.modSounds->number(name).value_or(0) : 0u;
+    }
+    return audio::soundId(name).value_or(0);
+}
 
 void playSound(World& world, std::uint32_t id, const ServerObject& source, int mode, std::uint32_t arg)
 {
-    if (silent(world) || id == 0 || noRecord(world, id)) {
+    if (silent(world) || id == 0 || refused(world, id)) {
         return;
     }
     // A quest player's own while its .plr is applied: none.
@@ -94,7 +129,7 @@ void playSound(World& world, std::uint32_t id, const ServerObject& source, int m
         return;
     }
     const std::uint32_t from = (source.flags & ObjFlag::Destroyed) ? 0u : source.extent;
-    world.sounds().push_back({id, source.x, source.y, from, static_cast<std::uint8_t>(mode), arg});
+    listOf(world, id).push_back({id, source.x, source.y, from, static_cast<std::uint8_t>(mode), arg});
     // For the monsters' ears, but one to one player: a sound with a hearing and
     // files, from a creature or a player or something of one's (up its owners while it's neither).
     // (A sound at a point has no source: never heard.)
@@ -133,23 +168,23 @@ int soundLoudness(const SoundInfo& info, float x, float y, float atX, float atY)
 
 void playSoundAt(World& world, std::uint32_t id, float x, float y, int mode, std::uint32_t arg)
 {
-    if (silent(world) || id == 0 || noRecord(world, id)) {
+    if (silent(world) || id == 0 || refused(world, id)) {
         return;
     }
-    world.sounds().push_back({id, x, y, 0, static_cast<std::uint8_t>(mode), arg});
+    listOf(world, id).push_back({id, x, y, 0, static_cast<std::uint8_t>(mode), arg});
 }
 
 void playSound(World& world, std::string_view name, const ServerObject& source, int mode, std::uint32_t arg)
 {
-    if (const auto id = audio::soundId(name)) {
-        playSound(world, *id, source, mode, arg);
+    if (const std::uint32_t id = soundNumber(world, name)) {
+        playSound(world, id, source, mode, arg);
     }
 }
 
 void playSoundAt(World& world, std::string_view name, float x, float y, int mode, std::uint32_t arg)
 {
-    if (const auto id = audio::soundId(name)) {
-        playSoundAt(world, *id, x, y, mode, arg);
+    if (const std::uint32_t id = soundNumber(world, name)) {
+        playSoundAt(world, id, x, y, mode, arg);
     }
 }
 
@@ -179,6 +214,9 @@ std::string_view abilitySound(const things::ThingDb& things, int ability, int wh
 
 bool soundHasFiles(const World& world, std::uint32_t id)
 {
+    if (id >= audio::kModSoundBase) {
+        return isModSound(world, id);
+    }
     return world.soundTable && id != 0 && 0 < (*world.soundTable)[id].files;
 }
 
@@ -381,6 +419,57 @@ std::uint8_t soundGroup(World& world, const SoundEvent& e)
     }
     const std::uint32_t at = world.polygonAt(static_cast<int>(e.x), static_cast<int>(e.y), 0);
     return at != 0 ? world.polygons()[at - 1].group : std::uint8_t{0};
+}
+
+void modSoundsFor(World& world, const SoundListener& l, std::vector<std::uint8_t>& out)
+{
+    if (!world.modSounds) {
+        return;
+    }
+    // soundsFor's tests, for the frame's mod sounds (newest first, as there), the loudest kept.
+    struct Heard {
+        const SoundEvent* e;
+        int volume;
+    };
+    std::array<Heard, kMaxModSoundsSent> heard{};
+    std::size_t n = 0;
+    for (auto r = world.modSoundEvents().rbegin(); r != world.modSoundEvents().rend(); ++r) {
+        const SoundEvent& e = *r;
+        if (!isModSound(world, e.id)) {
+            continue;
+        }
+        if (e.mode == 1) {
+            if (l.team == 0 || e.arg != l.team) {
+                continue;
+            }
+        } else if (e.mode == 2 && e.arg != l.extent) {
+            continue;
+        }
+        const std::uint8_t g = soundGroup(world, e);
+        if (g != l.group && g != 0) {
+            continue;
+        }
+        const int v = soundLoudness(kModSoundInfo, e.x, e.y, l.camX, l.camY) >> 1; // (half the loudness, as sent)
+        if (v <= 0) {
+            continue;
+        }
+        if (n < heard.size()) {
+            heard[n++] = {&e, v};
+        } else if (auto q = std::ranges::min_element(heard, {}, &Heard::volume); q->volume < v) {
+            *q = {&e, v};
+        }
+    }
+    const int half = std::max(1, static_cast<int>(l.halfWidth));
+    for (std::size_t i = 0; i < n; ++i) {
+        const SoundEvent& e = *heard[i].e;
+        const int dx = static_cast<int>(e.x - l.camX);
+        net::gamedata::Sound s;
+        s.index = static_cast<std::uint16_t>(e.id - audio::kModSoundBase);
+        s.volume = static_cast<std::uint8_t>(std::min(heard[i].volume, 50));
+        s.pan = static_cast<std::int8_t>(std::clamp(dx * 50 / half, -50, 50));
+        s.own = e.source == l.extent;
+        net::gamedata::appendSound(out, s);
+    }
 }
 
 std::vector<std::uint8_t> soundsFor(World& world, const SoundTable& table, const SoundListener& l)

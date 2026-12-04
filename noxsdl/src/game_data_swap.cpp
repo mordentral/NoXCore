@@ -14,7 +14,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <exception>
+#include <span>
 
 namespace noxsdl {
 
@@ -46,11 +48,13 @@ void remakeFromTables(App& app)
         app.chant = std::make_unique<SpellChant>(app.things);
     }
     if (!app.loopSounds.empty()) {
-        // Each type's AUDIOLOOP sound by type id (ids count from 1), as at start-up.
+        // Each type's AUDIOLOOP sound by type id (ids count from 1), as at start-up (client level
+        // 19: a mod's own sound, mod:<name>, too).
         app.loopSounds.assign(app.things.things.size() + 1, 0);
         for (std::size_t i = 0; i < app.things.things.size(); ++i) {
             if (const auto loop = app.things.things[i].attribute("AUDIOLOOP")) {
-                app.loopSounds[i + 1] = nox::audio::soundId(*loop).value_or(0);
+                app.loopSounds[i + 1] = nox::things::isModSoundName(*loop) ? (app.modSounds ? app.modSounds->number(*loop).value_or(0) : 0u)
+                                                                           : nox::audio::soundId(*loop).value_or(0);
             }
         }
     }
@@ -92,9 +96,11 @@ void restoreInstall(App& app, bool bases)
         }
     }
     app.modStrings.clear();
+    app.modSounds.reset();
     remakeFromTables(app);
     if (app.audio) {
         app.audio->useGameSounds(app.things, {}); // (the install's sound events, if a mod's thing.bin's were the game's)
+        app.audio->useModSounds({});
     }
     SDL_Log("game data: the install's again");
 }
@@ -132,21 +138,31 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
     if (app.sprites) {
         app.sprites->setModImages(tables.images);
     }
-    if (!tables.strings.empty()) {
-        for (const nox::content::StringsPatchLine& l : nox::content::parseStringsPatch(tables.strings)) {
-            if (l.op == nox::content::StringsPatchLine::Set || l.op == nox::content::StringsPatchLine::Add) {
-                const auto it = std::ranges::find_if(app.modStrings, [&](const auto& s) { return s.first == l.label; });
-                if (it == app.modStrings.end()) {
-                    app.modStrings.emplace_back(l.label, l.text); // (a label's first text: the overlay holds one)
-                }
-            }
-        }
+    // (Level 19: our language's texts first, strings.patch's for the labels they lack.)
+    app.modStrings = nox::things::modTextsOf(tables);
+    if (!app.modStrings.empty()) {
         applyModStrings(app);
     }
+    // (Client level 19) The mod's own sounds, decoded once here (their sizes bounded as read).
+    std::vector<nox::audio::SamplePtr> sounds;
+    if (tables.sounds && app.audio) {
+        const auto bank = std::ranges::find(files, nox::things::DataFile::Sounds, &nox::things::DataFileBytes::kind);
+        for (const nox::things::ModSoundEntry& e : tables.sounds->sounds) {
+            try {
+                sounds.push_back(std::make_shared<const nox::audio::Pcm>(
+                    nox::things::decodeModSound(std::span<const std::uint8_t>(bank->bytes).subspan(e.offset, e.size))));
+            } catch (const std::exception& ex) {
+                SDL_Log("game data: the mod's sound %s can't be played: %s", e.name.c_str(), ex.what());
+                sounds.push_back(nullptr); // (its number kept: it plays nothing)
+            }
+        }
+    }
+    app.modSounds = tables.sounds;
     nox::things::useAddedTypeBases(tables); // (the mod's new types' stock types, for this game; a whole thing.bin's: none)
     remakeFromTables(app);
     if (app.audio) {
         app.audio->useGameSounds(app.things, files); // (a whole thing.bin's AUD and AVNT, as GAME.EXE reads its own file's)
+        app.audio->useModSounds(std::move(sounds));
     }
     SDL_Log("game data: this game's mod's own (%zu files) in place of the install's", files.size());
     return {};

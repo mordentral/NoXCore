@@ -18,8 +18,17 @@
 //            offset (a big one's download taken up where a client that left kept it: its cache's
 //            ".partial"); the server sends from there, the client checks the whole file as ever.
 //
+//   5 kSound (S->C, client level 19, unreliable, with the frame's sounds): u16 the sound's place in
+//            the mod's sound bank (kind 13: its number audio::kModSoundBase + it), u8 its volume
+//            (0-50: half the loudness, as MSG_AUDIO_EVENT's), i8 its pan (-50-50), u8 flags (1: the
+//            player's own sound, as MSG_AUDIO_PLAYER_EVENT's). A mod's sound heard where the player's
+//            camera is, by the game's own rules (server/sound.hpp: modSoundsFor).
+//
 // (Client level 18: lobby::kModArtLevel) A set may also hold a mod's own pictures (video.idx,
 // video.bag) and texts (strings.patch); such a game lets in no client below 18.
+// (Client level 19: lobby::kModSoundLevel) And its sounds (kind 13, the sound bank: its own 32 MB,
+// not counted in the set's 80 MB) and the client's language's text (kind 14, strings.<language>.patch);
+// such a game lets in no client below 19.
 //
 // A client below lobby::kGameDataLevel never joins such a game (its join is refused with the
 // too-old notice), nor does a stock client (held out with the NoX Core-only notice).
@@ -40,6 +49,7 @@ inline constexpr std::uint8_t kSet = 1;
 inline constexpr std::uint8_t kWant = 2;
 inline constexpr std::uint8_t kChunk = 3;
 inline constexpr std::uint8_t kWantFrom = 4;
+inline constexpr std::uint8_t kSound = 5;
 
 /// A chunk's most bytes of file (its message under a reliable packet's 1024: net::kMaxReliablePayload).
 inline constexpr std::size_t kChunkBytes = 960;
@@ -90,5 +100,22 @@ struct Chunk {
 };
 /// A kChunk's parts (a known kind, 1 to kChunkBytes bytes); none: it isn't one.
 std::optional<Chunk> decodeChunk(std::span<const std::uint8_t> rest);
+
+/// (Client level 19) A mod's sound played.
+struct Sound {
+    std::uint16_t index = 0; ///< its place in the mod's sound bank
+    std::uint8_t volume = 0; ///< 0-50 (half the loudness)
+    std::int8_t pan = 0;     ///< -50-50
+    bool own = false;        ///< the player's own sound
+    bool operator==(const Sound&) const = default;
+};
+/// A kSound's rest's bytes.
+inline constexpr std::uint8_t kSoundBytes = 5;
+std::vector<std::uint8_t> encodeSound(const Sound& sound);
+/// encodeSound's message put at the end of `out`.
+void appendSound(std::vector<std::uint8_t>& out, const Sound& sound);
+/// A kSound's parts (a place a bank can have, the volume 0-50, the pan -50-50, flags 0-1); none:
+/// it isn't one.
+std::optional<Sound> decodeSound(std::span<const std::uint8_t> rest);
 
 } // namespace nox::net::gamedata

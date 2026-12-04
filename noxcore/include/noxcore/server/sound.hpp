@@ -19,6 +19,12 @@
 //   - The numbers (7 dwords a sound, from thing.bin: AUD, AVNT):
 //     range (x 15; 600 when not given), hearing, volume, its files' count, flags (AUD: 2), the most
 //     at once.
+//   - (noxcpp, client level 19) A mod's own sounds (World::modSounds: "mod:<name>", numbers from
+//     audio::kModSoundBase): played into a list of their own (World::modSoundEvents: none of the
+//     game's list's room taken), heard by the same rules as a sound of the
+//     game's with no numbers of its own (600 units, no most at once), never by the monsters, sent
+//     only to a client of level 19 (modSoundsFor: MSG_NOXCPP_GAMEDATA's kSound), never in
+//     MSG_AUDIO_EVENT; at most kMaxModSoundsAFrame of them a frame, kMaxModSoundsSent to a player.
 #pragma once
 
 #include "noxcore/server/world.hpp"
@@ -55,7 +61,7 @@ private:
 void playSound(World& world, std::uint32_t id, const ServerObject& source, int mode = 0, std::uint32_t arg = 0);
 /// audCreate: `id` at (x, y), no source.
 void playSoundAt(World& world, std::uint32_t id, float x, float y, int mode = 0, std::uint32_t arg = 0);
-/// By name (audio/sound_names.hpp); nothing for a name that isn't one.
+/// By name (audio/sound_names.hpp; a mod's own: "mod:<name>"); nothing for a name that isn't one.
 void playSound(World& world, std::string_view name, const ServerObject& source, int mode = 0, std::uint32_t arg = 0);
 void playSoundAt(World& world, std::string_view name, float x, float y, int mode = 0, std::uint32_t arg = 0);
 
@@ -64,8 +70,16 @@ std::string_view spellSound(const things::ThingDb& things, std::uint32_t spell, 
 /// An ability's ABIL sound: 0 its start, 1, 2 its end; "" if none.
 std::string_view abilitySound(const things::ThingDb& things, int ability, int which);
 
-/// Whether a sound has files (getSevenDwords3 > 0), by the world's table.
+/// Whether a sound has files (getSevenDwords3 > 0), by the world's table (a mod's own: one of them).
 bool soundHasFiles(const World& world, std::uint32_t id);
+/// A sound's number by its name: the game's (audio::soundId), or a mod's own ("mod:<name>": the
+/// world's modSounds); 0 for none.
+std::uint32_t soundNumber(const World& world, std::string_view name);
+/// (noxcpp) Whether a number is one of the world's mod's own sounds.
+bool isModSound(const World& world, std::uint32_t id);
+/// (noxcpp) A mod's sounds a frame at most (more are let go), and to one player.
+inline constexpr std::size_t kMaxModSoundsAFrame = 64;
+inline constexpr std::size_t kMaxModSoundsSent = 16;
 /// A creature's sound from its sound set (its thing's name in soundset.bin), 0 for none.
 std::uint32_t creatureSound(const World& world, const ServerObject& o, things::SoundSlot slot);
 
@@ -122,6 +136,11 @@ struct SoundListener {
 std::vector<std::uint8_t> soundsFor(World& world, const SoundTable& table, const SoundListener& listener);
 /// The same into `out` (emptied first: the caller's buffer, kept to save its allocations).
 void soundsFor(World& world, const SoundTable& table, const SoundListener& listener, std::vector<std::uint8_t>& out);
+
+/// (noxcpp, client level 19) The frame's mod sounds one player hears (as soundsFor's: the same
+/// listener and rules, a sound of 600 units), as MSG_NOXCPP_GAMEDATA kSound messages put after what
+/// `out` holds; at most kMaxModSoundsSent, the loudest.
+void modSoundsFor(World& world, const SoundListener& listener, std::vector<std::uint8_t>& out);
 
 /// The polygon group a sound is in: its source player's, a monster's polygon's,
 /// else the polygon at the point's (0 none).

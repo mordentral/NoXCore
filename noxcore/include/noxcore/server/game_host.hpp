@@ -1416,6 +1416,8 @@ private:
     /// The join's kSet to an identified `peer` (before its USE_MAP), when the game has client files.
     void sendDataSet(std::uint8_t peer);
     void onNoxcppGameData(std::uint8_t peer, std::span<const std::uint8_t> m); ///< a client's kWant
+    /// (Client level 19) The mod's per-language text a client is sent (its language's); null: none.
+    const things::DataFileBytes* languageFileFor(std::uint8_t peer) const;
     /// The senders' chunks, each while its peer's queue has room (tick's).
     void dataSendFrame();
     void mapSendNextBlock(std::uint8_t peer, MapSender& s); ///< SrvNet_MapSendNextBlock

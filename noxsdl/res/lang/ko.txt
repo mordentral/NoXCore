@@ -1133,6 +1133,58 @@ content.mod.test_launch = 테스트 실행
 content.mod.try_it = 해 보기
 #@ c7f73e3a mt: mode.json (NoX Core won't list it as it is)
 content.mod.unlisted = mode.json(현재 상태로는 NoX Core 목록에 표시되지 않음)
+#@ b37b0335 mt: data\\video.idx can't be read: {error}
+content.modbag.bag_bad = data\\video.idx를 읽을 수 없습니다: {error}
+#@ ef33e021 mt: data\\video.bag holds {n} pictures (thing.patch names them mod:<name>).
+content.modbag.bag_has = data\\video.bag에 그림 {n}개가 있습니다 (thing.patch에서는 mod:<name>으로 부릅니다).
+#@ 39bb0f7d mt: No data\\video.bag yet: build one from a folder of PNGs.
+content.modbag.bag_none = 아직 data\\video.bag이 없습니다: PNG 폴더로 만드세요.
+#@ f3b98683 mt: Build into data\\
+content.modbag.build = data\\에 만들기
+#@ da73ca74 mt: Not built: {error}
+content.modbag.build_failed = 만들지 못했습니다: {error}
+#@ 83b0c04d mt: Makes the mod's data\\video.bag and video.idx from these pictures, as they are here\n(changed offsets too, saved or not). NoX Core players of client level 18 and above see them.
+content.modbag.build_tip = 이 그림들로 모드의 data\\video.bag와 video.idx를 지금 모습 그대로 만듭니다\n(바뀐 오프셋도, 저장 여부와 관계없이). 클라이언트 레벨 18 이상의 NoX Core 플레이어에게 보입니다.
+#@ 0050f5a7 mt: Built data\\video.bag and video.idx: {n} pictures in {segments} segments.
+content.modbag.built = data\\video.bag와 video.idx를 만들었습니다: 그림 {n}개, 세그먼트 {segments}개.
+#@ 7ff76578 mt: Centre on the cross
+content.modbag.centre = 십자 중앙에 맞추기
+#@ 17e88616 mt: Name (mod:<name>)
+content.modbag.col_name = 이름 (mod:<name>)
+#@ a6478e7c mt: Size
+content.modbag.col_size = 크기
+#@ d155d06d mt: Type
+content.modbag.col_type = 종류
+#@ 0338ab52 mt: Offset X
+content.modbag.col_x = 오프셋 X
+#@ 0438ace5 mt: Offset Y
+content.modbag.col_y = 오프셋 Y
+#@ fe3b4c70 mt: The cross is where the thing stands: the offsets move the picture from it, in the game's pixels.
+content.modbag.cross_help = 십자는 물체가 서 있는 곳입니다: 오프셋은 그림을 거기서 게임 픽셀 단위로 옮깁니다.
+#@ 6253680e mt: PNG folder:
+content.modbag.folder = PNG 폴더:
+#@ 9e2c54e2 mt: (none picked)
+content.modbag.no_folder = (선택 안 됨)
+#@ e4d6ea32 mt: No PNG in this folder.
+content.modbag.no_png = 이 폴더에 PNG가 없습니다.
+#@ 0338ab52 mt: Offset X
+content.modbag.offset_x = 오프셋 X
+#@ 0438ace5 mt: Offset Y
+content.modbag.offset_y = 오프셋 Y
+#@ 26404842 mt: Pick folder...
+content.modbag.pick = 폴더 선택...
+#@ 2f0dcc5d mt: Read again
+content.modbag.reload = 다시 읽기
+#@ 26ee351b mt: Save offsets ({n})
+content.modbag.save = 오프셋 저장 ({n})
+#@ c65e82c7 mt: Writes each changed picture's type and offsets into the .json beside its PNG\n(read again whenever the folder is built).
+content.modbag.save_tip = 바뀐 그림마다 종류와 오프셋을 PNG 옆의 .json에 씁니다\n(폴더를 만들 때마다 다시 읽습니다).
+#@ 30f8bd24 mt: Pictures (data\\video.bag)
+content.modbag.title = 그림 (data\\video.bag)
+#@ d155d06d mt: Type
+content.modbag.type = 종류
+#@ 62399752 mt: Zoom
+content.modbag.zoom = 확대
 #@ 2505ca3c mt: Maps' floor tiles name the floor by this number.
 content.note.floor_index = 맵의 바닥 타일은 이 번호로 바닥을 지정합니다.
 #@ 8e9fa5f7 mt: SOLO lines are for the solo game, ARENA lines for network games, unprefixed lines for both.

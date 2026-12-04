@@ -1695,6 +1695,84 @@ content.mod.try_it = Try it
 # videotools/src/gui/mod_form.cpp:77
 #@ c7f73e3a: mode.json (NoX Core won't list it as it is)
 content.mod.unlisted = mode.json (NoX Core won't list it as it is)
+# videotools/src/gui/mod_bag_page.cpp:103
+#@ b37b0335: data\\video.idx can't be read: {error}
+content.modbag.bag_bad = data\\video.idx can't be read: {error}
+# videotools/src/gui/mod_bag_page.cpp:105
+#@ ef33e021: data\\video.bag holds {n} pictures (thing.patch names them mod:<name>).
+content.modbag.bag_has = data\\video.bag holds {n} pictures (thing.patch names them mod:<name>).
+# videotools/src/gui/mod_bag_page.cpp:109
+#@ 39bb0f7d: No data\\video.bag yet: build one from a folder of PNGs.
+content.modbag.bag_none = No data\\video.bag yet: build one from a folder of PNGs.
+# videotools/src/gui/mod_bag_page.cpp:277
+#@ f3b98683: Build into data\\
+content.modbag.build = Build into data\\
+# videotools/src/gui/mod_bag_page.cpp:288
+#@ da73ca74: Not built: {error}
+content.modbag.build_failed = Not built: {error}
+# videotools/src/gui/mod_bag_page.cpp:293
+#@ 83b0c04d: Makes the mod's data\\video.bag and video.idx from these pictures, as they are here\n(changed offsets too, saved or not). NoX Core players of client level 18 and above see them.
+content.modbag.build_tip = Makes the mod's data\\video.bag and video.idx from these pictures, as they are here\n(changed offsets too, saved or not). NoX Core players of client level 18 and above see them.
+# videotools/src/gui/mod_bag_page.cpp:284
+#@ 0050f5a7: Built data\\video.bag and video.idx: {n} pictures in {segments} segments.
+content.modbag.built = Built data\\video.bag and video.idx: {n} pictures in {segments} segments.
+# videotools/src/gui/mod_bag_page.cpp:237
+#@ 7ff76578: Centre on the cross
+content.modbag.centre = Centre on the cross
+# videotools/src/gui/mod_bag_page.cpp:143
+#@ 17e88616: Name (mod:<name>)
+content.modbag.col_name = Name (mod:<name>)
+# videotools/src/gui/mod_bag_page.cpp:144
+#@ a6478e7c: Size
+content.modbag.col_size = Size
+# videotools/src/gui/mod_bag_page.cpp:145
+#@ d155d06d: Type
+content.modbag.col_type = Type
+# videotools/src/gui/mod_bag_page.cpp:146
+#@ 0338ab52: Offset X
+content.modbag.col_x = Offset X
+# videotools/src/gui/mod_bag_page.cpp:147
+#@ 0438ace5: Offset Y
+content.modbag.col_y = Offset Y
+# videotools/src/gui/mod_bag_page.cpp:247
+#@ fe3b4c70: The cross is where the thing stands: the offsets move the picture from it, in the game's pixels.
+content.modbag.cross_help = The cross is where the thing stands: the offsets move the picture from it, in the game's pixels.
+# videotools/src/gui/mod_bag_page.cpp:111
+#@ 6253680e: PNG folder:
+content.modbag.folder = PNG folder:
+# videotools/src/gui/mod_bag_page.cpp:114
+#@ 9e2c54e2: (none picked)
+content.modbag.no_folder = (none picked)
+# videotools/src/gui/mod_bag_page.cpp:76
+#@ e4d6ea32: No PNG in this folder.
+content.modbag.no_png = No PNG in this folder.
+# videotools/src/gui/mod_bag_page.cpp:232
+#@ 0338ab52: Offset X
+content.modbag.offset_x = Offset X
+# videotools/src/gui/mod_bag_page.cpp:234
+#@ 0438ace5: Offset Y
+content.modbag.offset_y = Offset Y
+# videotools/src/gui/mod_bag_page.cpp:119
+#@ 26404842: Pick folder...
+content.modbag.pick = Pick folder...
+# videotools/src/gui/mod_bag_page.cpp:124
+#@ 2f0dcc5d: Read again
+content.modbag.reload = Read again
+# videotools/src/gui/mod_bag_page.cpp:255
+#@ 26ee351b: Save offsets ({n})
+content.modbag.save = Save offsets ({n})
+# videotools/src/gui/mod_bag_page.cpp:273
+#@ c65e82c7: Writes each changed picture's type and offsets into the .json beside its PNG\n(read again whenever the folder is built).
+content.modbag.save_tip = Writes each changed picture's type and offsets into the .json beside its PNG\n(read again whenever the folder is built).
+# videotools/src/gui/mod_bag_page.cpp:101
+#@ 30f8bd24: Pictures (data\\video.bag)
+content.modbag.title = Pictures (data\\video.bag)
+# videotools/src/gui/mod_bag_page.cpp:222
+#@ d155d06d: Type
+content.modbag.type = Type
+# videotools/src/gui/mod_bag_page.cpp:246
+#@ 62399752: Zoom
+content.modbag.zoom = Zoom
 # videotools/src/content/records.cpp:640
 #@ 2505ca3c: Maps' floor tiles name the floor by this number.
 content.note.floor_index = Maps' floor tiles name the floor by this number.
@@ -6678,7 +6756,7 @@ editor.play.behind_editor = (full window, behind the editor)
 # noxsdl/src/editor/play_view.cpp:269, noxsdl/src/editor/play_view.cpp:313
 #@ 48db4540: (click the game to play)
 editor.play.click_to_play = (click the game to play)
-# noxsdl/src/editor_glue.cpp:769
+# noxsdl/src/editor_glue.cpp:773
 #@ e01f1fe1: couldn't start {program}: {error}
 editor.play.couldnt_start = couldn't start {program}: {error}
 # noxsdl/src/editor/play_view.cpp:258
@@ -6690,7 +6768,7 @@ editor.play.edit_f2_tip = Back to editing: your character stands aside as an obs
 # noxsdl/src/editor/play_view.cpp:265, noxsdl/src/editor/play_view.cpp:309
 #@ 502cba0c: ({key} frees the mouse)
 editor.play.frees_mouse = ({key} frees the mouse)
-# noxsdl/src/editor_glue.cpp:260, noxsdl/src/editor_glue.cpp:650
+# noxsdl/src/editor_glue.cpp:264, noxsdl/src/editor_glue.cpp:654
 #@ 1700be1d: a game is already running here
 editor.play.game_running = a game is already running here
 # noxsdl/src/editor/play_view.cpp:197
@@ -6711,10 +6789,10 @@ editor.play.hint_session_click = Click the game to play,  F2 edits
 # noxsdl/src/editor/play_view.cpp:183
 #@ 6c88cc30: F2 edits,  {key} frees the mouse
 editor.play.hint_session_release = F2 edits,  {key} frees the mouse
-# noxsdl/src/editor_glue.cpp:283
+# noxsdl/src/editor_glue.cpp:287
 #@ 9de6eb6a: the mod {mod} doesn't load: {why}
 editor.play.mod_doesnt_load = the mod {mod} doesn't load: {why}
-# noxsdl/src/editor_glue.cpp:287
+# noxsdl/src/editor_glue.cpp:291
 #@ be04e1cd: no mod {mod} in {folder}
 editor.play.no_mod = no mod {mod} in {folder}
 # noxsdl/src/editor/play_view.cpp:286
@@ -6741,7 +6819,7 @@ editor.play.playing_in_session = Playing in the session
 # noxsdl/src/editor/play_view.cpp:231
 #@ 86e4e260: Private Test
 editor.play.private_test = Private Test
-# noxsdl/src/editor_glue.cpp:730
+# noxsdl/src/editor_glue.cpp:734
 #@ 25fb2827: a private test is running already (close its window first)
 editor.play.private_test_running = a private test is running already (close its window first)
 # noxsdl/src/editor/play_view.cpp:234
@@ -10552,7 +10630,7 @@ editor.session.in_session = In the session: {map}
 # noxsdl/src/editor/session_panel.cpp:388
 #@ 59439eaf: In step with the session: {map}
 editor.session.in_step = In step with the session: {map}
-# noxsdl/src/editor_glue.cpp:915
+# noxsdl/src/editor_glue.cpp:919
 #@ de861393: This game is a map editor session: F2 opens the editor (/edit asks the host for edit rights).
 editor.session.joined_notice = This game is a map editor session: F2 opens the editor (/edit asks the host for edit rights).
 # noxsdl/src/editor/session_panel.cpp:105
@@ -10643,7 +10721,7 @@ editor.session.no_maps = No maps found.
 # noxsdl/src/editor/session_setup.cpp:151
 #@ 5eca17a1: No map matches.
 editor.session.no_match = No map matches.
-# noxsdl/src/editor_glue.cpp:632
+# noxsdl/src/editor_glue.cpp:636
 #@ a73c491d: The edit session wasn't hosted: {error}
 editor.session.not_hosted = The edit session wasn't hosted: {error}
 # noxsdl/src/editor/session_panel.cpp:275
@@ -12580,7 +12658,7 @@ game.cursor.talk = TALK
 # noxsdl/src/cursor_labels.hpp:35
 #@ 9a6bdc14: USE
 game.cursor.use = USE
-# noxsdl/src/game_data_swap.cpp:116
+# noxsdl/src/game_data_swap.cpp:122
 #@ 7007f0e1: another game is hosted here
 game.data.hosting_other = another game is hosted here
 # noxsdl/src/game_session.cpp:54
@@ -12717,7 +12795,7 @@ game.pad.prompt.use = Use
 # noxsdl/src/quit_menu.cpp:102
 #@ 67a1e1af: Vote Map
 game.quit_menu.vote_map = Vote Map
-# noxcore/src/server/server.cpp:1335
+# noxcore/src/server/server.cpp:1338
 #@ 71711f8e: The game could not be saved.
 game.save.failed = The game could not be saved.
 # noxsdl/src/frame.cpp:136
@@ -14000,7 +14078,7 @@ server.hosting.forward_port = Players outside your network may not be able to jo
 # noxsdl/src/hosting.cpp:210
 #@ e86ff947: Port {asked} is in use on this computer (another game or server): this game is on port {port}.
 server.hosting.port_moved = Port {asked} is in use on this computer (another game or server): this game is on port {port}.
-# noxcore/src/server/game_host.cpp:161
+# noxcore/src/server/game_host.cpp:165
 #@ c6bd4fb9: This game uses a NoX Core game mode. Get NoX Core at noxhub.net
 server.stock_refusal = This game uses a NoX Core game mode. Get NoX Core at noxhub.net
 # noxsdl/src/port_mapper.cpp:139

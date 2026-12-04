@@ -11,6 +11,10 @@
 // read without fault (an override parsed; what it changes is applied over the install's file when a
 // game is made: tables). A file of another name is left out (a note); a bad one refuses the mod. The bytes are kept as read, so what the
 // mod's games read and what their clients are sent is the same file.
+//
+// (noxcpp, client level 19) A sounds\ folder of WAVs is put in one file as it's read (the sound
+// bank: things/mod_sounds.hpp), and each strings.<language>.patch is kept by its language: a client
+// is sent the one of its own language alone (languageFile).
 #pragma once
 
 #include "noxcore/things/data_files.hpp"
@@ -21,6 +25,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace nox::server {
@@ -31,14 +36,34 @@ public:
     /// file refuses the set (null then too); `notes` (when given) a line for each file left out.
     static std::shared_ptr<const ModeData> read(const std::filesystem::path& dir, std::string& why,
                                                 std::vector<std::string>* notes = nullptr);
-    /// A set of these files (each checked as read does; why's empty when they all are). For the
-    /// tests and a program that has them in memory.
-    static std::shared_ptr<const ModeData> fromFiles(std::vector<things::DataFileBytes> files, std::string& why);
+    /// (Client level 19) A strings.<language>.patch, by its language ("ru").
+    struct LanguageFile {
+        std::string language;
+        things::DataFileBytes file; ///< (kind StringsLanguage)
+    };
+    /// A set of these files (each checked as read does; why's empty when they all are) and
+    /// per-language texts. For the tests and a program that has them in memory.
+    static std::shared_ptr<const ModeData> fromFiles(std::vector<things::DataFileBytes> files, std::string& why,
+                                                     std::vector<LanguageFile> languages = {});
 
     /// Its files, in DataFile order, each once.
     const std::vector<things::DataFileBytes>& files() const noexcept { return files_; }
-    /// The file of a kind it has; null: none (the install's is read for it).
+    /// The file of a kind it has; null: none (the install's is read for it; a per-language text's
+    /// kind: languageFile).
     const things::DataFileBytes* find(things::DataFile kind) const;
+    /// The file of a kind with that CRC (a per-language text's among them); null: none.
+    const things::DataFileBytes* find(things::DataFile kind, std::uint32_t crc) const;
+    /// (Client level 19) Its per-language texts, by language.
+    const std::vector<LanguageFile>& languages() const noexcept { return languages_; }
+    /// The per-language text a client of `language` is sent ("pt-br": its own, else "pt"'s); null:
+    /// none (strings.patch alone, if any).
+    const things::DataFileBytes* languageFile(std::string_view language) const;
+    /// (Client level 19) Its sounds' index (null: it has none).
+    const std::shared_ptr<const things::ModSoundBank>& sounds() const noexcept { return sounds_; }
+    /// Whether it has a file a client reads (its own or a per-language text).
+    bool clientReads() const;
+    /// Whether it has a file only a client of level 19 reads (its sounds, a per-language text).
+    bool needsModSoundLevel() const;
     /// What tells this set from another (over each file's kind, size and CRC): never 0.
     std::uint32_t hash() const noexcept { return hash_; }
     /// Its bytes together.
@@ -50,6 +75,8 @@ public:
 
 private:
     std::vector<things::DataFileBytes> files_;
+    std::vector<LanguageFile> languages_;
+    std::shared_ptr<const things::ModSoundBank> sounds_;
     std::uint32_t hash_ = 0;
 };
 

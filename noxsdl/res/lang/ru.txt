@@ -1135,6 +1135,58 @@ content.mod.test_launch = Тестовый запуск
 content.mod.try_it = Испытать
 #@ c7f73e3a mt: mode.json (NoX Core won't list it as it is)
 content.mod.unlisted = mode.json (NoX Core не покажет его в таком виде)
+#@ b37b0335 mt: data\\video.idx can't be read: {error}
+content.modbag.bag_bad = Не удаётся прочитать data\\video.idx: {error}
+#@ ef33e021 mt: data\\video.bag holds {n} pictures (thing.patch names them mod:<name>).
+content.modbag.bag_has = В data\\video.bag {n} изображений (в thing.patch они называются mod:<name>).
+#@ 39bb0f7d mt: No data\\video.bag yet: build one from a folder of PNGs.
+content.modbag.bag_none = data\\video.bag пока нет: соберите его из папки PNG.
+#@ f3b98683 mt: Build into data\\
+content.modbag.build = Собрать в data\\
+#@ da73ca74 mt: Not built: {error}
+content.modbag.build_failed = Не собрано: {error}
+#@ 83b0c04d mt: Makes the mod's data\\video.bag and video.idx from these pictures, as they are here\n(changed offsets too, saved or not). NoX Core players of client level 18 and above see them.
+content.modbag.build_tip = Создаёт data\\video.bag и video.idx мода из этих изображений в их нынешнем виде\n(с изменёнными смещениями, сохранёнными или нет). Их видят игроки NoX Core с уровнем клиента 18 и выше.
+#@ 0050f5a7 mt: Built data\\video.bag and video.idx: {n} pictures in {segments} segments.
+content.modbag.built = Собраны data\\video.bag и video.idx: {n} изображений в {segments} сегментах.
+#@ 7ff76578 mt: Centre on the cross
+content.modbag.centre = По центру креста
+#@ 17e88616 mt: Name (mod:<name>)
+content.modbag.col_name = Имя (mod:<name>)
+#@ a6478e7c mt: Size
+content.modbag.col_size = Размер
+#@ d155d06d mt: Type
+content.modbag.col_type = Тип
+#@ 0338ab52 mt: Offset X
+content.modbag.col_x = Смещение X
+#@ 0438ace5 mt: Offset Y
+content.modbag.col_y = Смещение Y
+#@ fe3b4c70 mt: The cross is where the thing stands: the offsets move the picture from it, in the game's pixels.
+content.modbag.cross_help = Крест отмечает место, где стоит объект: смещения сдвигают изображение от него, в пикселях игры.
+#@ 6253680e mt: PNG folder:
+content.modbag.folder = Папка PNG:
+#@ 9e2c54e2 mt: (none picked)
+content.modbag.no_folder = (не выбрана)
+#@ e4d6ea32 mt: No PNG in this folder.
+content.modbag.no_png = В этой папке нет PNG.
+#@ 0338ab52 mt: Offset X
+content.modbag.offset_x = Смещение X
+#@ 0438ace5 mt: Offset Y
+content.modbag.offset_y = Смещение Y
+#@ 26404842 mt: Pick folder...
+content.modbag.pick = Выбрать папку...
+#@ 2f0dcc5d mt: Read again
+content.modbag.reload = Прочитать заново
+#@ 26ee351b mt: Save offsets ({n})
+content.modbag.save = Сохранить смещения ({n})
+#@ c65e82c7 mt: Writes each changed picture's type and offsets into the .json beside its PNG\n(read again whenever the folder is built).
+content.modbag.save_tip = Записывает тип и смещения каждого изменённого изображения в .json рядом с его PNG\n(они читаются заново при каждой сборке папки).
+#@ 30f8bd24 mt: Pictures (data\\video.bag)
+content.modbag.title = Изображения (data\\video.bag)
+#@ d155d06d mt: Type
+content.modbag.type = Тип
+#@ 62399752 mt: Zoom
+content.modbag.zoom = Масштаб
 #@ 2505ca3c mt: Maps' floor tiles name the floor by this number.
 content.note.floor_index = Плитки пола на картах указывают пол этим номером.
 #@ 8e9fa5f7 mt: SOLO lines are for the solo game, ARENA lines for network games, unprefixed lines for both.

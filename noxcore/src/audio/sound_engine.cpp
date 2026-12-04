@@ -2,6 +2,7 @@
 #include "noxcore/audio/sound_engine.hpp"
 
 #include "noxcore/audio/audio_bag.hpp"
+#include "noxcore/audio/sound_names.hpp"
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
@@ -68,8 +69,37 @@ int SoundEngine::random(int lo, int hi)
 
 std::int32_t SoundEngine::range(std::uint32_t id) const
 {
-    const SoundEventDef* def = events_.find(id);
+    const SoundEventDef* def = defOf(id);
     return def && def->defined ? def->range : 0;
+}
+
+const SoundEventDef* SoundEngine::defOf(std::uint32_t id, bool loop) const
+{
+    if (id >= kModSoundBase) {
+        const std::size_t i = id - kModSoundBase;
+        return i < modEvents_.size() ? &(loop ? modLoops_ : modEvents_)[i] : nullptr;
+    }
+    return events_.find(id);
+}
+
+SoundEngine::EventRuntime& SoundEngine::runtimeOf(std::uint32_t id)
+{
+    // (A voice's id is one defOf found: the table's below 1023, else a mod's of modRuntime_.)
+    return id >= kModSoundBase ? modRuntime_[id - kModSoundBase] : runtime_[id];
+}
+
+void SoundEngine::setModSounds(std::vector<SamplePtr> sounds)
+{
+    stopAll(); // (a voice may point at the last set's events)
+    modSamples_ = std::move(sounds);
+    SoundEventDef def;
+    def.defined = true;
+    def.flags = SoundEventDef::kRandom; // (AUD's own flags, as a sound of the game's with one file)
+    def.samples = {0};
+    modEvents_.assign(modSamples_.size(), def);
+    def.flags |= SoundEventDef::kLoop;
+    modLoops_.assign(modSamples_.size(), def);
+    modRuntime_.assign(modSamples_.size(), EventRuntime{});
 }
 
 SoundEngine::Stats SoundEngine::stats() const
@@ -121,9 +151,9 @@ SamplePtr SoundEngine::sample(std::uint16_t bagIndex)
 
 // A new voice for event `id` (nullptr if sounds are off, the event is undefined or the pool is full).
 // Serials skip 0, which marks a stopped voice.
-SoundEngine::Voice* SoundEngine::newVoice(std::uint32_t id, std::uint64_t nowMs)
+SoundEngine::Voice* SoundEngine::newVoice(std::uint32_t id, std::uint64_t nowMs, bool loop)
 {
-    const SoundEventDef* def = events_.find(id);
+    const SoundEventDef* def = defOf(id, loop);
     if (!enabled_ || !def || !def->defined) {
         return nullptr;
     }
@@ -226,7 +256,7 @@ void SoundEngine::driveLoop(LoopHandle& handle, std::uint32_t id, int volume, in
         return;
     }
     if (!v) {
-        v = newVoice(id, nowMs);
+        v = newVoice(id, nowMs, true); // (a mod's sound: its looping event; the game's: its own)
         if (!v) {
             handle = {};
             return;
@@ -422,6 +452,13 @@ void SoundEngine::loadFiles(Voice& v)
         v.loaded.clear();
     }
     auto load = [&](int i) {
+        if (v.id >= kModSoundBase) {
+            // (noxcpp) A mod's sound: its one sample, decoded when the set came.
+            if (const std::size_t m = v.id - kModSoundBase; m < modSamples_.size() && modSamples_[m]) {
+                v.loaded.push_back(modSamples_[m]);
+            }
+            return;
+        }
         if (i >= 0 && static_cast<std::size_t>(i) < def.samples.size()) {
             if (auto s = sample(def.samples[static_cast<std::size_t>(i)])) {
                 v.loaded.push_back(std::move(s));
@@ -601,7 +638,7 @@ void SoundEngine::applyChannel(int index, std::uint64_t nowMs)
 void SoundEngine::rank(Voice& v, std::uint64_t nowMs)
 {
     // keep the event's voices ordered loudest first; past maxInstances the last goes.
-    EventRuntime& ev = runtime_[v.id];
+    EventRuntime& ev = runtimeOf(v.id);
     const std::int32_t similar = v.def->volume / 10;
     const std::int32_t volume = v.ramps.volume.value();
     auto at = ev.ranked.begin();
@@ -650,7 +687,7 @@ void SoundEngine::update(std::uint64_t nowMs)
     master_.update(nowMs);
     ++frame_;
     for (auto& v : voices_) {
-        EventRuntime& ev = runtime_[v.id];
+        EventRuntime& ev = runtimeOf(v.id);
         if (ev.frame != frame_) {
             ev.ranked.clear();
             ev.frame = frame_;

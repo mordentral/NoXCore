@@ -355,7 +355,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
                 std::sscanf(s.c_str() + space + 1, "%*d %d", &o.collideArg2);
                 if (o.collideFn == "AudioEventCollide") {
                     // Its sound by name (SmallRockMove), kept as the sound's number.
-                    o.collideArg = static_cast<int>(audio::soundId(std::string_view(s).substr(space + 1)).value_or(0));
+                    o.collideArg = static_cast<int>(soundNumber(w, std::string_view(s).substr(space + 1))); // (noxcpp: or a mod's own)
                 }
                 // A damage type's name after it (the damage types' table, in order).
                 static constexpr std::string_view kTypes[] = {"DAMAGE_BLADE", "DAMAGE_FLAME", "DAMAGE_CRUSH", "DAMAGE_IMPALE", "DAMAGE_DRAIN",
@@ -385,7 +385,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
                 // whose 64-bit integer's low dword is 0: no wait, a shot each Action, its spray.)
                 o.wandDelay = static_cast<std::uint32_t>(util::ftol(util::X87::fromDouble(30.0) / rate));
                 o.wandMultiShot = std::string_view(shot) == "MULTI_SHOT";
-                o.wandSound = static_cast<std::uint16_t>(audio::soundId(sound).value_or(0));
+                o.wandSound = static_cast<std::uint16_t>(soundNumber(w, sound)); // (noxcpp: or a mod's own)
             }
         } else if (u && u->starts_with("WandCastUse")) {
             // WandCastUse <charges> <uses a second> <SPELL_NAME> (FPS / it between).
@@ -452,7 +452,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
             std::sscanf(s.c_str(), "%63s %127s %63s", fn, arg, sound);
             o.dieFn = fn;
             o.dieType = arg;
-            o.dieSound = static_cast<std::uint16_t>(audio::soundId(sound).value_or(0));
+            o.dieSound = static_cast<std::uint16_t>(soundNumber(w, sound)); // (noxcpp: or a mod's own)
         }
         if (const auto d = t->attribute("DAMAGE")) {
             o.damageFn = std::string(d->substr(0, d->find(' ')));

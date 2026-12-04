@@ -39,6 +39,8 @@ constexpr std::array<FileInfo, kDataFileCount> kFiles{{
     {"video.idx", 2u << 20, true},
     {"video.bag", 64u << 20, true},
     {"strings.patch", 1u << 20, true},
+    {"sounds.bank", kMaxModSoundBankBytes, true},
+    {"strings.lang.patch", 1u << 20, true},
 }};
 
 const FileInfo& info(DataFile file) noexcept
@@ -104,6 +106,15 @@ std::string keepTable(SoundSets sets, DataTables& out)
     return {};
 }
 
+/// (Client level 19) The mod's sounds by their mod:<name> for its sound sets; none without them.
+ModSoundLookup modSoundLookup(const DataTables& out)
+{
+    if (!out.sounds) {
+        return {};
+    }
+    return [sounds = out.sounds](std::string_view name) { return sounds->number(name); };
+}
+
 /// The table read from a game file's decrypted text into its slot of `out`; "" or why not.
 std::string readText(DataFile table, std::string_view text, bool solo, DataTables& out)
 {
@@ -111,7 +122,7 @@ std::string readText(DataFile table, std::string_view text, bool solo, DataTable
     case DataFile::Modifiers: return keepTable(parseModifierDb(text), out);
     case DataFile::GameData: return keepTable(parseGameData(text), out);
     case DataFile::Monsters: return keepTable(parseMonsterDb(text, solo), out);
-    case DataFile::SoundSets: return keepTable(parseSoundSets(text), out);
+    case DataFile::SoundSets: return keepTable(parseSoundSets(text, modSoundLookup(out)), out);
     default: return "not a text table";
     }
 }
@@ -138,7 +149,7 @@ std::string readWhole(DataFile file, std::vector<std::uint8_t> bytes, bool solo,
         case DataFile::Modifiers: return keepTable(modifierDbFromFile(std::move(bytes), false), out);
         case DataFile::GameData: return keepTable(gameDataFromFile(std::move(bytes), false), out);
         case DataFile::Monsters: return keepTable(monsterDbFromFile(std::move(bytes), solo, false), out);
-        case DataFile::SoundSets: return keepTable(soundSetsFromFile(std::move(bytes), false), out);
+        case DataFile::SoundSets: return keepTable(soundSetsFromFile(std::move(bytes), false, modSoundLookup(out)), out);
         default: return "not a text table";
         }
     } catch (const std::exception& ex) {
@@ -360,11 +371,31 @@ std::string_view dataFileName(DataFile file) noexcept
 std::optional<DataFile> dataFileNamed(std::string_view name) noexcept
 {
     for (std::size_t i = 0; i < kFiles.size(); ++i) {
+        if (isModSoundsOrLanguageFile(static_cast<DataFile>(i))) {
+            continue; // (no file of data\ is one by its name: the sounds\ folder, strings.<language>.patch)
+        }
         if (util::equalsNoCase(name, kFiles[i].name)) {
             return static_cast<DataFile>(i);
         }
     }
     return std::nullopt;
+}
+
+std::optional<std::string> stringsPatchLanguage(std::string_view name)
+{
+    // strings.<language>.patch, any case.
+    constexpr std::string_view kHead = "strings.";
+    constexpr std::string_view kTail = ".patch";
+    if (name.size() <= kHead.size() + kTail.size() || !util::equalsNoCase(name.substr(0, kHead.size()), kHead) ||
+        !util::equalsNoCase(name.substr(name.size() - kTail.size()), kTail)) {
+        return std::nullopt;
+    }
+    const std::string code = util::lowered(name.substr(kHead.size(), name.size() - kHead.size() - kTail.size()));
+    if (code.size() > 15 || !(code.front() >= 'a' && code.front() <= 'z') ||
+        !std::ranges::all_of(code, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; })) {
+        return std::nullopt;
+    }
+    return code;
 }
 
 bool isDataPatch(DataFile file) noexcept
@@ -404,8 +435,13 @@ std::string checkDataFile(DataFile file, std::span<const std::uint8_t> bytes)
     if (file == DataFile::VideoBag) {
         return {}; // (its index says what it holds: checked together, readDataTables)
     }
-    if (file == DataFile::StringsPatch) {
+    if (file == DataFile::StringsPatch || file == DataFile::StringsLanguage) {
         return checkStrings(bytes);
+    }
+    if (file == DataFile::Sounds) {
+        std::string why;
+        readModSoundBank(bytes, why);
+        return why;
     }
     DataTables scratch;
     return readWhole(file, std::vector<std::uint8_t>(bytes.begin(), bytes.end()), false, scratch);
@@ -421,11 +457,20 @@ DataTables readDataTables(std::span<const DataFileBytes> files, bool solo, const
     for (const DataFileBytes& f : files) {
         idx = f.kind == DataFile::VideoIdx ? &f : idx;
         bag = f.kind == DataFile::VideoBag ? &f : bag;
-        if (f.kind == DataFile::StringsPatch) {
+        if (f.kind == DataFile::StringsPatch || f.kind == DataFile::StringsLanguage) {
             if (std::string why = checkSize(f.kind, f.bytes); !why.empty() || !(why = checkStrings(f.bytes)).empty()) {
-                throw std::runtime_error("strings.patch: " + why);
+                throw std::runtime_error(std::string(dataFileName(f.kind)) + ": " + why);
             }
-            out.strings.assign(f.bytes.begin(), f.bytes.end());
+            (f.kind == DataFile::StringsPatch ? out.strings : out.languageStrings).assign(f.bytes.begin(), f.bytes.end());
+        }
+        if (f.kind == DataFile::Sounds) {
+            // (Client level 19) Its sounds' names first: its sound sets name them.
+            std::string why;
+            auto bank = readModSoundBank(f.bytes, why);
+            if (!bank) {
+                throw std::runtime_error("sounds: " + why);
+            }
+            out.sounds = std::make_shared<const ModSoundBank>(std::move(*bank));
         }
     }
     if ((idx == nullptr) != (bag == nullptr)) {
@@ -474,6 +519,20 @@ DataTables readDataTables(std::span<const DataFileBytes> files, bool solo, const
         }
         if (!why.empty()) {
             throw std::runtime_error(std::string(dataFileName(f.kind)) + ": " + why);
+        }
+    }
+    return out;
+}
+
+std::vector<std::pair<std::string, std::u16string>> modTextsOf(const DataTables& tables)
+{
+    std::vector<std::pair<std::string, std::u16string>> out;
+    std::map<std::string, std::size_t, std::less<>> seen;
+    for (const std::string* text : {&tables.languageStrings, &tables.strings}) {
+        for (content::StringsPatchLine& l : content::parseStringsPatch(*text)) {
+            if ((l.op == content::StringsPatchLine::Set || l.op == content::StringsPatchLine::Add) && seen.emplace(l.label, out.size()).second) {
+                out.emplace_back(std::move(l.label), std::move(l.text)); // (a label's first text: the overlay holds one)
+            }
         }
     }
     return out;

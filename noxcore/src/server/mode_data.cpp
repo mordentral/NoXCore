@@ -4,6 +4,7 @@
 #include "noxcore/crypto/sha256.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/io/zip.hpp"
+#include "noxcore/util/text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,8 +17,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-/// FNV-1a over each file's kind, size, CRC and SHA-256 (never 0).
-std::uint32_t setHash(const std::vector<things::DataFileBytes>& files)
+/// FNV-1a over each file's kind, size, CRC and SHA-256 (and each per-language text's language)
+/// (never 0).
+std::uint32_t setHash(const std::vector<things::DataFileBytes>& files, const std::vector<ModeData::LanguageFile>& languages)
 {
     std::uint32_t h = 2166136261u;
     const auto mix = [&](std::uint32_t v) {
@@ -25,24 +27,59 @@ std::uint32_t setHash(const std::vector<things::DataFileBytes>& files)
             h = (h ^ ((v >> (8 * i)) & 0xFFu)) * 16777619u;
         }
     };
-    for (const auto& f : files) {
+    const auto file = [&](const things::DataFileBytes& f) {
         mix(static_cast<std::uint32_t>(f.kind));
         mix(static_cast<std::uint32_t>(f.bytes.size()));
         mix(f.crc);
         for (const std::uint8_t b : f.digest) {
             h = (h ^ b) * 16777619u;
         }
+    };
+    for (const auto& f : files) {
+        file(f);
+    }
+    for (const auto& l : languages) {
+        for (const char c : l.language) {
+            h = (h ^ static_cast<std::uint8_t>(c)) * 16777619u;
+        }
+        file(l.file);
     }
     return h == 0 ? 1u : h;
 }
 
 } // namespace
 
-std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFileBytes> files, std::string& why)
+std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFileBytes> files, std::string& why,
+                                                   std::vector<LanguageFile> languages)
 {
     why.clear();
     std::ranges::sort(files, {}, &things::DataFileBytes::kind);
     std::size_t total = 0;
+    // (Client level 19) The per-language texts, each language once: a client gets one of them.
+    std::ranges::sort(languages, {}, &LanguageFile::language);
+    if (languages.size() > things::kMaxStringsLanguages) {
+        why = "data\\: more than " + std::to_string(things::kMaxStringsLanguages) + " strings.<language>.patch files";
+        return nullptr;
+    }
+    std::size_t mostLanguage = 0;
+    for (std::size_t i = 0; i < languages.size(); ++i) {
+        LanguageFile& l = languages[i];
+        const std::string name = "data\\strings." + l.language + ".patch";
+        if (!things::stringsPatchLanguage("strings." + l.language + ".patch") || (i > 0 && languages[i - 1].language == l.language)) {
+            why = name + ": not a language's name, or one given twice";
+            return nullptr;
+        }
+        l.file.kind = things::DataFile::StringsLanguage;
+        if (std::string bad = things::checkDataFile(l.file.kind, l.file.bytes); !bad.empty()) {
+            why = name + ": " + bad;
+            return nullptr;
+        }
+        l.file.crc = io::crc32(l.file.bytes);
+        l.file.digest = crypto::sha256(l.file.bytes);
+        mostLanguage = std::max(mostLanguage, l.file.bytes.size());
+    }
+    total += mostLanguage;
+    std::shared_ptr<const things::ModSoundBank> sounds;
     // Each table once, whichever form: a whole file's kind and its override's aren't neighbours
     // once sorted (thing.bin 0, modifier.bin 1 ... thing.patch 5), so each table's first is kept.
     std::array<const things::DataFileBytes*, things::kDataFileCount> table{};
@@ -56,11 +93,24 @@ std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFile
             return nullptr;
         }
         first = &f;
-        if (std::string bad = things::checkDataFile(f.kind, f.bytes); !bad.empty()) {
-            why = "data\\" + name + ": " + bad;
+        if (f.kind == things::DataFile::StringsLanguage) {
+            why = "data\\strings.<language>.patch: given without its language";
             return nullptr;
         }
-        total += f.bytes.size();
+        if (f.kind == things::DataFile::Sounds) {
+            // (Client level 19) The sounds\ folder's bank: its own cap, not the set's.
+            auto bank = things::readModSoundBank(f.bytes, why);
+            if (!bank) {
+                why = "data\\sounds: " + why;
+                return nullptr;
+            }
+            sounds = std::make_shared<const things::ModSoundBank>(std::move(*bank));
+        } else if (std::string bad = things::checkDataFile(f.kind, f.bytes); !bad.empty()) {
+            why = "data\\" + name + ": " + bad;
+            return nullptr;
+        } else {
+            total += f.bytes.size();
+        }
         f.crc = io::crc32(f.bytes);
         f.digest = crypto::sha256(f.bytes);
     }
@@ -92,12 +142,14 @@ std::shared_ptr<const ModeData> ModeData::fromFiles(std::vector<things::DataFile
             return nullptr;
         }
     }
-    if (files.empty()) {
+    if (files.empty() && languages.empty()) {
         return nullptr;
     }
     auto out = std::make_shared<ModeData>();
     out->files_ = std::move(files);
-    out->hash_ = setHash(out->files_);
+    out->languages_ = std::move(languages);
+    out->sounds_ = std::move(sounds);
+    out->hash_ = setHash(out->files_, out->languages_);
     return out;
 }
 
@@ -119,6 +171,7 @@ std::shared_ptr<const ModeData> ModeData::read(const fs::path& dir, std::string&
         return nullptr;
     }
     std::vector<things::DataFileBytes> files;
+    std::vector<LanguageFile> languages;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
         std::string name;
         try {
@@ -131,11 +184,31 @@ std::shared_ptr<const ModeData> ModeData::read(const fs::path& dir, std::string&
             ec.clear();
             continue;
         }
-        const auto kind = things::dataFileNamed(name);
+        // (Client level 19) Its sounds: the sounds\ folder's WAVs, as one file.
+        if (util::equalsNoCase(name, "sounds") && !isLinkStatus(st) && fs::is_directory(st)) {
+            things::DataFileBytes f;
+            f.kind = things::DataFile::Sounds;
+            f.bytes = things::buildModSoundBank(e.path(), why);
+            if (!why.empty()) {
+                return nullptr;
+            }
+            if (!f.bytes.empty()) {
+                files.push_back(std::move(f));
+            } else if (notes) {
+                notes->push_back("data\\sounds left out: no .wav file in it");
+            }
+            continue;
+        }
+        auto kind = things::dataFileNamed(name);
+        std::optional<std::string> language;
+        if (!kind && (language = things::stringsPatchLanguage(name))) {
+            kind = things::DataFile::StringsLanguage;
+        }
         if (!kind) {
             if (notes) {
                 notes->push_back("data\\" + name + " left out: not one of the game's data files (thing.bin, modifier.bin, "
-                                 "gamedata.bin, monster.bin, soundset.bin, their .patch overrides, video.bag, video.idx, strings.patch)");
+                                 "gamedata.bin, monster.bin, soundset.bin, their .patch overrides, video.bag, video.idx, strings.patch, "
+                                 "strings.<language>.patch, the sounds folder)");
             }
             continue;
         }
@@ -160,9 +233,13 @@ std::shared_ptr<const ModeData> ModeData::read(const fs::path& dir, std::string&
             why = "data\\" + name + " can't be read";
             return nullptr;
         }
-        files.push_back(std::move(f));
+        if (language) {
+            languages.push_back({std::move(*language), std::move(f)});
+        } else {
+            files.push_back(std::move(f));
+        }
     }
-    return fromFiles(std::move(files), why);
+    return fromFiles(std::move(files), why, std::move(languages));
 }
 
 const things::DataFileBytes* ModeData::find(things::DataFile kind) const
@@ -175,11 +252,58 @@ const things::DataFileBytes* ModeData::find(things::DataFile kind) const
     return nullptr;
 }
 
+const things::DataFileBytes* ModeData::find(things::DataFile kind, std::uint32_t crc) const
+{
+    if (kind == things::DataFile::StringsLanguage) {
+        for (const auto& l : languages_) {
+            if (l.file.crc == crc) {
+                return &l.file;
+            }
+        }
+        return nullptr;
+    }
+    const things::DataFileBytes* f = find(kind);
+    return f && f->crc == crc ? f : nullptr;
+}
+
+const things::DataFileBytes* ModeData::languageFile(std::string_view language) const
+{
+    // Its own language's, else the language's without its region ("pt-br": "pt").
+    for (int pass = 0; pass < 2 && !language.empty(); ++pass) {
+        for (const auto& l : languages_) {
+            if (l.language == language) {
+                return &l.file;
+            }
+        }
+        const std::size_t dash = language.find('-');
+        if (dash == std::string_view::npos) {
+            break;
+        }
+        language = language.substr(0, dash);
+    }
+    return nullptr;
+}
+
+bool ModeData::clientReads() const
+{
+    return !languages_.empty() ||
+           std::ranges::any_of(files_, [](const things::DataFileBytes& f) { return things::clientReadsDataFile(f.kind); });
+}
+
+bool ModeData::needsModSoundLevel() const
+{
+    return !languages_.empty() ||
+           std::ranges::any_of(files_, [](const things::DataFileBytes& f) { return things::isModSoundsOrLanguageFile(f.kind); });
+}
+
 std::size_t ModeData::bytes() const noexcept
 {
     std::size_t n = 0;
     for (const auto& f : files_) {
         n += f.bytes.size();
+    }
+    for (const auto& l : languages_) {
+        n += l.file.bytes.size();
     }
     return n;
 }

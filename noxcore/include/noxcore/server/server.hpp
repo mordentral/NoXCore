@@ -87,6 +87,8 @@ public:
         bool wolGame = false;
         /// soundset.bin's creature sound sets (null: creatures make none of their own sounds).
         const things::SoundSets* soundSets = nullptr;
+        /// (noxcpp, client level 19) A mod's own sounds (World::modSounds; null: none).
+        const things::ModSoundBank* modSounds = nullptr;
         /// The frame's sounds at most (World::soundLimit): a host that sends and frees them each
         /// frame passes the exe's 0x80; 0 none.
         std::size_t frameSounds = 0;

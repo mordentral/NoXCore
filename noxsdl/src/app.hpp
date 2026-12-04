@@ -219,9 +219,12 @@ struct App {
     };
     std::unique_ptr<InstallTables> installTables;
     std::uint32_t gameDataHash = 0;
-    /// (Client level 18) The game's mod's own texts (its strings.patch: label, text), over nox.csf
-    /// for the game (applyModStrings); empty: none.
+    /// (Client level 18) The game's mod's own texts (its strings.patch: label, text; level 19: its
+    /// texts in our language over them), over nox.csf for the game (applyModStrings); empty: none.
     std::vector<std::pair<std::string, std::u16string>> modStrings;
+    /// (Client level 19) The game's mod's own sounds' names (a type's AUDIOLOOP of mod:<name>);
+    /// null: none. Their samples are the sound engine's (Audio::useModSounds).
+    std::shared_ptr<const nox::things::ModSoundBank> modSounds;
     SpellLimits spellLimits; ///< live: spells refused while our last one is out (the HUD marks them)
     std::unique_ptr<nox::video::VideoBag> bag;
     std::unique_ptr<SpriteCache> sprites;

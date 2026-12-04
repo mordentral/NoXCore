@@ -121,7 +121,7 @@ declare nox: {
     endSpellEffects: (id: number, mask: number) -> (),
     --- Marks the thing on (true) or off every player's minimap.
     minimap: (id: number, on: boolean?) -> (),
-    --- Plays a sound (its number or name) at the thing.
+    --- Plays a sound (its number or name) at the thing; a mod's own sound (its data\sounds folder's, client level 19) by "mod:<name>" ("mod:creatures/roar").
     sound: (id: number, sound: string | number) -> (),
     --- # Engine paths
     --- Gives health as the game heals (up to its most), its report with it.
@@ -396,7 +396,7 @@ declare nox: {
     removeTeam: (team: number) -> (),
     --- The host's team options as they stand (gameplay flags 1, 2, 4); mode.json's "gameplay" pins them.
     gameplay: () -> { teamDamage: boolean, autoAssign: boolean, teamPlay: boolean },
-    --- Plays a sound (its number 0-1023 or name) at a point, from no thing.
+    --- Plays a sound (its number 0-1023 or name) at a point, from no thing; a mod's own sound by "mod:<name>".
     soundAt: (x: number, y: number, sound: string | number) -> (),
     --- # Streams and maths
     --- The mode's own random stream: 0-1 with no arguments, 1-n with one, lo-hi with two.
