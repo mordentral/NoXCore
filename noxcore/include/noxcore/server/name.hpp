@@ -54,7 +54,10 @@ namespace nox::server {
     X(LargeFist) X(MediumFist) X(Meteor) X(Necromancer) X(PeriodicSpike) X(Pixie) X(PlayerStart) X(Polyp) \
     X(PressurePlate) X(Rat) X(SmallFist) X(SmallToxicCloud) X(Spike) X(TelekinesisHand)           \
     X(TeleportPentagram) X(ThrowingStone) X(ToxicCloud) X(Trigger) X(WillOWisp)                  \
-    X(Crown) X(GameBallStart) X(GoldKey) X(SilverKey)                                                  /* creatures whose ways go by their kind (ServerObject::kind) */                                    X(Beholder) X(CarnivorousPlant) X(Demon) X(Lich) X(LichLord) X(Mimic) X(UrchinShaman)              X(VileZombie) X(Wizard) X(WizardGreen) X(WizardWhite) X(Zombie)                                \
+    X(Crown) X(GameBallStart) X(GoldKey) X(SilverKey)                                              \
+    /* creatures whose ways go by their kind (ServerObject::kind) */                               \
+    X(Beholder) X(CarnivorousPlant) X(Demon) X(Lich) X(LichLord) X(Mimic) X(UrchinShaman)          \
+    X(VileZombie) X(Wizard) X(WizardGreen) X(WizardWhite) X(Zombie)                                \
     /* noxcpp's own: a mode's COLLIDE (ModeHooks::collide), set on its objects by the mode */      \
     X(ModeCollide)
 
