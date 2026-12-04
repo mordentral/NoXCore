@@ -1030,8 +1030,6 @@ PatchResult applyPatch(TextTable& base, const TextTable& patch, bool newModifier
                 continue;
             }
             result.added.push_back(pr.name);
-            const auto like = pr.like.empty() ? std::nullopt : base.find(pr.like);
-            result.madeLike.emplace_back(pr.name, like ? base.records()[*like].name : std::string());
         } else if (!pr.like.empty()) {
             // (A new modifier.bin record: made, then its fields set as any record's.)
             at = addLike(base, pr, newModifiers, result.problems);
@@ -1084,18 +1082,6 @@ PatchResult applyPatch(TextTable& base, const TextTable& patch, bool newModifier
         }
     }
     return result;
-}
-
-void addMadeKinds(std::vector<std::pair<std::string, std::string>>& kinds, const std::vector<std::pair<std::string, std::string>>& made)
-{
-    for (const auto& m : made) {
-        if (m.second.empty()) {
-            kinds.emplace_back(m.first, m.first); // (made like none: its own, no creature's of the game's)
-            continue;
-        }
-        const auto earlier = std::ranges::find_if(kinds, [&](const auto& k) { return equalsNoCase(k.first, m.second); });
-        kinds.emplace_back(m.first, earlier != kinds.end() ? earlier->second : m.second);
-    }
 }
 
 } // namespace nox::content

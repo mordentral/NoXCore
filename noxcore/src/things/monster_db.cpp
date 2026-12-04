@@ -118,15 +118,6 @@ void MonsterDb::reindex()
     indexedOf = monsters.size();
 }
 
-void MonsterDb::setKinds(const std::vector<std::pair<std::string, std::string>>& kinds)
-{
-    for (const auto& [name, kind] : kinds) {
-        if (const MonsterDef* def = find(name)) {
-            monsters[static_cast<std::size_t>(def - monsters.data())].kind = kind;
-        }
-    }
-}
-
 const MonsterDef* MonsterDb::find(std::string_view name) const
 {
     if (indexedOf == monsters.size()) {
@@ -309,13 +300,10 @@ MonsterDb loadMonsterDb(const std::filesystem::path& path, bool solo)
 MonsterDb monsterDbFromFile(std::vector<std::uint8_t> data, bool solo, bool contentPacks)
 {
     crypto::cipherForKey(crypto::FileKey::MonsterBin).decrypt(data);
-    std::vector<std::pair<std::string, std::string>> kinds; // (the records the packs added, NEW)
     if (contentPacks) {
-        content::applyContentPacks(content::TableFormat::Monster, data, &kinds); // (the installed content packs' changes, once, as it loads; none installed: nothing)
+        content::applyContentPacks(content::TableFormat::Monster, data); // (the installed content packs' changes, once, as it loads; none installed: nothing)
     }
-    MonsterDb db = parseMonsterDb(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), solo);
-    db.setKinds(kinds);
-    return db;
+    return parseMonsterDb(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), solo);
 }
 
 } // namespace nox::things

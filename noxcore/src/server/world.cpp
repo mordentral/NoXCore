@@ -218,17 +218,15 @@ bool clientOnlyType(const things::ThingDef& t)
 
 namespace {
 
-/// noxcpp: an object's kind (ServerObject::kind), worked out once at its making: a creature's whose
-/// record a monster.patch added (NEW), that record's kind (MonsterDef::kind: the game's creature it's
-/// made like, at the root; its own when made like none); a type a thing.patch added, the game's type
-/// it's made like (things::kindOfType); any other, its type's own. (So the ways the game gives a
+/// noxcpp: an object's kind (ServerObject::kind), worked out once at its making: for a type a
+/// thing.patch added, the game's type it's made like (its LIKE, followed back to the game's:
+/// things::kindOfType, the root every client knows too); any other type, the game's ones included,
+/// its own. A creature's monster.bin record never changes it (a monster.patch's NEW .. LIKE copies
+/// the record's numbers only), as the game keys these ways by the type. (So the ways the game gives a
 /// creature by its type's name go with a mod's creature made like it; the quest's and the field
 /// guide's, read by the name itself, don't.)
-NameId kindOf(const Name& typeName, const things::MonsterDef* def)
+NameId kindOf(const Name& typeName)
 {
-    if (def && !def->kind.empty()) {
-        return Name(def->kind).id();
-    }
     const std::string_view kind = things::kindOfType(typeName);
     return kind == typeName.view() ? typeName.id() : Name(kind).id();
 }
@@ -241,7 +239,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
     // server's chop rounding is for the game's figuring, x87.hpp.)
     const util::RoundingScope nearest(false);
     o.typeName = std::string(type);
-    o.kind = kindOf(o.typeName, nullptr);
+    o.kind = kindOf(o.typeName); // (before a creature's spells: they go by it)
     const things::ThingDef* t = things.findThing(type);
     if (t) {
         o.type = static_cast<std::uint16_t>(t - things.things.data() + 1);
@@ -487,9 +485,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
         }
         // Its CREATE, after the type's fields (MonsterCreate: monsters.hpp).
         if (t->attribute("CREATE").value_or("") == "MonsterCreate") {
-            const things::MonsterDef* def = w.monsterDb ? w.monsterDb->find(o.typeName) : nullptr;
-            o.kind = kindOf(o.typeName, def); // (before its spells: they go by it)
-            createMonster(o, def, w.gameFlags, t);
+            createMonster(o, w.monsterDb ? w.monsterDb->find(o.typeName) : nullptr, w.gameFlags, t);
         }
     }
     return t;

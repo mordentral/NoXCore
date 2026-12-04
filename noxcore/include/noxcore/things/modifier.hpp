@@ -212,8 +212,9 @@ std::string_view addedTypeBase(std::string_view name);
 std::vector<std::pair<std::string, std::string>> addedTypeBases();
 /// noxcpp: the type whose own ways a type has, where the game goes by a type's name (a zombie's
 /// rising, a caster's spells; the client's Ghost and Polyp looks, the sleeping mimic's cursor): an
-/// added type's stock type (addedTypeBase), any other type itself (`name`). (A creature's record a
-/// monster.patch added says its own: MonsterDef::kind.)
+/// added type's stock type (addedTypeBase), any other type itself (`name`). The one root for the
+/// server's ways and the client's looks alike; a creature's monster.bin record (a monster.patch's NEW
+/// .. LIKE) never changes it.
 std::string_view kindOfType(std::string_view name);
 
 } // namespace nox::things

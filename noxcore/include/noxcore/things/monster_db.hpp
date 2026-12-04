@@ -23,7 +23,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace nox::things {
@@ -85,10 +84,6 @@ struct MonsterDef {
     std::string dieFn;           ///< DIE_FUNCTION
     std::string deadFn;          ///< DEAD_FUNCTION
     std::string strikeFn;        ///< MELEE_STRIKE_FUNCTION
-    /// noxcpp: a record a mod's or content pack's monster.patch added (NEW): the game's creature whose
-    /// own ways it has (its LIKE's, a NEW one's followed back to the game's: content::addMadeKinds),
-    /// its own name when made like none; empty for the game's records (each its own).
-    std::string kind;
 };
 
 struct ThingDb;
@@ -116,8 +111,6 @@ struct MonsterDb {
     /// the size check only notices entries added or removed, an in-place change of the same size
     /// (a renamed monster) leaves it stale until this is called. A cache of what was loaded.
     void reindex();
-    /// noxcpp: each (name, kind) of `kinds` (content::addMadeKinds') as its record's kind.
-    void setKinds(const std::vector<std::pair<std::string, std::string>>& kinds);
     std::unordered_map<std::string, std::uint32_t, util::NoCaseHash, util::NoCaseEqual> index; ///< (find's cache)
     std::size_t indexedOf = static_cast<std::size_t>(-1); ///< (the entries it was made from)
 };
