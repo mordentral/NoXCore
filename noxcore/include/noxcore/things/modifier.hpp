@@ -210,5 +210,10 @@ void setAddedTypeBases(std::vector<std::pair<std::string, std::string>> bases);
 std::string_view addedTypeBase(std::string_view name);
 /// Every added type with its stock type, in the order they were added.
 std::vector<std::pair<std::string, std::string>> addedTypeBases();
+/// noxcpp: the type whose own ways a type has, where the game goes by a type's name (a zombie's
+/// rising, a caster's spells; the client's Ghost and Polyp looks, the sleeping mimic's cursor): an
+/// added type's stock type (addedTypeBase), any other type itself (`name`). (A creature's record a
+/// monster.patch added says its own: MonsterDef::kind.)
+std::string_view kindOfType(std::string_view name);
 
 } // namespace nox::things

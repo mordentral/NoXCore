@@ -33,7 +33,6 @@ void remakeFromTables(App& app)
     app.crownArt = {};
     app.flagArt = {};
     app.glyphArt = {};
-    app.mimicArt = {};
     if (app.effects) {
         app.effects->tablesChanged(); // (its images and spark types point into the tables that go)
     }

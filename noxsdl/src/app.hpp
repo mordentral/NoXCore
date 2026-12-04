@@ -251,7 +251,7 @@ struct App {
     /// The types the scene names itself (live_scene.cpp: NewPlayer for NPCs, the skull and crown
     /// over a player, the carried flag, the Glyph the cursor's pick treats apart; main.cpp's
     /// chooseCursor: the Mimic, asleep), looked up in `art` once each.
-    ThingArt::Named newPlayerArt, skullArt, crownArt, flagArt, glyphArt, mimicArt;
+    ThingArt::Named newPlayerArt, skullArt, crownArt, flagArt, glyphArt;
     nox::map::MapFile map;
     std::unique_ptr<MapView> view;
     Camera camera;

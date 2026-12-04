@@ -12658,7 +12658,7 @@ game.cursor.talk = TALK
 # noxsdl/src/cursor_labels.hpp:35
 #@ 9a6bdc14: USE
 game.cursor.use = USE
-# noxsdl/src/game_data_swap.cpp:122
+# noxsdl/src/game_data_swap.cpp:121
 #@ 7007f0e1: another game is hosted here
 game.data.hosting_other = another game is hosted here
 # noxsdl/src/game_session.cpp:54

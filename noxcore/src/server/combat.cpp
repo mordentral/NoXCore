@@ -157,9 +157,9 @@ const ServerObject& parentChain(const World& world, const ServerObject& o)
     return *p;
 }
 
-bool fish(const ServerObject& o) { return o.typeName == NameId::FishSmall || o.typeName == NameId::FishBig; }
-bool frog(const ServerObject& o) { return o.typeName == NameId::GreenFrog; }
-bool rat(const ServerObject& o) { return o.typeName == NameId::Rat; }
+bool fish(const ServerObject& o) { return o.kind == NameId::FishSmall || o.kind == NameId::FishBig; }
+bool frog(const ServerObject& o) { return o.kind == NameId::GreenFrog; }
+bool rat(const ServerObject& o) { return o.kind == NameId::Rat; }
 
 } // namespace
 
@@ -174,7 +174,7 @@ bool isEnemy(const World& world, const ServerObject& a, const ServerObject& b)
     }
     const std::uint32_t ca = a.classes;
     const std::uint32_t cb = b.classes;
-    if ((ca & oc::Player) && b.typeName == NameId::Polyp) {
+    if ((ca & oc::Player) && b.kind == NameId::Polyp) {
         return true;
     }
     if ((ca & oc::Player) && (cb & oc::MonsterGenerator)) {
@@ -218,7 +218,7 @@ bool isEnemy(const World& world, const ServerObject& a, const ServerObject& b)
     if ((pa.classes & oc::Monster) && (pb.classes & oc::MonsterGenerator)) {
         return false;
     }
-    if (!world.quest() && (a.classes & oc::Monster) && b.typeName == NameId::WillOWisp && b.monster) {
+    if (!world.quest() && (a.classes & oc::Monster) && b.kind == NameId::WillOWisp && b.monster) {
         // The Will-o'-Wisp outside a quest: a monster's enemy only while it fights
         // (checkMobAction).
         for (int i = b.monster->top; 0 <= i; --i) {
@@ -255,7 +255,7 @@ ServerObject* objectAtCursor(World& world, const ServerObject& player)
             return;
         }
         // Only monsters, players, pickups and triggers (or the Polyp) can be picked.
-        if (!(o.classes & 0x80000206u) && o.typeName != NameId::Polyp) {
+        if (!(o.classes & 0x80000206u) && o.kind != NameId::Polyp) {
             return;
         }
         // (mapCheck: the bodies in the way, then the ray, flags 9)
@@ -1041,7 +1041,7 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
         }
     }
     if (t.flags & ObjFlag::Dead) {
-        if (t.typeName == "Zombie" || t.typeName == "VileZombie") { // (its rising: with the zombies)
+        if (t.kind == NameId::Zombie || t.kind == NameId::VileZombie) { // (its rising: with the zombies)
             t.hurtBy = obj3 ? obj3->extent : src ? src->extent : 0;
             t.hurtType = static_cast<std::uint8_t>(type);
             t.hurtFrame = frame;
@@ -1466,7 +1466,7 @@ void Fight::takeHealth(ServerObject& t, int amount)
             t.flags |= ObjFlag::Dead;
             disenchant(world, t, Enchant::Death);
             // A solo game's kill XP (Obj_AwardSoloKillXP), not for a zombie; then its DIE.
-            if (t.typeName != "Zombie" && t.typeName != "VileZombie") {
+            if (t.kind != NameId::Zombie && t.kind != NameId::VileZombie) {
                 awardKillXP(*this, t);
             }
             if (!t.player && world.modeHooks && (t.modeEvents & ModeEvent::Death)) {

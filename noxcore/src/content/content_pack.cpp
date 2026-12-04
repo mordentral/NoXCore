@@ -162,7 +162,8 @@ std::vector<ContentPack> installedContentPacks()
     return g_packs;
 }
 
-bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, const std::vector<ContentPack>& packs, std::vector<std::string>* log)
+bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, const std::vector<ContentPack>& packs, std::vector<std::string>* log,
+                       std::vector<std::pair<std::string, std::string>>* madeKinds)
 {
     bool any = false;
     for (const ContentPack& p : packs) {
@@ -186,6 +187,9 @@ bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, con
             const std::string where = p.id + "/" + patchFileName(format);
             if (r.problems.empty()) {
                 base = std::move(trial);
+                if (madeKinds) {
+                    addMadeKinds(*madeKinds, r.madeLike);
+                }
             }
             if (log) {
                 if (r.problems.empty()) {
@@ -210,7 +214,7 @@ bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, con
     return true;
 }
 
-bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain)
+bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, std::vector<std::pair<std::string, std::string>>* madeKinds)
 {
     std::vector<ContentPack> packs;
     {
@@ -221,7 +225,7 @@ bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain)
         packs = g_packs;
     }
     std::vector<std::string> log;
-    const bool applied = applyContentPacks(format, plain, packs, &log);
+    const bool applied = applyContentPacks(format, plain, packs, &log, madeKinds);
     forward(log);
 
     return applied;

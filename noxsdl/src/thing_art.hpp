@@ -89,6 +89,7 @@ struct TypeArt {
     bool fades = false;
     bool ghost = false;      ///< the Ghost: the generic draw gives it its own alpha (client/fade.hpp's ghostAlpha)
     bool polyp = false;      ///< the Polyp: hovered though it's none of the hover's classes (liveSprites)
+    bool mimic = false;      ///< the Mimic: still a chest in its first state (the cursor's, game_cursor.cpp)
     float extentRadius = 0; ///< EXTENT CIRCLE r, or half the larger side of a BOX
     bool extentBox = false;  ///< EXTENT is a BOX (extentWidth x extentHeight), else a CIRCLE
     float extentWidth = 0;

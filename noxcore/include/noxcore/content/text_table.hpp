@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nox::content {
@@ -171,6 +172,9 @@ struct PatchResult {
     std::vector<std::string> added;   ///< records the base didn't have, appended
     std::vector<std::string> removed;
     std::vector<std::string> problems;
+    /// monster.bin's records a NEW added, in order: each one's name and the record it was made like,
+    /// as the table names it ("" for one made like none).
+    std::vector<std::pair<std::string, std::string>> madeLike;
 };
 
 /// Applies `patch` (a table of the same format holding the records and fields that change) to
@@ -187,5 +191,10 @@ struct PatchResult {
 /// the next), at most 255 modifiers in all (0xFF is "none"); without it (a content pack's: each side
 /// applies its own) a NEW is refused too.
 PatchResult applyPatch(TextTable& base, const TextTable& patch, bool newModifiers = false);
+/// (noxcpp) Each monster.bin record a NEW added (`made`: PatchResult::madeLike, in order) with the
+/// game's creature whose own ways it has, added to `kinds` as (name, kind): the record it was made
+/// like, or that one's kind when it's a record added before (in `kinds`: a NEW of a NEW goes back to
+/// the game's); its own name when made like none (no creature's of the game's).
+void addMadeKinds(std::vector<std::pair<std::string, std::string>>& kinds, const std::vector<std::pair<std::string, std::string>>& made);
 
 } // namespace nox::content

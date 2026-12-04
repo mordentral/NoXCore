@@ -6,6 +6,7 @@
 #include "item_names.hpp"
 
 #include "noxcore/things/field_guide.hpp"
+#include "noxcore/things/modifier.hpp"
 
 #include <algorithm>
 #include <array>
@@ -98,10 +99,10 @@ SummonWindow::Rect SummonWindow::buttonRect(int w, int h) const
 
 bool SummonWindow::isPlant(const nox::client::World& world, std::uint16_t netCode) const
 {
-    // A carnivorous plant can't follow or hunt.
+    // A carnivorous plant can't follow or hunt (nor a creature a mod made like one: its kind's).
     for (const auto& s : world.self().summons) {
         if (s && s->netCode == netCode) {
-            return world.thingName(s->typeId) == "CarnivorousPlant";
+            return nox::things::kindOfType(world.thingName(s->typeId)) == "CarnivorousPlant";
         }
     }
     return false;
@@ -327,7 +328,7 @@ void SummonWindow::draw(SDL_Renderer* renderer, const nox::client::World& world,
     const int size = font_->lineSize(kFontHeight, s);
     // For the whole party (no creature chosen), Escort and Hunt grey out only when every creature is a plant.
     const auto allPlants = std::none_of(self.summons.begin(), self.summons.end(), [&](const auto& c) {
-        return c && world.thingName(c->typeId) != "CarnivorousPlant";
+        return c && nox::things::kindOfType(world.thingName(c->typeId)) != "CarnivorousPlant";
     });
     const auto hovered = itemAt(gx, gy);
     if (hovered && *hovered != lastHovered_) {

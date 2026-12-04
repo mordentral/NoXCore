@@ -409,6 +409,12 @@ std::string_view addedTypeBase(std::string_view name)
     return e ? std::string_view(e->base) : std::string_view();
 }
 
+std::string_view kindOfType(std::string_view name)
+{
+    const AddedTypes::Entry* e = addedType(name);
+    return e ? std::string_view(e->base) : name;
+}
+
 std::vector<std::pair<std::string, std::string>> addedTypeBases()
 {
     const AddedTypes* added = g_added.load(std::memory_order_acquire);

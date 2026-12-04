@@ -218,6 +218,21 @@ bool clientOnlyType(const things::ThingDef& t)
 
 namespace {
 
+/// noxcpp: an object's kind (ServerObject::kind), worked out once at its making: a creature's whose
+/// record a monster.patch added (NEW), that record's kind (MonsterDef::kind: the game's creature it's
+/// made like, at the root; its own when made like none); a type a thing.patch added, the game's type
+/// it's made like (things::kindOfType); any other, its type's own. (So the ways the game gives a
+/// creature by its type's name go with a mod's creature made like it; the quest's and the field
+/// guide's, read by the name itself, don't.)
+NameId kindOf(const Name& typeName, const things::MonsterDef* def)
+{
+    if (def && !def->kind.empty()) {
+        return Name(def->kind).id();
+    }
+    const std::string_view kind = things::kindOfType(typeName);
+    return kind == typeName.view() ? typeName.id() : Name(kind).id();
+}
+
 /// The type's fields and its CREATE function's, read into `o` (describe's first part); the type
 /// found, or null.
 NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const things::ThingDb& things, std::string_view type, const World& w)
@@ -226,6 +241,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
     // server's chop rounding is for the game's figuring, x87.hpp.)
     const util::RoundingScope nearest(false);
     o.typeName = std::string(type);
+    o.kind = kindOf(o.typeName, nullptr);
     const things::ThingDef* t = things.findThing(type);
     if (t) {
         o.type = static_cast<std::uint16_t>(t - things.things.data() + 1);
@@ -471,7 +487,9 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
         }
         // Its CREATE, after the type's fields (MonsterCreate: monsters.hpp).
         if (t->attribute("CREATE").value_or("") == "MonsterCreate") {
-            createMonster(o, w.monsterDb ? w.monsterDb->find(o.typeName) : nullptr, w.gameFlags, t);
+            const things::MonsterDef* def = w.monsterDb ? w.monsterDb->find(o.typeName) : nullptr;
+            o.kind = kindOf(o.typeName, def); // (before its spells: they go by it)
+            createMonster(o, def, w.gameFlags, t);
         }
     }
     return t;
@@ -1232,7 +1250,7 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
                 o.maxHealth = 0;
                 o.health = 0;
             }
-            if ((o.flags & ObjFlag::Dead) && o.typeName != "Zombie" && o.typeName != "VileZombie") {
+            if ((o.flags & ObjFlag::Dead) && o.kind != NameId::Zombie && o.kind != NameId::VileZombie) {
                 o.flags |= ObjFlag::NoCollide; // (a body)
             }
             // (monsterOnSpawnSpellcaster) Not for a saved game's copy (switch-to-solo, outside game

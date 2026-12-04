@@ -6,6 +6,7 @@
 
 #include "noxcore/client/fade.hpp"
 #include "noxcore/client/state_draw.hpp"
+#include "noxcore/things/modifier.hpp"
 #include "noxcore/things/object_class.hpp"
 
 #include <SDL3/SDL.h>
@@ -486,8 +487,11 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 a.visibleEnable = (a.classes & nox::things::ObjectClass::VisibleEnable) != 0;
                 a.floorDecal = scene::floorDecal(a.below, a.editorOnly, a.drawName, a.classes, allowOverlap, noCollide, ownerVisible);
                 a.fades = nox::client::drawFades(a.drawName);
-                a.ghost = a.name == "Ghost";
-                a.polyp = a.name == "Polyp";
+                // (By its kind: a type a mod or content pack made like one of these looks as it.)
+                const std::string_view kind = nox::things::kindOfType(a.name);
+                a.ghost = kind == "Ghost";
+                a.polyp = kind == "Polyp";
+                a.mimic = kind == "Mimic";
                 a.nameShadowOrBridge = a.name.find("Shadow") != std::string::npos || a.name.find("Bridge") != std::string::npos;
                 a.nameObelisk = a.name.find("Obelisk") != std::string::npos;
                 a.nameShield = a.name.find("Shield") != std::string::npos;

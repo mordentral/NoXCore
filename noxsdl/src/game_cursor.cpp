@@ -156,7 +156,7 @@ std::optional<CursorType> handCursor(App& app, std::optional<std::uint16_t> draw
         target.subclasses = a->subclasses;
         target.xStatus = d->xStatus;
         target.enabled = d->enabled;
-        target.mimicAsleep = a == app.art->get(app.mimicArt, "Mimic") && d->animState == 0;
+        target.mimicAsleep = a->mimic && d->animState == 0;
         target.dist2 = dist2(there->second.x, there->second.y);
         if (a->classes & oc::Pickup) {
             // An item our class can't use gets Caution (not in solo or quest games): weapons and

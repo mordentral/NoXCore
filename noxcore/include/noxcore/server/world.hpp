@@ -489,6 +489,11 @@ struct ServerObject {
     /// Moves with the frame though it wouldn't join the motion (put on the updatable list by
     /// hand, unitAddToUpdatable: a cleansing flame).
     bool alwaysMoves = false;
+    /// noxcpp: the kind whose own ways it has (what the game decides by a creature's type name: a
+    /// zombie's rising, a mimic's sleep, a caster's spells...), as an id: its type's name's, but for a
+    /// type a mod or content pack added, the game's type it's made like (kindOf, at its making). (In
+    /// the padding before typeName.)
+    NameId kind = NameId::None;
     Name typeName;
     std::uint32_t classes = 0;
     std::uint32_t subclasses = 0;

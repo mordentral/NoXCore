@@ -54,11 +54,12 @@ std::vector<ContentPack> installedContentPacks();
 
 /// Applies the installed packs' patches for `format` to `plain`, a data file's decrypted bytes
 /// (as the game's reader will read them). False, and `plain` untouched, when no installed pack
-/// has one. Each change and problem goes to the content-pack log.
-bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain);
+/// has one. Each change and problem goes to the content-pack log. `madeKinds`: the monster.bin
+/// records the packs added (NEW) with each one's kind (content::addMadeKinds), added to it.
+bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, std::vector<std::pair<std::string, std::string>>* madeKinds = nullptr);
 /// The same with an explicit list (the editor's preview of a pack, the tests).
 bool applyContentPacks(TableFormat format, std::vector<std::uint8_t>& plain, const std::vector<ContentPack>& packs,
-                       std::vector<std::string>* log);
+                       std::vector<std::string>* log, std::vector<std::pair<std::string, std::string>>* madeKinds = nullptr);
 
 /// Where applyContentPacks' lines go: `sink` (a program's log), or, with none set, kept for
 /// takeContentPackLog.

@@ -190,7 +190,7 @@ void reportPlayerStatus(World& world, const ServerObject& unit);
 /// MonsterCreate's part (the numbers and the AI's defaults), as describe makes a monster.
 void createMonster(ServerObject& m, const things::MonsterDef* def, std::uint32_t gameFlags, const things::ThingDef* type = nullptr);
 /// The casters' own spells (monsterAutoSpells: the urchin shaman, wizards,
-/// beholder, lich and lich lord, demon, will-o'-wisp).
+/// beholder, lich and lich lord, demon, will-o'-wisp), by its kind (ServerObject::kind).
 void typeSpells(ServerObject& m, std::uint32_t gameFlags);
 /// The creature guide (from 1: Bat ... UrchinShaman; a summoning's spell less 0x4A).
 const char* guideName(int index);

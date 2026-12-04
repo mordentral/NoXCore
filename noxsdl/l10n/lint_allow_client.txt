@@ -76,9 +76,6 @@ noxsdl/src/effects_objects.cpp: "Spark"
 # noxsdl/src/effects_puffs.cpp: thing names
 noxsdl/src/effects_puffs.cpp: "Smoke"
 
-# noxsdl/src/game_cursor.cpp: thing names
-noxsdl/src/game_cursor.cpp: "Mimic"
-
 # noxsdl/src/game_session.cpp: thing names; the Save folder
 noxsdl/src/game_session.cpp: "Bow"
 noxsdl/src/game_session.cpp: "Save"

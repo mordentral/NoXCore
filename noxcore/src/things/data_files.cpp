@@ -376,6 +376,10 @@ std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchByt
                 if (std::string why = newMonsterProblem(*out.monsters, base, solo); !why.empty()) {
                     return why;
                 }
+                // (Each NEW record's kind: the game's creature whose own ways it has.)
+                std::vector<std::pair<std::string, std::string>> kinds;
+                content::addMadeKinds(kinds, r.madeLike);
+                out.monsters->setKinds(kinds);
             }
             if (table == DataFile::Modifiers && out.modifiers && out.modifiers->modifiers.size() > installIds) {
                 things::ModifierDb& db = *out.modifiers;

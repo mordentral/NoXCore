@@ -135,10 +135,10 @@ constexpr ArgSpec kArgs[72] = {
 std::uint32_t bitsOf(float f) { return std::bit_cast<std::uint32_t>(f); }
 float floatOf(std::uint32_t u) { return std::bit_cast<float>(u); }
 
-bool isType(const ServerObject& o, std::string_view name) { return o.typeName == name; }
-bool isZombie(const ServerObject& o) { return isType(o, "Zombie") || isType(o, "VileZombie"); }
-bool isMimic(const ServerObject& o) { return isType(o, "Mimic"); }
-bool isPlant(const ServerObject& o) { return isType(o, "CarnivorousPlant"); }
+// (By its kind: a mod's creature made like one of these has its ways.)
+bool isZombie(const ServerObject& o) { return o.kind == NameId::Zombie || o.kind == NameId::VileZombie; }
+bool isMimic(const ServerObject& o) { return o.kind == NameId::Mimic; }
+bool isPlant(const ServerObject& o) { return o.kind == NameId::CarnivorousPlant; }
 bool creature(const ServerObject& o) { return (o.classes & (oc::Monster | oc::Player)) != 0; }
 
 /// The actions over 0x27 are conditions (monsterActionIsCondition).
@@ -442,12 +442,12 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
     auto& m = *o.monster;
     auto& s = m.spells;
     constexpr std::uint32_t kCounter = 0x8000000, kSelf = 0x10000000, kAttack = 0x20000000, kHold = 0x40000000, kAway = 0x80000000;
-    const std::string_view t = o.typeName;
+    const NameId t = o.kind; // (its kind's: a mod's creature made like a caster has its spells)
     // Each spell (by number) marked with the use it's cast for: kCounter against a spell coming,
     // kSelf on itself, kAttack at an enemy, kHold (a hold or summons), kAway to get away.
     // spellDelays: per use in that order, the least and most frames till its next cast (spellAt).
     // So spellDelays[2u] / [2u + 1] are use u's least / most (u: 0 counter, 1 self, 2 attack, 3 hold, 4 away).
-    if (t == "UrchinShaman") {
+    if (t == NameId::UrchinShaman) {
         m.spellPower = 2;
         s[38] = kCounter;
         m.spellDelays[0] = 0;
@@ -462,7 +462,7 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
         m.spellDelays[7] = 90;
         m.spellDelays[8] = 30;
         m.spellDelays[9] = 90;
-    } else if (t == "Wizard" || t == "WizardWhite") {
+    } else if (t == NameId::Wizard || t == NameId::WizardWhite) {
         m.spellPower = 3;
         s[13] = kCounter;
         s[38] = kCounter;
@@ -473,13 +473,13 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
         s[43] = kHold;
         s[24] = kHold;
         s[4] = kAway;
-    } else if (t == "Beholder") {
+    } else if (t == NameId::Beholder) {
         m.spellPower = 3;
         s[24] = kHold;
         if (!(gameFlags & GameFlag::Quest)) {
             s[4] = kAway;
         }
-    } else if (t == "Lich") {
+    } else if (t == NameId::Lich) {
         m.spellPower = 3;
         s[13] = kCounter;
         s[38] = kCounter;
@@ -490,7 +490,7 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
         s[27] = kHold;
         s[43] = kHold;
         s[24] = kHold;
-    } else if (t == "LichLord") {
+    } else if (t == NameId::LichLord) {
         m.spellPower = 3;
         s[13] = kCounter;
         s[38] = kCounter;
@@ -499,14 +499,14 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
         s[31] = kHold;
         s[39] = kAway;
         m.spellDelays[7] = 150;
-    } else if (t == "Demon") {
+    } else if (t == NameId::Demon) {
         m.spellPower = 3;
         s[13] = kCounter;
         s[74] = kAttack;
         s[27] = kHold;
         s[10] = kHold;
         s[39] = kAway;
-    } else if (t == "WizardGreen") {
+    } else if (t == NameId::WizardGreen) {
         m.spellPower = 3;
         s[38] = kCounter;
         s[12] = kAttack;
@@ -514,7 +514,7 @@ void typeSpells(ServerObject& o, std::uint32_t gameFlags)
         s[60] = kHold;
         s[50] = kHold;
         s[4] = kAway;
-    } else if (t == "WillOWisp") {
+    } else if (t == NameId::WillOWisp) {
         m.spellPower = 3;
         s[43] = kHold;
     }
@@ -708,12 +708,12 @@ void Monsters::init(ServerObject& o)
             clear(o);
             m.startAction = MonsterAction::Guard;
             m.sightRange = (X87(m.def ? m.def->meleeRange : 0.0f) + o.radius + 10.0f).f(); // (one store)
-        } else if (isType(o, "Rat")) {
+        } else if (o.kind == NameId::Rat) {
             clear(o);
             push(o, MonsterAction::RandomWalk);
             m.aggression = 0.16f;
             m.startAction = MonsterAction::Invalid;
-        } else if (isType(o, "FishBig") || isType(o, "FishSmall")) {
+        } else if (o.kind == NameId::FishBig || o.kind == NameId::FishSmall) {
             clear(o);
             if (Item* it = push(o, MonsterAction::Roam)) {
                 it->args[0] = 0;
@@ -721,7 +721,7 @@ void Monsters::init(ServerObject& o)
             }
             m.aggression = 0.16f;
             m.startAction = MonsterAction::Invalid;
-        } else if (isType(o, "GreenFrog")) {
+        } else if (o.kind == NameId::GreenFrog) {
             clear(o);
             push(o, Idle);
             m.aggression = 0.16f;
@@ -799,8 +799,8 @@ void hear(Fight& fight, ServerObject& o)
     World& world = fight.world;
     auto& m = *o.monster;
     // Alive (checkIsKillable: health, or none to lose), not a fish, frog or rat.
-    if (!world.soundTable || (o.maxHealth != 0 && o.health == 0) || o.typeName == NameId::FishBig || o.typeName == NameId::FishSmall ||
-        o.typeName == NameId::GreenFrog || o.typeName == NameId::Rat) {
+    if (!world.soundTable || (o.maxHealth != 0 && o.health == 0) || o.kind == NameId::FishBig || o.kind == NameId::FishSmall ||
+        o.kind == NameId::GreenFrog || o.kind == NameId::Rat) {
         return;
     }
     const std::uint32_t now = world.frameNow;
@@ -4595,7 +4595,7 @@ namespace {
 /// Mimic.
 bool friendOf(const World& world, const ServerObject& player, const ServerObject& o)
 {
-    if ((world.gameFlags & GameFlag::Quest) && o.typeName == "Mimic" && o.owner == 0) {
+    if ((world.gameFlags & GameFlag::Quest) && o.kind == NameId::Mimic && o.owner == 0) {
         return false;
     }
     return !isEnemy(world, player, o);
