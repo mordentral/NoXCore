@@ -176,9 +176,12 @@ if(NOX_BUILD_SDL)
     set(UPNPC_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(UPNPC_BUILD_SAMPLE OFF CACHE BOOL "" FORCE)
     set(UPNPC_NO_INSTALL ON CACHE BOOL "" FORCE)
+    # (The project's own GitHub tag: the same sources as its site's release tarball but for the
+    # files' $Id lines, from a host the automatic builds can always reach.)
     FetchContent_Declare(miniupnpc
-        URL https://miniupnp.tuxfamily.org/files/miniupnpc-2.3.3.tar.gz
-        URL_HASH SHA256=D52A0AFA614AD6C088CC9DDFF1AE7D29C8C595AC5FDD321170A05F41E634BD1A
+        URL https://github.com/miniupnp/miniupnp/archive/refs/tags/miniupnpc_2_3_3.tar.gz
+        URL_HASH SHA256=8CF2C833B3E76FC4893FF29C2A376E3394962449E5970E373C0A91421724D222
+        SOURCE_SUBDIR miniupnpc
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
     FetchContent_MakeAvailable(miniupnpc)
