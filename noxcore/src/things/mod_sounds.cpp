@@ -19,8 +19,15 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr char kMagic[4] = {'N', 'X', 'S', 'B'};
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 1;         ///< every sound the defaults
+constexpr std::uint32_t kSettingsVersion = 2; ///< each sound's numbers in the index
 constexpr std::string_view kPrefix = "mod:";
+
+void put16(std::vector<std::uint8_t>& out, std::size_t v)
+{
+    out.push_back(static_cast<std::uint8_t>(v));
+    out.push_back(static_cast<std::uint8_t>(v >> 8));
+}
 
 void put32(std::vector<std::uint8_t>& out, std::size_t v)
 {
@@ -85,7 +92,171 @@ bool nameByte(char c)
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
 }
 
+/// "" or why a sound's numbers can't be (as a sounds.txt or a bank gives them).
+std::string checkSettings(const ModSoundSettings& s)
+{
+    if (s.range < 1 || s.range > kMaxModSoundRange) {
+        return "RANGE is 1-" + std::to_string(kMaxModSoundRange) + " units";
+    }
+    if (s.volume < 0 || s.volume > 100) {
+        return "VOLUME is 0-100";
+    }
+    if (!validModSoundHearing(s.hearing)) {
+        return "not a hearing a sound can have";
+    }
+    return {};
+}
+
+/// A whole number of `word` in [lo, hi]; none: not one.
+std::optional<int> wholeNumber(std::string_view word, int lo, int hi)
+{
+    if (word.empty() || word.size() > 6 || !std::ranges::all_of(word, [](char c) { return c >= '0' && c <= '9'; })) {
+        return std::nullopt;
+    }
+    int v = 0;
+    for (const char c : word) {
+        v = v * 10 + (c - '0');
+    }
+    return lo <= v && v <= hi ? std::optional<int>(v) : std::nullopt;
+}
+
 } // namespace
+
+bool validModSoundHearing(std::uint8_t hearing) noexcept
+{
+    if (hearing == 0) {
+        return true;
+    }
+    return (hearing & 0x01u) != 0 && (hearing & ~0x71u) == 0 && (hearing & 0x60u) != 0x60u;
+}
+
+std::optional<ModSoundSettingsTable> parseModSoundSettings(std::string_view text, std::string& why)
+{
+    why.clear();
+    if (text.size() > kMaxModSoundSettingsBytes) {
+        why = "over " + std::to_string(kMaxModSoundSettingsBytes >> 10) + " KB";
+        return std::nullopt;
+    }
+    if (text.starts_with("\xEF\xBB\xBF")) {
+        text.remove_prefix(3); // (a UTF-8 byte order mark)
+    }
+    // The words, each with its line: blanks between them, '#' (at a word's start) or "//" to the
+    // line's end a comment.
+    struct Word {
+        std::string_view text;
+        int line;
+    };
+    std::vector<Word> words;
+    int line = 1;
+    for (std::size_t p = 0; p < text.size();) {
+        const char c = text[p];
+        if (c == '\n') {
+            ++line;
+            ++p;
+            continue;
+        }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\0') {
+            ++p;
+            continue;
+        }
+        if (c == '#' || text.substr(p).starts_with("//")) {
+            while (p < text.size() && text[p] != '\n') {
+                ++p;
+            }
+            continue;
+        }
+        const std::size_t b = p;
+        while (p < text.size() && text[p] != ' ' && text[p] != '\t' && text[p] != '\r' && text[p] != '\n' && text[p] != '\0' &&
+               !text.substr(p).starts_with("//")) {
+            ++p;
+        }
+        words.push_back({text.substr(b, p - b), line});
+    }
+    const auto at = [&](const Word& w) { return "line " + std::to_string(w.line) + ": "; };
+    ModSoundSettingsTable out;
+    for (std::size_t i = 0; i < words.size();) {
+        const Word& nameWord = words[i++];
+        std::string name = util::lowered(nameWord.text);
+        if (isModSoundName(name)) {
+            name.erase(0, kPrefix.size());
+        }
+        if (util::equalsNoCase(nameWord.text, "END")) {
+            why = at(nameWord) + "an END without its sound";
+            return std::nullopt;
+        }
+        if (std::string bad = checkModSoundName(name); !bad.empty()) {
+            why = at(nameWord) + bad;
+            return std::nullopt;
+        }
+        if (out.contains(name)) {
+            why = at(nameWord) + name + " is given twice";
+            return std::nullopt;
+        }
+        ModSoundSettings s;
+        bool monsters = false;
+        int hearAt = 50;
+        bool ended = false;
+        while (i < words.size()) {
+            const Word& key = words[i++];
+            if (util::equalsNoCase(key.text, "END")) {
+                ended = true;
+                break;
+            }
+            if (i >= words.size()) {
+                why = at(key) + name + ": " + std::string(key.text) + " has no value";
+                return std::nullopt;
+            }
+            const Word& value = words[i++];
+            const std::string where = at(key) + name + ": ";
+            if (util::equalsNoCase(key.text, "RANGE")) {
+                const auto v = wholeNumber(value.text, 1, kMaxModSoundRange);
+                if (!v) {
+                    why = where + "RANGE is 1-" + std::to_string(kMaxModSoundRange) + " units";
+                    return std::nullopt;
+                }
+                s.range = *v;
+            } else if (util::equalsNoCase(key.text, "VOLUME")) {
+                const auto v = wholeNumber(value.text, 0, 100);
+                if (!v) {
+                    why = where + "VOLUME is 0-100";
+                    return std::nullopt;
+                }
+                s.volume = *v;
+            } else if (util::equalsNoCase(key.text, "MONSTERS")) {
+                if (util::equalsNoCase(value.text, "NONE")) {
+                    s.hearing = 0;
+                } else if (util::equalsNoCase(value.text, "ENEMIES")) {
+                    s.hearing = 0x01;
+                } else if (util::equalsNoCase(value.text, "ALL")) {
+                    s.hearing = 0x11;
+                } else {
+                    why = where + "MONSTERS is NONE, ENEMIES or ALL";
+                    return std::nullopt;
+                }
+                monsters = true;
+            } else if (util::equalsNoCase(key.text, "MONSTERS_HEAR_AT")) {
+                const auto v = wholeNumber(value.text, 0, 100);
+                if (!v || (*v != 20 && *v != 50 && *v != 89)) {
+                    why = where + "MONSTERS_HEAR_AT is 20, 50 or 89 (the game's three)";
+                    return std::nullopt;
+                }
+                hearAt = *v;
+            } else {
+                why = where + "no key " + std::string(key.text) + " (RANGE, VOLUME, MONSTERS, MONSTERS_HEAR_AT)";
+                return std::nullopt;
+            }
+        }
+        if (!ended) {
+            why = at(nameWord) + name + ": no END";
+            return std::nullopt;
+        }
+        if (monsters && s.hearing != 0) {
+            s.hearing |= hearAt == 89 ? 0x20u : hearAt == 20 ? 0x40u : 0u;
+        }
+        out.emplace(std::move(name), s);
+    }
+    return out;
+}
 
 bool isModSoundName(std::string_view name) noexcept
 {
@@ -157,7 +328,8 @@ std::optional<ModSoundBank> readModSoundBank(std::span<const std::uint8_t> bytes
             why = "not a sound bank";
             return std::nullopt;
         }
-        if (r.u32() != kVersion) {
+        const std::uint32_t version = r.u32();
+        if (version != kVersion && version != kSettingsVersion) {
             why = "a sound bank of another version";
             return std::nullopt;
         }
@@ -177,6 +349,15 @@ std::optional<ModSoundBank> readModSoundBank(std::span<const std::uint8_t> bytes
             if (std::string bad = checkModSoundName(e.name); !bad.empty()) {
                 why = bad;
                 return std::nullopt;
+            }
+            if (version == kSettingsVersion) {
+                e.settings.range = r.u16();
+                e.settings.volume = r.u8();
+                e.settings.hearing = r.u8();
+                if (std::string bad = checkSettings(e.settings); !bad.empty()) {
+                    why = e.name + ": " + bad;
+                    return std::nullopt;
+                }
             }
             if (!bank.sounds.empty() && !(bank.sounds.back().name < e.name)) {
                 why = "its sounds aren't in name order, each once";
@@ -215,7 +396,8 @@ std::optional<ModSoundBank> readModSoundBank(std::span<const std::uint8_t> bytes
     }
 }
 
-std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, std::vector<std::uint8_t>>> sounds, std::string& why)
+std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, std::vector<std::uint8_t>>> sounds, std::string& why,
+                                            const ModSoundSettingsTable& settings)
 {
     why.clear();
     if (sounds.empty() || sounds.size() > kMaxModSounds) {
@@ -223,6 +405,21 @@ std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, s
         return {};
     }
     std::ranges::sort(sounds, {}, &std::pair<std::string, std::vector<std::uint8_t>>::first);
+    // Each sound's numbers: sounds.txt's, else the defaults; a sound sounds.txt names must be one of
+    // them. Version 2 only when one isn't the defaults.
+    bool own = false;
+    for (const auto& [name, s] : settings) {
+        if (!std::ranges::binary_search(sounds, name, {}, &std::pair<std::string, std::vector<std::uint8_t>>::first)) {
+            why = std::string(kModSoundSettingsFile) + ": " + name + " isn't one of the sounds";
+            return {};
+        }
+        if (std::string bad = checkSettings(s); !bad.empty()) {
+            why = std::string(kModSoundSettingsFile) + ": " + name + ": " + bad;
+            return {};
+        }
+        own = own || s != ModSoundSettings{};
+    }
+    const std::size_t perEntry = own ? 9 : 5;
     std::size_t total = 12;
     for (std::size_t i = 0; i < sounds.size(); ++i) {
         const auto& [name, wav] = sounds[i];
@@ -242,7 +439,7 @@ std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, s
             why = name + ": " + bad;
             return {};
         }
-        total += 5 + name.size() + wav.size();
+        total += perEntry + name.size() + wav.size();
     }
     if (total > kMaxModSoundBankBytes) {
         why = "the sounds are over " + std::to_string(kMaxModSoundBankBytes >> 20) + " MB together";
@@ -251,12 +448,19 @@ std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, s
     std::vector<std::uint8_t> out;
     out.reserve(total);
     out.insert(out.end(), std::begin(kMagic), std::end(kMagic));
-    put32(out, kVersion);
+    put32(out, own ? kSettingsVersion : kVersion);
     put32(out, sounds.size());
     for (const auto& [name, wav] : sounds) {
         out.push_back(static_cast<std::uint8_t>(name.size()));
         out.insert(out.end(), name.begin(), name.end());
         put32(out, wav.size());
+        if (own) {
+            const auto it = settings.find(name);
+            const ModSoundSettings s = it != settings.end() ? it->second : ModSoundSettings{};
+            put16(out, static_cast<std::size_t>(s.range));
+            out.push_back(static_cast<std::uint8_t>(s.volume));
+            out.push_back(s.hearing);
+        }
     }
     for (const auto& [name, wav] : sounds) {
         out.insert(out.end(), wav.begin(), wav.end());
@@ -286,6 +490,7 @@ std::vector<std::uint8_t> buildModSoundBank(const fs::path& folder, std::string&
         return {};
     }
     std::vector<std::pair<std::string, std::vector<std::uint8_t>>> sounds;
+    std::optional<ModSoundSettingsTable> settings;
     std::size_t total = 0;
     for (fs::recursive_directory_iterator it(folder, fs::directory_options::none, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::file_status s = it->symlink_status(ec);
@@ -311,6 +516,27 @@ std::vector<std::uint8_t> buildModSoundBank(const fs::path& folder, std::string&
             continue;
         }
         const std::string leaf = util::lowered(pathUtf8(it->path().filename()));
+        if (it.depth() == 0 && leaf == kModSoundSettingsFile && fs::is_regular_file(s)) {
+            // Its numbers file, read once here.
+            const std::uintmax_t size = fs::file_size(it->path(), ec);
+            if (ec || size > kMaxModSoundSettingsBytes) {
+                why = "data\\sounds\\" + rel + (ec ? std::string(" can't be read") : ": over " + std::to_string(kMaxModSoundSettingsBytes >> 10) + " KB");
+                return {};
+            }
+            std::vector<std::uint8_t> bytes;
+            try {
+                bytes = readFileBytes(it->path());
+            } catch (const std::exception&) {
+                why = "data\\sounds\\" + rel + " can't be read";
+                return {};
+            }
+            settings = parseModSoundSettings(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), why);
+            if (!settings) {
+                why = "data\\sounds\\" + rel + ": " + why;
+                return {};
+            }
+            continue;
+        }
         if (!fs::is_regular_file(s) || leaf.size() < 5 || !leaf.ends_with(".wav")) {
             continue; // (a .txt of the author's, desktop.ini...: not a sound)
         }
@@ -351,9 +577,12 @@ std::vector<std::uint8_t> buildModSoundBank(const fs::path& folder, std::string&
         return {};
     }
     if (sounds.empty()) {
+        if (settings && !settings->empty()) {
+            why = "data\\sounds\\" + std::string(kModSoundSettingsFile) + ": " + settings->begin()->first + " isn't one of the sounds (the folder has none)";
+        }
         return {};
     }
-    std::vector<std::uint8_t> bank = writeModSoundBank(std::move(sounds), why);
+    std::vector<std::uint8_t> bank = writeModSoundBank(std::move(sounds), why, settings ? *settings : ModSoundSettingsTable{});
     if (!why.empty()) {
         why = "data\\sounds: " + why;
     }

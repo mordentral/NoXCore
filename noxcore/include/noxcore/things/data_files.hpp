@@ -9,7 +9,8 @@
 //     writes them): thing.patch (content/thing_patch.hpp: a type's attribute lines by its name,
 //     NEW <Name> LIKE <Type> for a new type), modifier.patch, gamedata.patch, monster.patch,
 //     soundset.patch (content/text_table.hpp: the table's own format, each record by its name,
-//     only its changed fields; "-KEY" removes a key's lines; '#' comments). The game's reader
+//     only its changed fields; "-KEY" removes a key's lines; '#' comments; monster.patch's
+//     `NEW <Name> [LIKE <Record>]` a creature's record of its own, for a new type). The game's reader
 //     reads the install's file, the override applied over it (mergeDataFile): field-level, so a
 //     record names only what changes. Every line must apply: a record or line it can't (a type
 //     that isn't there, a bad value, a broken structure) refuses it. New types go after every type
@@ -39,8 +40,9 @@
 // (noxcpp, client level 19) And its own sounds and per-language texts:
 //   - sounds\: WAV files, put in one file when the mod is read (things/mod_sounds.hpp: the "sound
 //     bank", DataFile::Sounds), named by their paths ("mod:creatures/roar" in soundset.patch,
-//     thing.patch's sound lines and the scripts' nox.sound / nox.soundAt). The server plays them to
-//     its clients in NoX Core's own message (net/game_data_proto.hpp's kSound).
+//     thing.patch's sound lines and the scripts' nox.sound / nox.soundAt), each heard as its
+//     sounds\sounds.txt says (range, volume, the monsters' hearing; the game's defaults without one).
+//     The server plays them to its clients in NoX Core's own message (net/game_data_proto.hpp's kSound).
 //   - strings.<language>.patch (strings.ru.patch, strings.ko.patch...): strings.patch's texts in
 //     that language. Each client is sent the one of its own language (the language its query
 //     named: the language code, else the part before its '-') as DataFile::StringsLanguage, its
@@ -167,6 +169,9 @@ struct DataTables {
     /// or that one's when it names a type added before it), in order: what the game's class tables
     /// and modifier.bin answer them by (setAddedTypeBases).
     std::vector<std::pair<std::string, std::string>> addedBases;
+    /// The creatures' records a monster.patch added (`NEW <name> [LIKE <record>]`), by name: each
+    /// must be a type of the game's thing table (server::hostTables checks, else the game isn't made).
+    std::vector<std::string> addedMonsters;
     /// (Client level 18) The mod's own pictures (its video.bag in memory; numbered from
     /// kModImageBase); null: none. Read by a client (`clientOnly`) or a reader that's given the bag;
     /// the server reads the index alone (`images` then holds no bag: its names for thing.patch).

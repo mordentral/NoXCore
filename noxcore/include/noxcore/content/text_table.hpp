@@ -76,8 +76,11 @@ struct TableRecord {
     std::string name;    ///< gamedata: "" (the one record is the whole file)
     std::string section; ///< modifier.bin: WEAPON_DEFINITIONS, ARMOR_DEFINITIONS, EFFECTIVENESS, MATERIAL, ENCHANTMENT
     /// A modifier.bin patch's new record, `NEW <name> LIKE <record>`: the record of its section it's
-    /// made a copy of ("" for a record by its name alone, and in every other table).
+    /// made a copy of ("" for a record by its name alone, and in the other tables but monster.bin's).
+    /// A monster.bin patch's `NEW <name> [LIKE <record>]`: the record it's a copy of, "" for none.
     std::string like;
+    /// A monster.bin patch's `NEW <name>` (`like` its record, if any).
+    bool made = false;
     TextSpan nameAt;
     TextSpan whole;      ///< from its name to the end of its END (gamedata: the text before the padding)
     std::size_t insertAt = 0; ///< where a new field goes: its END's line (gamedata: the end of the text)
@@ -173,6 +176,10 @@ struct PatchResult {
 /// Applies `patch` (a table of the same format holding the records and fields that change) to
 /// `base`: each patch field set as `set` does (a key written "-KEY" removes that key's lines of
 /// its kind instead); a record the base doesn't have is appended as the patch writes it.
+/// monster.bin: `NEW <name> LIKE <record>` adds a record of a name the base hasn't, a copy of that
+/// record (its lines, SOLO and ARENA ones too) with the patch's fields over it; `NEW <name>` alone
+/// one of the patch's fields only (as a record by its name the base hasn't). A NEW of a name the
+/// base has, or LIKE a record it hasn't, is a problem.
 /// modifier.bin takes no record of a name it hasn't (a modifier's id is its place in the file, and
 /// the network carries it); with `newModifiers` (a mod's own patch, checked the same on every side)
 /// a `NEW <name> LIKE <record>` adds one, a copy of that record of its section with the patch's

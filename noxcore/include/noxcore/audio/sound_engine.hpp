@@ -25,8 +25,9 @@
 // full: samples are decoded once and kept while used.
 //
 // (noxcpp, client level 19) A game's mod's own sounds (setModSounds) are events of their own,
-// numbered from kModSoundBase: one file each, priority 1, full volume, a 600-unit range, no most at
-// once; played, panned, ranked, ducked and looped (a thing's AUDIOLOOP) as any of the game's.
+// numbered from kModSoundBase: one file each, priority 1, no most at once, the volume and range its
+// mod's sounds.txt gives it (else full and 600 units); played, panned, ranked, ducked and looped (a
+// thing's AUDIOLOOP) as any of the game's.
 #pragma once
 
 #include "noxcore/audio/mixer.hpp"
@@ -82,9 +83,15 @@ public:
 
     /// How far a map object's loop of this sound carries, 0 if none.
     std::int32_t range(std::uint32_t id) const;
-    /// (noxcpp) A game's mod's own sounds, decoded (sound i: kModSoundBase + i; none: no mod's).
-    /// Every voice stops first.
-    void setModSounds(std::vector<SamplePtr> sounds);
+    /// (noxcpp) How loud and how far one of a mod's own sounds is: its volume (percent, 0-100) and
+    /// range (units).
+    struct ModSoundLevel {
+        int volume = 100;
+        int range = 600;
+    };
+    /// (noxcpp) A game's mod's own sounds, decoded (sound i: kModSoundBase + i; none: no mod's),
+    /// each at its level (`levels[i]`; the defaults past them). Every voice stops first.
+    void setModSounds(std::vector<SamplePtr> sounds, const std::vector<ModSoundLevel>& levels = {});
     std::size_t modSounds() const { return modSamples_.size(); }
     const SoundEventTable& events() const { return events_; }
 

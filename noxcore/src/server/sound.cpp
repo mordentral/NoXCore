@@ -101,10 +101,22 @@ std::vector<SoundEvent>& listOf(World& world, std::uint32_t id)
     return id >= audio::kModSoundBase ? world.modSoundEvents() : world.sounds();
 }
 
-/// The loudness and pan a mod's sound is heard by (a sound of the game's with no numbers of its own).
-const SoundInfo kModSoundInfo{600, 0, 0, 1, 2, 0};
+/// (noxcpp) A mod's sound's numbers (its bank's: sounds.txt's or the defaults), as a sound of the
+/// game's with those numbers and one file (AUD's flags 2, no most at once).
+SoundInfo modSoundInfo(const things::ModSoundEntry& e)
+{
+    return SoundInfo{e.settings.range, e.settings.hearing, e.settings.volume, 1, 2, 0};
+}
 
 } // namespace
+
+SoundInfo soundInfoOf(const World& world, std::uint32_t id)
+{
+    if (id >= audio::kModSoundBase) {
+        return isModSound(world, id) ? modSoundInfo(world.modSounds->sounds[id - audio::kModSoundBase]) : SoundInfo{};
+    }
+    return world.soundTable ? (*world.soundTable)[id] : SoundInfo{};
+}
 
 bool isModSound(const World& world, std::uint32_t id)
 {
@@ -132,10 +144,13 @@ void playSound(World& world, std::uint32_t id, const ServerObject& source, int m
     listOf(world, id).push_back({id, source.x, source.y, from, static_cast<std::uint8_t>(mode), arg});
     // For the monsters' ears, but one to one player: a sound with a hearing and
     // files, from a creature or a player or something of one's (up its owners while it's neither).
-    // (A sound at a point has no source: never heard. (noxcpp) A mod's own: never heard either; its
-    // number is past the table, which would answer with sound 0's numbers.)
-    if (mode == 2 || id >= audio::kModSoundBase || !world.soundTable || (*world.soundTable)[id].hearing == 0 ||
-        (*world.soundTable)[id].files <= 0) {
+    // (A sound at a point has no source: never heard. (noxcpp) A mod's own: only by its sounds.txt's
+    // hearing, never the table's: its number is past the table, which would answer with sound 0's
+    // numbers. The monsters' hearing needs the table, as for the game's.)
+    if (mode == 2 || !world.soundTable) {
+        return;
+    }
+    if (const SoundInfo info = soundInfoOf(world, id); info.hearing == 0 || info.files <= 0) {
         return;
     }
     const ServerObject* o = &source;
@@ -451,7 +466,8 @@ void modSoundsFor(World& world, const SoundListener& l, std::vector<std::uint8_t
         if (g != l.group && g != 0) {
             continue;
         }
-        const int v = soundLoudness(kModSoundInfo, e.x, e.y, l.camX, l.camY) >> 1; // (half the loudness, as sent)
+        const int v = soundLoudness(modSoundInfo(world.modSounds->sounds[e.id - audio::kModSoundBase]), e.x, e.y, l.camX, l.camY) >>
+                      1; // (half the loudness, as sent)
         if (v <= 0) {
             continue;
         }

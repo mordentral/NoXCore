@@ -739,7 +739,7 @@ static void readActionData(World& w, ServerObject& o, const map::xfer::ActionDat
     std::tie(m.waypointsToX, m.waypointsToY) = pair(b.unknown6);
     m.homeDirection = static_cast<int>(b.unknown7);
     std::tie(m.homeX, m.homeY) = pair(b.unknown8);
-    m.heard = audio::soundId(b.sound).value_or(0); // (utilFindSound)
+    m.heard = soundNumber(w, b.sound); // (utilFindSound; noxcpp: a mod's own by "mod:<name>")
     std::tie(m.heardX, m.heardY) = pair(b.unknown9);
     m.heardAt = rebase(b.frame2);
     m.animFrame = b.unknown10[0];

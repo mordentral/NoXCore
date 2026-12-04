@@ -820,7 +820,8 @@ void hear(Fight& fight, ServerObject& o)
         if (h.frame < m.heardAt || now < m.heardAt) {
             continue;
         }
-        const SoundInfo& info = (*world.soundTable)[h.id];
+        // (noxcpp: a mod's own sound by its sounds.txt's range and hearing.)
+        const SoundInfo info = soundInfoOf(world, h.id);
         const auto hearing = static_cast<std::uint32_t>(info.hearing);
         // An enemy's (or no one's) sound with any hearing, a friend's only with 0x10;
         // in its polygon group, when the sound's in one.

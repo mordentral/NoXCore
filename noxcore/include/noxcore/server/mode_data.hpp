@@ -112,7 +112,8 @@ struct HostTables {
 /// overrides over `gameDir`'s files), then for each table it hasn't the install's: `install`'s
 /// (null: read from `gameDir`: thing.bin and gamedata.bin, which must be there, and modifier.bin when
 /// it is), monster.bin (`solo` its numbers) and soundset.bin from `gameDir` when they're there.
-/// Throws as ModeData::tables and the readers do (nothing set then).
+/// Throws as ModeData::tables and the readers do, and for a creature's record a monster.patch added
+/// (NEW) whose name is no type of the game's thing table (nothing set then).
 HostTables hostTables(const ModeData* modeData, bool solo, const std::filesystem::path& gameDir, const InstallTables* install);
 
 } // namespace nox::server

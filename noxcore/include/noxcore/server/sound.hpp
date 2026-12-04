@@ -21,10 +21,12 @@
 //     at once.
 //   - (noxcpp, client level 19) A mod's own sounds (World::modSounds: "mod:<name>", numbers from
 //     audio::kModSoundBase): played into a list of their own (World::modSoundEvents: none of the
-//     game's list's room taken), heard by the same rules as a sound of the
-//     game's with no numbers of its own (600 units, no most at once), never by the monsters, sent
-//     only to a client of level 19 (modSoundsFor: MSG_NOXCPP_GAMEDATA's kSound), never in
-//     MSG_AUDIO_EVENT; at most kMaxModSoundsAFrame of them a frame, kMaxModSoundsSent to a player.
+//     game's list's room taken), heard by the same rules as a sound of the game's with the numbers
+//     its mod's sounds.txt gives it (things/mod_sounds.hpp: its range, else 600 units; no most at
+//     once), by the monsters only when that gives it a hearing (noted as a game's sound with one
+//     is, then heard by their own rules), sent only to a client of level 19 (modSoundsFor:
+//     MSG_NOXCPP_GAMEDATA's kSound), never in MSG_AUDIO_EVENT; at most kMaxModSoundsAFrame of them
+//     a frame, kMaxModSoundsSent to a player.
 #pragma once
 
 #include "noxcore/server/world.hpp"
@@ -70,6 +72,9 @@ std::string_view spellSound(const things::ThingDb& things, std::uint32_t spell, 
 /// An ability's ABIL sound: 0 its start, 1, 2 its end; "" if none.
 std::string_view abilitySound(const things::ThingDb& things, int ability, int which);
 
+/// A sound's numbers: the world's table's (none without one), or (noxcpp) a mod's own sound's
+/// (its sounds.txt's range and hearing, one file; the defaults for a number that isn't one).
+SoundInfo soundInfoOf(const World& world, std::uint32_t id);
 /// Whether a sound has files (getSevenDwords3 > 0), by the world's table (a mod's own: one of them).
 bool soundHasFiles(const World& world, std::uint32_t id);
 /// A sound's number by its name: the game's (audio::soundId), or a mod's own ("mod:<name>": the
@@ -138,7 +143,7 @@ std::vector<std::uint8_t> soundsFor(World& world, const SoundTable& table, const
 void soundsFor(World& world, const SoundTable& table, const SoundListener& listener, std::vector<std::uint8_t>& out);
 
 /// (noxcpp, client level 19) The frame's mod sounds one player hears (as soundsFor's: the same
-/// listener and rules, a sound of 600 units), as MSG_NOXCPP_GAMEDATA kSound messages put after what
+/// listener and rules, each by its range), as MSG_NOXCPP_GAMEDATA kSound messages put after what
 /// `out` holds; at most kMaxModSoundsSent, the loudest.
 void modSoundsFor(World& world, const SoundListener& listener, std::vector<std::uint8_t>& out);
 

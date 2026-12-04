@@ -88,7 +88,7 @@ SoundEngine::EventRuntime& SoundEngine::runtimeOf(std::uint32_t id)
     return id >= kModSoundBase ? modRuntime_[id - kModSoundBase] : runtime_[id];
 }
 
-void SoundEngine::setModSounds(std::vector<SamplePtr> sounds)
+void SoundEngine::setModSounds(std::vector<SamplePtr> sounds, const std::vector<ModSoundLevel>& levels)
 {
     stopAll(); // (a voice may point at the last set's events)
     modSamples_ = std::move(sounds);
@@ -97,8 +97,16 @@ void SoundEngine::setModSounds(std::vector<SamplePtr> sounds)
     def.flags = SoundEventDef::kRandom; // (AUD's own flags, as a sound of the game's with one file)
     def.samples = {0};
     modEvents_.assign(modSamples_.size(), def);
-    def.flags |= SoundEventDef::kLoop;
-    modLoops_.assign(modSamples_.size(), def);
+    // Each at its level: a volume below full as AUD's (x 163), full the default's 0x4000; its range.
+    for (std::size_t i = 0; i < modEvents_.size() && i < levels.size(); ++i) {
+        const int volume = std::clamp(levels[i].volume, 0, 100);
+        modEvents_[i].volume = volume >= 100 ? 0x4000 : volume * 163;
+        modEvents_[i].range = std::max(1, levels[i].range);
+    }
+    modLoops_ = modEvents_;
+    for (SoundEventDef& loop : modLoops_) {
+        loop.flags |= SoundEventDef::kLoop;
+    }
     modRuntime_.assign(modSamples_.size(), EventRuntime{});
 }
 

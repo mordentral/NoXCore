@@ -321,6 +321,13 @@ std::string mergeDataFile(DataFile table, std::span<const std::uint8_t> patchByt
             if (!r.problems.empty()) {
                 return r.problems.front();
             }
+            if (table == DataFile::Monsters) {
+                for (const content::TableRecord& rec : patch.records()) {
+                    if (rec.made) {
+                        out.addedMonsters.push_back(rec.name);
+                    }
+                }
+            }
             const std::string& plain = merged.text();
             check = io::crc32(std::span(reinterpret_cast<const std::uint8_t*>(plain.data()), plain.size()));
             check = check == 0 ? 1u : check;

@@ -144,10 +144,13 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
         applyModStrings(app);
     }
     // (Client level 19) The mod's own sounds, decoded once here (their sizes bounded as read).
+    // (Each at its volume and range, its mod's sounds.txt's.)
     std::vector<nox::audio::SamplePtr> sounds;
+    std::vector<nox::audio::SoundEngine::ModSoundLevel> levels;
     if (tables.sounds && app.audio) {
         const auto bank = std::ranges::find(files, nox::things::DataFile::Sounds, &nox::things::DataFileBytes::kind);
         for (const nox::things::ModSoundEntry& e : tables.sounds->sounds) {
+            levels.push_back({e.settings.volume, e.settings.range});
             try {
                 sounds.push_back(std::make_shared<const nox::audio::Pcm>(
                     nox::things::decodeModSound(std::span<const std::uint8_t>(bank->bytes).subspan(e.offset, e.size))));
@@ -162,7 +165,7 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
     remakeFromTables(app);
     if (app.audio) {
         app.audio->useGameSounds(app.things, files); // (a whole thing.bin's AUD and AVNT, as GAME.EXE reads its own file's)
-        app.audio->useModSounds(std::move(sounds));
+        app.audio->useModSounds(std::move(sounds), levels);
     }
     SDL_Log("game data: this game's mod's own (%zu files) in place of the install's", files.size());
     return {};

@@ -192,14 +192,33 @@ struct Tokens {
     }
 };
 
-void parseMonsters(const std::string& text, std::size_t contentEnd, std::vector<TableRecord>& out)
+void parseMonsters(const std::string& text, std::size_t contentEnd, std::vector<TableRecord>& out, bool patch)
 {
     Tokens t{text};
-    while (const auto nameTok = t.next()) {
+    while (auto nameTok = t.next()) {
         TableRecord r;
+        r.whole.begin = nameTok->begin;
+        if (patch && equalsNoCase(str(text, *nameTok), "NEW")) {
+            // (A patch's new record: NEW <name>, then LIKE <record> if it's made like one.)
+            nameTok = t.next();
+            if (!nameTok) {
+                throw FormatError("monster.bin: a NEW without its name");
+            }
+            r.made = true;
+            const std::size_t back = t.at;
+            const auto like = t.next();
+            if (like && equalsNoCase(str(text, *like), "LIKE")) {
+                const auto of = t.next();
+                if (!of) {
+                    throw FormatError("monster.bin: NEW " + str(text, *nameTok) + " LIKE without its record");
+                }
+                r.like = str(text, *of);
+            } else {
+                t.at = back;
+            }
+        }
         r.name = str(text, *nameTok);
         r.nameAt = *nameTok;
-        r.whole.begin = nameTok->begin;
         r.insertAt = contentEnd;
         r.whole.end = contentEnd;
         // A SOLO / ARENA word governs the rest of its line (the other kind's game skips it).
@@ -586,7 +605,7 @@ void TextTable::reparse()
     contentEnd_ = paddingStart(text_);
     switch (format_) {
     case TableFormat::GameData: parseGameData(text_, contentEnd_, records_); break;
-    case TableFormat::Monster: parseMonsters(text_, contentEnd_, records_); break;
+    case TableFormat::Monster: parseMonsters(text_, contentEnd_, records_, patch_); break;
     case TableFormat::SoundSet: parseSoundSets(text_, contentEnd_, records_, patch_, stopped_); break;
     case TableFormat::Modifier: parseModifiers(text_, contentEnd_, records_, patch_); break;
     }
@@ -912,6 +931,39 @@ bool keyTaken(const TextTable& base, std::string_view section, std::string_view 
 
 namespace {
 
+/// A monster.bin patch's `NEW <name> [LIKE <record>]` into `base` (after every record): a copy of
+/// that record with its name line its own, or a record of its name alone; its index, or nullopt with
+/// why in `problems`.
+std::optional<std::size_t> addMonster(TextTable& base, const TableRecord& pr, std::vector<std::string>& problems)
+{
+    const std::string label = "NEW " + pr.name;
+    // (A word the reader takes for something else: the record would read otherwise.)
+    for (const std::string_view word : {"END", "NEW", "LIKE", "SOLO", "ARENA"}) {
+        if (equalsNoCase(pr.name, word)) {
+            problems.push_back(label + ": not a creature's name (the reader takes it for another word)");
+            return std::nullopt;
+        }
+    }
+    if (base.find(pr.name)) {
+        problems.push_back(label + ": monster.bin has a record of that name already (change it by its name, without NEW)");
+        return std::nullopt;
+    }
+    std::string copy;
+    if (!pr.like.empty()) {
+        const auto like = base.find(pr.like);
+        if (!like) {
+            problems.push_back(label + ": monster.bin has no " + pr.like + " to make it like");
+            return std::nullopt;
+        }
+        const TableRecord& from = base.records()[*like];
+        copy = pr.name + base.text().substr(from.nameAt.end, from.whole.end - from.nameAt.end);
+    } else {
+        copy = pr.name + std::string(base.newline()) + "END";
+    }
+    base.appendRecord(copy);
+    return base.find(pr.name);
+}
+
 /// A modifier.bin patch's `NEW <name> LIKE <record>` into `base` as a copy of that record (its name
 /// line its own); its index, or nullopt with why in `problems`.
 std::optional<std::size_t> addLike(TextTable& base, const TableRecord& pr, bool allowed, std::vector<std::string>& problems)
@@ -971,7 +1023,14 @@ PatchResult applyPatch(TextTable& base, const TextTable& patch, bool newModifier
     };
     for (const TableRecord& pr : patch.records()) {
         std::optional<std::size_t> at;
-        if (!pr.like.empty()) {
+        if (pr.made && base.format() == TableFormat::Monster) {
+            // (A new monster.bin record: made, then its fields set as any record's.)
+            at = addMonster(base, pr, result.problems);
+            if (!at) {
+                continue;
+            }
+            result.added.push_back(pr.name);
+        } else if (!pr.like.empty()) {
             // (A new modifier.bin record: made, then its fields set as any record's.)
             at = addLike(base, pr, newModifiers, result.problems);
             if (!at) {

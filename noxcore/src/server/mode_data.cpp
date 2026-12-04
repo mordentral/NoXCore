@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <span>
+#include <stdexcept>
 #include <system_error>
 
 namespace nox::server {
@@ -355,7 +357,15 @@ HostTables hostTables(const ModeData* modeData, bool solo, const fs::path& gameD
         out.monsters = things::loadMonsterDb(gameDir / "monster.bin", solo);
     }
     if (out.monsters) {
-        out.monsters->keepThingTypes(out.things ? *out.things : *install->things);
+        const things::ThingDb& types = out.things ? *out.things : *install->things;
+        // A creature's record a mod's monster.patch added (NEW) is for a type of the game's: one
+        // that isn't refuses the game (a record nothing could be made with is a mistake, not a note).
+        for (const std::string& name : mod ? std::span<const std::string>(mod->addedMonsters) : std::span<const std::string>()) {
+            if (!types.findThing(name)) {
+                throw std::runtime_error("monster.patch: NEW " + name + ": thing.bin has no such type (a new creature's type comes from thing.patch's NEW)");
+            }
+        }
+        out.monsters->keepThingTypes(types);
     }
     if (mod && mod->soundSets) {
         out.soundSets = std::move(*mod->soundSets);

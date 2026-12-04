@@ -15,6 +15,7 @@
 #include "noxcore/server/script_host.hpp"
 #include "noxcore/server/spells.hpp"
 #include "noxcore/things/field_guide.hpp"
+#include "noxcore/things/mod_sounds.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/things/spell_ids.hpp"
 
@@ -584,7 +585,10 @@ xf::ActionData Saver::actionData(const ServerObject& o, const xf::ActionData* re
     b.unknown6 = pairBytes(m.waypointsToX, m.waypointsToY);
     b.unknown7 = static_cast<std::uint32_t>(m.homeDirection);
     b.unknown8 = pairBytes(m.homeX, m.homeY);
-    b.sound = std::string(audio::soundName(m.heard));
+    // (noxcpp: a mod's own sound heard by its name, "mod:<name>", as it's read back.)
+    b.sound = m.heard >= audio::kModSoundBase && world_.modSounds && m.heard - audio::kModSoundBase < world_.modSounds->sounds.size()
+                  ? "mod:" + world_.modSounds->sounds[m.heard - audio::kModSoundBase].name
+                  : std::string(audio::soundName(m.heard));
     b.unknown9 = pairBytes(m.heardX, m.heardY);
     b.frame2 = m.heardAt;
     b.unknown10 = {m.animFrame, m.animDelay, m.animDone};
