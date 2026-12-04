@@ -1,6 +1,7 @@
 // A player's or NPC's layer stack and each layer's material colours (player_art.hpp gives the
 // rules, as PlayerDraw and NPCDraw follow them).
 #include "player_art.hpp"
+#include "team_colors.hpp"
 
 #include "noxcore/things/object_class.hpp"
 
@@ -160,6 +161,14 @@ bool applyItemColours(SpriteCache::Materials& materials, const nox::things::Equi
         for (std::size_t i = 0; i < 4; ++i) {
             if (const auto* mod = db.modifier((*modifiers)[i])) {
                 materials[def->modifierSlots[i]] = mod->color;
+                // ((noxcpp) A flag's team material in the colour-blind palette with Options'
+                // Colour-Blind Colours, as its name and the minimap show it.)
+                if (a11y::current().colourBlind) {
+                    if (const std::uint8_t team = flagMaterialColor(mod->name)) {
+                        const a11y::Rgb c = a11y::teamColour(team, true);
+                        materials[def->modifierSlots[i]] = {c.r, c.g, c.b};
+                    }
+                }
             }
         }
     }

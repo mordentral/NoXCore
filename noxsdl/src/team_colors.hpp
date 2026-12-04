@@ -2,6 +2,8 @@
 // players, the minimap's team markers.
 #pragma once
 
+#include "accessibility.hpp"
+
 #include "noxcore/client/world.hpp"
 
 #include <SDL3/SDL.h>
@@ -14,27 +16,16 @@
 
 namespace noxsdl {
 
-/// A team's colour, or nullopt for no team.
+/// A team's colour, or nullopt for no team; (noxcpp) in the colour-blind palette with Options'
+/// Colour-Blind Colours (accessibility.hpp).
 inline std::optional<SDL_Color> teamColor(const nox::client::World& world, std::uint32_t team)
 {
-    // By team colour index: none, red, blue, green, cyan, yellow, violet, black, white, orange.
-    static constexpr std::array<SDL_Color, 10> kTeamColors{{
-        {255, 255, 255, 255},
-        {255, 128, 128, 255},
-        {0, 160, 255, 255},
-        {128, 255, 128, 255},
-        {0, 0, 255, 255},
-        {255, 255, 0, 255},
-        {100, 0, 0, 255},
-        {0, 0, 0, 255},
-        {255, 255, 255, 255},
-        {240, 180, 42, 255},
-    }};
     const auto t = world.teams().find(team);
-    if (team == 0 || t == world.teams().end() || t->second.color >= kTeamColors.size()) {
+    if (team == 0 || t == world.teams().end() || t->second.color >= a11y::kTeamColours.size()) {
         return std::nullopt;
     }
-    return kTeamColors[t->second.color];
+    const a11y::Rgb c = a11y::teamColour(t->second.color, a11y::current().colourBlind);
+    return SDL_Color{c.r, c.g, c.b, 255};
 }
 
 /// A flag's colour index from its material modifier's name (the table:

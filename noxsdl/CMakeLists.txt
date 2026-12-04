@@ -186,6 +186,7 @@ add_executable(noxsdl WIN32
     src/wall_grid.cpp
     src/spell_chant.cpp
     src/spellbook.cpp
+    src/subtitles.cpp
     src/spell_limits.cpp
     src/sprite_cache.cpp
     src/stb_truetype.cpp

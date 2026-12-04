@@ -160,6 +160,9 @@ public:
         if (c_.audio_ && !file.empty()) {
             c_.audio_->dialog(std::string(file), volume);
         }
+        if (c_.hooks_.voice) {
+            c_.hooks_.voice(file);
+        }
     }
     void stopAllFades() override
     {

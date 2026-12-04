@@ -109,6 +109,9 @@ public:
         /// The ending movie (movies\<Class>.vqa) played, then `done` (the
         /// credits); straight to `done` without it. Empty: no movie.
         std::function<void(const std::string& name, std::function<void()> done)> playMovie;
+        /// (noxcpp) A line's voice starts (HostClient::playVoice: a script's ChatTimer, relayed or
+        /// played back): Options' Subtitles (subtitles.hpp).
+        std::function<void(std::string_view file)> voice;
         /// Called as it goes (the host's client detached).
         std::function<void()> detach;
         /// An award flying from the book to the bars (HostClient::bookFlying).

@@ -135,6 +135,11 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
         std::string name = line.substr(0, eq);
         std::erase_if(name, [](char c) { return c == ' ' || c == '\t'; });
         const bool on = std::atoi(line.c_str() + eq + 1) != 0;
+        // ((noxcpp) The accessibility options: InterfaceSize, TextSize, ColourBlind, Subtitles.)
+        if (a11y::Settings a = e.accessibility(); a11y::readSetting(name, std::string_view(line).substr(eq + 1), a)) {
+            e.setAccessibility(a);
+            continue;
+        }
         if (name == "FrameRate") {
             e.frameRate = on;
         } else if (name == "Bloom") {
@@ -238,6 +243,7 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
             : e.csfText == OptionsWindow::Extras::kCsfTextLatin1 ? std::string("latin1")
                                                                  : std::string("auto"))
         << "\n";
+    out << a11y::settingLines(e.accessibility());
     if (!e.language.empty()) {
         out << "Language = " << e.language << "\n"; // (only when set: an unset one stays chosen at start)
     }
@@ -285,6 +291,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.updateCheck = app.updateCheck;
     e.updateLocation = app.updatePackaged;
     e.recordGames = app.recordGames;
+    e.setAccessibility(a11y::current());
     e.pendingView = static_cast<int>(app.pendingView);
     e.weather = app.weatherEffects;
     e.modAbilityKeys = app.modAbilityKeyNames;
@@ -485,6 +492,8 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.exactMaths = e.exactMaths;
     app.updateCheck = e.updateCheck; // (read at start: a change counts from the next)
     app.recordGames = e.recordGames; // ((noxcpp) from the next game joined)
+    // ((noxcpp) The accessibility options, at once: read as the HUD, the text and the colours are drawn.)
+    a11y::current() = {a11y::interfacePercent(e.interfaceSize), a11y::textPercent(e.textSize), e.colourBlind, e.subtitles};
     app.pendingView = static_cast<nox::mapedit::PendingView>(std::clamp(e.pendingView, 0, 2));
     app.weatherEffects = std::clamp(e.weather, 0, 2);
     app.modAbilityKeyNames = e.modAbilityKeys;

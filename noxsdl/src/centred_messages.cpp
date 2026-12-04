@@ -53,14 +53,20 @@ void CentredMessages::draw(SDL_Renderer* renderer, Font* font, int screenWidth, 
         if (s.until < frame) {
             return;
         }
-        const float w = font->measure(s.text, size);
+        float w = font->measure(s.text, size);
+        // ((noxcpp) A line Options' Text Size makes wider than the screen drawn smaller, to fit.)
+        int fitted = size;
+        if (w > static_cast<float>(screenWidth) && w > 0) {
+            fitted = std::max(6, static_cast<int>(static_cast<float>(size) * static_cast<float>(screenWidth) / w));
+            w = font->measure(s.text, fitted);
+        }
         const float x = static_cast<float>(static_cast<int>(static_cast<float>(screenWidth) - w) / 2);
         static constexpr int kShadow[4][2] = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
         for (const auto& d : kShadow) {
-            font->draw(s.text, x + static_cast<float>(d[0]) * shadow, y + static_cast<float>(d[1]) * shadow, size,
+            font->draw(s.text, x + static_cast<float>(d[0]) * shadow, y + static_cast<float>(d[1]) * shadow, fitted,
                        SDL_Color{0, 0, 0, 255});
         }
-        font->draw(s.text, x, y, size, slotColour(s, n == 0));
+        font->draw(s.text, x, y, fitted, slotColour(s, n == 0));
         y -= lineHeight + std::round(4 * scale);
         at = at == 0 ? 2 : at - 1;
     }

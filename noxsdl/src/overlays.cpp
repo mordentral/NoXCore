@@ -28,12 +28,15 @@ void drawShadowed(Font& font, std::string_view text, float x, float y, int size,
 
 /// The size of the text drawn in the world (names, flag labels, bubbles): 11 at the camera's
 /// zoom, 9 to 64 pixels; in a Nox-style font, default.fnt's own size (its 9 rows at the zoom).
+/// (noxcpp) At Options' Text Size (to 128 pixels).
 int worldFontSize(Font* font, const Camera& cam)
 {
+    const float t = a11y::textScale();
+    const int most = static_cast<int>(std::lround(64 * t));
     if (font && font->onGameCell()) {
-        return std::clamp(font->gameFontSize(cam.zoom), 9, 64);
+        return std::clamp(font->gameFontSize(cam.zoom * t), 9, most);
     }
-    return std::clamp(static_cast<int>(std::lround(11 * cam.zoom)), 9, 64);
+    return std::clamp(static_cast<int>(std::lround(11 * cam.zoom * t)), 9, most);
 }
 
 } // namespace
@@ -276,10 +279,13 @@ void drawKillFeed(App& app)
     const int w = app.camera.viewWidth;
     const int h = app.camera.viewHeight;
     const float s = Hud::scale(w, h);
-    const int size = static_cast<int>(std::lround(15 * s)); // (the "large" font)
+    // (the "large" font; (noxcpp) at Options' Text Size)
+    const int size = static_cast<int>(std::lround(15 * s * a11y::textScale()));
     const int rows = static_cast<int>(static_cast<float>(h) / s / 4 / kRow);  // as many rows as fill a quarter of the screen
     const SDL_Color grey{212, 212, 212, 255};
-    const SDL_Color green{0, 255, 0, 255};
+    // (Ours green; (noxcpp) light blue with Options' Colour-Blind Colours)
+    const a11y::Rgb own = a11y::friendColour(a11y::current().colourBlind);
+    const SDL_Color green{own.r, own.g, own.b, 255};
     int row = 0;
     for (const auto& k : app.kills) {
         if (row >= rows) {
@@ -862,6 +868,7 @@ void drawChatBubbles(App& app, std::uint32_t frame)
     hud.gui = app.renderGui;
     hud.cage = world.self().summonCount() > 0;
     std::vector<BubbleBox> boxes;
+    app.bubblesShown.clear();
     for (const auto& [speaker, bubble] : world.chatBubbles()) {
         if (bubble.expires <= frame || bubble.text.empty() || app.muted.contains(speaker)) {
             continue;
@@ -877,7 +884,7 @@ void drawChatBubbles(App& app, std::uint32_t frame)
         BubbleBox b;
         b.speaker = speaker;
         b.order = bubble.order;
-        b.lines = app.font->wrap(chatLine(app, bubble.text, bubble.team), size, 128 * k);
+        b.lines = app.font->wrap(chatLine(app, bubble.text, bubble.team), size, 128 * k * a11y::textScale()); // ((noxcpp) wider with the text)
         for (const auto& line : b.lines) {
             b.w = std::max(b.w, app.font->measure(line, size));
         }
@@ -922,6 +929,11 @@ void drawChatBubbles(App& app, std::uint32_t frame)
     for (const BubbleBox& b : boxes) {
         if (!b.shown) {
             continue;
+        }
+        if (app.subtitles.hash() != 0) { // ((noxcpp) its text on the screen: no subtitle for it)
+            if (const auto said = world.chatBubbles().find(b.speaker); said != world.chatBubbles().end()) {
+                app.bubblesShown.push_back(std::hash<std::string_view>{}(resolveStringId(app, said->second.text)));
+            }
         }
         float x = b.x;
         float y = b.y;
@@ -972,6 +984,57 @@ void drawChatBubbles(App& app, std::uint32_t frame)
             const float ny = y - fh - 1;  // a line above the text
             drawShadowed(*app.font, pl->second.name, x, ny, size, color, shadow);
         }
+    }
+}
+
+/// (noxcpp) Options' Subtitles (subtitles.hpp): the voiced line being said, centred at the bottom of
+/// the game's view (above the quickbar while the HUD shows), at Options' Text Size, wrapped to
+/// four fifths of the view, white on a half-dark box. None while its text is on the screen already:
+/// an NPC dialog or shop open, a briefing up, a chat bubble drawn with it this frame.
+void drawSubtitles(App& app)
+{
+    const std::uint64_t now = SDL_GetTicks();
+    app.subtitles.update(now, app.audio && app.audio->dialogBusy());
+    const std::string& text = app.subtitles.text(now);
+    const bool bubbled = std::ranges::find(app.bubblesShown, app.subtitles.hash()) != app.bubblesShown.end();
+    app.bubblesShown.clear();
+    if (!a11y::current().subtitles || text.empty() || bubbled || !app.font || !app.live) {
+        return;
+    }
+    const auto& world = app.live->client().world();
+    if (world.dialog().open || world.trade().kind == nox::client::TradeState::Kind::Shop ||
+        (app.cinematics && app.cinematics->screenUp())) {
+        return;
+    }
+    const SDL_FRect view = gameWindowBox(app);
+    const int w = app.camera.viewWidth;
+    const int h = app.camera.viewHeight;
+    const float s = Hud::scale(w, h);
+    const float t = s * a11y::textScale();
+    const int size = app.font->lineSize(10, t);
+    const float lineH = std::round(app.font->lineHeight(size));
+    const std::vector<std::string> lines = app.font->wrap(text, size, view.w * 0.8f);
+    float tw = 0;
+    for (const auto& l : lines) {
+        tw = std::max(tw, app.font->measure(l, size));
+    }
+    const bool hudUp = app.renderGui && gameHudShown(app) && !(app.cinematics && app.cinematics->wideScreen());
+    const float pad = std::round(4 * t);
+    const float boxH = lineH * static_cast<float>(lines.size()) + 2 * pad;
+    // (Clear of the quickbar, 74 game pixels tall, while the HUD shows; else near the foot.)
+    const float bottom = std::min(view.y + view.h, static_cast<float>(h)) - (hudUp ? 80 * s : 12 * s);
+    const float top = std::max(view.y, bottom - boxH);
+    const float left = std::round(view.x + (view.w - tw) / 2 - pad);
+    SDL_SetRenderDrawBlendMode(app.renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 160);
+    const SDL_FRect box{left, top, tw + 2 * pad, boxH};
+    SDL_RenderFillRect(app.renderer, &box);
+    const float shadow = std::max(1.0f, std::round(s));
+    float y = top + pad;
+    for (const auto& l : lines) {
+        const float x = std::round(view.x + (view.w - app.font->measure(l, size)) / 2);
+        drawShadowed(*app.font, l, x, y, size, {255, 255, 255, 255}, shadow);
+        y += lineH;
     }
 }
 
@@ -1082,17 +1145,19 @@ std::string liveTooltip(App& app)
 void drawTooltip(App& app, bool below)
 {
     const SDL_FPoint m = mousePos(app);
-    const float s = below ? std::min(static_cast<float>(app.camera.viewWidth) / 640.0f,
-                                     static_cast<float>(app.camera.viewHeight) / 480.0f)
-                          : Hud::scale(app.camera.viewWidth, app.camera.viewHeight);
+    // ((noxcpp) at Options' Text Size: the box, its lines and its place in those units, kept on the screen)
+    const float base = below ? std::min(static_cast<float>(app.camera.viewWidth) / 640.0f,
+                                        static_cast<float>(app.camera.viewHeight) / 480.0f)
+                             : Hud::scale(app.camera.viewWidth, app.camera.viewHeight);
+    const float s = base * a11y::textScale();
     const std::uint64_t now = SDL_GetTicks();
     if (app.tooltipStepMs == 0 || now - app.tooltipStepMs > 1000) {
         app.tooltipStepMs = now;
     }
     // Counted at 30 a second however fast we draw: a step under 2 game pixels counts as still.
     for (; now - app.tooltipStepMs >= 33; app.tooltipStepMs += 1000 / 30) {
-        const float dx = (m.x - app.tooltipMouse.x) / s;
-        const float dy = (m.y - app.tooltipMouse.y) / s;
+        const float dx = (m.x - app.tooltipMouse.x) / base;
+        const float dy = (m.y - app.tooltipMouse.y) / base;
         app.tooltipStill = dx * dx + dy * dy < 4 ? app.tooltipStill + 1 : 0;
         app.tooltipMouse = m;
     }
@@ -1124,7 +1189,8 @@ void drawTooltip(App& app, bool below)
     const float above = pick::tooltipLift(static_cast<int>(app.cursorType), kFontHeight);
     const float cursorScale = std::max(app.camera.zoom, 1.0f);
     float x = below ? m.x / s + 12 : m.x / s;
-    float y = below ? m.y / s + 20 : (m.y - above * cursorScale) / s;
+    // ((noxcpp) Larger text grows the box up from its foot, still clear of the pointer.)
+    float y = below ? m.y / s + 20 : (m.y - above * cursorScale + th * base) / s - th;
     // Kept on the screen: moved left of the pointer at the right edge, clamped at the others.
     if (x + 4 + tw >= W) {
         x -= tw;

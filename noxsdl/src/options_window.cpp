@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <tuple>
 
 namespace noxsdl {
 
@@ -50,7 +51,8 @@ constexpr std::int32_t kAdvancedTemplate = 2040; // Render GUI: the checkbox nox
 // noxsdl's switches, added below them
 constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kPerPixelLight = 2902, kSmoothEffects = 2903, kHdSpellFx = 2904,
                        kHdImages = 2905, kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
-                       kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962;
+                       kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962, kColourBlind = 2963,
+                       kSubtitles = 2964;
 /// Those switches in the order they're stacked: their label (not a string-table id) and the
 /// Extras field each turns on and off.
 using Extras = OptionsWindow::Extras;
@@ -59,7 +61,7 @@ struct Switch {
     nox::l10n::Key label;
     bool Extras::*field;
 };
-constexpr std::array<Switch, 13> kSwitches{{
+constexpr std::array<Switch, 15> kSwitches{{
     {kFrameRate, NOX_TRK("options.switch.frame_rate", "Frame Rate"), &Extras::frameRate},
     {kBloom, NOX_TRK("options.switch.bloom", "Bloom"), &Extras::bloom},
     {kPerPixelLight, NOX_TRK("options.switch.pixel_light", "Pixel Light"), &Extras::perPixelLight},
@@ -73,10 +75,15 @@ constexpr std::array<Switch, 13> kSwitches{{
     {kOriginalFonts, NOX_TRK("options.switch.original_fonts", "Original Style Fonts"), &Extras::originalFonts},
     {kUpdateCheck, NOX_TRK("options.switch.update_check", "Check for Updates at Start"), &Extras::updateCheck},
     {kRecordGames, NOX_TRK("options.switch.record_games", "Record Games"), &Extras::recordGames},
+    {kColourBlind, NOX_TRK("options.switch.colour_blind", "Colour-Blind Colours"), &Extras::colourBlind},
+    {kSubtitles, NOX_TRK("options.switch.subtitles", "Subtitles"), &Extras::subtitles},
 }};
 // Mouse speed: its label (with the speed) and slider (Extras::mouseSpeed, percent; with the 3D
 // view on, Extras::mouseSpeed3D)
 constexpr std::int32_t kMouseLabel = 2920, kMouseSlider = 2921;
+// (noxcpp) Interface Size and Text Size (the More page): the same, each its label and slider
+// (Extras::interfaceSize, ::textSize, percent: accessibility.hpp)
+constexpr std::int32_t kInterfaceLabel = 2922, kInterfaceSlider = 2923, kTextLabel = 2924, kTextSlider = 2925;
 // Smoothing: its label, the drop-down's button and its choices (Extras::smoothing)
 constexpr std::int32_t kSmoothLabel = 2910, kSmoothBox = 2911, kSmoothItem = 2912;
 constexpr std::array<nox::l10n::Key, 4> kSmoothNames{
@@ -102,11 +109,14 @@ constexpr int kPageTop = 3 + kTabHeight + 2; // the pages' first row, under the 
 
 /// The page a row of the panel is on: the rarely changed switches on the second (More). HD Spell FX
 /// and Original Style Fonts are there too: the first page is full (a row more and the Smoothing and
-/// Display lists open past the panel's foot).
+/// Display lists open past the panel's foot). (noxcpp) The accessibility options close the More
+/// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
-                   id == kOriginalFonts || id == kUpdateCheck || id == kRecordGames || id == kWeatherLabel || id == kWeatherBox
+                   id == kOriginalFonts || id == kUpdateCheck || id == kRecordGames || id == kWeatherLabel || id == kWeatherBox ||
+                   id == kColourBlind || id == kSubtitles || id == kInterfaceLabel || id == kInterfaceSlider || id == kTextLabel ||
+                   id == kTextSlider
                ? 1
                : 0;
 }
@@ -292,6 +302,32 @@ std::string_view extraTooltip(std::int32_t id)
                       "The last 20 are kept in the replays folder; mark one Keep\n"
                       "there (or press F8 in the game) to keep it for good.\n"
                       "A replay shows what the game sent you: chat included.");
+    case kColourBlind:
+        return NOX_TR("options.tip.colour_blind",
+                      "Team colours (names, the map's markers, flags and the\n"
+                      "dots over a team's creatures) and the map's friend and\n"
+                      "enemy dots in colours told apart with red-green and\n"
+                      "blue-yellow colour blindness.\n"
+                      "Only on your screen: other players see their own colours.");
+    case kSubtitles:
+        return NOX_TR("options.tip.subtitles",
+                      "A story's spoken lines written at the bottom of the screen\n"
+                      "while they're said, when no dialog or chat bubble shows\n"
+                      "them already. In your language.");
+    case kInterfaceLabel:
+    case kInterfaceSlider:
+        return NOX_TR("options.tip.interface_size",
+                      "The game's HUD and windows larger (the bars, the inventory,\n"
+                      "the book, shops and dialogs), as far as the original's\n"
+                      "smallest screen still fits your window, so nothing is cut off.\n"
+                      "The menus fill the window already.");
+    case kTextLabel:
+    case kTextSlider:
+        return NOX_TR("options.tip.text_size",
+                      "The text over the world larger: names and chat bubbles, the\n"
+                      "messages in the middle, the kill feed, the console,\n"
+                      "tooltips and subtitles. The windows' own text grows\n"
+                      "with Interface Size.");
     case kWeatherLabel:
     case kWeatherBox:
         return NOX_TR("options.tip.weather",
@@ -318,7 +354,9 @@ std::string_view extraTooltip(std::int32_t id)
                       "Settings seldom changed: the line of sight's soft edge,\n"
                       "Fade Objects, the HUD, the frame-rate counter, HD FX,\n"
                       "the original's exact maths for games you host, the\n"
-                      "weather effects and the original style fonts.");
+                      "weather effects, the original style fonts, and the\n"
+                      "accessibility options: colour-blind colours, subtitles\n"
+                      "and the interface and text sizes.");
     default:
         return {};
     }
@@ -356,6 +394,20 @@ void OptionsWindow::setMouseText()
     }
 }
 
+// (noxcpp) Interface Size's and Text Size's labels: their sizes as multiples.
+void OptionsWindow::setSizeTexts()
+{
+    for (const auto& [id, percent, text] :
+         {std::tuple{kInterfaceLabel, extras_.interfaceSize, NOX_TR("options.interface_size", "HUD x{size}")},
+          std::tuple{kTextLabel, extras_.textSize, NOX_TR("options.text_size", "Text x{size}")}}) {
+        if (gui::Window* w = advanced_ ? advanced_->find(id) : nullptr) {
+            char size[32];
+            std::snprintf(size, sizeof size, "%.2f", percent / 100.0);
+            w->text = nox::l10n::format(text, {{"size", size}});
+        }
+    }
+}
+
 // The drop-downs: their label, button and first choice's ids, their names, and the Extras field.
 const std::array<OptionsWindow::DropDown, 3>& OptionsWindow::drops()
 {
@@ -379,6 +431,17 @@ void OptionsWindow::showDrop(const DropDown& d, bool open)
     // The choices are drawn over the rows below (the panel's first children) but a click finds
     // the last children first: a drop-down's button the list covers is off while it's open.
     const gui::Window* box = advanced_ ? advanced_->find(d.box) : nullptr;
+    // ((noxcpp) The More page's sliders under Weather Effects the same: a click finds them first.)
+    for (const std::int32_t id : {kInterfaceSlider, kTextSlider}) {
+        gui::Window* below = advanced_ ? advanced_->find(id) : nullptr;
+        if (box && below && below->rect.y > box->rect.y) {
+            if (open) {
+                below->status &= ~nox::gui::status::Enabled;
+            } else {
+                below->status |= nox::gui::status::Enabled;
+            }
+        }
+    }
     for (const DropDown& other : drops()) {
         gui::Window* below = advanced_ && other.box != d.box ? advanced_->find(other.box) : nullptr;
         if (box && below && below->rect.y > box->rect.y) {
@@ -671,6 +734,23 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         }
         advancedDef.children.insert(advancedDef.children.begin(), std::make_move_iterator(lists.begin()),
                                     std::make_move_iterator(lists.end()));
+        // (noxcpp) Interface Size and Text Size: the mouse's label and slider again, the last rows of
+        // the More page (under Weather Effects, whose list opens over them: showDrop).
+        for (const auto& [labelId, sliderId, least, most] :
+             {std::tuple{kInterfaceLabel, kInterfaceSlider, a11y::kInterfaceMin, a11y::kInterfaceMax},
+              std::tuple{kTextLabel, kTextSlider, a11y::kTextMin, a11y::kTextMax}}) {
+            const int y = place(labelId, 1);
+            paged_.emplace_back(sliderId, 1);
+            nox::gui::WindowDef l = mouseLabel;
+            l.id = labelId;
+            l.y = y;
+            advancedDef.children.push_back(l);
+            nox::gui::WindowDef sl = slider;
+            sl.id = sliderId;
+            sl.y = y + 1;
+            sl.data = nox::gui::SliderData{least, most};
+            advancedDef.children.push_back(sl);
+        }
     }
     advanced_ = gui_.load(advancedDef, proc);
     for (const Switch& s : kSwitches) {
@@ -685,7 +765,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             w->text = label;
         }
     }
-    for (const std::int32_t id : {kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel}) {
+    for (const std::int32_t id : {kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true; // (a label too long for the large face drops to the small one)
         }
@@ -783,6 +863,13 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         s->sliderValue = std::clamp(extras_.sliderSpeed(), kMouseSpeedMin, kMouseSpeedMax);
     }
     setMouseText();
+    if (gui::Window* sl = advanced_->find(kInterfaceSlider)) {
+        sl->sliderValue = a11y::interfacePercent(extras_.interfaceSize);
+    }
+    if (gui::Window* sl = advanced_->find(kTextSlider)) {
+        sl->sliderValue = a11y::textPercent(extras_.textSize);
+    }
+    setSizeTexts();
     setExtraEnabled(kHdImages, extras_.hdAvailable); // greyed without an image pack
     setExtraEnabled(kUpdateCheck, extras_.updateLocation); // (noxcpp) greyed without updateloc.txt
     for (const auto id : {kBloom, kPerPixelLight, kSmoothEffects, kHdSpellFx, kWeatherBox}) {
@@ -921,6 +1008,21 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         if (speed != extras_.sliderSpeed()) {
             extras_.sliderSpeed() = speed;
             setMouseText();
+            if (callbacks_.onExtras) {
+                callbacks_.onExtras(extras_);
+            }
+        }
+        return true;
+    }
+    // (noxcpp) Interface Size and Text Size, in their steps, applied as they move.
+    if (message == gui::SliderChanged && (from.id == kInterfaceSlider || from.id == kTextSlider)) {
+        const bool ui = from.id == kInterfaceSlider;
+        const int percent = ui ? a11y::interfacePercent(from.sliderValue) : a11y::textPercent(from.sliderValue);
+        from.sliderValue = percent;
+        int& to = ui ? extras_.interfaceSize : extras_.textSize;
+        if (percent != to) {
+            to = percent;
+            setSizeTexts();
             if (callbacks_.onExtras) {
                 callbacks_.onExtras(extras_);
             }

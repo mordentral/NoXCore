@@ -73,6 +73,9 @@ struct StartOptions {
     std::optional<HostSettings> hostSettings; ///< --host MAP: host a game here and join it
     int hostBots = 0;                         ///< --host-bots N: bots in it (the Bots tab's), the classes in turn
     std::optional<nox::mapedit::PendingView> pendingViewArg; ///< --pending-view
+    /// --accessibility "InterfaceSize=125,TextSize=200,ColourBlind=1,Subtitles=1": (noxcpp) this run's
+    /// accessibility options over noxcore.cfg's (tests; accessibility.hpp's names).
+    std::optional<std::string> accessibility;
 };
 
 /// Reads the command line (argv[1] on), and the account: --account, else the saved online login.

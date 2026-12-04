@@ -26,7 +26,9 @@
 //                         acceleration, VSync and the original style fonts (Extras), in the panel's own checkbox style; the mouse's speed, a
 //                         slider; then two drop-downs: Smoothing (Off / Smooth Movement / Smooth
 //                         Network / Match Server) and Display (Windowed / Fullscreen Windowed /
-//                         Fullscreen); and on More, Weather Effects (On / Reduced / Off).
+//                         Fullscreen); and on More, Weather Effects (On / Reduced / Off), and
+//                         the accessibility options (accessibility.hpp): Colour-Blind Colours and
+//                         Subtitles, switches, and Interface Size and Text Size, sliders.
 //   the panel's tabs      (noxsdl's) General and More along its top, in the game's tab look (the
 //                         Server Settings' tabs, servopts.wnd): More has the rarely changed
 //                         switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), HD
@@ -36,6 +38,7 @@
 // Changes apply at once (onChange); nox.cfg is written when the window closes.
 #pragma once
 
+#include "accessibility.hpp"
 #include "gui.hpp"
 #include "options_trip.hpp"
 
@@ -106,6 +109,20 @@ public:
         /// (noxcpp) Record Games (replay_file.hpp): every game played recorded into the replays
         /// folder; off unless set.
         bool recordGames = false;
+        /// (noxcpp) The accessibility options (the More page; accessibility.hpp): Interface Size
+        /// and Text Size (percent), Colour-Blind Colours, Subtitles.
+        int interfaceSize = 100;
+        int textSize = 100;
+        bool colourBlind = false;
+        bool subtitles = false;
+        a11y::Settings accessibility() const { return {interfaceSize, textSize, colourBlind, subtitles}; }
+        void setAccessibility(const a11y::Settings& a)
+        {
+            interfaceSize = a.interfaceSize;
+            textSize = a.textSize;
+            colourBlind = a.colourBlind;
+            subtitles = a.subtitles;
+        }
         /// Display: 0 a window, 1 fullscreen windowed (borderless, the desktop's size), 2 fullscreen
         /// (exclusive, the desktop's display mode).
         int display = 0;
@@ -164,6 +181,9 @@ public:
     /// upsides and downsides (the game's own have none).
     std::string tooltip() const;
 
+    /// (noxcpp) Tests (--open-options): the panel turned to page `page` (0 General, 1 More).
+    void showPageForTest(int page) { showPage(page); }
+
     void update(std::uint64_t nowMs);
     void draw(SDL_Renderer* renderer, int width, int height);
     /// Takes the input while open; Escape closes it.
@@ -204,6 +224,8 @@ private:
     void showResolutions(int inUse, bool open);
     /// The mouse speed's label, with the speed ("Mouse x1.25").
     void setMouseText();
+    /// (noxcpp) Interface Size's and Text Size's labels, with their sizes ("Text x1.50").
+    void setSizeTexts();
     /// The panel's page shown (0 General, 1 More): its tab lit, its rows shown, the other's hidden.
     void showPage(int page);
 

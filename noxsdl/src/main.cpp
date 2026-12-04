@@ -891,6 +891,19 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 app->otherUnits = *opts.otherUnits;
             }
             app->bloomStrength = opts.bloomStrength;
+            if (opts.accessibility) {
+                // ((noxcpp) tests: "Name=value,..." over noxcore.cfg's, this run only)
+                a11y::Settings a = extras.accessibility();
+                for (std::string_view rest = *opts.accessibility; !rest.empty();) {
+                    const auto comma = rest.find(',');
+                    const std::string_view item = rest.substr(0, comma);
+                    rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+                    if (const auto eq = item.find('='); eq != std::string_view::npos) {
+                        a11y::readSetting(item.substr(0, eq), item.substr(eq + 1), a);
+                    }
+                }
+                extras.setAccessibility(a);
+            }
             if (opts.pendingViewArg) {
                 extras.pendingView = static_cast<int>(*opts.pendingViewArg); // (this run's)
             }
@@ -2045,6 +2058,12 @@ void updateGameWindows(App& app)
         app.serverOptions->update(SDL_GetTicks());
     }
     if (app.options) {
+        if (app.openOptionsPage >= 0 && app.live->client().stage() == nox::client::HeadlessClient::Stage::InGame &&
+            app.autoDone) {
+            openOptions(app); // ((noxcpp) --open-options: tests)
+            app.options->showPageForTest(app.openOptionsPage);
+            app.openOptionsPage = -1;
+        }
         app.options->update(SDL_GetTicks());
     }
     if (app.inputConfig) {
@@ -2629,8 +2648,8 @@ void drawGameHud(App& app)
         // the game's view (the windowSize box) and centred across the screen.
         const int w = app.camera.viewWidth;
         const int h = app.camera.viewHeight;
-        app.centred.draw(app.renderer, app.font.get(), w, gameWindowBox(app), Hud::scale(w, h),
-                          gameFrame(app));
+        app.centred.draw(app.renderer, app.font.get(), w, gameWindowBox(app), Hud::scale(w, h) * a11y::textScale(),
+                          gameFrame(app)); // ((noxcpp) at Options' Text Size)
     }
     app.spellLimits.update(client.world(), client.netCode(), clockFrame());
     app.hud->setLimited(app.spellLimits.limited(client.world(), app.gameData, gameFlags(app), client.modeOwnsBook()));
@@ -3138,6 +3157,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         app->live->client().stage() == nox::client::HeadlessClient::Stage::InGame) {
         drawGameHud(*app);
     }
+    if (app->live) {
+        drawSubtitles(*app); // ((noxcpp) over the HUD, under the windows)
+    }
     if (app->live && app->chat) {
         app->chat->draw(app->renderer, app->camera.viewWidth, app->camera.viewHeight);
     }
@@ -3179,7 +3201,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         const int h = app->camera.viewHeight;
         const bool translucent = !app->input || app->input->translucentConsole();
         app->console->setClient(app->live != nullptr && !app->host); // (hosting: the host's console)
-        app->console->draw(app->renderer, w, h, Hud::scale(w, h), translucent);
+        app->console->draw(app->renderer, w, h, Hud::scale(w, h) * a11y::textScale(), translucent); // ((noxcpp) Text Size)
     }
     if (app->live) {
         // The netstat (F10): counted every frame, drawn when shown.

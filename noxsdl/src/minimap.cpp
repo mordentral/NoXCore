@@ -31,8 +31,18 @@ constexpr std::uint32_t kCarriesFlag = 0x1;     // weapon class bit of the FLAG 
 
 // loadDefColor's colours the map uses.
 constexpr SDL_Color kWallColor{115, 115, 115, 255};  // walls
-constexpr SDL_Color kMarkerColor{255, 0, 0, 255};    // doors, markers, others
-constexpr SDL_Color kFriendColor{0, 255, 0, 255};    // us and teammates
+/// Doors, markers, others (red) and us and teammates (green); (noxcpp) orange and light blue with
+/// Options' Colour-Blind Colours (accessibility.hpp).
+SDL_Color markerColor()
+{
+    const a11y::Rgb c = a11y::markerColour(a11y::current().colourBlind);
+    return {c.r, c.g, c.b, 255};
+}
+SDL_Color friendColor()
+{
+    const a11y::Rgb c = a11y::friendColour(a11y::current().colourBlind);
+    return {c.r, c.g, c.b, 255};
+}
 constexpr SDL_Color kObeliskColor{0, 0, 255, 255};   // color_blue
 constexpr SDL_Color kWhite{255, 255, 255, 255};
 // A map editor session's walls not yet published (noxsdl's own): pending in a clear red, drawn
@@ -438,7 +448,7 @@ void Minimap::draw(SDL_Renderer* renderer, const nox::client::World& world, cons
     }
 
     // Doors, once a wall beside them has been seen.
-    pen.color = kMarkerColor;
+    pen.color = markerColor();
     for (const auto& door : view.doors()) {
         const int cx = static_cast<int>(door.x / kCell);
         const int cy = static_cast<int>(door.y / kCell);
@@ -511,12 +521,12 @@ void Minimap::draw(SDL_Renderer* renderer, const nox::client::World& world, cons
         const float x = mapX(x0);
         const float y = mapY(y0);
         // (cliDrawMinimap: blue for IMMOBILE with VISIBLE_OBELISK, else the markers' red.)
-        pen.color = (cls & ObjectClass::Immobile) && (subclassesOf(things_, d.typeId) & kVisibleObelisk) ? kObeliskColor : kMarkerColor;
+        pen.color = (cls & ObjectClass::Immobile) && (subclassesOf(things_, d.typeId) & kVisibleObelisk) ? kObeliskColor : markerColor();
         if (crown) {
             if (!haveTeams && crownCarried) {
                 continue; // its carrier shows it
             }
-            pen.color = teamColor(world, teamOf(world, netCode)).value_or(kFriendColor);
+            pen.color = teamColor(world, teamOf(world, netCode)).value_or(friendColor());
             pen.crown(x, y);
         } else if (ball) {
             pen.color = teamColor(world, teamOf(world, netCode)).value_or(kWhite);
@@ -557,7 +567,7 @@ void Minimap::draw(SDL_Renderer* renderer, const nox::client::World& world, cons
         if (!seenMarkers_.contains(netCode) || world.drawables().contains(netCode) || !inGroup(s.x, s.y)) {
             continue;
         }
-        pen.color = (subclassesOf(things_, s.typeId) & kVisibleObelisk) ? kObeliskColor : kMarkerColor;
+        pen.color = (subclassesOf(things_, s.typeId) & kVisibleObelisk) ? kObeliskColor : markerColor();
         pen.point(mapX(s.x), mapY(s.y), dot);
     }
 
@@ -583,7 +593,7 @@ void Minimap::draw(SDL_Renderer* renderer, const nox::client::World& world, cons
         if (!inGroup(x0, y0)) {
             continue;
         }
-        pen.color = (netCode == us || ally) ? kFriendColor : kMarkerColor;
+        pen.color = (netCode == us || ally) ? friendColor() : markerColor();
         if (carriesCrown) {
             pen.color = teamColor(world, team).value_or(pen.color);
             pen.crown(mapX(x0), mapY(y0));

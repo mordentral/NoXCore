@@ -9081,6 +9081,8 @@ options.display.fullscreen = 전체 화면
 options.display.fullscreen_windowed = 전체 화면 창 모드
 #@ c0dc9b44 mt: Windowed
 options.display.windowed = 창 모드
+#@ 8a0a9d91 mt: HUD x{size}
+options.interface_size = HUD x{size}
 #@ 5a05d9b5 mt: Display
 options.label.display = 화면
 #@ c6f1b7e9 mt: Smoothing
@@ -9101,6 +9103,8 @@ options.smoothing.network = 부드러운 네트워크
 options.smoothing.off = 끔
 #@ b6e9217c mt: Bloom
 options.switch.bloom = 블룸
+#@ f13e21a2 mt: Colour-Blind Colours
+options.switch.colour_blind = 색각 이상 색상
 #@ 26c823b8 mt: Exact Original Maths
 options.switch.exact_maths = 원작 계산 그대로
 #@ 2ca724a0 mt: Frame Rate
@@ -9121,6 +9125,8 @@ options.switch.pixel_light = 픽셀 조명
 options.switch.record_games = 게임 녹화
 #@ 640ca085 mt: Smooth Spell FX
 options.switch.smooth_fx = 부드러운 주문 효과
+#@ 44d6b09e mt: Subtitles
+options.switch.subtitles = 자막
 #@ bae3823f mt: Check for Updates at Start
 options.switch.update_check = 시작할 때 업데이트 확인
 #@ 2c8815e6 mt: VSync
@@ -9129,8 +9135,12 @@ options.switch.vsync = 수직 동기화
 options.tab.general = 일반
 #@ 4f34d900 mt: More
 options.tab.more = 기타
+#@ 0f21bc19 mt: Text x{size}
+options.text_size = 글자 x{size}
 #@ 12b8f0f1 mt: A soft glow round bright effects and lights.\n+ Spells and fire look brighter.\n- A little more work for the graphics card.
 options.tip.bloom = 밝은 효과와 조명 주위에 부드러운 빛 번짐을 더합니다.\n+ 주문과 불이 더 밝게 보입니다.\n- 그래픽 카드의 부담이 조금 늘어납니다.
+#@ d21cc774 mt: Team colours (names, the map's markers, flags and the\ndots over a team's creatures) and the map's friend and\nenemy dots in colours told apart with red-green and\nblue-yellow colour blindness.\nOnly on your screen: other players see their own colours.
+options.tip.colour_blind = 팀 색상(이름, 지도 표시, 깃발, 팀 생물 위의 점)과\n지도의 아군·적 점을 적록 색맹과 청황 색맹에서도\n구별되는 색으로 표시합니다.\n내 화면에만 적용: 다른 플레이어는 자신의 색을 봅니다.
 #@ ae512a6f mt: How the game is shown: in a window, filling the screen\nas a borderless window, or fullscreen.
 options.tip.display = 게임 표시 방식: 창으로, 테두리 없는 창으로\n화면을 채워서, 또는 전체 화면으로.
 #@ beb47cbe mt: Fullscreen: the screen is the game's alone, at your\ndesktop's resolution and refresh rate.\n+ The least latency.\n- Alt+Tab switches the screen's mode.
@@ -9147,6 +9157,8 @@ options.tip.frame_rate = 오른쪽 위에 프레임 레이트와 프레임 시�
 options.tip.hd_images = HD 이미지 팩(video_hd.nxp)에 있는 이미지를 사용합니다.\n- 팩이 없으면 비활성화됩니다.
 #@ 1a1bdd28 mt: Spells drawn anew in place of the original's sprites:\nthe poison cloud as soft billowing clouds and Force Field\nas a glass barrier, smooth at your screen's resolution.\nWater as a moving surface over the original's murk, with\nripples where things wade and splashes where they land.\n+ Detailed spell effects and water at any zoom.\n- Off: the original's sprites and water.\nSparks, rays and glows are Smooth Spell FX (on the General page).
 options.tip.hd_spell_fx = 원작의 스프라이트 대신 새로 그린 주문 효과:\n독구름은 부드럽게 피어오르는 구름으로, 역장은\n유리 장벽으로, 화면 해상도에 맞춰 매끄럽게 그립니다.\n물은 원작의 탁한 물 위로 움직이는 수면으로 그리며,\n무언가 지나가면 물결이, 떨어지면 물보라가 입니다.\n+ 어떤 확대 배율에서도 세밀한 주문 효과와 물.\n- 끄면: 원작의 스프라이트와 물.\n불꽃, 광선, 빛은 부드러운 주문 효과(일반 탭)에 있습니다.
+#@ 50dcd464 mt: The game's HUD and windows larger (the bars, the inventory,\nthe book, shops and dialogs), as far as the original's\nsmallest screen still fits your window, so nothing is cut off.\nThe menus fill the window already.
+options.tip.interface_size = 게임의 HUD와 창(막대, 인벤토리, 책, 상점, 대화)을\n원작의 가장 작은 화면이 창에 들어가는 만큼 크게 합니다.\n잘리는 것은 없습니다.\n메뉴는 이미 창을 가득 채웁니다.
 #@ 35ed71be mt: Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.
 options.tip.kill_feed = 누가 누구를 무엇으로 처치했는지 화면 위쪽 가운데에\n몇 초 동안 원작처럼 표시합니다.\n끄면: 콘솔에만 표시.
 #@ 8a4df3f1 mt: Windows' pointer speed and acceleration (Enhance Pointer\nPrecision) on the mouse's raw movement.\nOff: the raw movement alone, one count a game pixel,\nas the original read it (at Mouse x1.00).
@@ -9171,10 +9183,14 @@ options.tip.smoothing_movement = 부드러운 이동: 서버가 무언가를 움
 options.tip.smoothing_network = 부드러운 네트워크: 보이는 모든 것을 서버 업데이트\n사이에 부드럽게 그립니다.\n+ 가장 부드러운 화면: 롤플레이, 영상 녹화,\n  친선 서버에 가장 좋습니다.\n- 모든 것이 핑에 더해 약 50ms 늦게 표시됩니다(연결에\n  맞춰 조정됨): 움직이는 대상은 앞을 겨누세요.
 #@ cd90c923 mt: Off: everything is drawn where the server last said,\nin its 30 steps a second, with no added delay.\n- Above 30 FPS the steps can look uneven.
 options.tip.smoothing_off = 끔: 모든 것을 서버가 마지막으로 알려 준 위치에\n초당 30단계로, 추가 지연 없이 그립니다.\n- 30 FPS를 넘으면 단계가 고르지 않게 보일 수 있습니다.
+#@ fc161da6 mt: A story's spoken lines written at the bottom of the screen\nwhile they're said, when no dialog or chat bubble shows\nthem already. In your language.
+options.tip.subtitles = 이야기의 음성 대사를 말하는 동안 화면 아래에\n글로 표시합니다. 대화창이나 말풍선에 이미 보이면\n표시하지 않습니다. 사용하는 언어로 표시됩니다.
 #@ 6c5b4e7e mt: The everyday settings.
 options.tip.tab_general = 자주 쓰는 설정.
-#@ 8562dc65 mt: Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects and the original style fonts.
-options.tip.tab_more = 자주 바꾸지 않는 설정: 시야의 부드러운 경계,\n오브젝트 흐리게, HUD, 프레임 레이트 표시, HD 효과,\n호스팅하는 게임의 원작 계산 그대로,\n날씨 효과, 원작 스타일 글꼴.
+#@ d0c5600f mt: Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects, the original style fonts, and the\naccessibility options: colour-blind colours, subtitles\nand the interface and text sizes.
+options.tip.tab_more = 자주 바꾸지 않는 설정: 시야의 부드러운 경계,\n오브젝트 흐리게, HUD, 프레임 레이트 표시, HD 효과,\n호스팅하는 게임의 원작 계산 그대로,\n날씨 효과, 원작 스타일 글꼴, 그리고\n접근성 옵션: 색각 이상 색상, 자막,\n인터페이스와 글자 크기.
+#@ eadf2894 mt: The text over the world larger: names and chat bubbles, the\nmessages in the middle, the kill feed, the console,\ntooltips and subtitles. The windows' own text grows\nwith Interface Size.
+options.tip.text_size = 세상 위의 글자를 크게 합니다: 이름과 말풍선, 가운데\n메시지, 킬 피드, 콘솔, 툴팁, 자막.\n창 안의 글자는 인터페이스 크기와 함께 커집니다.
 #@ 5177e851 mt: At start, asks the NoX Core site whether a newer release\n(or newer HD images) is out, and offers to update.\nNothing is downloaded unless you say so.\n- Greyed in a build without the release's updateloc.txt.
 options.tip.update_check = 시작할 때 NoX Core 사이트에 새 버전(또는 새 HD 이미지)이\n나왔는지 묻고, 업데이트를 제안합니다.\n허락 없이는 아무것도 내려받지 않습니다.\n- 릴리스의 updateloc.txt가 없는 빌드에서는 회색으로 표시됩니다.
 #@ 5806ae43 mt: Frames wait for the screen's refresh.\n+ No tearing.\n- Up to a refresh's more latency.\nOff: as many frames as the computer can draw.

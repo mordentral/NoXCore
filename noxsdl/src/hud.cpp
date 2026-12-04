@@ -1,6 +1,7 @@
 // The HUD's layout, drawing, hit tests and tooltips (hud.hpp describes what it shows and where).
 #include "hud.hpp"
 
+#include "accessibility.hpp"
 #include "draw_box.hpp"
 #include "pad/pad_glyphs.hpp"
 #include "quickbar_mana.hpp"
@@ -173,8 +174,10 @@ void Hud::lookUpNamed()
 
 float Hud::scale(int w, int h)
 {
-    // The game ran at 640 x 480 to 1024 x 768; bigger windows get it scaled up.
-    return std::max(1.0f, std::min(static_cast<float>(w) / 800.0f, static_cast<float>(h) / 600.0f));
+    // The game ran at 640 x 480 to 1024 x 768; bigger windows get it scaled up. (noxcpp) Options'
+    // Interface Size larger still, as far as a 640 x 480 screen's layout fits (accessibility.hpp).
+    const float base = std::max(1.0f, std::min(static_cast<float>(w) / 800.0f, static_cast<float>(h) / 600.0f));
+    return a11y::interfaceScale(base, w, h, a11y::current().interfaceSize);
 }
 
 const nox::things::ImageDef* Hud::image(const std::string& name) const

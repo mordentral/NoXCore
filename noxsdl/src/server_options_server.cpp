@@ -2,6 +2,8 @@
 // pages and the General page's Advanced Server window.
 #include "server_options.hpp"
 
+#include "accessibility.hpp"
+
 #include "noxcore/strings/l10n.hpp"
 #include "noxcore/strings/string_table.hpp"
 
@@ -72,17 +74,15 @@ void setField(gui::Window* w, const std::string& text)
     }
 }
 
-/// A team colour's (materialGetTeamColor's, team_colors.hpp).
+/// A team colour's (materialGetTeamColor's, team_colors.hpp); (noxcpp) in the colour-blind palette
+/// with Options' Colour-Blind Colours.
 nox::gui::Color teamColour(std::uint8_t color, const nox::gui::Color& none)
 {
-    static constexpr std::array<std::array<std::uint8_t, 3>, 10> kColours{{
-        {255, 255, 255}, {255, 128, 128}, {0, 160, 255}, {128, 255, 128}, {0, 0, 255},
-        {255, 255, 0}, {100, 0, 0}, {0, 0, 0}, {255, 255, 255}, {240, 180, 42}}};
-    if (color == 0 || color >= kColours.size()) {
+    if (color == 0 || color >= a11y::kTeamColours.size()) {
         return none;
     }
-    const auto& c = kColours[color];
-    return {c[0], c[1], c[2], false};
+    const a11y::Rgb c = a11y::teamColour(color, a11y::current().colourBlind);
+    return {c.r, c.g, c.b, false};
 }
 
 } // namespace

@@ -605,6 +605,14 @@ std::vector<Console::Command> consoleCommands(App& app)
          [&app](const Args& a) {
              app.leavingNoticeTestMs = !a.empty() && a[0] == "test" ? std::max<std::uint64_t>(SDL_GetTicks(), 1) : 0;
          }},
+        {"voice", Console::kNoxsdl, "FILE: a line's voice played as a script's ChatTimer has it played (tests: Options' Subtitles)",
+         [&app, &con](const Args& a) {
+             if (a.empty() || !app.cinematics) {
+                 con.print("noxsdl voice FILE: in a game", Yellow);
+                 return;
+             }
+             app.cinematics->hostClient().playVoice(a[0], 100);
+         }},
 #endif
         {"videomode", Console::kNoxsdl, "WxH: how much of the world a game shows (--video-mode)",
          [&app, &con](const Args& a) {

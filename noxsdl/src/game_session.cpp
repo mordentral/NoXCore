@@ -606,6 +606,15 @@ void startCinematics(App& app)
         return it != players.end() ? std::optional<std::string>(it->second.name) : std::nullopt;
     };
     hooks.ownNetCode = [&app] { return app.live ? static_cast<std::uint16_t>(app.live->client().netCode()) : std::uint16_t{0}; };
+    hooks.voice = [&app](std::string_view file) {
+        // ((noxcpp) Options' Subtitles: the line's text, from the string table in the player's
+        // language; a voice none names clears the last one.)
+        std::string text = app.strings ? app.voiceLines.text(*app.strings, file) : std::string();
+        if (a11y::current().subtitles) {
+            SDL_Log("subtitles: %.*s: %s", static_cast<int>(file.size()), file.data(), text.empty() ? "no line names it" : text.c_str());
+        }
+        app.subtitles.say(std::move(text), SDL_GetTicks());
+    };
     hooks.trackData = [&app] { return trackData(app); };
     hooks.setTrackData = [&app](int mask) { setTrackData(app, mask); };
     hooks.playMovie = [&app](const std::string& name, std::function<void()> done) {

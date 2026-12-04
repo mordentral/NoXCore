@@ -235,9 +235,14 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
         } else if (a == "--session-editor") {
             // (Tests) a joining noxsdl client opens the session's editor as soon as it's greeted.
             app.sessionEditorAuto = true;
-        } else if (a == "--pending-view") {
-            // A map editor session's pending edits in the game for this run: shaded, final or hidden.
-            opts.pendingViewArg = nox::mapedit::parsePendingView(next());
+        } else if (a == "--pending-view" || a == "--accessibility") {
+            // (one branch: the chain is as deep as the compiler takes)
+            if (a == "--accessibility") {
+                opts.accessibility = next(); // ((noxcpp) tests: this run's accessibility options)
+            } else {
+                // A map editor session's pending edits in the game for this run: shaded, final or hidden.
+                opts.pendingViewArg = nox::mapedit::parsePendingView(next());
+            }
         } else if (a == "--private-test") {
             // A map editor session's private local test (the session's editor starts it with
             // --host): unlisted, no router port asked for, on the loopback alone.
@@ -353,10 +358,14 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
         } else if (a == "--gpu-driver") {
             opts.useGpu = true;
             opts.gpuDriver = next();
-        } else if (a == "--open-inventory" || a == "--open-controller") {
+        } else if (a == "--open-inventory" || a == "--open-controller" || a == "--open-options") {
             // (one branch: the chain is as deep as the compiler takes; --open-controller: (noxcpp) the
-            // Controller screen once in the game)
-            (a == "--open-inventory" ? app.openInventory : app.openController) = true;
+            // Controller screen once in the game; --open-options N: (noxcpp) Options on page N)
+            if (a == "--open-options") {
+                app.openOptionsPage = std::atoi(next());
+            } else {
+                (a == "--open-inventory" ? app.openInventory : app.openController) = true;
+            }
         } else if (a == "--open-book") {
             // the book once in the game; with a number, turned to that entry's page
             app.openBook = i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0]))

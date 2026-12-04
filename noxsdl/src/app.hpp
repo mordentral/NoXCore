@@ -25,6 +25,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "accessibility.hpp"
 #include "audio.hpp"
 #include "bloom.hpp"
 #include "browser_screen.hpp"
@@ -84,6 +85,7 @@
 #include "server_options.hpp"
 #include "sight.hpp"
 #include "spell_chant.hpp"
+#include "subtitles.hpp"
 #include "spell_limits.hpp"
 #include "spellbook.hpp"
 #include "sprite_cache.hpp"
@@ -379,6 +381,7 @@ struct App {
     int serverOptionsPage = 0;                          ///< --server-options-page N: on that page (ServerOptions::showPageForTest)
     std::string askPasswordTest;                        ///< --ask-password HOST (with --browse): the join's password dialog for HOST
     bool openInventory = false;                         ///< --open-inventory: likewise (tests)
+    int openOptionsPage = -1; ///< (noxcpp) --open-options N: Options on its page N, once in the game (tests)
     bool openController = false;                        ///< (noxcpp) --open-controller: the Controller screen, once in the game (tests)
     std::optional<int> openBook;                        ///< --open-book [N]: the book, at entry N's page (tests)
     /// --mouse-script "MS down|up|rdown|rup|move|esc|goto X Y; ...": the left (or right: moving) button
@@ -467,6 +470,12 @@ struct App {
     double lastHeartBeat = -1e9;           ///< game frame of the last low-health heartbeat
     std::string speaking;                  ///< the NPC dialog or shop greeting being spoken
     std::size_t speakingVariant = 0;       ///< its string's variant (the dialog window shows that one)
+    /// (noxcpp) Options' Subtitles (subtitles.hpp): the voiced lines' texts by voice file, the one
+    /// shown, and this frame's chat bubbles' texts' hashes (drawChatBubbles: a subtitle whose text a
+    /// bubble shows is left out).
+    VoiceLines voiceLines;
+    Subtitles subtitles;
+    std::vector<std::size_t> bubblesShown;
     std::mt19937 rng{std::random_device{}()}; ///< the client's own random picks (Str_GetString's variant)
     std::unique_ptr<Hud> hud;         ///< live: bars and the spell bar
     std::unique_ptr<Minimap> minimap; ///< live: the map (TAB; 1 / 2 zoom)
@@ -1098,6 +1107,7 @@ void drawCreatureBar(SDL_Renderer* r, const Camera& cam, const CreatureBar& bar,
 void drawMinionDots(App& app);
 void drawDamageNumbers(App& app);
 void drawChatBubbles(App& app, std::uint32_t frame);
+void drawSubtitles(App& app);
 std::string liveTooltip(App& app);
 void drawTooltip(App& app, bool below = false);
 
