@@ -160,9 +160,13 @@ GameHost::Options requireGameData(GameHost::Options o)
 
 } // namespace
 
-const std::string& stockRefusalNotice()
+std::string stockRefusalNotice()
 {
-    return NOX_TR("server.stock_refusal", "This game uses a NoX Core game mode. Get NoX Core at noxhub.net");
+    // The English line always (the server never knows a stock client's language, and its fonts and
+    // code page show English); the host's language's text as a second line when it has one.
+    static constexpr l10n::Key kNotice = NOX_TRK("server.stock_refusal", "This game uses a NoX Core game mode. Get NoX Core at noxhub.net");
+    const l10n::Slot& s = l10n::slotOf(kNotice);
+    return s.text == s.en ? s.en : s.en + "\n" + s.text;
 }
 
 namespace {
@@ -2258,7 +2262,15 @@ void GameHost::onClientReady(std::uint8_t peer)
         if (!r->second.until) {
             r->second.until = nowMs_ + (options_.stockRefusal ? options_.stockRefusal->holdMs : 15000u);
             if (options_.stockRefusal) {
-                sendImportant(peer, World::textMessage(strings::fromUtf8(options_.stockRefusal->notice), 0));
+                // (A text line each of its lines: the English, then the host's language's.)
+                const std::string& notice = options_.stockRefusal->notice;
+                for (std::size_t at = 0; at <= notice.size();) {
+                    const std::size_t end = std::min(notice.find('\n', at), notice.size());
+                    if (end > at) {
+                        sendImportant(peer, World::textMessage(strings::fromUtf8(std::string_view(notice).substr(at, end - at)), 0));
+                    }
+                    at = end + 1;
+                }
             }
         }
         players_[peer].watchingForDownload = false;

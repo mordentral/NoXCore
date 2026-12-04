@@ -1833,6 +1833,7 @@ void HeadlessClient::onGameData(std::span<const std::uint8_t> m)
                 }
                 wantFrom.push_back({e.kind, static_cast<std::uint32_t>(kept)});
             }
+            in.fromWire.push_back(!have && kept == 0);
             in.files.push_back(std::move(f));
             in.sizes.push_back(e.size);
             in.written.push_back(kept);
@@ -1922,8 +1923,10 @@ void HeadlessClient::finishGameData()
     std::vector<things::DataFileBytes> files = std::move(gameData_.files);
     std::vector<std::uint8_t> held = std::move(gameData_.heldUseMap);
     const std::uint32_t hash = gameData_.hash;
+    gameDataFromWire_ = std::move(gameData_.fromWire);
     gameData_ = GameDataIn{};
     const std::string why = gameDataHandler_ ? gameDataHandler_(hash, files) : std::string("no reader for it");
+    gameDataFromWire_.clear();
     if (!why.empty()) {
         failGameData("this game's mod's game data can't be read: " + why);
         return;

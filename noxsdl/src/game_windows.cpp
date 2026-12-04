@@ -212,8 +212,17 @@ void makeGameWindows(App* app, const gui::Resources& res)
     };
     optionCallbacks.onInputConfig = [app] {
         if (app->inputConfig && app->input) {
-            // (noxcpp) With the running mod's hotkeys (UI API 7) in a section of their own.
+            // (noxcpp) With NoX Core's own key (the replay keep key) and the running mod's
+            // hotkeys (UI API 7), each in a section of their own.
             std::vector<modkeys::Row> modRows;
+            modkeys::Row keep;
+            keep.setting = std::string(modkeys::kReplayKeepSetting);
+            keep.section = NOX_TR("input.noxcore_section", "NoX Core");
+            keep.title = NOX_TR("input.replay_keep", "Keep This Game's Replay");
+            if (const nox::config::KeyName* k = nox::config::findKey(app->replayKeepKey)) {
+                keep.key = k->code; // (one the game's rows hold shows empty: theirs)
+            }
+            modRows.push_back(std::move(keep));
             if (app->live) {
                 for (const auto& [id, ui] : app->modeUis) {
                     ui->hotkeyRows(*app, modRows);
@@ -244,10 +253,14 @@ void makeGameWindows(App* app, const gui::Resources& res)
     // bindings, which comes next and gives the hotkeys their keys again.
     inputCallbacks.onSaveModKeys = [app](const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>& keys) {
         for (const auto& [setting, code] : keys) {
+            const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
+            if (setting == modkeys::kReplayKeepSetting) {
+                app->replayKeepKey = k ? std::string(k->name) : std::string(modkeys::kNoKey); // ((noxcpp) noxcore.cfg's)
+                continue;
+            }
             if (!modkeys::fromSettingName(setting)) {
                 continue; // (a server's mode id that names no setting: not kept)
             }
-            const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
             app->modHotkeys[setting] = k ? std::string(k->name) : std::string(modkeys::kNoKey);
         }
         saveExtras(*app, currentExtras(*app));

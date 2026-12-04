@@ -542,6 +542,10 @@ public:
     {
         hostGameData_ = std::move(host);
     }
+    /// (noxcpp) While the handler runs: whether the set's file of that index came whole over the wire
+    /// (asked for from its first byte), so the payloads hold it; false for one from the host, our
+    /// cache or a download taken up from its ".partial".
+    bool gameDataFromWire(std::size_t index) const noexcept { return index < gameDataFromWire_.size() && gameDataFromWire_[index]; }
     /// The game's data set as the handler took it (its hash); 0: the install's files.
     std::uint32_t gameDataHash() const noexcept { return gameDataHash_; }
     /// Whether the set the server told is still coming (the map waits for it).
@@ -639,6 +643,7 @@ private:
     GameDataHandler gameDataHandler_;
     std::function<std::optional<std::vector<std::uint8_t>>(things::DataFile, std::uint32_t)> hostGameData_;
     std::uint32_t gameDataHash_ = 0;
+    std::vector<bool> gameDataFromWire_; ///< (gameDataFromWire: while the handler runs)
     bool gameDataRefused_ = false; ///< (failGameData: no map loaded after it)
     struct GameDataIn {
         bool pending = false;                     ///< told, not all in
@@ -647,6 +652,7 @@ private:
         std::vector<std::uint32_t> sizes;         ///< each one's size, as told
         std::vector<std::size_t> wanted;          ///< files' indices asked for, in the order they come
         std::vector<std::size_t> written;         ///< (level 18) each one's bytes kept in its ".partial"
+        std::vector<bool> fromWire;               ///< each one asked for from its first byte
         bool resumable = false;                   ///< (level 18) the server takes kWantFrom
         std::vector<std::uint8_t> heldUseMap;     ///< the USE_MAP that came meanwhile
         std::size_t received = 0, total = 0;      ///< (gameDataProgress)

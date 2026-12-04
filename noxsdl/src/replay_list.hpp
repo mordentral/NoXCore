@@ -68,6 +68,33 @@ inline std::string playersText(const nox::client::replay::Summary& s)
     return out;
 }
 
+/// What recorded a replay: "Recorded with: <its package's name>" ("a source build" for one built
+/// from the source; "?" for a header without one).
+inline std::string recordedWithText(const nox::client::replay::Header& h)
+{
+    const std::string build = h.build == "source build" ? NOX_TR("menus.replays.source_build", "a source build")
+                              : h.build.empty()         ? std::string("?")
+                                                        : h.build;
+    return nox::l10n::format(NOX_TR("menus.replays.recorded_with", "Recorded with: {build}"), {{"build", build}});
+}
+
+/// The line above the lists for the selected replay: its players (after "Kept: " when kept), cut
+/// with "..." by `fit` to what leaves room, then what recorded it, which always shows.
+template <class Fit, class Width>
+std::string selectedText(const nox::client::replay::Info& i, int room, const Fit& fit, const Width& width)
+{
+    std::string players = playersText(i.summary);
+    if (i.header.kept()) {
+        players = NOX_TR("menus.replays.kept_mark", "Kept") + (players.empty() ? std::string() : ": " + players);
+    }
+    const std::string with = recordedWithText(i.header);
+    if (players.empty()) {
+        return with;
+    }
+    const std::string gap = "  -  ";
+    return fit(players, room - width(gap + with)) + gap + with;
+}
+
 /// A replay's line after its time: "Estate - arena - 4:05 - 3 players" (the maps after the first
 /// as "+2 maps"), or why it can't be read.
 inline std::string detailText(const nox::client::replay::Info& i)

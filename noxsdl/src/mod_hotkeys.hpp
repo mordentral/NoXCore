@@ -69,4 +69,14 @@ struct Row {
     std::string pad;      ///< its pad button now ("": none)
 };
 
+/// (noxcpp) The key that keeps this game's replay (replay_file.hpp): noxcore.cfg's setting (a key's
+/// nox.cfg name, kNoKey for none), F8 unless the player gave another in Input Config (a row of its
+/// own under "NoX Core").
+inline constexpr std::string_view kReplayKeepSetting = "ReplayKeepKey";
+inline constexpr std::string_view kReplayKeepDefault = "F8";
+/// The replay keep key's game code by its setting's name; none for kNoKey, a name the game doesn't
+/// know, or a key anything else uses (keyUser): it never takes a key already bound.
+std::optional<std::uint32_t> replayKeepKey(std::string_view name, const nox::config::Config& config,
+                                           const std::map<std::string, std::string>& macros, std::span<const std::uint32_t> abilityKeys);
+
 } // namespace noxsdl::modkeys

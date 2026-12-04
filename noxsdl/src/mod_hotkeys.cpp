@@ -104,4 +104,14 @@ std::optional<std::pair<std::string, std::string>> fromSettingName(std::string_v
     return std::pair{std::string(name.substr(0, dot)), std::string(name.substr(dot + 1))};
 }
 
+std::optional<std::uint32_t> replayKeepKey(std::string_view name, const nox::config::Config& config,
+                                           const std::map<std::string, std::string>& macros, std::span<const std::uint32_t> abilityKeys)
+{
+    const nox::config::KeyName* key = name == kNoKey ? nullptr : nox::config::findKey(name);
+    if (!key || !keyUser(key->code, config, macros, abilityKeys).empty()) {
+        return std::nullopt;
+    }
+    return key->code;
+}
+
 } // namespace noxsdl::modkeys

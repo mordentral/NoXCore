@@ -534,7 +534,7 @@ struct App {
     /// Games we host (solo, quest and editor sessions too) figure their floats as the original's x87
     /// (Options' More page, Exact Original Maths; noxcore.cfg's ExactMaths; off: VD-37).
     bool exactMaths = true;
-    bool updateCheck = true;    ///< (noxcpp) Check for Updates at Start (Options' More page; updater.hpp)
+    bool updateCheck = true;    ///< (noxcpp) Check for Updates (Options' More page; updater.hpp)
     bool updatePackaged = false; ///< ...and an updateloc.txt beside the exe for it to act on (else greyed)
     /// Options' Display (0 windowed, 1 fullscreen windowed, 2 fullscreen) and VSync: applyDisplay.
     int display = 0;
@@ -819,6 +819,9 @@ struct App {
     /// (noxcpp) The keys the player gave mods' hotkeys (UI API 7, mod_hotkeys.hpp; noxcore.cfg's
     /// ModHotkey.<mod>.<hotkey> lines, Extras): by setting name to nox.cfg's key name (None: no key).
     std::map<std::string, std::string> modHotkeys;
+    /// (noxcpp) The key that keeps this game's replay (noxcore.cfg's ReplayKeepKey, mod_hotkeys.hpp:
+    /// nox.cfg's key name, None: no key; Input Config's NoX Core row).
+    std::string replayKeepKey = "F8";
     /// The game text's faces (text.hpp's GameFonts: before the Fonts, so it outlives them), and the
     /// Fonts that stand for default.fnt (`font`, most text) and large.fnt (`largeFont`, the menus'
     /// large text). Their faces are switched in place by Original Style Fonts and Use HD Images
@@ -1024,8 +1027,8 @@ void startLive(App& app, const std::string& host);
 std::optional<std::string> startReplay(App& app, const std::filesystem::path& file);
 /// The replay watched moved to `ms` (forward: decoded on; back: started again from a keyframe).
 void seekReplay(App& app, std::uint32_t ms);
-/// This game's replay kept (never rotated out): F8 in a game, "replay keep" in the console. False:
-/// none is being recorded.
+/// This game's replay kept (never rotated out): its key in a game (F8 unless the player gave another:
+/// App::replayKeepKey), "replay keep" in the console. False: none is being recorded.
 bool keepReplay(App& app);
 
 // quickbar.cpp

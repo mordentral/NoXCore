@@ -73,7 +73,7 @@ constexpr std::array<Switch, 15> kSwitches{{
     {kVsync, NOX_TRK("options.switch.vsync", "VSync"), &Extras::vsync},
     {kExactMaths, NOX_TRK("options.switch.exact_maths", "Exact Original Maths"), &Extras::exactMaths},
     {kOriginalFonts, NOX_TRK("options.switch.original_fonts", "Original Style Fonts"), &Extras::originalFonts},
-    {kUpdateCheck, NOX_TRK("options.switch.update_check", "Check for Updates at Start"), &Extras::updateCheck},
+    {kUpdateCheck, NOX_TRK("options.switch.update_check", "Check for Updates"), &Extras::updateCheck},
     {kRecordGames, NOX_TRK("options.switch.record_games", "Record Games"), &Extras::recordGames},
     {kColourBlind, NOX_TRK("options.switch.colour_blind", "Colour-Blind Colours"), &Extras::colourBlind},
     {kSubtitles, NOX_TRK("options.switch.subtitles", "Subtitles"), &Extras::subtitles},
@@ -768,6 +768,13 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     for (const std::int32_t id : {kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true; // (a label too long for the large face drops to the small one)
+        }
+    }
+    // ((noxcpp) The More page's labels beside a list or slider in the small font alike, whatever
+    // their lengths: Weather Effects', Interface Size's and Text Size's.)
+    for (const std::int32_t id : {kWeatherLabel, kInterfaceLabel, kTextLabel}) {
+        if (gui::Window* w = advanced_->find(id)) {
+            w->largeFont = false;
         }
     }
     for (const DropDown& d : drops()) {

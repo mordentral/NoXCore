@@ -166,7 +166,7 @@ std::string_view thisPlatform()
 
 std::string locationText(std::string_view package, std::string_view platform, std::string_view url)
 {
-    return "# NoX Core: where this package looks for a newer one at start (Options: Check for Updates at Start).\n"
+    return "# NoX Core: where this package looks for a newer one at start (Options: Check for Updates).\n"
            "# Delete this file to turn the update check off.\n"
            "package=" + std::string(package) + "\nplatform=" + std::string(platform) + "\nurl=" + std::string(url) + "\n";
 }

@@ -711,8 +711,22 @@ void Gui::drawByType(Window& w, Painter& p)
             } else if (on && lit) {
                 over = w.hiliteImage;
             }
+            // ((noxcpp) Window::imageClip: inside it alone)
+            SDL_Renderer* r = w.imageClip ? p.renderer() : nullptr;
+            SDL_Rect was{};
+            const bool clipped = r && SDL_RenderClipEnabled(r);
+            if (r) {
+                SDL_GetRenderClipRect(r, &was);
+                const SDL_FRect f = p.toOutput(x + w.imageClip->x, y + w.imageClip->y, w.imageClip->w, w.imageClip->h);
+                const SDL_Rect clip{static_cast<int>(std::lround(f.x)), static_cast<int>(std::lround(f.y)), static_cast<int>(std::lround(f.w)),
+                                    static_cast<int>(std::lround(f.h))};
+                SDL_SetRenderClipRect(r, &clip);
+            }
             p.image(base, ix, iy, dim);
             p.image(over, ix, iy, dim);
+            if (r) {
+                SDL_SetRenderClipRect(r, clipped ? &was : nullptr);
+            }
         } else {
             Color border = edgeColor;
             Color fillColor = w.backgroundColor;

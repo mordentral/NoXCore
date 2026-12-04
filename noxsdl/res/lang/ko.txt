@@ -8516,6 +8516,11 @@ hud.quickbar.spell_set = 주문 세트 {n}
 #@ f7fa068e mt: Trap Set {n}
 hud.quickbar.trap_set = 함정 세트 {n}
 
+#@ 14bd48c5 mt: NoX Core
+input.noxcore_section = NoX Core
+#@ a51f15d7 mt: Keep This Game's Replay
+input.replay_keep = 이 게임의 리플레이 보관
+
 #@ a15e8ea1 mt: Controller
 input_mode.controller = 컨트롤러
 #@ 0f61c058 mt: A game controller is connected: open the game's menu to choose it.
@@ -8774,6 +8779,10 @@ menus.replays.newer = 더 새로운 NoX Core로 녹화됨
 menus.replays.none = 아직 리플레이가 없습니다: 옵션(더 보기)에서 게임 녹화를 켜세요.
 #@ 7d3ff7b9 mt: {n} player | {n} players
 menus.replays.players[other] = 플레이어 {n}명
+#@ 073361d5 mt: Recorded with: {build}
+menus.replays.recorded_with = 녹화 버전: {build}
+#@ d591df99 mt: a source build
+menus.replays.source_build = 소스 빌드
 #@ d29d8613 mt: Replays
 menus.replays.title = 리플레이
 #@ e646a226 mt: Don't Keep
@@ -9127,8 +9136,8 @@ options.switch.record_games = 게임 녹화
 options.switch.smooth_fx = 부드러운 주문 효과
 #@ 44d6b09e mt: Subtitles
 options.switch.subtitles = 자막
-#@ bae3823f mt: Check for Updates at Start
-options.switch.update_check = 시작할 때 업데이트 확인
+#@ 0cbb10a6 mt: Check for Updates
+options.switch.update_check = 업데이트 확인
 #@ 2c8815e6 mt: VSync
 options.switch.vsync = 수직 동기화
 #@ 5561fd0b mt: General

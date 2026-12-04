@@ -8,6 +8,7 @@
 #include "campaign_line.hpp"
 #include "console.hpp"
 #include "replay_list.hpp"
+#include "text_fit.hpp"
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -15,6 +16,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 namespace noxsdl {
@@ -28,6 +30,8 @@ constexpr std::int32_t kKeep = 501, kWatch = 502, kDelete = 503, kLabel = 509, k
 // places in). No game window file uses the ids.
 constexpr std::int32_t kMainBottom = 120, kCredits = 122, kReplaysButton = 4296, kReplaysLine = 4297;
 constexpr SDL_Point kButtonAt{125, 104}; // (in the bottom half: it starts 270 down)
+// Credits' picture is the art round its button too (its hanger below): the bar and its end caps alone.
+constexpr SDL_Rect kButtonArt{-42, -8, 248, 49};
 constexpr SDL_Rect kLineRect{108, 92, 400, 14};
 
 namespace replay = nox::client::replay;
@@ -49,7 +53,8 @@ void Menus::addReplaysButton(nox::gui::WindowDef& def)
             b.y = kButtonAt.y;
             b.text.clear();
             b.tooltip.clear();
-            child.children.push_back(std::move(b));
+            // (First: drawn last, over the other buttons' rods and hangers it crosses.)
+            child.children.insert(child.children.begin(), std::move(b));
         }
         return;
     }
@@ -59,6 +64,7 @@ void Menus::drawReplaysButton()
 {
     if (gui::Window* w = screen_ ? screen_->find(kReplaysButton) : nullptr) {
         w->text = NOX_TR("menus.replays.button", "Replays");
+        w->imageClip = kButtonArt; // (Credits' bar and end caps alone: not its hanger)
     }
 }
 
@@ -100,22 +106,32 @@ void Menus::enterReplays()
         label->text = NOX_TR("menus.replays.title", "Replays");
     }
     if (gui::Window* line = screen_->find(kReplaysLine)) {
-        // The selected replay's players (and its build, when another NoX Core recorded it); with
-        // none, how to make some.
-        line->draw = [this](gui::Window& self, gui::Painter& p) {
+        // The selected replay's players and what recorded it; with none, how to make some. (Made
+        // when the selection or its Keep changes, each frame only drawn.)
+        line->draw = [this, shown = std::string(), from = std::array<std::size_t, 3>{}, made = false](gui::Window& self, gui::Painter& p) mutable {
+            // (What it was made for: the selection, its Keep, the list's length after a Delete.)
             const int sel = selectedReplay();
-            std::string text;
-            if (replays_.empty()) {
-                text = NOX_TR("menus.replays.none", "No replays yet: turn on Record Games in Options (More).");
-            } else if (sel >= 0) {
-                const replay::Info& i = replays_[static_cast<std::size_t>(sel)];
-                text = replay_list::playersText(i.summary);
-                if (i.header.kept()) {
-                    text = NOX_TR("menus.replays.kept_mark", "Kept") + (text.empty() ? std::string() : ": " + text);
+            const std::array<std::size_t, 3> key{static_cast<std::size_t>(sel + 1),
+                                                 sel >= 0 && replays_[static_cast<std::size_t>(sel)].header.kept() ? 1u : 0u, replays_.size()};
+            if (key != from || !made) {
+                from = key;
+                made = true;
+                if (replays_.empty()) {
+                    shown = fitToList(NOX_TR("menus.replays.none", "No replays yet: turn on Record Games in Options (More)."), self);
+                } else if (sel >= 0) {
+                    gui::Painter measure(nullptr, gui_.resources(), 2.0f, 0.0f, 0.0f);
+                    measure.setLargeScale(self.largeScale);
+                    const auto width = [&](const std::string& t) { return measure.textWidth(t, self.largeFont); };
+                    const int room = self.rect.w - 7 - 6; // (as fitToList's)
+                    shown = replay_list::selectedText(replays_[static_cast<std::size_t>(sel)], room,
+                                                      [&](const std::string& t, int r) { return fitText(t, std::max(r, 0), width, true); }, width);
+                    shown = fitToList(shown, self);
+                } else {
+                    shown.clear();
                 }
             }
-            if (!text.empty()) {
-                drawGoldLine(self, p, fitToList(text, self));
+            if (!shown.empty()) {
+                drawGoldLine(self, p, shown);
             }
         };
     }

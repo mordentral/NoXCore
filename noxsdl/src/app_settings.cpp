@@ -215,6 +215,13 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
                 e.modHotkeys[name] = key;
             }
+        } else if (name == modkeys::kReplayKeepSetting) {
+            // ((noxcpp) the replay keep key: nox.cfg's name of one, or None)
+            std::string key = line.substr(eq + 1);
+            std::erase_if(key, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
+            if (key == modkeys::kNoKey || nox::config::findKey(key)) {
+                e.replayKeepKey = key;
+            }
         } else if (name.size() == 14 && name.starts_with("ModAbilityKey") && name[13] >= '1' && name[13] <= '4') {
             // (A key's name as nox.cfg has it; one the game doesn't know, or none: the default kept.)
             std::string key = line.substr(eq + 1);
@@ -249,6 +256,9 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     }
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
+    }
+    if (e.replayKeepKey == modkeys::kNoKey || nox::config::findKey(e.replayKeepKey)) {
+        out << modkeys::kReplayKeepSetting << " = " << e.replayKeepKey << "\n";
     }
     for (const auto& [name, key] : e.modHotkeys) {
         if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
@@ -296,6 +306,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.weather = app.weatherEffects;
     e.modAbilityKeys = app.modAbilityKeyNames;
     e.modHotkeys = app.modHotkeys;
+    e.replayKeepKey = app.replayKeepKey;
     const auto modeOnly = [&app](std::string_view screen) {
         const auto it = app.charactersModeOnly.find(screen);
         return it != app.charactersModeOnly.end() && it->second;
@@ -498,6 +509,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.weatherEffects = std::clamp(e.weather, 0, 2);
     app.modAbilityKeyNames = e.modAbilityKeys;
     app.modHotkeys = e.modHotkeys;
+    app.replayKeepKey = e.replayKeepKey;
     app.charactersModeOnly = {{"host", e.charactersModeOnlyHost}, {"join", e.charactersModeOnlyJoin}, {"local", e.charactersModeOnlyLocal}};
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         const auto* key = nox::config::findKey(e.modAbilityKeys[i]);

@@ -54,6 +54,7 @@
 #include "log_output.hpp"
 #include "map_cache_dir.hpp"
 #include "menu_rules.hpp"
+#include "mod_hotkeys.hpp"
 #include "mods_folder.hpp"
 #include "new_game.hpp"
 #include "predicted_drop.hpp"
@@ -1483,6 +1484,18 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
             app->cinematics->screenUp() && app->cinematics->handleEvent(*event, app->camera.viewWidth, app->camera.viewHeight)) {
             return SDL_APP_CONTINUE;
         }
+        // The console: open, it has the keys (the replay's commands among them); the key bound to
+        // ToggleConsole opens it.
+        if (app->console && app->console->isOpen() && app->console->handleEvent(app->window, *event)) {
+            return SDL_APP_CONTINUE;
+        }
+        if (app->console && app->input && event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat) {
+            const auto code = InputBindings::keyCode(event->key.scancode);
+            if (code && modkeys::keyUser(*code, app->input->config(), {}, {}) == "ToggleConsole") {
+                app->console->toggle(app->window);
+                return SDL_APP_CONTINUE;
+            }
+        }
         if (app->replay->handleEvent(*app, *event) || padEdge) {
             return SDL_APP_CONTINUE;
         }
@@ -1648,6 +1661,18 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         if (live && event->key.repeat) {
             break;
         }
+        // (noxcpp) This game's replay kept (never rotated out), while it's recorded: its key (F8
+        // unless the player gave another in Input Config), never one anything else uses (a binding
+        // or a mod's hotkey took it before here).
+        if (live && app->input) {
+            const auto code = InputBindings::keyCode(event->key.scancode);
+            if (code && code == modkeys::replayKeepKey(app->replayKeepKey, app->input->config(), app->macros, app->modAbilityKeys)) {
+                if (keepReplay(*app)) {
+                    centredMessage(*app, NOX_TR("replay.kept", "This game's replay will be kept."));
+                }
+                break;
+            }
+        }
         switch (event->key.key) {
         case SDLK_ESCAPE:
             if (live) {
@@ -1655,13 +1680,6 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                 return SDL_APP_CONTINUE;
             }
             return SDL_APP_SUCCESS;
-        case SDLK_F8:
-            // (noxcpp) This game's replay kept (never rotated out), while it's recorded; a binding
-            // or a mod's hotkey on F8 took it before here.
-            if (live && keepReplay(*app)) {
-                centredMessage(*app, NOX_TR("replay.kept", "This game's replay will be kept."));
-            }
-            break;
         // The map viewer's switches; in a game these letters are the game's (an unbound one did
         // nothing in the original, and here N turned everyone's name off without a word).
         case SDLK_L:

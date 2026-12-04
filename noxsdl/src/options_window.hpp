@@ -102,7 +102,7 @@ public:
         /// The speed the Mouse slider shows and sets.
         int& sliderSpeed() { return view3d ? mouseSpeed3D : mouseSpeed; }
         bool killFeed = true;      ///< Kill Feed: the game's kill feed at the top (off: the console only)
-        /// (noxcpp) Check for Updates at Start (the More page): a release package's update check
+        /// (noxcpp) Check for Updates (the More page): a release package's update check
         /// (updater.hpp), on by default; greyed without updateLocation (a package's updateloc.txt).
         bool updateCheck = true;
         bool updateLocation = false;
@@ -145,6 +145,9 @@ public:
         /// Not shown here (Input Config's mod section: mod_hotkeys.hpp): the keys the player gave a
         /// mod's hotkeys, by setting name ("ModHotkey.<mod>.<hotkey>") to nox.cfg's key name (None: no key).
         std::map<std::string, std::string> modHotkeys;
+        /// Not shown here (Input Config's NoX Core row): the key that keeps this game's replay
+        /// (noxcore.cfg's ReplayKeepKey: nox.cfg's key name, None: no key).
+        std::string replayKeepKey = "F8";
         /// Not shown here: the character screen's switch (character_labels.hpp), each screen's:
         /// its characters for the game's mode alone, not every one (noxcore.cfg's
         /// CharactersModeOnlyHost, ...Join, ...Local).

@@ -8608,6 +8608,11 @@ hud.quickbar.spell_set = Набор заклинаний {n}
 #@ f7fa068e mt: Trap Set {n}
 hud.quickbar.trap_set = Набор ловушек {n}
 
+#@ 14bd48c5 mt: NoX Core
+input.noxcore_section = NoX Core
+#@ a51f15d7 mt: Keep This Game's Replay
+input.replay_keep = Сохранить повтор этой игры
+
 #@ a15e8ea1 mt: Controller
 input_mode.controller = Контроллер
 #@ 0f61c058 mt: A game controller is connected: open the game's menu to choose it.
@@ -8870,6 +8875,10 @@ menus.replays.none = Повторов пока нет: включите «Зап
 menus.replays.players[one] = {n} игрок
 menus.replays.players[few] = {n} игрока
 menus.replays.players[many] = {n} игроков
+#@ 073361d5 mt: Recorded with: {build}
+menus.replays.recorded_with = Записано в: {build}
+#@ d591df99 mt: a source build
+menus.replays.source_build = сборка из исходников
 #@ d29d8613 mt: Replays
 menus.replays.title = Повторы
 #@ e646a226 mt: Don't Keep
@@ -9225,8 +9234,8 @@ options.switch.record_games = Запись игр
 options.switch.smooth_fx = Плавные эффекты заклинаний
 #@ 44d6b09e mt: Subtitles
 options.switch.subtitles = Субтитры
-#@ bae3823f mt: Check for Updates at Start
-options.switch.update_check = Проверять обновления при запуске
+#@ 0cbb10a6 mt: Check for Updates
+options.switch.update_check = Проверка обновлений
 #@ 2c8815e6 mt: VSync
 options.switch.vsync = VSync
 #@ 5561fd0b mt: General

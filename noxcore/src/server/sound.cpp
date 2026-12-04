@@ -132,8 +132,10 @@ void playSound(World& world, std::uint32_t id, const ServerObject& source, int m
     listOf(world, id).push_back({id, source.x, source.y, from, static_cast<std::uint8_t>(mode), arg});
     // For the monsters' ears, but one to one player: a sound with a hearing and
     // files, from a creature or a player or something of one's (up its owners while it's neither).
-    // (A sound at a point has no source: never heard.)
-    if (mode == 2 || !world.soundTable || (*world.soundTable)[id].hearing == 0 || (*world.soundTable)[id].files <= 0) {
+    // (A sound at a point has no source: never heard. (noxcpp) A mod's own: never heard either; its
+    // number is past the table, which would answer with sound 0's numbers.)
+    if (mode == 2 || id >= audio::kModSoundBase || !world.soundTable || (*world.soundTable)[id].hearing == 0 ||
+        (*world.soundTable)[id].files <= 0) {
         return;
     }
     const ServerObject* o = &source;

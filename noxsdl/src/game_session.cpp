@@ -736,10 +736,14 @@ void setUpLiveSession(App& app, const std::string& host)
     // before its first map; the host's own client takes the host's files, never downloads them.
     app.live->client().setGameDataHandler([&app](std::uint32_t hash, const std::vector<nox::things::DataFileBytes>& files) {
         if (app.live && app.live->recorder()) {
-            // ((noxcpp) a recorded game's: the set in its replay, which may have had it from the host
-            // or our cache rather than the wire)
-            for (const auto& f : files) {
-                app.live->recorder()->embed(nox::client::replay::EmbeddedKind::GameData, {}, f.crc, static_cast<std::uint8_t>(f.kind), f.bytes);
+            // ((noxcpp) a recorded game's: the files of the set the recording's payloads don't hold
+            // whole (from the host, our cache, a download taken up part way) in its replay; those
+            // that came whole over the wire play back from the recorded chunks)
+            for (std::size_t i = 0; i < files.size(); ++i) {
+                if (!app.live->client().gameDataFromWire(i)) {
+                    const auto& f = files[i];
+                    app.live->recorder()->embed(nox::client::replay::EmbeddedKind::GameData, {}, f.crc, static_cast<std::uint8_t>(f.kind), f.bytes);
+                }
             }
         }
         return useGameData(app, hash, files);
