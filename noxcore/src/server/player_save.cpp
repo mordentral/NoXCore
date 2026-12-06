@@ -923,7 +923,7 @@ void readInventory(Load& L, ByteReader& r, std::span<const std::uint8_t> section
         if (quest(world)) {
             for (const std::uint32_t e : unit.inventory) {
                 if (ServerObject* o = world.byExtent(e)) {
-                    o->scriptId = world.newScriptId();
+                    world.setScriptId(*o, world.newScriptId());
                 }
             }
         }

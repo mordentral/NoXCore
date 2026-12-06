@@ -186,7 +186,7 @@ void Server::loadMapKeeping(const map::MapFile& map, World* old, std::string_vie
         // for it above.
         const std::int32_t next = world_.nextScriptId();
         if (ServerObject* c = world_.createAt(things_, "ImaginaryCaster", 2944.0f, 2944.0f, clock_.frame())) {
-            c->scriptId = scriptIds;
+            world_.setScriptId(*c, scriptIds);
             world_.imaginaryCaster = c->extent;
         }
         world_.setNextScriptId(next);

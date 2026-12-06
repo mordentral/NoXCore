@@ -143,6 +143,8 @@ public:
     void swap(Args&&...) = delete;
 
     const Index& index() const noexcept { return index_; }
+    /// The index to change in step with an entry's own change (its owner's setters: World::setScriptId).
+    Index& indexToKeep() noexcept { return index_; }
 
 private:
     void reindex()

@@ -37,6 +37,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace nox::server {
@@ -472,6 +473,57 @@ private:
     bool marked_ = false;
 };
 
+class World;
+
+/// ServerObject::scriptId: read as the number it holds; set only through World::setScriptId, which
+/// keeps the world's script-id index (World::byScriptId) in step, so a write that misses the index
+/// doesn't compile. Copied with its object (a new thing, not yet in a world, or a copy of one);
+/// never assigned over one, so a ServerObject isn't assignable as a whole.
+class ScriptIdField {
+public:
+    ScriptIdField() = default;
+    ScriptIdField(const ScriptIdField&) = default;
+    ScriptIdField& operator=(const ScriptIdField&) = delete;
+    operator std::int32_t() const noexcept { return v_; }
+    std::int32_t get() const noexcept { return v_; }
+
+private:
+    friend class World;
+    std::int32_t v_ = 0;
+};
+
+/// ServerObject::scriptName: read as the Name it holds; set only through World::setScriptName,
+/// which keeps the world's name index (World::byScriptName) in step. As ScriptIdField otherwise.
+class ScriptNameField {
+public:
+    ScriptNameField() = default;
+    ScriptNameField(const ScriptNameField&) = default;
+    ScriptNameField& operator=(const ScriptNameField&) = delete;
+    const Name& get() const noexcept { return n_; }
+    operator const Name&() const noexcept { return n_; }
+    operator std::string_view() const noexcept { return n_.view(); }
+    operator const std::string&() const noexcept { return n_.str(); }
+    std::string_view view() const noexcept { return n_.view(); }
+    const std::string& str() const noexcept { return n_.str(); }
+    const char* c_str() const noexcept { return n_.c_str(); }
+    std::size_t size() const noexcept { return n_.size(); }
+    bool empty() const noexcept { return n_.empty(); }
+    bool starts_with(std::string_view s) const noexcept { return n_.starts_with(s); }
+    bool ends_with(std::string_view s) const noexcept { return n_.ends_with(s); }
+    std::size_t find(std::string_view s, std::size_t pos = 0) const noexcept { return n_.find(s, pos); }
+    std::size_t find(char c, std::size_t pos = 0) const noexcept { return n_.find(c, pos); }
+    std::string substr(std::size_t pos = 0, std::size_t n = std::string::npos) const { return n_.substr(pos, n); }
+    friend bool operator==(const ScriptNameField& a, const ScriptNameField& b) noexcept { return a.n_ == b.n_; }
+    friend bool operator==(const ScriptNameField& a, const Name& b) noexcept { return a.n_ == b; }
+    friend bool operator==(const ScriptNameField& a, std::string_view b) noexcept { return a.n_.view() == b; }
+    friend bool operator==(const ScriptNameField& a, const std::string& b) noexcept { return a.n_.view() == b; }
+    friend bool operator==(const ScriptNameField& a, const char* b) noexcept { return a.n_ == b; }
+
+private:
+    friend class World;
+    Name n_;
+};
+
 /// One thing in the world: a player's unit, a monster, an item, a missile, a door, scenery... (the
 /// exe's object record). The common fields are inline; the rare, big parts (a player's, a
 /// monster's, a trigger's...) are Boxed, on the heap, so most objects stay small.
@@ -481,7 +533,7 @@ struct ServerObject {
     // units update, its last pass) read of each: a line or two of the object's, not a line here
     // and there across it.
     std::uint32_t extent = 0;   ///< the map's number for it; the network's id
-    std::int32_t scriptId = 0;  ///< what scripts call it by (Object("name") returns it)
+    ScriptIdField scriptId;     ///< what scripts call it by (Object("name") returns it); World::setScriptId
     std::uint16_t type = 0;     ///< thing.bin index, 1-based (0: unknown)
     DeleteMark pendingDelete;   ///< Delete: gone at the end of the frame (delayedDeleteObject)
     bool updates = false;       ///< has an UPDATE function
@@ -497,7 +549,7 @@ struct ServerObject {
     Name typeName;
     std::uint32_t classes = 0;
     std::uint32_t subclasses = 0;
-    Name scriptName;
+    ScriptNameField scriptName; ///< (World::setScriptName)
     float x = 0;
     float y = 0;
     float newX = 0;      ///< where this frame's steps have it (NewPos)
@@ -1312,8 +1364,19 @@ struct WallTable {
 /// null, for byExtent's lookups (no search); an extent past kLimit is in the map alone. And counts
 /// of the players' units, the sentries and the balls put in or taken out (World::playerUnits,
 /// sentryUnits, ballUnits). Beside the table, a bit an extent that has an object, so a walk of
-/// them all in the extents' order needn't step through the map (World::eachObject).
+/// them all in the extents' order needn't step through the map (World::eachObject). And the script
+/// ids' and names' index (World::byScriptId, byScriptName): each id's, each whole name's and each
+/// bare name's (what follows a name's first ':', or the whole of one without) objects' extents,
+/// ascending (the map's order, the one the walks they stand for took); kept in step by the puts and
+/// takes here and by World::setScriptId / setScriptName, the fields' only writers.
 struct ExtentTable {
+    /// (Keys looked up by a string_view without making a string.)
+    struct TextHash {
+        using is_transparent = void;
+        std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
+    };
+    using Extents = std::vector<std::uint32_t>;
+    using NameIndex = std::unordered_map<std::string, Extents, TextHash, std::equal_to<>>;
     static constexpr std::uint32_t kLimit = 0x10000;
     std::vector<ServerObject*> objects; ///< by extent (grown as they come)
     std::vector<std::uint64_t> present; ///< by extent, 64 a word: those in `objects`
@@ -1334,6 +1397,8 @@ struct ExtentTable {
         if (o.pendingDelete) {
             o.pendingDelete = true; // (one coming back already marked counts as a new mark, so the deletions pass sees it)
         }
+        addScriptId(extent, o.scriptId);
+        addScriptName(extent, o.scriptName.view());
     }
     void remove(std::uint32_t extent, ServerObject& o) noexcept
     {
@@ -1342,11 +1407,16 @@ struct ExtentTable {
             present[extent / 64] &= ~(std::uint64_t{1} << (extent % 64));
         }
         counted(o);
+        removeScriptId(extent, o.scriptId);
+        removeScriptName(extent, o.scriptName.view());
     }
     void clear() noexcept
     {
         objects.clear();
         present.clear();
+        scriptIds.clear();
+        fullNames.clear();
+        bareNames.clear();
         ++playersMoved;
         ++sentriesMoved;
         ++ballsMoved;
@@ -1365,6 +1435,66 @@ struct ExtentTable {
     }
     /// The extent's object (null: none), extent < kLimit.
     ServerObject* at(std::uint32_t extent) const noexcept { return extent < objects.size() ? objects[extent] : nullptr; }
+
+    std::unordered_map<std::int32_t, Extents> scriptIds;
+    NameIndex fullNames;
+    NameIndex bareNames;
+    /// A name's bare part: what follows its first ':', or the whole of one without.
+    static std::string_view bare(std::string_view name) noexcept
+    {
+        const auto colon = name.find(':');
+        return colon == std::string_view::npos ? name : name.substr(colon + 1);
+    }
+    static void put(Extents& v, std::uint32_t extent)
+    {
+        if (v.empty() || v.back() < extent) {
+            v.push_back(extent); // (a load's, in the extents' order: no search)
+        } else if (const auto it = std::lower_bound(v.begin(), v.end(), extent); it == v.end() || *it != extent) {
+            v.insert(it, extent);
+        }
+    }
+    static bool take(Extents& v, std::uint32_t extent) noexcept
+    {
+        if (const auto it = std::lower_bound(v.begin(), v.end(), extent); it != v.end() && *it == extent) {
+            v.erase(it);
+        }
+        return v.empty();
+    }
+    void addScriptId(std::uint32_t extent, std::int32_t id) { put(scriptIds[id], extent); }
+    void removeScriptId(std::uint32_t extent, std::int32_t id) noexcept
+    {
+        if (const auto it = scriptIds.find(id); it != scriptIds.end() && take(it->second, extent)) {
+            scriptIds.erase(it);
+        }
+    }
+    void addScriptName(std::uint32_t extent, std::string_view name)
+    {
+        if (name.empty()) {
+            return;
+        }
+        const auto into = [&](NameIndex& m, std::string_view key) {
+            auto it = m.find(key);
+            if (it == m.end()) {
+                it = m.emplace(std::string(key), Extents{}).first;
+            }
+            put(it->second, extent);
+        };
+        into(fullNames, name);
+        into(bareNames, bare(name));
+    }
+    void removeScriptName(std::uint32_t extent, std::string_view name) noexcept
+    {
+        if (name.empty()) {
+            return;
+        }
+        const auto from = [&](NameIndex& m, std::string_view key) {
+            if (const auto it = m.find(key); it != m.end() && take(it->second, extent)) {
+                m.erase(it);
+            }
+        };
+        from(fullNames, name);
+        from(bareNames, bare(name));
+    }
 };
 
 /// The objects with a record of a kind, in the extents' order (World::playerUnits, sentryUnits): a
@@ -2409,8 +2539,31 @@ public:
     void settleHurtBy(ServerObject& o);
     /// By script id, as server_scriptValToObjectPtr looks (inventories too, never a
     /// destroyed one: flag 0x20, set as delayedDeleteObject marks it, ours
-    /// pendingDelete). -1 and -2 (caller, trigger) are the script host's.
+    /// pendingDelete). -1 and -2 (caller, trigger) are the script host's. (noxcpp: from the script
+    /// ids' index, the walk's answer without the walk; see lookupChecks.)
     ServerObject* byScriptId(std::int32_t id);
+    /// What byScriptId and byScriptName answered by walking every object before the index: the
+    /// index's check (lookupChecks) and its tests'.
+    ServerObject* byScriptIdWalk(std::int32_t id);
+    ServerObject* byScriptNameWalk(std::string_view name);
+    /// The object's script id and script name: their only writers, which keep the index in step
+    /// for an object in this world (any other, one not yet put in, just takes them).
+    void setScriptId(ServerObject& o, std::int32_t id);
+    void setScriptName(ServerObject& o, Name name);
+    /// A thing being made (not in this world) made over as `proto`, its extent, map number and
+    /// script id kept: describe's copy of its type's prototype (ServerObject isn't assignable, its
+    /// script id and name being the index's). Throws for one in the world.
+    void remakeAs(ServerObject& o, const ServerObject& proto) const;
+    /// `o` put whole under `extent` (it keeps its own extent field), in place of any object there,
+    /// which it becomes (a pointer to that one is this one's), or new; the indexes file it as it is.
+    /// (Tests' and tools' way to put a made object in: the world's objects aren't assignable.)
+    ServerObject& put(std::uint32_t extent, ServerObject o);
+    /// (Tests) every byScriptId / byScriptName also walks, and a different answer ends the program
+    /// with what differed; off in a game.
+    static inline std::atomic<bool> lookupChecks{false};
+    /// How many index hits weren't what the index said (an object's id or name not the one it was
+    /// filed under), each answered by the walk instead: 0 while every write goes through the setters.
+    static std::uint64_t lookupFallbacks() noexcept { return lookupFallbacks_.load(std::memory_order_relaxed); }
     /// By map number (the exe's Extent: the number its map or .plr record gave it, fileExtent), as
     /// netGetUnitByExtent looks: a thing on the exe's object list whose number it is. That list is
     /// the world's things (none held, no missile, none new since the last pass, none with 0x20: ours
@@ -2744,6 +2897,7 @@ private:
         bool named = false;
     };
     std::vector<Dying> dying_;
+    static inline std::atomic<std::uint64_t> lookupFallbacks_{0};
     std::vector<std::uint32_t> lingeringExtents_;
     /// The last sweep's deleted holders whose things the exe drops as it frees them at the next
     /// tick's sweep (dropAllItems): each one's copy as it was,

@@ -30,6 +30,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <new>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -526,13 +528,7 @@ const things::ThingDef* describeType(ServerObject& o, const things::ThingDb& thi
     }
     const ServerObject& proto = w.typeProto(things, static_cast<std::size_t>(t - things.things.data()),
                                             [&](ServerObject& fresh) { describeTypeFresh(fresh, things, type, w); });
-    const std::uint32_t extent = o.extent;
-    const MapNumber fileExtent = o.fileExtent;
-    const std::int32_t scriptId = o.scriptId;
-    o = proto;
-    o.extent = extent;
-    o.fileExtent = fileExtent;
-    o.scriptId = scriptId;
+    w.remakeAs(o, proto); // (its extent, map number and script id kept)
     return t;
 }
 
@@ -972,13 +968,13 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
     // record: the file's script id over it, or (0 in the file, nor 0x200000 nor 0x400000) a
     // second fresh one (mapReadWriteObjData).
     if (!(gameFlags & 0x200000u)) {
-        o.scriptId = w.newScriptId();
+        w.setScriptId(o, w.newScriptId());
     }
     o.fileExtent = MapNumber{h.extent};
     o.extent = o.fileExtent.asExtent(); // (the record's number its key, unless the load numbers it afresh: placeRecords)
-    o.scriptId = static_cast<std::int32_t>(h.scriptId);
+    w.setScriptId(o, static_cast<std::int32_t>(h.scriptId));
     if (h.scriptId == 0 && !(gameFlags & 0x600000u)) {
-        o.scriptId = w.newScriptId();
+        w.setScriptId(o, w.newScriptId());
     }
     describe(o, things, typeName, w);
     o.record = std::make_shared<const map::ObjectXfer>(xfer); // (what the save writes back: object_save.hpp)
@@ -988,7 +984,7 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
         // (mapReadWriteObjData) The file's over the type's, but for the
         // type's NO_COLLIDE; its xStatus bits 0x5E the file's.
         o.flags = (o.flags & 0xEEBF7E9Du) | (o.flags & 0x40u) | h.details->flags;
-        o.scriptName = h.details->scriptName;
+        w.setScriptName(o, h.details->scriptName);
         o.team = h.details->team;
         o.xStatus = (o.xStatus & ~0x5Eu) | h.details->statusFlags;
         // Its pickup handler (xferReadScriptHandler: the name, a function the script lacks none; its flags).
@@ -1502,7 +1498,10 @@ std::vector<std::uint32_t> World::placeRecords(World& w, const map::ObjectTOC& t
                     w.loadOrder.push_back(extent);
                 }
             }
-            w.objects_[extent] = std::move(o);
+            // (Put in whole, so the index files it by its script id and name: one of the same
+            // extent before it, replaced.)
+            w.objects_.erase(extent);
+            w.objects_.emplace(extent, std::move(o));
             if (holder == 0) {
                 ServerObject& made = w.objects_.at(extent);
                 w.noteNew(made); // (createAt's new list)
@@ -1990,11 +1989,105 @@ ServerObject* World::byNetCode(NetCode code)
     return byExtent(code.asExtent()); // (a dynamic thing's net code is our key)
 }
 
-ServerObject* World::byScriptId(std::int32_t id)
+namespace {
+
+/// (lookupChecks) A lookup's index and walk differing: said, and the program ended (a test's
+/// failure that nothing on the way can swallow).
+[[noreturn]] void lookupDiffers(const char* what, const std::string& key, const ServerObject* indexed, const ServerObject* walked)
+{
+    std::fprintf(stderr, "World::%s(%s): the index found %u, the walk %u\n", what, key.c_str(), indexed ? indexed->extent : 0u,
+                 walked ? walked->extent : 0u);
+    std::fflush(stderr);
+    std::abort();
+}
+
+} // namespace
+
+ServerObject* World::byScriptIdWalk(std::int32_t id)
 {
     for (auto& [extent, o] : objects_) {
         if (!o.gone() && !o.pendingDelete && o.scriptId == id) {
             return &o;
+        }
+    }
+    return nullptr;
+}
+
+ServerObject* World::byScriptId(std::int32_t id)
+{
+    // The walk's answer: the first, in the extents' order, of those with the id, neither gone nor
+    // pendingDelete. The index holds every object with the id, in that order; one it holds whose
+    // id isn't that (it can't be, while setScriptId is the only writer) sends us to the walk.
+    const ExtentTable& table = objects_.index();
+    ServerObject* found = nullptr;
+    bool stale = false;
+    if (const auto it = table.scriptIds.find(id); it != table.scriptIds.end()) {
+        for (const std::uint32_t e : it->second) {
+            ServerObject* o = e < ExtentTable::kLimit ? table.at(e) : nullptr;
+            if (!o && e >= ExtentTable::kLimit) {
+                const auto at = objects_.find(e);
+                o = at == objects_.end() ? nullptr : &at->second;
+            }
+            if (!o || o->scriptId != id) {
+                stale = true;
+                break;
+            }
+            if (!o->gone() && !o->pendingDelete) {
+                found = o;
+                break;
+            }
+        }
+    }
+    if (stale) {
+        lookupFallbacks_.fetch_add(1, std::memory_order_relaxed);
+        found = byScriptIdWalk(id);
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerObject* walked = byScriptIdWalk(id); walked != found) {
+            lookupDiffers("byScriptId", std::to_string(id), found, walked);
+        }
+    }
+    return found;
+}
+
+namespace {
+
+/// byScriptName's match: a name without ':' against what follows an object's own "Map:" (with
+/// one, the whole name).
+bool scriptNamed(const ServerObject& o, std::string_view name, bool bare) noexcept
+{
+    std::string_view own = o.scriptName;
+    if (const auto colon = own.find(':'); bare && colon != std::string_view::npos) {
+        own = own.substr(colon + 1);
+    }
+    return !o.scriptName.empty() && own == name;
+}
+
+/// byScriptName's object on the map: (no 0x20 test) a deleted thing on the map is found; one
+/// deleted from an inventory was taken out of it at once by delayedDeleteObject's
+/// Obj_RemoveFromInventory and is in no list.
+bool scriptNameFinds(const ServerObject& o) noexcept
+{
+    const bool deleted = o.gone() || o.pendingDelete;
+    return !deleted || (o.holder == 0 && (o.flags & ObjFlag::Active));
+}
+
+} // namespace
+
+ServerObject* World::byScriptNameWalk(std::string_view name)
+{
+    if (name.empty()) {
+        return nullptr;
+    }
+    const bool bare = name.find(':') == std::string_view::npos;
+    for (auto& [extent, o] : objects_) {
+        if (scriptNamed(o, name, bare) && scriptNameFinds(o)) {
+            return &o;
+        }
+    }
+    for (Dying& d : dying_) {
+        if (d.named && scriptNamed(d.node.mapped(), name, bare)) {
+            return &d.node.mapped();
         }
     }
     return nullptr;
@@ -2005,31 +2098,103 @@ ServerObject* World::byScriptName(std::string_view name)
     if (name.empty()) {
         return nullptr;
     }
-    // A name without ':' is matched against what follows an object's own "Map:" (with
-    // one, the whole name).
+    // The walk's answer (byScriptNameWalk): of the objects the name matches, in the extents' order,
+    // the first the map's lists still hold; else the dying ones' (this frame's and the last's
+    // deletions: a few, walked). The index holds, by whole name and by bare name, every object the
+    // name matches, in that order.
     const bool bare = name.find(':') == std::string_view::npos;
-    const auto named = [&](const ServerObject& o) {
-        std::string_view own = o.scriptName;
-        if (const auto colon = own.find(':'); bare && colon != std::string_view::npos) {
-            own = own.substr(colon + 1);
-        }
-        return !o.scriptName.empty() && own == name;
-    };
-    for (auto& [extent, o] : objects_) {
-        // (No 0x20 test: a deleted thing on the map is found; one deleted from an inventory was
-        // taken out of it at once by delayedDeleteObject's Obj_RemoveFromInventory
-        // and is in no list.)
-        const bool deleted = o.gone() || o.pendingDelete;
-        if (named(o) && (!deleted || (o.holder == 0 && (o.flags & ObjFlag::Active)))) {
-            return &o;
+    const ExtentTable& table = objects_.index();
+    const ExtentTable::NameIndex& index = bare ? table.bareNames : table.fullNames;
+    ServerObject* found = nullptr;
+    bool stale = false;
+    if (const auto it = index.find(name); it != index.end()) {
+        for (const std::uint32_t e : it->second) {
+            ServerObject* o = e < ExtentTable::kLimit ? table.at(e) : nullptr;
+            if (!o && e >= ExtentTable::kLimit) {
+                const auto at = objects_.find(e);
+                o = at == objects_.end() ? nullptr : &at->second;
+            }
+            if (!o || !scriptNamed(*o, name, bare)) {
+                stale = true;
+                break;
+            }
+            if (scriptNameFinds(*o)) {
+                found = o;
+                break;
+            }
         }
     }
-    for (Dying& d : dying_) {
-        if (d.named && named(d.node.mapped())) {
-            return &d.node.mapped();
+    if (stale) {
+        lookupFallbacks_.fetch_add(1, std::memory_order_relaxed);
+        found = byScriptNameWalk(name);
+    } else if (!found) {
+        for (Dying& d : dying_) {
+            if (d.named && scriptNamed(d.node.mapped(), name, bare)) {
+                found = &d.node.mapped();
+                break;
+            }
         }
     }
-    return nullptr;
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerObject* walked = byScriptNameWalk(name); walked != found) {
+            lookupDiffers("byScriptName", std::string(name), found, walked);
+        }
+    }
+    return found;
+}
+
+void World::setScriptId(ServerObject& o, std::int32_t id)
+{
+    // (In this world, the index's entry moved with it; any other object just takes it.)
+    const auto it = objects_.find(o.extent);
+    const bool here = it != objects_.end() && &it->second == &o;
+    if (here) {
+        objects_.indexToKeep().removeScriptId(o.extent, o.scriptId);
+    }
+    o.scriptId.v_ = id;
+    if (here) {
+        objects_.indexToKeep().addScriptId(o.extent, id);
+    }
+}
+
+void World::remakeAs(ServerObject& o, const ServerObject& proto) const
+{
+    if (const auto it = objects_.find(o.extent); it != objects_.end() && &it->second == &o) {
+        throw std::logic_error("World::remakeAs: a thing already in the world");
+    }
+    ServerObject made(proto);
+    made.extent = o.extent;
+    made.fileExtent = o.fileExtent;
+    made.scriptId.v_ = o.scriptId;
+    o.~ServerObject();
+    ::new (static_cast<void*>(&o)) ServerObject(std::move(made));
+}
+
+ServerObject& World::put(std::uint32_t extent, ServerObject o)
+{
+    const auto it = objects_.find(extent);
+    if (it == objects_.end()) {
+        return objects_.emplace(extent, std::move(o)).first->second;
+    }
+    ServerObject& there = it->second;
+    objects_.indexToKeep().remove(extent, there);
+    there.~ServerObject();
+    ::new (static_cast<void*>(&there)) ServerObject(std::move(o));
+    objects_.indexToKeep().add(extent, there);
+    return there;
+}
+
+void World::setScriptName(ServerObject& o, Name name)
+{
+    const auto it = objects_.find(o.extent);
+    const bool here = it != objects_.end() && &it->second == &o;
+    if (here) {
+        objects_.indexToKeep().removeScriptName(o.extent, o.scriptName.view());
+    }
+    o.scriptName.n_ = std::move(name);
+    if (here) {
+        objects_.indexToKeep().addScriptName(o.extent, o.scriptName.view());
+    }
 }
 
 void World::settleHurtBy(ServerObject& o)
@@ -2980,7 +3145,7 @@ ServerObject& World::spawn(const things::ThingDb& things, std::string_view type,
 {
     ServerObject o;
     o.extent = newExtent();
-    o.scriptId = nextScriptId_++;
+    setScriptId(o, nextScriptId_++);
     describe(o, things, type, *this);
     o.x = o.frameStartX = o.newX = x; // (NewPos with it: nothing moves it till it's moved)
     o.y = o.frameStartY = o.newY = y;
@@ -2990,8 +3155,10 @@ ServerObject& World::spawn(const things::ThingDb& things, std::string_view type,
     // that sets its own keeps it. (Left at 0, a OneSecondDieUpdate thing went at its first update:
     // the meteor's explosion was never seen.)
     o.born = o.timer = frameNow;
-    auto& placed = objects_[o.extent];
-    placed = std::move(o);
+    // (Put in whole, so the index files it by its script id and name.)
+    const std::uint32_t e = o.extent;
+    objects_.erase(e);
+    ServerObject& placed = objects_.emplace(e, std::move(o)).first->second;
     noteNew(placed);
     if (placed.classes & (things::ObjectClass::Monster | things::ObjectClass::Player)) {
         postCreateNotify(*this, placed); // (createAt's unitPostCreateNotify: its friendships, owed)

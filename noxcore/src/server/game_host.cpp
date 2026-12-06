@@ -2662,7 +2662,7 @@ void GameHost::join(std::uint8_t peer, std::span<const std::uint8_t> bytes)
     ServerObject& unit = server_.world().spawn(things_, accept.isFemale ? "PlayerFemale" : "NewPlayer", 2944.0f, 2944.0f);
     const std::optional<std::int32_t> soloHostId = std::exchange(hostScriptId_, std::nullopt);
     if (soloHostId) {
-        unit.scriptId = *soloHostId; // (a solo game's host: the exe's made before the first load)
+        server_.world().setScriptId(unit, *soloHostId); // (a solo game's host: the exe's made before the first load)
         server_.world().setNextScriptId(scriptIds);
     }
     // (Its PlayerInit, unitInitPlayer's) Its level: a network game's

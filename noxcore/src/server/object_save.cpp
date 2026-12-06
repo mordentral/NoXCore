@@ -968,7 +968,7 @@ map::ObjectRecord Saver::clientRecord(const World::ClientOnly& o, const TypeFact
     ServerObject fresh = describeType(world_, things_, o.typeName);
     fresh.fileExtent = MapNumber{rec.header.extent};
     fresh.extent = fresh.fileExtent.asExtent(); // (a drawable's: its map number its key and net code)
-    fresh.scriptId = static_cast<std::int32_t>(rec.header.extent);
+    world_.setScriptId(fresh, static_cast<std::int32_t>(rec.header.extent));
     fresh.x = static_cast<float>(static_cast<int>(rec.header.x)) + 0.5f;
     fresh.y = static_cast<float>(static_cast<int>(rec.header.y)) + 0.5f;
     fresh.flags = f.clientFlags;

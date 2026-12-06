@@ -195,7 +195,7 @@ ServerObject* makeSaveLocation(Server& server, ServerObject* exit)
     if (!location) {
         return nullptr;
     }
-    location->scriptId = host->scriptId;
+    world.setScriptId(*location, host->scriptId);
     const std::uint32_t locationExtent = location->extent;
     for (ServerObject* o : ownedList(world, *host)) {
         if (o->flags & ObjFlag::Active) {
@@ -230,7 +230,7 @@ void restoreFromSaveLocation(Server& server)
             markMinimap(world, *host, *o, 1); // (netMarkMinimapObject)
         }
     }
-    location->scriptId = 0;
+    world.setScriptId(*location, 0);
     location->pendingDelete = true; // (delayedDeleteObject)
 }
 
@@ -397,8 +397,8 @@ void soloMapLoaded(Server& server, bool fromSave, const std::vector<std::uint32_
             ServerObject& o = *p;
             if (o.typeName == "SaveGameLocation") {
                 setPosition(world, *host, o.x, o.y, server.clock().frame());
-                host->scriptId = o.scriptId;
-                o.scriptId = 0;
+                world.setScriptId(*host, o.scriptId);
+                world.setScriptId(o, 0);
                 o.pendingDelete = true; // (delayedDeleteObject)
             } else if ((o.classes & things::ObjectClass::Monster) && o.monster) {
                 fixMonster(world, o, isCarried(o.extent));

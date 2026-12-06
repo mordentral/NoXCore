@@ -1781,7 +1781,7 @@ void DelveDirector::beginLevel(GameHost& host, World& world, std::uint32_t frame
     if (!keepers.empty()) {
         const std::vector<std::string> names = rules_->strings(rules_->keepers, {static_cast<double>(keepers.size())});
         for (std::size_t i = 0; i < keepers.size() && i < names.size(); ++i) {
-            keepers[i]->scriptName = fillText(words().shopkeeper, {{"name", names[i]}});
+            world.setScriptName(*keepers[i], fillText(words().shopkeeper, {{"name", names[i]}}));
         }
     }
     // The breakable barrels and crates (the script's; their DIE CreateObjectDie, a stock barrel's:

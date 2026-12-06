@@ -1266,7 +1266,7 @@ void EditSessionDirector::repointScriptIds(GameHost& host, me::ObjId id, std::in
     const std::int32_t own = recordId(*n);
     if (oldScriptId != 0 && (own == 0 || own == oldScriptId)) {
         if (n->scriptId != oldScriptId) {
-            n->scriptId = oldScriptId;
+            w.setScriptId(*n, oldScriptId);
             ++stats_.scriptRepoints;
         }
         problem(host, id, {});
@@ -1284,7 +1284,7 @@ void EditSessionDirector::repointScriptIds(GameHost& host, me::ObjId id, std::in
         ServerObject* item = w.byExtent(e);
         if (!item) continue;
         if (i < oldItems.size() && oldItems[i].first == item->typeName && oldItems[i].second != 0 && recordId(*item) == 0) {
-            item->scriptId = oldItems[i].second;
+            w.setScriptId(*item, oldItems[i].second);
         }
         ++i;
         todo.insert(todo.end(), item->inventory.rbegin(), item->inventory.rend());
