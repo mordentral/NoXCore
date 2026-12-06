@@ -2554,7 +2554,7 @@ public:
     /// script id kept: describe's copy of its type's prototype (ServerObject isn't assignable, its
     /// script id and name being the index's). Throws for one in the world.
     void remakeAs(ServerObject& o, const ServerObject& proto) const;
-    /// `o` put whole under `extent` (it keeps its own extent field), in place of any object there,
+    /// `o` put whole under `extent` (its extent field set to it), in place of any object there,
     /// which it becomes (a pointer to that one is this one's), or new; the indexes file it as it is.
     /// (Tests' and tools' way to put a made object in: the world's objects aren't assignable.)
     ServerObject& put(std::uint32_t extent, ServerObject o);

@@ -2172,6 +2172,9 @@ void World::remakeAs(ServerObject& o, const ServerObject& proto) const
 
 ServerObject& World::put(std::uint32_t extent, ServerObject o)
 {
+    // (Its extent field the key: setScriptId/setScriptName and remakeAs find it in the world by that
+    // field, so one put under another key would keep a stale index entry.)
+    o.extent = extent;
     const auto it = objects_.find(extent);
     if (it == objects_.end()) {
         return objects_.emplace(extent, std::move(o)).first->second;
