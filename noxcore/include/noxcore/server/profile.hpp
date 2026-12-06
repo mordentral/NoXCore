@@ -60,12 +60,26 @@ struct FrameProfile {
 
     /// "update: rest" by the UPDATE function's name ("-" none it runs).
     std::unordered_map<std::string, std::pair<double, std::uint64_t>> byUpdate;
+    /// The map script's calls from outside it (timers, handlers, a mod's calls) by function name,
+    /// each with the functions it called; and the LuauCalls by handler name.
+    std::unordered_map<std::string, std::pair<double, std::uint64_t>> byScript;
+    std::unordered_map<std::string, std::pair<double, std::uint64_t>> byLuauCall;
+    std::uint64_t scriptSteps = 0; ///< the map script's instructions run
 
     void reset()
     {
         seconds.fill(0);
         calls.fill(0);
         byUpdate.clear();
+        byScript.clear();
+        byLuauCall.clear();
+        scriptSteps = 0;
+    }
+    static void addNamed(std::unordered_map<std::string, std::pair<double, std::uint64_t>>& m, std::string_view name, double t)
+    {
+        auto& e = m[std::string(name)];
+        e.first += t;
+        ++e.second;
     }
     void addUpdate(std::string_view name, double t)
     {
@@ -93,16 +107,25 @@ struct FrameProfile {
                           frameTotal > 0 ? seconds[i] * 100.0 / frameTotal : 0.0, static_cast<unsigned long long>(calls[i]));
             out += line;
         }
-        std::vector<std::pair<std::string, std::pair<double, std::uint64_t>>> named(byUpdate.begin(), byUpdate.end());
-        std::ranges::sort(named, [](const auto& a, const auto& b) { return a.second.first > b.second.first; });
-        if (!named.empty()) {
-            out += "update: rest by UPDATE (top 15):\n";
-        }
-        for (std::size_t i = 0; i < named.size() && i < 15; ++i) {
-            std::snprintf(line, sizeof line, "  %-28s %9.4f ms/frame %10llu calls\n", named[i].first.c_str(), named[i].second.first * 1000.0 / n,
-                          static_cast<unsigned long long>(named[i].second.second));
+        const auto table = [&](const std::unordered_map<std::string, std::pair<double, std::uint64_t>>& m, const char* title) {
+            std::vector<std::pair<std::string, std::pair<double, std::uint64_t>>> named(m.begin(), m.end());
+            std::ranges::sort(named, [](const auto& a, const auto& b) { return a.second.first > b.second.first; });
+            if (!named.empty()) {
+                out += title;
+            }
+            for (std::size_t i = 0; i < named.size() && i < 15; ++i) {
+                std::snprintf(line, sizeof line, "  %-28s %9.4f ms/frame %10llu calls\n", named[i].first.c_str(), named[i].second.first * 1000.0 / n,
+                              static_cast<unsigned long long>(named[i].second.second));
+                out += line;
+            }
+        };
+        table(byUpdate, "update: rest by UPDATE (top 15):\n");
+        if (scriptSteps != 0) {
+            std::snprintf(line, sizeof line, "map script: %.0f instructions a frame\n", static_cast<double>(scriptSteps) / n);
             out += line;
         }
+        table(byScript, "map script by function called (top 15, with what it calls):\n");
+        table(byLuauCall, "LuauCall by handler (top 15):\n");
         return out;
     }
 };

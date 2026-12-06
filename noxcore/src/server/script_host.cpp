@@ -16,6 +16,7 @@
 #include "noxcore/server/physics.hpp"
 #include "noxcore/server/modes.hpp"
 #include "noxcore/server/player.hpp"
+#include "noxcore/server/profile.hpp"
 #include "noxcore/server/quest_status.hpp"
 #include "noxcore/server/script_names.hpp"
 #include "noxcore/server/solo.hpp"
@@ -33,6 +34,7 @@
 #include <algorithm>
 #include <cctype>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <mutex>
@@ -203,7 +205,16 @@ bool ScriptHost::runnable(const ServerObject::ScriptBlock& block) const
 
 bool ScriptHost::run(std::uint32_t function, std::uint32_t caller, std::uint32_t trigger)
 {
+    // (The profile's: a call from outside the script timed by its function, with what it calls.)
+    const bool timed = frameProfile().on && !vm_.running();
+    const auto t0 = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const bool ran = vm_.call(function, caller, trigger);
+    if (timed) {
+        const auto& functions = vm_.file().functions;
+        FrameProfile::addNamed(frameProfile().byScript, function < functions.size() ? std::string_view(functions[function].name) : "?",
+                               std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+        frameProfile().scriptSteps += vm_.lastSteps();
+    }
     if (!ran) {
         ++stopped_;
         // (A nested call's stop unwinds the call it's in, which is logged by its own name.)
@@ -359,7 +370,12 @@ std::uint32_t ScriptHost::luauCall(bool wantsResult, std::span<const std::uint32
         int& n;
         ~Depth() { --n; }
     } depth{mapCallDepth_};
+    const bool timed = frameProfile().on;
+    const auto t0 = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const std::optional<std::uint32_t> r = world_.modeHooks->mapCall(*this, call);
+    if (timed) {
+        FrameProfile::addNamed(frameProfile().byLuauCall, name, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    }
     if (!r) {
         notice("nohandler " + name, what + ": the mod has no handler of that name (its nox.onMapCall): nothing done" +
                                         std::string(wantsResult ? ", 0 given" : ""));
