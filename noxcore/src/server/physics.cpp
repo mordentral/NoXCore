@@ -18,6 +18,7 @@
 #include <cmath>
 #include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace nox::server {
@@ -1019,7 +1020,7 @@ struct Mover {
     {
         std::array<std::pair<int, int>, 64> found{}; // (y, x)
         std::size_t n = 0;
-        const auto& walls = world.walls();
+        const auto& walls = std::as_const(world).walls();
         for (int cx = x0; cx <= x1; ++cx) {
             for (auto it = walls.lower_bound({cx, y0}); it != walls.end() && it->first.first == cx && it->first.second <= y1; ++it) {
                 if (n == found.size()) {

@@ -836,7 +836,7 @@ void hear(Fight& fight, ServerObject& o)
         const SoundEvent e{h.id, h.x, h.y, h.source, 0, 0};
         if (const std::uint8_t g = soundGroup(world, e); g != 0) {
             const std::uint32_t at = world.polygonAt(static_cast<int>(o.x), static_cast<int>(o.y), 0);
-            if (at != 0 && world.polygons()[at - 1].group != g) {
+            if (at != 0 && world.polygonList()[at - 1].group != g) {
                 continue;
             }
         }
@@ -1101,8 +1101,8 @@ void Monsters::update(ServerObject& o)
         const int py = static_cast<int>(o.y);
         const std::uint32_t now = m.polygon == kPolygonUnknown ? world.polygonAt(px, py, 0) : world.polygonAt(px, py, m.polygon, true);
         const auto run = [&](std::uint32_t index, bool enter) {
-            if (index != 0 && index <= world.polygons().size() && world.script) {
-                MapPolygon& poly = world.polygons()[index - 1];
+            if (index != 0 && index <= world.polygonList().size() && world.script) {
+                MapPolygon& poly = world.polygon(index);
                 world.script->callBlock(enter ? poly.onEnter : poly.onLeave, o.extent, 0);
             }
         };
@@ -2413,7 +2413,7 @@ bool Monsters::followWaypoints(ServerObject& o)
         int i = m.waypointIndex;
         const auto at = [&](int k) -> const ServerWaypoint* {
             const std::uint32_t w = m.waypoints[static_cast<std::size_t>(k)];
-            return w != 0 && w <= world.waypoints().size() ? &world.waypoints()[w - 1] : nullptr;
+            return w != 0 && w <= world.waypointList().size() ? &world.waypointList()[w - 1] : nullptr;
         };
         const ServerWaypoint* wp = at(i);
         if (wp && dist2(o, wp->x, wp->y) < 64.0f) {
@@ -2603,11 +2603,11 @@ bool Monsters::roamOn(ServerObject& o, std::uint32_t wp)
     Item& self = m.stack[static_cast<std::size_t>(m.top)];
     const auto flags = static_cast<std::uint8_t>(self.args[2]);
     m.pathCount = 0;
-    const ServerWaypoint* at = wp != 0 && wp <= world.waypoints().size() ? &world.waypoints()[wp - 1] : nullptr;
+    const ServerWaypoint* at = wp != 0 && wp <= world.waypointList().size() ? &world.waypointList()[wp - 1] : nullptr;
     if (at && !at->links.empty()) {
         const auto indexOf = [&](std::int32_t id) -> std::uint32_t {
             const ServerWaypoint* l = world.waypoint(id);
-            return l ? static_cast<std::uint32_t>(l - world.waypoints().data()) + 1 : 0;
+            return l ? static_cast<std::uint32_t>(l - world.waypointList().data()) + 1 : 0;
         };
         std::vector<std::uint32_t> fresh;
         for (const std::int32_t id : at->links) {
@@ -2701,7 +2701,7 @@ void Monsters::roam(ServerObject& o)
         }
         remember(m, me().args[0]);
     }
-    const auto at = [&](std::uint32_t w) { return &world.waypoints()[w - 1]; };
+    const auto at = [&](std::uint32_t w) { return &world.waypointList()[w - 1]; };
     // Reached (within 8): on to a linked waypoint, the path walked afresh.
     if (dist2(o, at(me().args[0])->x, at(me().args[0])->y) <= 64.0f) {
         if (!roamOn(o, me().args[0])) {
@@ -4770,7 +4770,7 @@ void scriptMove(Fight& fight, ServerObject& o, const ServerWaypoint& wp)
     }
     if (!wp.links.empty()) {
         if (Item* it = ai.push(o, MonsterAction::Roam)) {
-            it->args[0] = static_cast<std::uint32_t>(&wp - fight.world.waypoints().data()) + 1;
+            it->args[0] = static_cast<std::uint32_t>(&wp - fight.world.waypointList().data()) + 1;
             it->args[2] = (it->args[2] & ~0xFFu) | o.monster->field333;
         }
     }

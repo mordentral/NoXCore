@@ -60,8 +60,10 @@ ServerObject* partnerOf(World& world, const ServerObject& o)
 void jiggle(World& world, float x, float y, int strength)
 {
     // (earthquakeSend) Each player whose camera is within 300 (90000 = 300 squared) feels it
-    // (0x97), fading with the squared distance.
-    for (auto& [extent, o] : world.objects()) {
+    // (0x97), fading with the squared distance. (The players' units, in the extents' order: those
+    // a walk of every object finds.)
+    for (ServerObject* u : world.playerUnits()) {
+        ServerObject& o = *u;
         if (!o.player) {
             continue;
         }
@@ -1210,10 +1212,11 @@ void scriptMoveTo(World& world, ServerObject& o, std::int32_t waypoint)
         return;
     }
     // (Its movers by the map number each carries: the thing's Extent, its map number, 0 for one made
-    // in play.)
-    for (auto& [extent, m] : world.objects()) {
-        if (m.typeName == "Mover" && m.mover && m.mover->carried == o.fileExtent) {
-            goTo(m);
+    // in play. noxcpp: the Movers from the types' index, in the extents' order, as a walk of every
+    // object meets them.)
+    for (ServerObject* m : world.objectsOfType("Mover")) {
+        if (m->mover && m->mover->carried == o.fileExtent) {
+            goTo(*m);
         }
     }
 }

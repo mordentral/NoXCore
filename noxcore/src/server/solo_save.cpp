@@ -124,16 +124,7 @@ void fixMonster(World& world, ServerObject& o, bool carried)
                 if (def.argTypes[k] == 1) {
                     it.args[2 * k] = v == 0 ? 0u : find(v);
                 } else if (def.argTypes[k] == 2) {
-                    std::uint32_t index = 0;
-                    if (v != 0) {
-                        for (std::size_t n = 0; n < world.waypoints().size(); ++n) {
-                            if (static_cast<std::uint32_t>(world.waypoints()[n].id) == v) {
-                                index = static_cast<std::uint32_t>(n + 1);
-                                break;
-                            }
-                        }
-                    }
-                    it.args[2 * k] = index;
+                    it.args[2 * k] = v != 0 ? world.waypointIndexOf(static_cast<std::int32_t>(v)) : 0u;
                 }
             }
         }

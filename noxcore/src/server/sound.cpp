@@ -427,15 +427,15 @@ std::uint8_t soundGroup(World& world, const SoundEvent& e)
         if (s->player) {
             g = s->player->polygonGroup;
         } else if (s->monster && s->monster->polygon != 0 && s->monster->polygon != kPolygonUnknown &&
-                   s->monster->polygon <= world.polygons().size()) {
-            g = world.polygons()[s->monster->polygon - 1].group;
+                   s->monster->polygon <= world.polygonList().size()) {
+            g = world.polygonList()[s->monster->polygon - 1].group;
         }
         if (g != 0) {
             return g;
         }
     }
     const std::uint32_t at = world.polygonAt(static_cast<int>(e.x), static_cast<int>(e.y), 0);
-    return at != 0 ? world.polygons()[at - 1].group : std::uint8_t{0};
+    return at != 0 ? world.polygonList()[at - 1].group : std::uint8_t{0};
 }
 
 void modSoundsFor(World& world, const SoundListener& l, std::vector<std::uint8_t>& out)

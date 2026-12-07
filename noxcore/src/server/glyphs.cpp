@@ -157,9 +157,9 @@ bool Spells::setsOff(const ServerObject& glyph, const ServerObject& by) const
 {
     // In the campaign, not while its (first) player is held still (NO_UPDATE).
     if (world.gameFlags & GameFlag::Solo) {
-        for (const auto& [extent, o] : world.objects()) {
-            if (o.player) {
-                if (o.flags & ObjFlag::NoUpdate) {
+        for (const ServerObject* o : world.playerUnits()) { // (those a walk of every object finds, in its order)
+            if (o->player) {
+                if (o->flags & ObjFlag::NoUpdate) {
                     return false;
                 }
                 break;

@@ -233,6 +233,11 @@ NameId kindOf(const Name& typeName)
     return kind == typeName.view() ? typeName.id() : Name(kind).id();
 }
 
+/// The gamedata numbers describeTypeFresh reads (World::number): a change to one of them makes the
+/// types' prototypes again (World::setNumber); any other leaves them as they are.
+constexpr std::string_view kDescribeNumbers[] = {"QuestDurabilityMultiplier", "DefaultAmmoAmount", "DefaultAmmoAmountQuest",
+                                                 "QuestStaffChargeMultiplier"};
+
 /// The type's fields and its CREATE function's, read into `o` (describe's first part); the type
 /// found, or null.
 NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const things::ThingDb& things, std::string_view type, const World& w)
@@ -566,8 +571,13 @@ bool World::setNumber(std::string_view name, std::size_t index, float value)
     }
     // (The copy is this world's own: its line changed in place, read through the entries.)
     auto* values = const_cast<std::vector<float>*>(ownGameData_->find(name, gameFlags));
+    const bool changed = std::bit_cast<std::uint32_t>((*values)[index]) != std::bit_cast<std::uint32_t>(value);
     (*values)[index] = value;
-    typeCache_.things = nullptr; // (the types' prototypes made again, under the new number)
+    // The types' prototypes made again, under the new number, when it's one their making reads
+    // (the line one of those names finds; noxcpp: not for any other, nor for the same value again).
+    if (changed && std::ranges::any_of(kDescribeNumbers, [&](std::string_view n) { return ownGameData_->find(n, gameFlags) == values; })) {
+        typeCache_.things = nullptr;
+    }
     return true;
 }
 
@@ -724,14 +734,7 @@ static void readActionData(World& w, ServerObject& o, const map::xfer::ActionDat
         return std::pair{std::bit_cast<float>(lo), std::bit_cast<float>(hi)};
     };
     // A waypoint's id as its index + 1 in the world's list (0: none).
-    const auto waypointIndex = [&](std::uint32_t id) -> std::uint32_t {
-        for (std::size_t i = 0; i < w.waypoints().size(); ++i) {
-            if (static_cast<std::uint32_t>(w.waypoints()[i].id) == id) {
-                return static_cast<std::uint32_t>(i + 1);
-            }
-        }
-        return 0;
-    };
+    const auto waypointIndex = [&](std::uint32_t id) { return w.waypointIndexOf(static_cast<std::int32_t>(id)); };
     ServerObject::Monster::SavedRefs refs;
     m.pathCount = static_cast<int>(std::min<std::size_t>(b.unknownList1.size(), m.path.size()));
     for (int i = 0; i < m.pathCount; ++i) {
@@ -1546,6 +1549,17 @@ std::vector<std::uint32_t> World::placeRecords(World& w, const map::ObjectTOC& t
     return roots;
 }
 
+namespace {
+
+/// The cell `at` stands and names `door` as its leaf's (doorCell's index's hit, checked).
+bool wallNamesDoor(const World::WallMap& walls, std::pair<int, int> at, std::uint32_t door)
+{
+    const auto it = walls.find(at);
+    return it != walls.end() && it->second.door == door;
+}
+
+} // namespace
+
 void World::attachDoorWall(const ServerObject& o)
 {
     if (!(o.classes & things::ObjectClass::Door) || o.holder != 0) {
@@ -1557,6 +1571,14 @@ void World::attachDoorWall(const ServerObject& o)
     const int cy = util::ftol((util::X87::fromDouble(dy / 2) + o.y) * kInvCell);
     if (cx >= 0 && cx < 256 && cy >= 0 && cy < 256) {  // (the wall grid's 256 x 256)
         createWall(cx, cy).door = o.extent;
+        if (doorIndex_.built && o.extent != 0) {
+            // (the door's first cell in key order kept: a later cell after it changes nothing)
+            const std::pair<int, int> cell{cx, cy};
+            const auto [it, added] = doorIndex_.cells.try_emplace(o.extent, cell);
+            if (!added && (cell < it->second || !wallNamesDoor(walls_, it->second, o.extent))) {
+                it->second = cell;
+            }
+        }
     }
 }
 
@@ -2200,6 +2222,67 @@ void World::setScriptName(ServerObject& o, Name name)
     }
 }
 
+void World::setTypeName(ServerObject& o, Name type)
+{
+    const auto it = objects_.find(o.extent);
+    const bool here = it != objects_.end() && &it->second == &o;
+    if (here) {
+        objects_.indexToKeep().removeType(o.extent, o.typeName);
+    }
+    o.typeName = std::move(type);
+    if (here) {
+        objects_.indexToKeep().addType(o.extent, o.typeName);
+    }
+}
+
+std::vector<ServerObject*> World::objectsOfTypeWalk(std::string_view type)
+{
+    std::vector<ServerObject*> out;
+    for (auto& [extent, o] : objects_) {
+        if (o.typeName == type) {
+            out.push_back(&o);
+        }
+    }
+    return out;
+}
+
+std::vector<ServerObject*> World::objectsOfType(std::string_view type)
+{
+    // Those the index holds of the type, in the extents' order; one whose type isn't that (it
+    // can't be, while setTypeName is the only writer in the world) sends us to the walk.
+    if (type.empty()) {
+        return objectsOfTypeWalk(type); // (no type: the index holds none of those)
+    }
+    std::vector<ServerObject*> out;
+    const ExtentTable& table = objects_.index();
+    bool stale = false;
+    if (const auto it = table.types.find(type); it != table.types.end()) {
+        out.reserve(it->second.size());
+        for (const std::uint32_t e : it->second) {
+            ServerObject* o = e < ExtentTable::kLimit ? table.at(e) : nullptr;
+            if (!o && e >= ExtentTable::kLimit) {
+                const auto at = objects_.find(e);
+                o = at == objects_.end() ? nullptr : &at->second;
+            }
+            if (!o || o->typeName != type) {
+                stale = true;
+                break;
+            }
+            out.push_back(o);
+        }
+    }
+    if (stale) {
+        lookupFallbacks_.fetch_add(1, std::memory_order_relaxed);
+        out = objectsOfTypeWalk(type);
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (const auto walked = objectsOfTypeWalk(type); walked != out) {
+            lookupDiffers("objectsOfType", std::string(type), out.empty() ? nullptr : out.front(), walked.empty() ? nullptr : walked.front());
+        }
+    }
+    return out;
+}
+
 void World::settleHurtBy(ServerObject& o)
 {
     // (updateUnits) Its Obj130 DESTROYED (0x20: ours' pendingDelete; or freed): its
@@ -2256,6 +2339,43 @@ WallCell& World::createWall(int x, int y)
 }
 
 std::optional<std::pair<int, int>> World::doorCell(std::uint32_t door) const
+{
+    if (door == 0) {
+        return doorCellWalk(door); // (no door: the first cell naming none, as the walk had it)
+    }
+    if (!doorIndex_.built) {
+        doorIndex_.cells.clear();
+        for (const auto& [cell, w] : walls_) {
+            if (w.door != 0) {
+                doorIndex_.cells.try_emplace(w.door, cell); // (key order: the first kept)
+            }
+        }
+        doorIndex_.built = true;
+    }
+    std::optional<std::pair<int, int>> found;
+    if (const auto it = doorIndex_.cells.find(door); it != doorIndex_.cells.end()) {
+        if (wallNamesDoor(walls_, it->second, door)) {
+            found = it->second;
+        } else {
+            // (its cell let go of it in place, WallCell::door through wall(): the walk answers)
+            lookupFallbacks_.fetch_add(1, std::memory_order_relaxed);
+            found = doorCellWalk(door);
+        }
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (const auto walked = doorCellWalk(door); walked != found) {
+            const auto place = [](const std::optional<std::pair<int, int>>& c) {
+                return c ? static_cast<std::ptrdiff_t>(c->first) * 256 + c->second : std::ptrdiff_t{-1};
+            };
+            std::fprintf(stderr, "World::doorCell(%u): the index found %td, the walk %td\n", static_cast<unsigned>(door), place(found), place(walked));
+            std::fflush(stderr);
+            std::abort();
+        }
+    }
+    return found;
+}
+
+std::optional<std::pair<int, int>> World::doorCellWalk(std::uint32_t door) const
 {
     for (const auto& [cell, w] : walls_) {
         if (w.door == door) {
@@ -2602,10 +2722,101 @@ void World::stepSecretWalls()
     }
 }
 
-ServerWaypoint* World::waypoint(std::int32_t id)
+namespace {
+
+/// A waypoint's or group's name as namesMatch compares its part after the scope: cut at its first
+/// '\0', then what follows its first ':' (the whole of one without).
+std::string_view nameRest(std::string_view s) noexcept
+{
+    s = s.substr(0, s.find('\0'));
+    const auto c = s.find(':');
+    return c == std::string_view::npos ? s : s.substr(c + 1);
+}
+
+/// (lookupChecks) A list lookup's index and walk differing: said, and the program ended.
+[[noreturn]] void listLookupDiffers(const char* what, std::string_view key, std::ptrdiff_t indexed, std::ptrdiff_t walked)
+{
+    std::fprintf(stderr, "World::%s(%.*s): the index found %td, the walk %td\n", what, static_cast<int>(key.size()), key.data(), indexed, walked);
+    std::fflush(stderr);
+    std::abort();
+}
+
+/// A group's kind as groupKind works it out, its groups found by `find` (an id's group or null).
+template <class Find>
+std::optional<ServerGroup::Kind> groupKindBy(const ServerGroup& g, std::size_t groups, Find&& find)
+{
+    // a group of groups (3) has the kind of the group its first member (the list's
+    // head) names, looked further down while that's one too. (The exe reads a missing group's or
+    // an empty list's: an original bug; ours none. A loop of groups: the exe's never ends; ours none.)
+    const ServerGroup* at = &g;
+    for (std::size_t steps = 0; at && steps <= groups; ++steps) {
+        if (at->kind != ServerGroup::Kind::Unknown3) {
+            return at->kind;
+        }
+        if (at->members.empty()) {
+            return std::nullopt;
+        }
+        at = find(at->members.front().groupId());
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void World::indexWaypoints()
+{
+    ListIndex& x = listIndex_;
+    x.waypointIds.clear();
+    x.waypointRests.clear();
+    x.waypointsDense = true;
+    for (std::uint32_t i = 0; i < waypoints_.size(); ++i) {
+        const ServerWaypoint& w = waypoints_[i];
+        x.waypointsDense = x.waypointsDense && w.id == static_cast<std::int32_t>(i + 1);
+        x.waypointIds.try_emplace(w.id, i); // (the first of an id)
+        const std::string_view rest = nameRest(w.name);
+        auto it = x.waypointRests.find(rest);
+        if (it == x.waypointRests.end()) {
+            it = x.waypointRests.emplace(std::string(rest), ListIndex::Places{}).first;
+        }
+        it->second.push_back(i);
+    }
+    if (x.waypointsDense) {
+        x.waypointIds.clear(); // (each id its place + 1: no table)
+    }
+    x.waypointsBuilt = true;
+}
+
+ServerWaypoint* World::waypointWalk(std::int32_t id)
 {
     const auto it = std::ranges::find(waypoints_, id, &ServerWaypoint::id);
     return it != waypoints_.end() ? &*it : nullptr;
+}
+
+ServerWaypoint* World::waypoint(std::int32_t id)
+{
+    if (!listIndex_.waypointsBuilt) {
+        indexWaypoints();
+    }
+    ServerWaypoint* found = nullptr;
+    if (listIndex_.waypointsDense) {
+        if (id >= 1 && static_cast<std::uint32_t>(id) <= waypoints_.size()) {
+            found = &waypoints_[static_cast<std::size_t>(id) - 1];
+        }
+    } else if (const auto it = listIndex_.waypointIds.find(id); it != listIndex_.waypointIds.end()) {
+        found = &waypoints_[it->second];
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerWaypoint* walked = waypointWalk(id); walked != found) {
+            listLookupDiffers("waypoint", std::to_string(id), found ? found - waypoints_.data() : -1, walked ? walked - waypoints_.data() : -1);
+        }
+    }
+    return found;
+}
+
+std::uint32_t World::waypointIndexOf(std::int32_t id)
+{
+    const ServerWaypoint* w = waypoint(id);
+    return w ? static_cast<std::uint32_t>(w - waypoints_.data()) + 1 : 0;
 }
 
 ServerWaypoint* World::waypointNamed(std::string_view name)
@@ -2631,7 +2842,7 @@ bool World::namesMatch(std::string_view own, std::string_view name)
     return rest == oRest;
 }
 
-ServerWaypoint* World::waypointMatching(std::string_view name)
+ServerWaypoint* World::waypointMatchingWalk(std::string_view name)
 {
     // the waypoint list from its head, in the map's order (the map's read,
     // server_mapRWWaypoints, links each at the head of a holding list
@@ -2645,42 +2856,140 @@ ServerWaypoint* World::waypointMatching(std::string_view name)
     return nullptr;
 }
 
-std::optional<ServerGroup::Kind> World::groupKind(const ServerGroup& g)
+ServerWaypoint* World::waypointMatching(std::string_view name)
 {
-    // a group of groups (3) has the kind of the group its first member (the list's
-    // head) names, looked further down while that's one too. (The exe reads a missing group's or
-    // an empty list's: an original bug; ours none. A loop of groups: the exe's never ends; ours none.)
-    const ServerGroup* at = &g;
-    for (std::size_t steps = 0; at && steps <= groups_.size(); ++steps) {
-        if (at->kind != ServerGroup::Kind::Unknown3) {
-            return at->kind;
-        }
-        if (at->members.empty()) {
-            return std::nullopt;
-        }
-        at = group(at->members.front().groupId());
+    // (The walk's first match: namesMatch holds only where the parts after the scopes are the
+    // same, so of the waypoints with the name's part, in the list's order, the first it holds for.)
+    if (!listIndex_.waypointsBuilt) {
+        indexWaypoints();
     }
-    return std::nullopt;
+    ServerWaypoint* found = nullptr;
+    if (const auto it = listIndex_.waypointRests.find(nameRest(name)); it != listIndex_.waypointRests.end()) {
+        for (const std::uint32_t i : it->second) {
+            if (namesMatch(waypoints_[i].name, name)) {
+                found = &waypoints_[i];
+                break;
+            }
+        }
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerWaypoint* walked = waypointMatchingWalk(name); walked != found) {
+            listLookupDiffers("waypointMatching", name, found ? found - waypoints_.data() : -1, walked ? walked - waypoints_.data() : -1);
+        }
+    }
+    return found;
 }
 
-ServerGroup* World::groupMatching(std::string_view name, ServerGroup::Kind kind)
+void World::indexGroups()
+{
+    ListIndex& x = listIndex_;
+    x.groupIds.clear();
+    x.groupRests.clear();
+    x.groupKinds.clear();
+    for (std::uint32_t i = static_cast<std::uint32_t>(groups_.size()); i-- > 0;) { // (newest first)
+        const ServerGroup& g = groups_[i];
+        x.groupIds.try_emplace(g.id, i); // (the newest of an id)
+        const std::string_view rest = nameRest(g.name);
+        auto it = x.groupRests.find(rest);
+        if (it == x.groupRests.end()) {
+            it = x.groupRests.emplace(std::string(rest), ListIndex::Places{}).first;
+        }
+        it->second.push_back(i);
+    }
+    const auto find = [&](std::int32_t id) -> const ServerGroup* {
+        const auto it = x.groupIds.find(id);
+        return it != x.groupIds.end() ? &groups_[it->second] : nullptr;
+    };
+    x.groupKinds.reserve(groups_.size());
+    for (const ServerGroup& g : groups_) {
+        x.groupKinds.push_back(groupKindBy(g, groups_.size(), find));
+    }
+    x.groupsBuilt = true;
+}
+
+std::optional<ServerGroup::Kind> World::groupKindWalk(const ServerGroup& g)
+{
+    return groupKindBy(g, groups_.size(), [&](std::int32_t id) { return groupWalk(id); });
+}
+
+std::optional<ServerGroup::Kind> World::groupKind(const ServerGroup& g)
+{
+    if (!listIndex_.groupsBuilt) {
+        indexGroups();
+    }
+    std::optional<ServerGroup::Kind> found;
+    if (!groups_.empty() && &g >= groups_.data() && &g < groups_.data() + groups_.size()) {
+        found = listIndex_.groupKinds[static_cast<std::size_t>(&g - groups_.data())];
+    } else {
+        found = groupKindBy(g, groups_.size(), [&](std::int32_t id) { return group(id); }); // (one not on the list)
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (const auto walked = groupKindWalk(g); walked != found) {
+            listLookupDiffers("groupKind", g.name, found ? static_cast<int>(*found) : -1, walked ? static_cast<int>(*walked) : -1);
+        }
+    }
+    return found;
+}
+
+ServerGroup* World::groupMatchingWalk(std::string_view name, ServerGroup::Kind kind)
 {
     // the group list from its head, the newest first (server_mapLoadAddGroup
     // links each at the head), the first of that kind whose name matches
     // (namesMatch).
     for (auto it = groups_.rbegin(); it != groups_.rend(); ++it) {
-        if (groupKind(*it) == kind && namesMatch(it->name, name)) {
+        if (groupKindWalk(*it) == kind && namesMatch(it->name, name)) {
             return &*it;
         }
     }
     return nullptr;
 }
 
-ServerGroup* World::group(std::int32_t id)
+ServerGroup* World::groupMatching(std::string_view name, ServerGroup::Kind kind)
+{
+    // (The walk's first match: of the groups with the name's part after the scope, newest first,
+    // the first of that kind namesMatch holds for.)
+    if (!listIndex_.groupsBuilt) {
+        indexGroups();
+    }
+    ServerGroup* found = nullptr;
+    if (const auto it = listIndex_.groupRests.find(nameRest(name)); it != listIndex_.groupRests.end()) {
+        for (const std::uint32_t i : it->second) {
+            if (listIndex_.groupKinds[i] == kind && namesMatch(groups_[i].name, name)) {
+                found = &groups_[i];
+                break;
+            }
+        }
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerGroup* walked = groupMatchingWalk(name, kind); walked != found) {
+            listLookupDiffers("groupMatching", name, found ? found - groups_.data() : -1, walked ? walked - groups_.data() : -1);
+        }
+    }
+    return found;
+}
+
+ServerGroup* World::groupWalk(std::int32_t id)
 {
     // server_scriptGetGroup: the list from its head, the newest first.
     const auto it = std::ranges::find(groups_.rbegin(), groups_.rend(), id, &ServerGroup::id);
     return it != groups_.rend() ? &*it : nullptr;
+}
+
+ServerGroup* World::group(std::int32_t id)
+{
+    if (!listIndex_.groupsBuilt) {
+        indexGroups();
+    }
+    ServerGroup* found = nullptr;
+    if (const auto it = listIndex_.groupIds.find(id); it != listIndex_.groupIds.end()) {
+        found = &groups_[it->second];
+    }
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        if (ServerGroup* walked = groupWalk(id); walked != found) {
+            listLookupDiffers("group", std::to_string(id), found ? found - groups_.data() : -1, walked ? walked - groups_.data() : -1);
+        }
+    }
+    return found;
 }
 
 ServerGroup* World::groupNamed(std::string_view name)
@@ -3073,8 +3382,56 @@ void World::chatKill(const ServerObject* unit)
     broadcasts_.push_back({{0xCA, static_cast<std::uint8_t>(code), static_cast<std::uint8_t>(code >> 8)}, true, 0});
 }
 
+namespace {
+
+/// polygonAt's cells: kPolygonCell square, kPolygonCells a side from (0, 0), the map's whole (its
+/// 256 wall cells of 23); a point off them is looked for by the walk.
+constexpr int kPolygonCell = 128;
+constexpr int kPolygonCells = (256 * 23 + kPolygonCell - 1) / kPolygonCell;
+
+} // namespace
+
+void World::indexPolygons()
+{
+    // Each polygon (1-based, ascending) in every cell its box meets: a point's cell then holds
+    // every polygon whose box holds the point, in the list's order. (One without corners is never
+    // in: the walk passes it over untested.)
+    ListIndex& x = listIndex_;
+    const auto span = [](int lo, int hi, int& a, int& b) {
+        a = std::max(lo, 0) / kPolygonCell;
+        b = std::min(hi, kPolygonCells * kPolygonCell - 1) / kPolygonCell;
+        return lo <= hi && hi >= 0 && lo < kPolygonCells * kPolygonCell;
+    };
+    x.polygonCellStart.assign(static_cast<std::size_t>(kPolygonCells) * kPolygonCells + 1, 0);
+    const auto each = [&](auto&& fn) {
+        for (std::uint32_t i = 1; i <= polygons_.size(); ++i) {
+            const MapPolygon& p = polygons_[i - 1];
+            int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+            if (p.points.empty() || !span(p.minX, p.maxX, x0, x1) || !span(p.minY, p.maxY, y0, y1)) {
+                continue;
+            }
+            for (int cx = x0; cx <= x1; ++cx) {
+                for (int cy = y0; cy <= y1; ++cy) {
+                    fn(static_cast<std::size_t>(cx) * kPolygonCells + static_cast<std::size_t>(cy), i);
+                }
+            }
+        }
+    };
+    each([&](std::size_t cell, std::uint32_t) { ++x.polygonCellStart[cell + 1]; });
+    for (std::size_t c = 1; c < x.polygonCellStart.size(); ++c) {
+        x.polygonCellStart[c] += x.polygonCellStart[c - 1];
+    }
+    x.polygonCells.assign(x.polygonCellStart.back(), 0);
+    ListIndex::Places fill(x.polygonCellStart.begin(), x.polygonCellStart.end() - 1);
+    each([&](std::size_t cell, std::uint32_t i) { x.polygonCells[fill[cell]++] = i; });
+    x.polygonsBuilt = true;
+}
+
 std::uint32_t World::polygonAt(int x, int y, std::uint32_t current, bool scripted)
 {
+    if (!listIndex_.polygonsBuilt) {
+        indexPolygons();
+    }
     const auto inside = [&](const MapPolygon& p) {
         if (scripted && p.onEnter.function.empty() && p.onLeave.function.empty()) {
             return false;
@@ -3085,15 +3442,39 @@ std::uint32_t World::polygonAt(int x, int y, std::uint32_t current, bool scripte
         // The crossings of a ray from the point to a world corner (map/polygon_hit.hpp); odd, inside.
         return map::polygonHit(p.points, x, y, polygonRay_);
     };
-    if (current != 0 && current != kPolygonUnknown && current <= polygons_.size() && inside(polygons_[current - 1])) {
-        return current;
-    }
-    for (std::uint32_t i = 1; i <= polygons_.size(); ++i) {
-        if (i != current && inside(polygons_[i - 1])) {
-            return i;
+    const auto find = [&](bool walk) -> std::uint32_t {
+        if (current != 0 && current != kPolygonUnknown && current <= polygons_.size() && inside(polygons_[current - 1])) {
+            return current;
         }
+        if (!walk && 0 <= x && x < kPolygonCells * kPolygonCell && 0 <= y && y < kPolygonCells * kPolygonCell) {
+            const std::size_t cell = static_cast<std::size_t>(x / kPolygonCell) * kPolygonCells + static_cast<std::size_t>(y / kPolygonCell);
+            for (std::uint32_t k = listIndex_.polygonCellStart[cell]; k < listIndex_.polygonCellStart[cell + 1]; ++k) {
+                const std::uint32_t i = listIndex_.polygonCells[k];
+                if (i != current && inside(polygons_[i - 1])) {
+                    return i;
+                }
+            }
+            return 0;
+        }
+        for (std::uint32_t i = 1; i <= polygons_.size(); ++i) {
+            if (i != current && inside(polygons_[i - 1])) {
+                return i;
+            }
+        }
+        return 0;
+    };
+    if (lookupChecks.load(std::memory_order_relaxed)) {
+        // (The walk from the same ray: the same answer, the ray turned as often.)
+        const std::uint32_t ray = polygonRay_;
+        const std::uint32_t walked = find(true);
+        const std::uint32_t walkedRay = std::exchange(polygonRay_, ray);
+        const std::uint32_t found = find(false);
+        if (found != walked || polygonRay_ != walkedRay) {
+            listLookupDiffers("polygonAt", std::to_string(x) + "," + std::to_string(y), found, walked);
+        }
+        return found;
     }
-    return 0;
+    return find(false);
 }
 
 bool World::noTeleportAt(float x, float y) const

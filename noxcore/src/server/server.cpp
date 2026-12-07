@@ -134,7 +134,7 @@ void Server::loadMapKeeping(const map::MapFile& map, World* old, std::string_vie
     }
     // The map's secret areas (from server_mapRWPolygons) and its quest
     // briefing (server_mapRWMapInfo).
-    world_.questSecretsHere = static_cast<int>(std::ranges::count_if(world_.polygons(), [](const MapPolygon& p) { return (p.flags & 1u) != 0; }));
+    world_.questSecretsHere = static_cast<int>(std::ranges::count_if(world_.polygonList(), [](const MapPolygon& p) { return (p.flags & 1u) != 0; }));
     if (map.find(map::MapInfo::kName)) {
         const auto info = map::decodeSection<map::MapInfo>(map);
         world_.questIntro = info.questIntro;
@@ -1456,9 +1456,9 @@ void Server::tickEnd()
     // way (its Berserker) runs again for the first player (Plr_GetFirstUnit), then is forgotten.
     if ((world_.gameFlags & GameFlag::Solo) && !(world_.gameFlags & 0x80000u) && world_.pendingAbility != 0) {
         ServerObject* first = nullptr;
-        for (auto& [extent, o] : world_.objects()) {
-            if (o.player && !o.gone() && (!first || o.player->index < first->player->index)) {
-                first = &o;
+        for (ServerObject* o : world_.playerUnits()) { // (those a walk of every object finds, in its order)
+            if (o->player && !o->gone() && (!first || o->player->index < first->player->index)) {
+                first = o;
             }
         }
         if (first) {

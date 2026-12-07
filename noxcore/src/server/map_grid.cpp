@@ -141,6 +141,18 @@ void MapGrid::listAdd(ServerObject& o, std::uint32_t& head, std::uint8_t which)
     }
     head = ei + 1;
     pool_[ei].list = which;
+    listJoined(pool_[ei], which);
+}
+
+void MapGrid::listJoined(Entry& e, std::uint8_t which) noexcept
+{
+    e.ofNote = which == 2 && (e.object->typeName == NameId::Pixie || e.object->updateFn == NameId::HarpoonUpdate);
+    missilesOfNote_ += e.ofNote ? 1 : 0;
+}
+
+bool MapGrid::onMissileList(const ServerObject& o) const noexcept
+{
+    return o.grid.v_ != 0 && pool_[o.grid.v_ - 1].list == 2;
 }
 
 void MapGrid::listRemove(ServerObject& o, std::uint32_t& head)
@@ -156,6 +168,8 @@ void MapGrid::listRemove(ServerObject& o, std::uint32_t& head)
         pool_[e.listNext - 1].listPrev = e.listPrev;
     }
     e.list = 0;
+    missilesOfNote_ -= e.ofNote ? 1 : 0;
+    e.ofNote = false;
 }
 
 void MapGrid::listAppend(std::span<ServerObject* const> objects, std::uint32_t& head, std::uint8_t which)
@@ -179,6 +193,7 @@ void MapGrid::listAppend(std::span<ServerObject* const> objects, std::uint32_t& 
         }
         tail = ei + 1;
         e.list = which;
+        listJoined(e, which);
     }
 }
 
@@ -255,6 +270,7 @@ void MapGrid::clear()
     cells_.assign(static_cast<std::size_t>(kSize) * kSize, Cell{});
     updHead_ = 0;
     missileHead_ = 0;
+    missilesOfNote_ = 0;
     wpNext_.clear();
 }
 

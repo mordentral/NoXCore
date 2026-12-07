@@ -674,8 +674,8 @@ void chooseMarkers(Fight& fight)
         share = 0.5f;
     } else {
         int players = 0;
-        for (const auto& [e, o] : world.objects()) {
-            players += o.player && !o.gone() && o.player->questActive == 1 ? 1 : 0;
+        for (const ServerObject* o : world.playerUnits()) { // (those a walk of every object finds)
+            players += o->player && !o->gone() && o->player->questActive == 1 ? 1 : 0;
         }
         if (players == 1 || players == 2) {
             share = std::bit_cast<float>(0x3ECCCCCDu);  // 0.4

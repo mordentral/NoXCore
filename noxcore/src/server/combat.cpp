@@ -1748,9 +1748,13 @@ std::pair<float, float> findPlayerStart(World& world, const ServerObject* unit, 
     const auto usable = [&](const ServerObject& o) {
         return o.typeName == NameId::PlayerStart && !o.gone() && (o.flags & ObjFlag::Enabled) && (unit->team == 0 || o.team == 0 || o.team == unit->team);
     };
+    // (noxcpp: the PlayerStarts from the types' index, in the extents' order, as each walk of every
+    // object meets them.)
+    const std::vector<ServerObject*> starts = world.objectsOfType("PlayerStart");
     int count = 0;
     const ServerObject* last = nullptr;
-    for (const auto& [extent, o] : world.objects()) {
+    for (const ServerObject* s : starts) {
+        const ServerObject& o = *s;
         if (o.typeName == NameId::PlayerStart && !o.gone()) {
             last = &o;
             if (usable(o)) {
@@ -1767,7 +1771,8 @@ std::pair<float, float> findPlayerStart(World& world, const ServerObject* unit, 
     const ServerObject* best = nullptr;
     bool alone = true;
     const auto players = world.playerUnits();
-    for (const auto& [extent, o] : world.objects()) {
+    for (const ServerObject* s : starts) {
+        const ServerObject& o = *s;
         if (!usable(o)) {
             continue;
         }
@@ -1794,10 +1799,10 @@ std::pair<float, float> findPlayerStart(World& world, const ServerObject* unit, 
         return {best->x, best->y};
     }
     int pick = nox::util::uniform_int_distribution<int>(0, count - 1)(rng);
-    for (const auto& [extent, o] : world.objects()) {
-        if (usable(o)) {
+    for (const ServerObject* s : starts) {
+        if (usable(*s)) {
             if (pick == 0) {
-                return {o.x, o.y};
+                return {s->x, s->y};
             }
             --pick;
         }

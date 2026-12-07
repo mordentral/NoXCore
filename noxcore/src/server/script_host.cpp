@@ -37,6 +37,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <mutex>
 #include <optional>
 
@@ -346,14 +347,15 @@ std::uint32_t ScriptHost::luauCall(bool wantsResult, std::span<const std::uint32
 {
     // (Copied: the handler's own map calls may make strings, moving the VM's.)
     const std::string name = vm_.string(args[0]);
-    const std::string what = std::string(wantsResult ? "LuauCallReturn" : "LuauCall") + "(\"" + name + "\")";
+    // (The call as a notice names it: made only for one.)
+    const auto what = [&] { return std::string(wantsResult ? "LuauCallReturn" : "LuauCall") + "(\"" + name + "\")"; };
     if (!world_.modeHooks) {
-        notice("nomod " + name, what + ": no mod hosts this game (a NoX Core mod's map played without it?): nothing done" +
+        notice("nomod " + name, what() + ": no mod hosts this game (a NoX Core mod's map played without it?): nothing done" +
                                     std::string(wantsResult ? ", 0 given" : ""));
         return 0;
     }
     if (mapCallDepth_ >= kMaxMapCallDepth) {
-        notice("deep " + name, what + ": LuauCalls nested " + std::to_string(kMaxMapCallDepth) +
+        notice("deep " + name, what() + ": LuauCalls nested " + std::to_string(kMaxMapCallDepth) +
                                    " deep (a mod handler and a map function calling each other without end?): not made" +
                                    std::string(wantsResult ? ", 0 given" : ""));
         return 0;
@@ -377,7 +379,7 @@ std::uint32_t ScriptHost::luauCall(bool wantsResult, std::span<const std::uint32
         FrameProfile::addNamed(frameProfile().byLuauCall, name, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     }
     if (!r) {
-        notice("nohandler " + name, what + ": the mod has no handler of that name (its nox.onMapCall): nothing done" +
+        notice("nohandler " + name, what() + ": the mod has no handler of that name (its nox.onMapCall): nothing done" +
                                         std::string(wantsResult ? ", 0 given" : ""));
         return 0;
     }
@@ -519,19 +521,43 @@ std::optional<std::uint32_t> ScriptHost::callBlock(ServerObject::ScriptBlock& bl
     return blockResult_;
 }
 
+namespace {
+
+/// (lookupChecks) The timers' indexes and the walk of the list differing: said, and the program ended.
+[[noreturn]] void timerLookupDiffers(const char* what, std::uint32_t key, std::uint32_t indexed, std::uint32_t walked)
+{
+    std::fprintf(stderr, "ScriptHost::%s(%u): the index found timer %u, the walk %u\n", what, key, indexed, walked);
+    std::fflush(stderr);
+    std::abort();
+}
+
+} // namespace
+
 void ScriptHost::runTimers(std::uint32_t frame)
 {
     // Oldest first; a timer started by one that runs is appended and, if due, runs this pass.
     // (The next due one is looked for afresh after each call: what runs may cancel the one after
     // it, which the exe's walk goes on through freed, an original bug. Those before it
     // aren't due, so the order is the exe's.)
+    // (noxcpp: the first in the list's order of those due, from the indexes: each turn the waiting
+    // ones due by now join those due, and the one placed first of them runs.)
     for (;;) {
-        const auto it = std::ranges::find_if(timers_, [&](const ScriptTimer& t) { return t.frame <= frame; });
-        if (it == timers_.end()) {
+        for (auto w = timersWaiting_.begin(); w != timersWaiting_.end() && w->first <= frame; w = timersWaiting_.erase(w)) {
+            timersDue_.insert(w->second);
+        }
+        if (timersDue_.empty()) {
             break;
         }
+        const auto it = timersBySeq_.at(*timersDue_.begin());
+        if (World::lookupChecks.load(std::memory_order_relaxed)) {
+            // (the indexes' check: the walk from the list's head they stand for)
+            const auto walked = std::ranges::find_if(timers_, [&](const ScriptTimer& t) { return t.frame <= frame; });
+            if (walked != it || timersDue_.size() + timersWaiting_.size() != timers_.size()) {
+                timerLookupDiffers("runTimers", frame, it->id, walked == timers_.end() ? 0 : walked->id);
+            }
+        }
         const ScriptTimer t = *it;
-        timers_.erase(it);
+        eraseTimer(it);
         const auto& functions = vm_.file().functions;
         if (t.function < functions.size() && functions[t.function].args != 0) {
             vm_.push(t.arg);
@@ -542,12 +568,16 @@ void ScriptHost::runTimers(std::uint32_t frame)
 
 void ScriptHost::forgetObject(std::uint32_t extent)
 {
-    for (auto it = timers_.begin(); it != timers_.end();) {
+    // (noxcpp: only a saved map's timers name objects; with none naming one, none to look at.)
+    for (auto it = timersLinked_ != 0 || extent == 0 ? timers_.begin() : timers_.end(); it != timers_.end();) {
         if (it->trigger == extent) {
-            it = timers_.erase(it);
+            eraseTimer(it++);
         } else {
             if (it->caller == extent) {
                 it->caller = 0;
+                if (it->trigger == 0) {
+                    --timersLinked_;
+                }
             }
             ++it;
         }
@@ -562,8 +592,46 @@ std::uint32_t ScriptHost::startTimer(std::uint32_t frames, std::uint32_t functio
 {
     const std::uint32_t id = nextTimerId_;
     nextTimerId_ = nextTimerId_ >= 32000 ? 1 : nextTimerId_ + 1;  // ids wrap from 32000 back to 1
-    timers_.push_back({frame_ + frames, function, arg, id, ObjectRef{}, ObjectRef{}});
+    addTimer({frame_ + frames, function, arg, id, ObjectRef{}, ObjectRef{}});
     return id;
+}
+
+void ScriptHost::addTimer(ScriptTimer t)
+{
+    t.seq = nextTimerSeq_++;
+    timersLinked_ += t.trigger != 0 || t.caller != 0 ? 1 : 0;
+    timersWaiting_.emplace(t.frame, t.seq);
+    timersById_.emplace(t.id, t.seq);
+    const std::uint64_t seq = t.seq;
+    timersBySeq_.emplace(seq, timers_.insert(timers_.end(), std::move(t)));
+}
+
+void ScriptHost::eraseTimer(TimerPlace it)
+{
+    if (timersWaiting_.erase({it->frame, it->seq}) == 0) {
+        timersDue_.erase(it->seq);
+    }
+    timersById_.erase({it->id, it->seq});
+    timersBySeq_.erase(it->seq);
+    timersLinked_ -= it->trigger != 0 || it->caller != 0 ? 1 : 0;
+    timers_.erase(it);
+}
+
+void ScriptHost::reindexTimers()
+{
+    timersWaiting_.clear();
+    timersDue_.clear();
+    timersById_.clear();
+    timersBySeq_.clear();
+    timersLinked_ = 0;
+    nextTimerSeq_ = 0;
+    for (auto it = timers_.begin(); it != timers_.end(); ++it) {
+        it->seq = nextTimerSeq_++;
+        timersLinked_ += it->trigger != 0 || it->caller != 0 ? 1 : 0;
+        timersWaiting_.emplace(it->frame, it->seq);
+        timersById_.emplace(it->id, it->seq);
+        timersBySeq_.emplace(it->seq, it);
+    }
 }
 
 map::ScriptData ScriptHost::saveData(std::uint32_t frame)
@@ -626,7 +694,7 @@ bool ScriptHost::loadData(const map::ScriptData& data, std::uint32_t frame)
             t.callerId = static_cast<std::int32_t>(r.u32());
             t.id = nextTimerId_; // (script_activatorNextID)
             nextTimerId_ = nextTimerId_ >= 32000 ? 1 : nextTimerId_ + 1;
-            timers_.push_back(t);
+            addTimer(t);
         }
     } catch (const std::exception&) {
         return false;
@@ -648,6 +716,7 @@ void ScriptHost::resolveTimerObjects()
             t.callerId = 0;
         }
     }
+    reindexTimers(); // (their objects now named: forgetObject's count)
 }
 
 ServerObject* ScriptHost::object(std::int32_t value)
@@ -1054,10 +1123,17 @@ int ScriptHost::gameValues(std::uint32_t id, script::Vm& vm)
     }
     case CancelTimer: {
         const std::uint32_t timer = vm.pop();
-        const auto it = std::find_if(timers_.begin(), timers_.end(), [&](const ScriptTimer& t) { return t.id == timer; });
-        const bool found = it != timers_.end();
+        // (The first in the list's order of that id: the least placed, by the ids' index.)
+        const auto it = timersById_.lower_bound({timer, 0});
+        const bool found = it != timersById_.end() && it->first == timer;
+        if (World::lookupChecks.load(std::memory_order_relaxed)) {
+            const auto walked = std::ranges::find_if(timers_, [&](const ScriptTimer& t) { return t.id == timer; });
+            if ((walked != timers_.end()) != found || (found && walked != timersBySeq_.at(it->second))) {
+                timerLookupDiffers("CancelTimer", timer, found ? timer : 0, walked == timers_.end() ? 0 : walked->id);
+            }
+        }
         if (found) {
-            timers_.erase(it);
+            eraseTimer(timersBySeq_.at(it->second));
         }
         vm.push(found ? 1 : 0);
         return 0;

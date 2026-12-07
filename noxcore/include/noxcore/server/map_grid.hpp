@@ -135,6 +135,12 @@ public:
             fn(*o);
         }
     }
+    /// (noxcpp) How many on the missiles' list are a Pixie or a harpoon bolt (HarpoonUpdate) as
+    /// each joined it (a missile's type and UPDATE are its making's, set before it joins): with
+    /// none, a walk of the list for them (setPosition's) finds nothing.
+    std::uint32_t missilesOfNote() const noexcept { return missilesOfNote_; }
+    /// Whether it's on the missiles' list.
+    bool onMissileList(const ServerObject& o) const noexcept;
     template <class Fn>
     void eachMissile(Fn&& fn)
     {
@@ -286,6 +292,7 @@ private:
         bool linked = false;
         bool missile = false;
         bool live = false;           ///< its object's (not given back)
+        bool ofNote = false;         ///< on the missiles' list, counted in missilesOfNote_
     };
     struct Cell {
         std::uint32_t point = 0;
@@ -332,6 +339,9 @@ private:
     std::array<std::uint32_t, 2> stamps_{};
     std::uint32_t updHead_ = 0;
     std::uint32_t missileHead_ = 0;
+    std::uint32_t missilesOfNote_ = 0;
+    /// An entry joining a list: counted in missilesOfNote_ when it's the missiles' and one of note.
+    void listJoined(Entry& e, std::uint8_t which) noexcept;
     std::vector<std::uint32_t> wpNext_; ///< each registered waypoint's next in its cell (by id - 1)
     std::uint32_t wpStamp_ = 0;
 };

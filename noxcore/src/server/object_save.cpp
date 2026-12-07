@@ -135,7 +135,7 @@ private:
     }
     std::uint32_t waypointIdOf(std::uint32_t indexPlusOne) const
     {
-        const auto& wps = world_.waypoints();
+        const auto& wps = world_.waypointList();
         return indexPlusOne != 0 && indexPlusOne <= wps.size() ? static_cast<std::uint32_t>(wps[indexPlusOne - 1].id) : 0u;
     }
 

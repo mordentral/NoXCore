@@ -53,6 +53,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
 
 namespace nox::server {
 
@@ -828,7 +829,7 @@ void GameHost::sendHeardSounds(std::uint8_t peer, const HostedPlayer& p, ServerO
             l.group = f->player->polygonGroup;
         } else {
             const std::uint32_t at = world.polygonAt(static_cast<int>(f->x), static_cast<int>(f->y), 0);
-            l.group = at != 0 ? world.polygons()[at - 1].group : std::uint8_t{0};
+            l.group = at != 0 ? world.polygonList()[at - 1].group : std::uint8_t{0};
         }
     }
     std::vector<std::uint8_t>& heard = updateScratch_.sounds;
@@ -1407,9 +1408,9 @@ void GameHost::updatePlayer(HostedPlayer& p)
             std::rotate(marks.begin(), marks.begin() + 1, marks.end());
             ServerObject* m = world.byExtent(head);
             if (!m || (m->flags & ObjFlag::Destroyed)) {
-                for (auto& [e, q] : world.objects()) {
-                    if (q.player) {
-                        std::erase_if(q.player->minimapMarks, [&](const PlayerControl::MinimapMark& k) { return k.object == head && (k.bits & ~3u) == 0; });
+                for (ServerObject* q : world.playerUnits()) { // (those a walk of every object finds)
+                    if (q->player) {
+                        std::erase_if(q->player->minimapMarks, [&](const PlayerControl::MinimapMark& k) { return k.object == head && (k.bits & ~3u) == 0; });
                     }
                 }
                 if (m) {
@@ -1440,13 +1441,17 @@ void GameHost::updatePlayer(HostedPlayer& p)
         // (The exe walks the object list, then the missiles' list, no 0x20 test: what it knows, in
         // the objects' order (every object's walk's) but the missiles, then those it knows in the
         // missiles' list's.)
-        const auto outOfSight = [&](ServerObject& o) {
+        const auto outside = [&](const ServerObject& o) {
             const std::uint32_t extent = o.extent;
             if (extent == p.extent || o.holder != 0 || (o.classes & 0x20400000u) || marked(extent)) {
                 return false;
             }
             const auto b = boxOf(o);
-            if (!(farRight < b[0] || b[2] < farLeft || farBottom < b[1] || b[3] < farTop)) {
+            return farRight < b[0] || b[2] < farLeft || farBottom < b[1] || b[3] < farTop;
+        };
+        const auto outOfSight = [&](ServerObject& o) {
+            const std::uint32_t extent = o.extent;
+            if (!outside(o)) {
                 return false;
             }
             notices.push_back(static_cast<std::uint8_t>(net::Op::ObjectOutOfSight));
@@ -1456,19 +1461,25 @@ void GameHost::updatePlayer(HostedPlayer& p)
             o.syncMask |= bit;
             return true;
         };
+        // (noxcpp: the missiles' list walked only when one it knows there is out of sight: else the
+        // walk would find none.)
+        bool missileOut = false;
         for (auto it = p.knows.begin(); it != p.knows.end();) {
             ServerObject* known = world.byExtent(*it);
+            missileOut = missileOut || (known && world.grid().onMissileList(*known) && outside(*known));
             if (known && !(known->classes & things::ObjectClass::Missile) && outOfSight(*known)) {
                 it = p.knows.erase(it);
             } else {
                 ++it;
             }
         }
-        world.grid().eachMissile([&](ServerObject& m) {
-            if (p.knows.contains(m.extent) && world.byExtent(m.extent) == &m && outOfSight(m)) {
-                p.knows.erase(m.extent);
-            }
-        });
+        if (missileOut) {
+            world.grid().eachMissile([&](ServerObject& m) {
+                if (p.knows.contains(m.extent) && world.byExtent(m.extent) == &m && outOfSight(m)) {
+                    p.knows.erase(m.extent);
+                }
+            });
+        }
     }
     // The sentry globes' beams that cross its view (the beam's box against its
     // half screen about it) go every frame (SrvNet_SendSentryRay: MSG_FX_SENTRY_RAY
@@ -2206,8 +2217,9 @@ void GameHost::onClientReady(std::uint8_t peer)
         // map (flag 8) or shut (its bit in the wall's record).
         World& world = server_.world();
         for (const auto& [x, y] : world.breakableWalls()) {
-            const auto it = world.walls().find({x, y});
-            if (it != world.walls().end() && it->second.broken) {
+            const auto& walls = std::as_const(world).walls();
+            const auto it = walls.find({x, y});
+            if (it != walls.end() && it->second.broken) {
                 const std::uint16_t id = it->second.wallId;
                 std::vector<std::uint8_t> m{0x3A, static_cast<std::uint8_t>(id), static_cast<std::uint8_t>(id >> 8)};
                 if (auto other = options_.forPeer ? options_.forPeer(*this, peer, m) : std::nullopt) {
@@ -3388,8 +3400,8 @@ void GameHost::updateVotes()
         if (unit) {
             // enough, or (two or more) all but one of the players (its team's).
             int players = 0;
-            for (const auto& [extent, o] : world.objects()) {
-                if (o.player && !o.gone() && (!v.team || (o.team != 0 && o.team == unit->team))) {
+            for (const ServerObject* o : world.playerUnits()) { // (those a walk of every object finds)
+                if (o->player && !o->gone() && (!v.team || (o->team != 0 && o->team == unit->team))) {
                     ++players;
                 }
             }

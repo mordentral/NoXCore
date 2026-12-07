@@ -21,6 +21,8 @@
 #include <set>
 #include <span>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace nox::server {
@@ -61,6 +63,8 @@ struct ScriptTimer {
     /// A saved map's timer, read back: its objects' script ids till resolveTimerObjects.
     std::int32_t triggerId = 0;
     std::int32_t callerId = 0;
+    /// (noxcpp) Its place in the host's list, growing as each is added: the host's indexes' key.
+    std::uint64_t seq = 0;
 };
 
 /// Builtin `id`'s argument count and whether it pushes a result, as the host's table has them
@@ -88,6 +92,8 @@ public:
     /// A script that relies on the original game's memory tricks (script::memoryTrickBuiltin) isn't
     /// started: the host runs none in its place, and says so in notices() with the builtin's id.
     ScriptHost(World& world, const things::ThingDb& things, const script::ScriptFile& file, std::uint32_t seed = 1);
+    ScriptHost(const ScriptHost&) = delete; // (its timers' indexes hold places in its own list)
+    ScriptHost& operator=(const ScriptHost&) = delete;
 
     script::Vm& vm() noexcept { return vm_; }
     /// The builtin that kept the map's script from starting (its memory tricks), if one did.
@@ -308,6 +314,22 @@ private:
     std::uint32_t frame_ = 0;
     std::list<ScriptTimer> timers_;
     std::uint32_t nextTimerId_ = 1;
+    /// (noxcpp) The timers' indexes beside the list (whose order is the run's and the save's): the
+    /// waiting ones by when they're due, those due in the run under way (runTimers), each by id and
+    /// by its place (ScriptTimer::seq), and how many name an object (a saved map's: forgetObject
+    /// looks through the list only then). Kept by addTimer, eraseTimer and reindexTimers (a reload's
+    /// changes to the list), the list's only writers.
+    std::set<std::pair<std::uint32_t, std::uint64_t>> timersWaiting_; ///< (frame, seq)
+    std::set<std::uint64_t> timersDue_;
+    std::set<std::pair<std::uint32_t, std::uint64_t>> timersById_; ///< (id, seq)
+    /// A timer's node in timers_ (a place in that list, as a pointer is: it holds nothing of its own).
+    using TimerPlace = std::list<ScriptTimer>::iterator;
+    std::unordered_map<std::uint64_t, TimerPlace> timersBySeq_;
+    std::size_t timersLinked_ = 0;
+    std::uint64_t nextTimerSeq_ = 0;
+    void addTimer(ScriptTimer t);
+    void eraseTimer(TimerPlace it);
+    void reindexTimers();
     std::vector<ScriptEvent> events_;
     std::map<std::uint32_t, std::uint32_t> unimplemented_;
     std::uint32_t wideStrings_ = 0; ///< Unused5e's table count (from the script's load)

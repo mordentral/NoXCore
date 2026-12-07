@@ -20,6 +20,8 @@ public:
     static script::ScriptFile& file(Server& s) { return s.scriptFile_; }
     static ScriptHost* host(Server& s) { return s.script_.get(); }
     static std::list<ScriptTimer>& timers(ScriptHost& h) { return h.timers_; }
+    /// The timers' indexes made again from the list (after the list's own changes here).
+    static void reindexTimers(ScriptHost& h) { h.reindexTimers(); }
     static std::vector<ScriptHost::QueuedBlock>& queued(ScriptHost& h) { return h.queued_; }
     static std::map<std::uint32_t, std::vector<std::uint32_t>>& objectVars(ScriptHost& h) { return h.objectVars_; }
     /// The new script's bytes where the server keeps the map's (nc.obj, and the map file a solo
@@ -312,7 +314,7 @@ void reportHandlers(Server& server, const ScriptFile& newFile, ReloadReport& r)
         }
     }
     std::size_t index = 1;
-    for (const MapPolygon& p : server.world().polygons()) {
+    for (const MapPolygon& p : server.world().polygonList()) {
         const std::string owner = "polygon " + std::to_string(index++);
         check(p.onEnter, owner);
         check(p.onLeave, owner);
@@ -525,6 +527,7 @@ ReloadReport hotReload(Server& server, ScriptFile newFile, const DebugInfo& oldD
         }
         ++it;
     }
+    A::reindexTimers(*host);
     remapDialogs(server, oldFile, file, r);
     reportHandlers(server, file, r);
     A::storeScriptBytes(server);
@@ -546,6 +549,7 @@ ReloadReport restartScripts(Server& server, ScriptFile newFile)
     r.applied = true;
     r.timersCancelled = static_cast<std::uint32_t>(A::timers(*host).size());
     A::timers(*host).clear();
+    A::reindexTimers(*host);
     A::queued(*host).clear();
     remapDialogs(server, oldFile, file, r);
     reportHandlers(server, file, r);

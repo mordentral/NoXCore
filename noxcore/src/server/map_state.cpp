@@ -112,9 +112,9 @@ std::uint8_t wallGroup(World& world, int x, int y)
     const int px = x * 23 + 11;  // (a wall cell is 23 units: its middle)
     const int py = y * 23 + 11;
     if (const std::uint32_t at = world.polygonAt(px, py, 0)) {
-        return world.polygons()[at - 1].group;
+        return world.polygonList()[at - 1].group;
     }
-    for (const MapPolygon& p : world.polygons()) {
+    for (const MapPolygon& p : world.polygonList()) {
         if (nearPolygon(px, py, p, 10.0f)) {
             return p.group;
         }
@@ -313,7 +313,7 @@ map::MapFile saveMapSections(World& world, const things::ThingDb& things, const 
     // WayPoints.
     map::Waypoints waypoints;
     waypoints.version = 4;
-    for (const ServerWaypoint& s : world.waypoints()) {
+    for (const ServerWaypoint& s : world.waypointList()) {
         map::Waypoint wp;
         wp.id = static_cast<std::uint32_t>(s.id);
         wp.x = s.x;
@@ -342,7 +342,7 @@ map::MapFile saveMapSections(World& world, const things::ThingDb& things, const 
     // GroupData.
     map::GroupData groups;
     groups.version = 3;
-    for (auto it = world.groups().rbegin(); it != world.groups().rend(); ++it) {
+    for (auto it = world.groupList().rbegin(); it != world.groupList().rend(); ++it) {
         map::Group g;
         g.name = cstr(it->name, 75); // (server_mapLoadAddGroup: strncpy 0x4C, the last byte 0)
         g.kind = static_cast<map::Group::Kind>(it->kind);
@@ -383,7 +383,7 @@ map::MapFile saveMapSections(World& world, const things::ThingDb& things, const 
         map::Polygons polys;
         polys.version = 4;
         const auto loadedPolys = optionalSection<map::Polygons>(loaded);
-        const std::size_t count = world.polygons().size();
+        const std::size_t count = world.polygonList().size();
         if (count != 0 && (!loadedPolys || loadedPolys->polygons.size() != count)) {
             throw std::logic_error("saveMapSections: the world's polygons aren't the loaded map's");
         }
@@ -416,7 +416,7 @@ map::MapFile saveMapSections(World& world, const things::ThingDb& things, const 
             }
             for (std::size_t i = 0; i < count; ++i) {
                 const map::Polygon& from = loadedPolys->polygons[i];
-                const MapPolygon& live = world.polygons()[i];
+                const MapPolygon& live = world.polygonList()[i];
                 map::Polygon p;
                 p.name = cstr(from.name);
                 p.ambientLight = from.ambientLight;

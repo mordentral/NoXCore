@@ -657,9 +657,9 @@ void collideOf(Fight& fight, ServerObject& obj, ServerObject* other)
         World& world = fight.world;
         if (world.gameFlags & GameFlag::Solo) {
             // In the campaign: nothing while the first player is frozen (NoUpdate).
-            for (const auto& [e, p] : world.objects()) {
-                if (p.player) {
-                    if (p.flags & ObjFlag::NoUpdate) {
+            for (const ServerObject* p : world.playerUnits()) { // (those a walk of every object finds, in its order)
+                if (p->player) {
+                    if (p->flags & ObjFlag::NoUpdate) {
                         return;
                     }
                     break;

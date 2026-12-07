@@ -14115,7 +14115,7 @@ server.hosting.forward_port = Players outside your network may not be able to jo
 # noxsdl/src/hosting.cpp:210
 #@ e86ff947: Port {asked} is in use on this computer (another game or server): this game is on port {port}.
 server.hosting.port_moved = Port {asked} is in use on this computer (another game or server): this game is on port {port}.
-# noxcore/src/server/game_host.cpp:167
+# noxcore/src/server/game_host.cpp:168
 #@ c6bd4fb9: This game uses a NoX Core game mode. Get NoX Core at noxhub.net
 server.stock_refusal = This game uses a NoX Core game mode. Get NoX Core at noxhub.net
 # noxsdl/src/port_mapper.cpp:139

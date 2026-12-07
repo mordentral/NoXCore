@@ -10,6 +10,8 @@
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace nox::server {
@@ -66,14 +68,27 @@ void setPosition(World& world, ServerObject& o, float x, float y, std::uint32_t 
             look(*m);
         }
     }
-    world.grid().eachMissile(look);
+    // (noxcpp: with no Pixie and no harpoon bolt on the missiles' list, the walk would find nothing.)
+    if (world.grid().missilesOfNote() != 0) {
+        world.grid().eachMissile(look);
+    } else if (World::lookupChecks.load(std::memory_order_relaxed)) {
+        // (the count's check: the walk it stands for finds none)
+        world.grid().eachMissile([&](const ServerObject& m) {
+            if (m.typeName == NameId::Pixie || m.updateFn == NameId::HarpoonUpdate) {
+                std::fprintf(stderr, "setPosition: no missile of note counted, but %u is one\n", m.extent);
+                std::fflush(stderr);
+                std::abort();
+            }
+        });
+    }
     if (o.classes & (oc::Monster | oc::Player)) { // (each player's harpoon in it snaps)
         // (A harpoon holds only while its bolt flies: with none on the missiles' list, no player's
         // needs looking at.)
+        // (The players' units, in the extents' order: those a walk of every object finds.)
         if (bolt) {
-            for (auto& [extent, w] : world.objects()) {
-                if (w.player && w.player->harpoonTarget == o.extent) {
-                    releaseHarpoon(world, w, true);
+            for (ServerObject* w : world.playerUnits()) {
+                if (w->player && w->player->harpoonTarget == o.extent) {
+                    releaseHarpoon(world, *w, true);
                 }
             }
         }
@@ -166,7 +181,7 @@ bool randomWaypoint(World& world, std::minstd_rand& rng, const ServerObject* uni
     }
     // Count the eligible waypoints, pick one by index, then walk them again to find it.
     int count = 0;
-    for (const ServerWaypoint& wp : world.waypoints()) {
+    for (const ServerWaypoint& wp : world.waypointList()) {
         if ((wp.linkFlags & 0x80u) && wp.enabled) {
             ++count;
         }
@@ -175,7 +190,7 @@ bool randomWaypoint(World& world, std::minstd_rand& rng, const ServerObject* uni
         return false;
     }
     int pick = nox::util::uniform_int_distribution<int>(0, count - 1)(rng);
-    for (const ServerWaypoint& wp : world.waypoints()) {
+    for (const ServerWaypoint& wp : world.waypointList()) {
         if (!((wp.linkFlags & 0x80u) && wp.enabled)) {
             continue;
         }

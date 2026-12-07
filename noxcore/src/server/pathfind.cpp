@@ -219,7 +219,7 @@ void buildGrid(World& w)
             });
         }
     }
-    for (const auto& wp : w.waypoints()) {
+    for (const auto& wp : w.waypointList()) {
         // Roaming waypoints (link flag 0x80) mark their tile 0x40.
         if (wp.linkFlags & 0x80u) {
             if (World::PathTile* t = markedTile(w, tileOf(wp.x), tileOf(wp.y))) {
@@ -888,10 +888,10 @@ bool lineClear(World& world, const ServerObject& mover, float x0, float y0, floa
 
 bool waypointUsable(World& world, std::uint32_t wp, std::uint8_t flags)
 {
-    if (wp == 0 || world.waypoints().size() < wp) {
+    if (wp == 0 || world.waypointList().size() < wp) {
         return false;
     }
-    const auto& w = world.waypoints()[wp - 1];
+    const auto& w = world.waypointList()[wp - 1];
     return w.enabled && (w.linkFlags & flags) != 0;
 }
 
@@ -906,7 +906,7 @@ std::uint32_t nearestWaypoint(World& world, float x, float y, std::uint8_t flags
     world.registerWaypoints();
     MapGrid& grid = world.grid();
     const std::uint32_t stamp = grid.newWaypointStamp();
-    const auto& wps = world.waypoints();
+    const auto& wps = world.waypointList();
     // (The game's x87: the square's sides stored; each distance's root taken on the stack and
     // compared there, stored when nearer.)
     using util::X87;
@@ -1009,7 +1009,7 @@ std::vector<std::uint32_t> waypointRoute(World& world, std::uint32_t from, std::
     if (!waypointUsable(world, from, 0x80) || !waypointUsable(world, to, 0x80)) {
         return route;
     }
-    const auto& wps = world.waypoints();
+    const auto& wps = world.waypointList();
     std::vector<std::uint32_t> parent(wps.size() + 1, 0);
     std::vector<bool> seen(wps.size() + 1, false);
     seen[from] = true;

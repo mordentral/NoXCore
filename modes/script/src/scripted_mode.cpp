@@ -54,6 +54,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -1111,16 +1112,17 @@ int noxObject(lua_State* L)
 
 int noxObjects(lua_State* L)
 {
-    // The ids of the things of a type (its name, as thing.bin has it), in the world now: a set-up's
-    // call (a whole-world walk), not a frame's.
+    // The ids of the things of a type (its name, as thing.bin has it), in the world now, in the
+    // extents' order: from the world's index of its types (as many steps as there are of them).
     const std::string type = luaL_checkstring(L, 1);
     server::World& world = worldOf(L);
     const Impl& impl = implOf(L);
+    const std::vector<server::ServerObject*> ofType = world.objectsOfType(type);
     lua_newtable(L);
     int n = 0;
-    for (const auto& [extent, o] : world.objects()) {
-        if (!o.gone() && o.typeName == type && !impl.hidden(o)) {
-            lua_pushnumber(L, extent);
+    for (const server::ServerObject* o : ofType) {
+        if (!o->gone() && !impl.hidden(*o)) {
+            lua_pushnumber(L, o->extent);
             lua_rawseti(L, -2, ++n);
         }
     }
@@ -3673,20 +3675,46 @@ int noxIsEnemy(lua_State* L)
 int noxChests(lua_State* L)
 {
     // nox.chests(): the empty chests on the map (things whose INIT is ChestInit, holding nothing,
-    // not held), by id: a set-up's call (a whole-world walk).
+    // not held), by id, in the extents' order: the types in the world each looked up once (the
+    // world's index of its types), then the objects of those that are chests.
     server::Fight f = fightOf(L);
     luaL_argcheck(L, f.things != nullptr, 1, "no things");
+    const auto chestType = [&](std::string_view type) {
+        const things::ThingDef* def = f.things->findThing(type);
+        return def && def->lastAttribute("INIT").value_or("") == "ChestInit";
+    };
+    std::vector<std::string_view> types;
+    f.world.eachTypeName([&](std::string_view type) {
+        if (chestType(type)) {
+            types.push_back(type);
+        }
+    });
+    std::vector<server::ServerObject*> chests;
+    for (const std::string_view type : types) {
+        const auto ofType = f.world.objectsOfType(type);
+        chests.insert(chests.end(), ofType.begin(), ofType.end());
+    }
+    std::ranges::sort(chests, {}, &server::ServerObject::extent);
+    std::erase_if(chests, [](const server::ServerObject* o) { return o->gone() || o->holder != 0 || !o->inventory.empty(); });
+    if (server::World::lookupChecks.load(std::memory_order_relaxed)) {
+        // (the index's check: the walk of every object it stands for)
+        std::vector<server::ServerObject*> walked;
+        for (auto& [extent, o] : f.world.objects()) {
+            if (!o.gone() && o.holder == 0 && chestType(o.typeName.view()) && o.inventory.empty()) {
+                walked.push_back(&o);
+            }
+        }
+        if (walked != chests) {
+            std::fprintf(stderr, "nox.chests: the index found %zu, the walk %zu\n", chests.size(), walked.size());
+            std::fflush(stderr);
+            std::abort();
+        }
+    }
     lua_newtable(L);
     int n = 0;
-    for (const auto& [extent, o] : f.world.objects()) {
-        if (o.gone() || o.holder != 0) {
-            continue;
-        }
-        const things::ThingDef* def = f.things->findThing(o.typeName);
-        if (def && def->lastAttribute("INIT").value_or("") == "ChestInit" && o.inventory.empty()) {
-            lua_pushnumber(L, extent);
-            lua_rawseti(L, -2, ++n);
-        }
+    for (const server::ServerObject* o : chests) {
+        lua_pushnumber(L, o->extent);
+        lua_rawseti(L, -2, ++n);
     }
     return 1;
 }

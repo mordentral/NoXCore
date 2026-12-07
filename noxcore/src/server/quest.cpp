@@ -968,7 +968,7 @@ std::vector<std::uint32_t> questGenerators(Fight& fight, int difficulty)
             g.most = static_cast<std::uint8_t>(g.most << 1);
         }
         if (const char* type = generatorTypeOf(g.groups[d][0].object->typeName)) {
-            o.typeName = type;
+            world.setTypeName(o, type);
         }
     }
     // One quest exit kept, at random.
