@@ -32,6 +32,7 @@
 #include <exception>
 #include <fstream>
 #include <map>
+#include <unordered_map>
 
 namespace nox::client {
 
@@ -2074,19 +2075,32 @@ std::vector<NavGrid::Link> HeadlessClient::ridesOf(const std::vector<MapObject>&
     // couple of seconds' wait each way (updateElevator). Enabled ones only (object flag 0x1000000:
     // elevators wait for it).
     std::vector<NavGrid::Link> links;
+    // The objects by extent (the first with one), made on the first ride's ask; each type's ride
+    // (1 a teleporter, 2 an elevator, 3 neither) on its first object's.
+    std::unordered_map<std::uint32_t, std::size_t> extents;
     const auto byExtent = [&](std::uint32_t extent) -> const MapObject* {
-        for (const auto& o : objects) {
-            if (o.extent == extent) {
-                return &o;
+        if (extents.empty()) {
+            extents.reserve(objects.size());
+            for (std::size_t i = 0; i < objects.size(); ++i) {
+                extents.try_emplace(objects[i].extent, i);
             }
         }
-        return nullptr;
+        const auto it = extents.find(extent);
+        return it == extents.end() ? nullptr : &objects[it->second];
     };
+    std::vector<std::uint8_t> rides(things.things.size() + 1, 0);
     for (const auto& o : objects) {
         if (o.typeId == 0 || o.typeId > things.things.size() || o.xferExtra.size() < 4 || !(o.flags & 0x1000000u)) {
             continue;
         }
-        const std::string_view xfer = things.things[o.typeId - 1u].attribute("XFER").value_or("");
+        std::uint8_t& ride = rides[o.typeId];
+        if (ride == 0) {
+            const std::string_view xfer = things.things[o.typeId - 1u].attribute("XFER").value_or("");
+            ride = xfer == "TransporterXfer" ? 1 : xfer == "ElevatorXfer" ? 2 : 3;
+        }
+        if (ride == 3) {
+            continue; // (neither: no ride, wherever it points)
+        }
         const std::uint32_t other = static_cast<std::uint32_t>(o.xferExtra[0]) | (o.xferExtra[1] << 8) |
                                     (o.xferExtra[2] << 16) | (static_cast<std::uint32_t>(o.xferExtra[3]) << 24);
         const MapObject* to = other != 0 ? byExtent(other) : nullptr;
@@ -2095,10 +2109,10 @@ std::vector<NavGrid::Link> HeadlessClient::ridesOf(const std::vector<MapObject>&
         }
         const std::pair<int, int> here{static_cast<int>(o.x), static_cast<int>(o.y)};
         const std::pair<int, int> there{static_cast<int>(to->x), static_cast<int>(to->y)};
-        if (xfer == "TransporterXfer") {
+        if (ride == 1) {
             // (Waited on through a cooldown, stepping off and on: Link::restep.)
             links.push_back({here, there, 3, 150, true});
-        } else if (xfer == "ElevatorXfer") {
+        } else {
             // (the ride and the wait: ~2 s of walking; waited for through a whole cycle, 15 s: the
             // car may be up there, or on its way, when we come)
             links.push_back({here, there, 20, 450});  // each way: cost 20 cells, 450 frames' patience

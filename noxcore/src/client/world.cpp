@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <string_view>
 
 namespace nox::client {
 
@@ -391,7 +392,7 @@ bool World::removesItself(const Drawable& d) const
     if (draw->data.size() < 3 + len) {
         return false;
     }
-    return std::string(reinterpret_cast<const char*>(draw->data.data() + 3), len) == "OneShotRemove";
+    return std::string_view(reinterpret_cast<const char*>(draw->data.data() + 3), len) == "OneShotRemove"; // (no copy)
 }
 
 // Drops a drawable unless it removes itself (OneShotRemove). With `keepSelf` our own player
@@ -598,7 +599,12 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
     // the client loads itself; noted by its extent for the renderer.
     const auto staticAt = [&](std::size_t off) -> StaticObjectState* {
         const std::uint16_t code = u16At(m, off);
-        return (code & 0x8000) ? &game_.statics[static_cast<std::uint16_t>(code & 0x7FFF)] : nullptr;
+        if (!(code & 0x8000)) {
+            return nullptr;
+        }
+        const auto extent = static_cast<std::uint16_t>(code & 0x7FFF);
+        game_.staticsChanged.note(extent); // (every caller writes it)
+        return &game_.statics[extent];
     };
     if (net::isFxOp(m[0])) {
         queueEffect(m, frame);
@@ -621,7 +627,9 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         game_.closedWalls.clear();
         game_.magicWalls.clear();
         game_.doorAngles.clear();
+        game_.doorAnglesChanged.clear();
         game_.statics.clear();
+        game_.staticsChanged.clear();
         bubbles_.clear();
         floaters_.clear();
         // (noxcpp, OB-145: the NPC records go with the drawables. The game frees none till a game's
@@ -1096,6 +1104,7 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
     case Op::DoorAngle:
         // Doors are map objects the client loads itself, often with no drawable here.
         game_.doorAngles[u16At(m, 1)] = m[3];
+        game_.doorAnglesChanged.note(u16At(m, 1));
         if (Drawable* d = drawableAt(1)) {
             d->special = m[3];
         }
@@ -1646,7 +1655,9 @@ void World::gauntletMessage(std::span<const std::uint8_t> m, std::uint32_t frame
         if (m.size() >= 4) {
             // A static drawable's lock mark cleared (Cli_GetStaticDrawableByNetCode: the extent as
             // sent): a quest door opened.
-            game_.statics[static_cast<std::uint16_t>(u16At(m, 2) & 0x7FFF)].lockMark = false;
+            const auto extent = static_cast<std::uint16_t>(u16At(m, 2) & 0x7FFF);
+            game_.statics[extent].lockMark = false;
+            game_.staticsChanged.note(extent);
         }
         break;
     case 0x10:

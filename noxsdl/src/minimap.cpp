@@ -416,7 +416,16 @@ void Minimap::draw(SDL_Renderer* renderer, const nox::client::World& world, cons
         }
     };
     pen.color = kWallColor;
-    for (const auto& wall : view.walls()) {
+    // (Those in the square's cells from the wall grid, in the list's order; a walk of them all if
+    // the grid isn't the list's.)
+    const auto& walls = view.walls();
+    const bool gridded = view.wallGrid().size() == walls.size();
+    if (gridded) {
+        view.wallGrid().find(firstX, firstY, lastX, lastY, wallsIn_);
+    }
+    const std::size_t wallCount = gridded ? wallsIn_.size() : walls.size();
+    for (std::size_t n = 0; n < wallCount; ++n) {
+        const auto& wall = walls[gridded ? wallsIn_[n] : n];
         if (wall.x < firstX || wall.x > lastX || wall.y < firstY || wall.y > lastY ||
             wall.material == invisibleWall_ || wall.material == invisibleBlockingWall_ ||
             (wall.minimapGroup != 0 && wall.minimapGroup != group) || !(reveal || view.wallSeen(wall))) {

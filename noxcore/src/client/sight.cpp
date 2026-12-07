@@ -509,6 +509,7 @@ void SightRegion::build(const View& view, std::span<const Wall> walls, std::span
     input_.clear();
     list_.clear();
     points_.clear();
+    sectorsBuilt_ = false;
     const int ex = eyeX();
     const int ey = eyeY();
 
@@ -995,7 +996,7 @@ void SightRegion::emitPoints(std::span<const Blocker> blockers)
                 p1y = sy1;
             }
             blockersSeen_[static_cast<std::size_t>(s.blocker)] = true;
-            id = s.blocker + 1;
+            id = (b.id >= 0 ? b.id : s.blocker) + 1;
             break;
         }
         default:
@@ -1193,7 +1194,112 @@ bool SightRegion::segmentsMeet(const std::array<int, 4>& a, const std::array<int
     return other >= 0 && other <= den;
 }
 
+namespace {
+
+/// The sector (of SightRegion's kSectors) of the angle of (dx, dy), not both 0.
+int sectorOf(std::int64_t dx, std::int64_t dy, int sectors)
+{
+    constexpr double kRadians = 6.283185307179586; // (a turn)
+    double a = std::atan2(static_cast<double>(dy), static_cast<double>(dx));
+    if (a < 0) {
+        a += kRadians;
+    }
+    const int s = static_cast<int>(a / kRadians * sectors);
+    return std::clamp(s, 0, sectors - 1);
+}
+
+} // namespace
+
+void SightRegion::buildSectors() const
+{
+    // Each edge's angles from the eye: from one end's to the other's the short way round (the
+    // order their cross product gives, exactly), a sector more each way for the rounding of the
+    // angles; all of them for an edge through the eye (or with an end on it).
+    const std::int64_t ex = view_.width / 2;
+    const std::int64_t ey = view_.height / 2 + view_.eyeShiftY;
+    const std::size_t n = points_.size();
+    edgeSectors_.resize(n);
+    sectorStart_.fill(0);
+    const auto mark = [&](std::size_t e, auto&& each) {
+        const auto& [first, last] = edgeSectors_[e];
+        if (first < 0) {
+            for (int s = 0; s < kSectors; ++s) {
+                each(s);
+            }
+            return;
+        }
+        for (int s = first;; s = (s + 1) % kSectors) {
+            each(s);
+            if (s == last) {
+                break;
+            }
+        }
+    };
+    for (std::size_t e = 0; e < n; ++e) {
+        const ScreenPoint& p = points_[e == 0 ? n - 1 : e - 1];
+        const ScreenPoint& q = points_[e];
+        const std::int64_t px = p.x - ex;
+        const std::int64_t py = p.y - ey;
+        const std::int64_t qx = q.x - ex;
+        const std::int64_t qy = q.y - ey;
+        const std::int64_t cross = px * qy - py * qx;
+        const bool endOnEye = (px == 0 && py == 0) || (qx == 0 && qy == 0);
+        // (On the eye's line: through the eye when its ends are either side of it.)
+        const bool throughEye = endOnEye || (cross == 0 && px * qx + py * qy <= 0);
+        if (throughEye) {
+            edgeSectors_[e] = {-1, -1};
+        } else {
+            int from = sectorOf(px, py, kSectors);
+            int to = sectorOf(qx, qy, kSectors);
+            if (cross < 0) {
+                std::swap(from, to);
+            }
+            // (The span from `from` up to `to` is under half a turn: fewer sectors than kSectors - 2.)
+            edgeSectors_[e] = {(from + kSectors - 1) % kSectors, (to + 1) % kSectors};
+        }
+        mark(e, [&](int s) { ++sectorStart_[static_cast<std::size_t>(s) + 1]; });
+    }
+    for (std::size_t s = 1; s < sectorStart_.size(); ++s) {
+        sectorStart_[s] += sectorStart_[s - 1];
+    }
+    sectorEdges_.resize(sectorStart_.back());
+    std::array<std::uint32_t, kSectors> fill{};
+    std::copy(sectorStart_.begin(), sectorStart_.end() - 1, fill.begin());
+    for (std::size_t e = 0; e < n; ++e) {
+        mark(e, [&](int s) { sectorEdges_[fill[static_cast<std::size_t>(s)]++] = static_cast<std::uint32_t>(e); });
+    }
+    sectorsBuilt_ = true;
+}
+
 bool SightRegion::lineClear(int ax, int ay, int bx, int by) const
+{
+    if (points_.empty()) {
+        return true;
+    }
+    // From the eye to elsewhere: the edges in its angle's sector, the only ones that can meet it.
+    const int ex = view_.width / 2;
+    const int ey = view_.height / 2 + view_.eyeShiftY;
+    if (ax == ex && ay == ey && (bx != ex || by != ey)) {
+        if (!sectorsBuilt_) {
+            buildSectors();
+        }
+        const auto s = static_cast<std::size_t>(sectorOf(bx - ex, by - ey, kSectors));
+        const std::array<int, 4> line{ax, ay, bx, by};
+        const std::size_t n = points_.size();
+        for (std::uint32_t i = sectorStart_[s]; i < sectorStart_[s + 1]; ++i) {
+            const std::uint32_t e = sectorEdges_[i];
+            const ScreenPoint& p = points_[e == 0 ? n - 1 : e - 1];
+            const ScreenPoint& q = points_[e];
+            if (segmentsMeet(line, {p.x, p.y, q.x, q.y})) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return lineClearEveryEdge(ax, ay, bx, by);
+}
+
+bool SightRegion::lineClearEveryEdge(int ax, int ay, int bx, int by) const
 {
     // Against every edge, the last point's to the first included.
     if (points_.empty()) {

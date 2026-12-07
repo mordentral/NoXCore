@@ -15,7 +15,14 @@ constexpr float kMaxIntensity = 63;     // Draw_LightSetIntensity clamp
 constexpr float kIntensityCap = 31;     // the exe's 31.0
 constexpr float kThreshold = 4;         // the exe's 4.0
 constexpr float kFalloff = 961.0f * 66.0f / 65536.0f; // the exe's 961, times 66, over 16.16
-constexpr float kMargin = 100;          // lights this far outside the view still count
+constexpr float kMargin = LightMap::kViewMargin; // lights this far outside the view still count
+// The light buckets (sampleExact): square cells this wide at the least, no more than kBucketsMax a
+// side over the view and kBucketMargin round it; a light goes in every cell its circle's (or
+// kite's) box, grown by kBucketPad, reaches into.
+constexpr float kBucketCell = 64;
+constexpr int kBucketsMax = 64;
+constexpr float kBucketMargin = 2 * kMargin;
+constexpr float kBucketPad = 4;
 
 // The lattice index at or before a world coordinate (left of it, or above it).
 int latticeFloor(float world)
@@ -151,6 +158,97 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
             }
         }
     }
+    bucketLights(camera);
+}
+
+void LightMap::bucketLights(const Camera& camera)
+{
+    // The cells: over the view and kBucketMargin round it, kBucketCell wide or as wide as keeps
+    // them to kBucketsMax a side.
+    const float width = camera.right() - camera.left() + 2 * kBucketMargin;
+    const float height = camera.bottom() - camera.top() + 2 * kBucketMargin;
+    bucketsW_ = 0;
+    bucketsH_ = 0;
+    bucketStart_.clear();
+    bucketLights_.clear();
+    if (!perPixel() || !(width > 0 && height > 0 && width < 1e7f && height < 1e7f)) {
+        return; // (no buckets: every light looked at)
+    }
+    bucketCell_ = std::max(kBucketCell, std::ceil(std::max(width, height) / static_cast<float>(kBucketsMax)));
+    bucketLeft_ = camera.left() - kBucketMargin;
+    bucketTop_ = camera.top() - kBucketMargin;
+    bucketsW_ = std::clamp(static_cast<int>(std::ceil(width / bucketCell_)), 1, kBucketsMax);
+    bucketsH_ = std::clamp(static_cast<int>(std::ceil(height / bucketCell_)), 1, kBucketsMax);
+    // Each light's cells: those its box (the circle's square, or the kite's corners' box), grown a
+    // little, touches; all of them for a light whose box isn't a number.
+    const auto cellX = [&](float x) {
+        return static_cast<int>(std::clamp(std::floor((x - bucketLeft_) / bucketCell_), -1.0f, static_cast<float>(bucketsW_)));
+    };
+    const auto cellY = [&](float y) {
+        return static_cast<int>(std::clamp(std::floor((y - bucketTop_) / bucketCell_), -1.0f, static_cast<float>(bucketsH_)));
+    };
+    bucketSpan_.resize(resolved_.size());
+    bucketStart_.assign(static_cast<std::size_t>(bucketsW_) * static_cast<std::size_t>(bucketsH_) + 1, 0);
+    for (std::size_t n = 0; n < resolved_.size(); ++n) {
+        const Resolved& l = resolved_[n];
+        float x0 = l.x - l.radius;
+        float x1 = l.x + l.radius;
+        float y0 = l.y - l.radius;
+        float y1 = l.y + l.radius;
+        if (l.kite) {
+            x0 = x1 = (*l.kite)[0][0];
+            y0 = y1 = (*l.kite)[0][1];
+            for (const auto& corner : *l.kite) {
+                x0 = std::min(x0, corner[0]);
+                x1 = std::max(x1, corner[0]);
+                y0 = std::min(y0, corner[1]);
+                y1 = std::max(y1, corner[1]);
+            }
+        }
+        std::array<int, 4> span{0, 0, bucketsW_ - 1, bucketsH_ - 1};
+        if (std::isfinite(x0) && std::isfinite(x1) && std::isfinite(y0) && std::isfinite(y1) &&
+            std::isfinite(l.radius) && std::isfinite(l.x) && std::isfinite(l.y)) {
+            span = {std::max(cellX(x0 - kBucketPad), 0), std::max(cellY(y0 - kBucketPad), 0),
+                    std::min(cellX(x1 + kBucketPad), bucketsW_ - 1), std::min(cellY(y1 + kBucketPad), bucketsH_ - 1)};
+        }
+        bucketSpan_[n] = span;
+        for (int cy = span[1]; cy <= span[3]; ++cy) {
+            for (int cx = span[0]; cx <= span[2]; ++cx) {
+                ++bucketStart_[static_cast<std::size_t>(cy) * static_cast<std::size_t>(bucketsW_) + static_cast<std::size_t>(cx) + 1];
+            }
+        }
+    }
+    for (std::size_t c = 1; c < bucketStart_.size(); ++c) {
+        bucketStart_[c] += bucketStart_[c - 1];
+    }
+    // Filled in resolved_'s order, so each cell lists its lights in the order they're added.
+    bucketLights_.resize(bucketStart_.back());
+    bucketFill_.assign(bucketStart_.begin(), bucketStart_.end() - 1);
+    for (std::size_t n = 0; n < resolved_.size(); ++n) {
+        const auto& span = bucketSpan_[n];
+        for (int cy = span[1]; cy <= span[3]; ++cy) {
+            for (int cx = span[0]; cx <= span[2]; ++cx) {
+                bucketLights_[bucketFill_[static_cast<std::size_t>(cy) * static_cast<std::size_t>(bucketsW_) + static_cast<std::size_t>(cx)]++] =
+                    static_cast<std::uint32_t>(n);
+            }
+        }
+    }
+}
+
+std::span<const std::uint32_t> LightMap::bucketAt(float x, float y, bool& inside) const
+{
+    inside = false;
+    if (bucketsW_ <= 0 || bucketsH_ <= 0) {
+        return {};
+    }
+    const float fx = std::floor((x - bucketLeft_) / bucketCell_);
+    const float fy = std::floor((y - bucketTop_) / bucketCell_);
+    if (!(fx >= 0 && fy >= 0 && fx < static_cast<float>(bucketsW_) && fy < static_cast<float>(bucketsH_))) {
+        return {};
+    }
+    inside = true;
+    const std::size_t c = static_cast<std::size_t>(fy) * static_cast<std::size_t>(bucketsW_) + static_cast<std::size_t>(fx);
+    return std::span<const std::uint32_t>(bucketLights_).subspan(bucketStart_[c], bucketStart_[c + 1] - bucketStart_[c]);
 }
 
 void LightMap::add(Accum& p, const Resolved& l, float d2)
@@ -168,13 +266,41 @@ void LightMap::add(Accum& p, const Resolved& l, float d2)
 
 Rgb LightMap::sampleExact(float x, float y) const
 {
-    // The grid's sum at one point: ambient, then each light added and clamped in turn.
+    // The grid's sum at one point: ambient, then each light added and clamped in turn. Only the
+    // lights whose bucket holds the point can reach it (the rest are skipped below anyway), in
+    // the same order; outside the buckets, every light.
+    Accum p{float(ambient_[0]), float(ambient_[1]), float(ambient_[2])};
+    const auto light = [&](const Resolved& l) {
+        const float dx = l.x - x;
+        const float dy = l.y - y;
+        const float d2 = dx * dx + dy * dy;
+        // A cone: inside its kite (no radius test); all round: within the radius.
+        if (l.kite ? !lightcone::contains(*l.kite, x, y) : d2 > l.radius * l.radius) {
+            return;
+        }
+        add(p, l, d2);
+    };
+    bool inside = false;
+    const auto near = bucketAt(x, y, inside);
+    if (inside) {
+        for (const std::uint32_t n : near) {
+            light(resolved_[n]);
+        }
+    } else {
+        for (const Resolved& l : resolved_) {
+            light(l);
+        }
+    }
+    return {static_cast<std::uint8_t>(p.r), static_cast<std::uint8_t>(p.g), static_cast<std::uint8_t>(p.b)};
+}
+
+Rgb LightMap::sampleEveryLight(float x, float y) const
+{
     Accum p{float(ambient_[0]), float(ambient_[1]), float(ambient_[2])};
     for (const Resolved& l : resolved_) {
         const float dx = l.x - x;
         const float dy = l.y - y;
         const float d2 = dx * dx + dy * dy;
-        // A cone: inside its kite (no radius test); all round: within the radius.
         if (l.kite ? !lightcone::contains(*l.kite, x, y) : d2 > l.radius * l.radius) {
             continue;
         }

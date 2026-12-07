@@ -970,6 +970,7 @@ void uiSound(App& app, std::uint32_t id, int volume = 100);
 gui::Resources guiResources(App& app);
 void playMovie(App& app, const std::string& name, movies::Skip skip, std::function<void()> next);
 std::uint32_t clockFrame();
+std::uint32_t viewerFrame(const App& app);
 
 // app_settings.cpp
 std::optional<std::pair<int, int>> parseSize(std::string_view s);

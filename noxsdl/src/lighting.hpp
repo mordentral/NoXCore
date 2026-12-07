@@ -71,6 +71,10 @@ class LightMap {
 public:
     ~LightMap();
 
+    /// How far outside the view a light still counts (build): further, only one whose own reach
+    /// (LightSource::reach) takes it into the view.
+    static constexpr float kViewMargin = 100;
+
     /// Rebuilds the grid over the camera view. `frame` drives flicker.
     void build(const Camera& camera, Rgb ambient, std::span<const LightSource> lights, std::uint32_t frame);
     /// Light at a world position (bilinear); full ambient outside the grid. Per-pixel: the
@@ -87,6 +91,9 @@ public:
         white_ = white;
     }
     bool perPixel() const { return perPixel_ && white_; }
+    /// Per-pixel's light at a point worked out over every light of the last build() (sample looks
+    /// only at the lights near the point, which gives the same): the tests' reference.
+    Rgb sampleEveryLight(float x, float y) const;
     /// Per-pixel: multiplies the light over the whole screen (called with the floor drawn and
     /// nothing else); `camera` is the screen's.
     void drawPerPixel(SDL_Renderer* renderer, const Camera& camera);
@@ -121,6 +128,11 @@ private:
     };
     const Accum* at(int i, int j) const;
     Rgb sampleExact(float x, float y) const;
+    /// The lights that may reach world point (x, y) (resolved_ indexes, in resolved_'s order);
+    /// `inside` false outside the buckets (every light counts there).
+    std::span<const std::uint32_t> bucketAt(float x, float y, bool& inside) const;
+    /// The buckets made again over resolved_ (build's end; per-pixel only: none for the grid).
+    void bucketLights(const Camera& camera);
     /// One light's light at a point d2 (squared world units) away, added into p and clamped.
     static void add(Accum& p, const Resolved& l, float d2);
 
@@ -134,6 +146,18 @@ private:
     int textureWidth_ = 0;
     int textureHeight_ = 0;
     std::vector<Resolved> resolved_;
+    /// resolved_ by where they can light (sampleExact): a grid of square cells over the view and a
+    /// margin, each cell's lights (their indexes, in resolved_'s order) those whose circle (or
+    /// cone's kite) may reach into it. Made again with resolved_ by build(), its only writer.
+    float bucketLeft_ = 0;
+    float bucketTop_ = 0;
+    float bucketCell_ = 1;
+    int bucketsW_ = 0;
+    int bucketsH_ = 0;
+    std::vector<std::uint32_t> bucketStart_; ///< cell c's lights: bucketLights_[bucketStart_[c], bucketStart_[c + 1])
+    std::vector<std::uint32_t> bucketLights_;
+    std::vector<std::array<int, 4>> bucketSpan_; ///< each light's cells (x0, y0, x1, y1), reused
+    std::vector<std::uint32_t> bucketFill_;      ///< the fill's place in each cell, reused
     std::vector<std::pair<int, int>> conePoints_; ///< a cone's grid points (rasterize), reused
     SDL_GPURenderState* perPixel_ = nullptr;
     SDL_Texture* white_ = nullptr;

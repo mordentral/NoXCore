@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <bitset>
 #include <cmath>
 #include <utility>
 
@@ -29,11 +30,12 @@ void standingWalls(std::span<const nox::map::Wall> mapWalls, std::span<const std
                    std::span<const std::pair<std::pair<int, int>, nox::map::Wall>> magic, std::vector<nox::map::Wall>& walls,
                    std::set<std::uint16_t>& breakableStanding)
 {
-    // The cells of broken walls and open secret walls; Wall-spell walls replace whatever the map has in their cell.
-    std::set<std::uint16_t> gone;
+    // The cells of broken walls and open secret walls; Wall-spell walls replace whatever the map has
+    // in their cell. (A bit a cell: no allocation, a test a wall.)
+    std::bitset<0x10000> gone;
     for (const auto id : destroyed) {
         if (id < breakable.size()) {
-            gone.insert(breakable[id]);
+            gone.set(breakable[id]);
         }
     }
     for (std::size_t id = 0; id < secret.size(); ++id) {
@@ -41,17 +43,17 @@ void standingWalls(std::span<const nox::map::Wall> mapWalls, std::span<const std
         // Open when the server says so, or when the map starts it open and the server hasn't closed it.
         const bool open = opened.contains(key) || (secret[id].second && !closed.contains(key));
         if (open) {
-            gone.insert(secret[id].first);
+            gone.set(secret[id].first);
         }
     }
-    std::set<std::uint16_t> raised;
+    std::bitset<0x10000> raised;
     for (const auto& [cell, wall] : magic) {
-        raised.insert(wallKey(cell.first, cell.second));
+        raised.set(wallKey(cell.first, cell.second));
     }
     walls.clear();
     for (const auto& w : mapWalls) {
         const auto key = wallKey(w.x, w.y);
-        if (!gone.contains(key) && !raised.contains(key)) {
+        if (!gone.test(key) && !raised.test(key)) {
             walls.push_back(w);
         }
     }
@@ -65,7 +67,7 @@ void standingWalls(std::span<const nox::map::Wall> mapWalls, std::span<const std
     // one's cell is a new wall: not breakable).
     breakableStanding.clear();
     for (const auto key : breakable) {
-        if (!gone.contains(key) && !raised.contains(key)) {
+        if (!gone.test(key) && !raised.test(key)) {
             breakableStanding.insert(key);
         }
     }

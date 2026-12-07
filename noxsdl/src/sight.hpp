@@ -25,6 +25,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <optional>
 #include <set>
 #include <span>
@@ -48,7 +49,14 @@ public:
         float boxWidth = 0;   ///< > 0: a box (EXTENT BOX width x height)
         float boxHeight = 0;
         std::uint32_t key = 0; ///< who it is, for reached() (0: nobody asks)
+        /// Its place in the whole list when only those that may be seen are given (MapView::
+        /// sightBlockers' area; SightRegion::Blocker::id); < 0: its place in the list given.
+        std::int32_t id = -1;
     };
+
+    /// The world rectangle (left, top, right, bottom) build() looks for blockers in from this
+    /// camera: one wholly outside it plays no part in the sight.
+    static std::array<float, 4> blockerArea(const Camera& camera);
 
     /// Rebuilds the visible region for the camera's view, from its centre. `walls` are the ones
     /// standing (MapView::walls: broken and open secret walls left out), `grid` them by where they

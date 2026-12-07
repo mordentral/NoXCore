@@ -26,6 +26,7 @@
 #include "camera.hpp"
 #include "hd_water.hpp"
 #include "lighting.hpp"
+#include "point_grid.hpp"
 #include "water_base.hpp"
 #include "water_ripples.hpp"
 #include "polygon_ambient.hpp"
@@ -282,12 +283,15 @@ public:
     bool pendingWallSeen(int x, int y) const { return pendingSeen_.contains(wallKey(x, y)); }
     /// A number no other MapView of this run has (what was given to which view, by those keeping track).
     std::uint64_t serial() const { return serial_; }
-    /// Door angles the server sent (MSG_DOOR_ANGLE), by net code (bit 15 = a map object).
-    void setDoorAngles(const std::map<std::uint16_t, std::uint8_t>& angles);
+    /// Door angles the server sent (MSG_DOOR_ANGLE), by net code (bit 15 = a map object). Those
+    /// `changed` names since the last call (the same log), or all of them (another log, or the
+    /// objects made again): every one ends as it would applying all of them.
+    void setDoorAngles(const std::map<std::uint16_t, std::uint8_t>& angles, const nox::client::ChangeLog& changed);
     /// What the server changed of the map's objects, by extent: whether they're enabled (a
     /// VISIBLE_ENABLE object shows, and a light shines, only while enabled), the SlaveDraw image
-    /// (an obelisk's charge, a pentagram), and their light.
-    void setStatics(const std::map<std::uint16_t, nox::client::StaticObjectState>& statics);
+    /// (an obelisk's charge, a pentagram), and their light. Those `changed` names since the last
+    /// call, as setDoorAngles.
+    void setStatics(const std::map<std::uint16_t, nox::client::StaticObjectState>& statics, const nox::client::ChangeLog& changed);
     /// A quest (game flag 0x1000): DoorDraw draws a locked door's lock over it.
     void setQuestLocks(bool on) { questLocks_ = on; }
     /// Where one of the map's own objects is, by extent (a ray's end on an obelisk: net code bit
@@ -301,8 +305,12 @@ public:
         return SDL_FPoint{objects_[it->second].x, objects_[it->second].y};
     }
     /// The map's objects that block line of sight (SHADOW things; see sight.hpp), skipping those
-    /// in `liveCodes` (the server sends them), added to `out` in the map's order.
-    void sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<std::uint32_t>* liveCodes = nullptr) const;
+    /// in `liveCodes` (the server sends them), added to `out` in the map's order. With `area`
+    /// (world: left, top, right, bottom; SightMap::blockerArea), only those that may reach into it
+    /// (the sight leaves out any that don't), each numbered as its place in the whole list
+    /// (SightMap::Blocker::id), so the sight comes out as from all of them.
+    void sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<std::uint32_t>* liveCodes = nullptr,
+                       const std::array<float, 4>* area = nullptr) const;
 
     /// Window walls (the map's WindowWalls), keyed by wallKey(x, y).
     const std::set<std::uint16_t>& windows() const { return windows_; }
@@ -339,8 +347,8 @@ public:
     /// The wall standing at cell key `key` (wallKey; the last of walls() there), or null.
     const nox::map::Wall* wallByKey(std::uint16_t key) const
     {
-        const auto it = wallByKey_.find(key);
-        return it == wallByKey_.end() ? nullptr : &walls_[it->second];
+        const std::int32_t i = key < wallByKey_.size() ? wallByKey_[key] : -1;
+        return i < 0 ? nullptr : &walls_[static_cast<std::size_t>(i)];
     }
     /// Whether a live drawable with net code `netCode` at (x, y) is the server's copy of one of
     /// our map objects (the same number as its extent, where it stands), so the map's isn't drawn
@@ -381,6 +389,10 @@ public:
         LightSource at(std::uint32_t frame) const;
     };
     const std::vector<MapLight>& lights() const { return lights_; }
+    /// The lights (lights_ indexes, ascending: their order) that may be within `margin` of the
+    /// world rectangle [left, right] x [top, bottom], counting their own reach too; the rest are
+    /// further. (Good till the next call.)
+    std::span<const std::uint32_t> lightsNear(float left, float top, float right, float bottom, float margin) const;
 
     /// A map object whose type has an AUDIOLOOP (ambient birds and wind, torches, fires, gears,
     /// generators): it plays the loop while enabled and near enough.
@@ -394,6 +406,15 @@ public:
         bool enabled = true;       ///< the map's flag, then the server's
     };
     const std::vector<SoundSource>& soundSources() const { return sounds_; }
+    /// The sound sources (sounds_ indexes, ascending) that may be within `reach` of world point
+    /// (x, y) on either axis; the rest are further. (Good till the next call.)
+    std::span<const std::uint32_t> soundsNear(float x, float y, float reach) const
+    {
+        soundGrid_.find(x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1, soundsFound_);
+        return soundsFound_;
+    }
+    /// The sound ids the map's sources play, each once (soundId's; the ones it knows).
+    const std::vector<std::uint32_t>& soundIds() const { return soundIds_; }
     /// A USEABLE map object (levers, switches, buttons, chain pulls: IMMOBILE, SUBCLASS USEABLE)
     /// under world point (cx, cy), as the cursor's hover finds things (clientOnCursorHover): enabled, its
     /// shape stood up from the floor; the one furthest forward wins.
@@ -581,8 +602,17 @@ private:
     std::vector<Tile> tiles_;
     /// tiles_ by full-grid position ((gy + 1) << 9 | gx), made on the first setTile.
     std::unordered_map<std::int32_t, std::size_t> tileIndex_;
+    /// tiles_ by where they lie (their corners), made again before a draw after setTile changed
+    /// them (tileGridStale_).
+    mutable PointGrid tileGrid_;
+    mutable bool tileGridStale_ = true;
+    /// tileGrid_ made again if stale; the tiles whose corner may be in [left, right] x [top, bottom]
+    /// into near_ (tiles_ indexes, ascending).
+    void tilesNear(float left, float top, float right, float bottom) const;
     std::vector<nox::map::Wall> walls_;     ///< as they stand (setWallState)
-    std::unordered_map<std::uint16_t, std::size_t> wallByKey_; ///< walls_ by wallKey (the last there), with them
+    /// walls_ by wallKey (the last there; -1: none), with them: a slot a cell, set again only for
+    /// the cells of the walls that went and the walls that stand (setWallState).
+    std::vector<std::int32_t> wallByKey_;
     WallGrid wallGrid_;                     ///< walls_ by block, with them
     mutable std::vector<std::uint32_t> wallsNear_; ///< drawScene's walls near the view (wallGrid_), reused
     std::vector<nox::map::Wall> mapWalls_;  ///< as the map places them
@@ -603,10 +633,42 @@ private:
     /// (useableAt), by index in objects_' order; lights_ by extent (the first with it) and sounds_
     /// by extent (setStatics).
     std::vector<std::size_t> doorObjects_;
+    /// doorObjects_ by net code ((extent & 0x7FFF) | 0x8000), sorted (setDoorAngles).
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> doorByCode_;
+    /// How far setStatics and setDoorAngles got through their logs (ChangeLog: its id, and how
+    /// many keys); id 0: none yet, apply everything (indexObjects, as objects_ are made again).
+    struct LogSeen {
+        std::uint64_t id = 0;
+        std::size_t count = 0;
+    };
+    LogSeen staticsSeen_;
+    LogSeen doorAnglesSeen_;
+    /// Whether to apply all of a log's map (another log, or the objects made again), then noted as seen.
+    static bool applyAll(LogSeen& seen, const nox::client::ChangeLog& log);
     std::vector<std::size_t> shadowObjects_;
     std::vector<std::size_t> useableObjects_;
     std::unordered_map<std::uint32_t, std::size_t> lightByExtent_;
     std::unordered_map<std::uint32_t, std::vector<std::size_t>> soundsByExtent_;
+    /// objects_, shadowObjects_, lights_ and sounds_ by where they stand (point_grid.hpp; their
+    /// places never change after the load): the per-frame draws, the sight's blockers, the
+    /// frame's lights and the sounds heard visit only those near.
+    PointGrid objectGrid_;
+    PointGrid shadowGrid_;
+    PointGrid lightGrid_;
+    PointGrid soundGrid_;
+    /// sightBlockers' numbering: of shadowObjects_ before each, how many give a blocker; those
+    /// that give one by extent (sorted); and how far any reaches from its place, world units.
+    std::vector<std::uint32_t> shadowBlockersBefore_;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> shadowBlockerExtents_;
+    float shadowReach_ = 0;
+    /// How far past the view a map light may light (lights_' own reach), world units.
+    float lightsReach_ = 0;
+    /// The sound ids sounds_ has, each once (the hearing's reach is the furthest of them).
+    std::vector<std::uint32_t> soundIds_;
+    mutable std::vector<std::uint32_t> lightsFound_; ///< lightsNear's, reused
+    mutable std::vector<std::uint32_t> soundsFound_; ///< soundsNear's, reused
+    mutable std::vector<std::uint32_t> near_;      ///< a grid's finds, reused (one thread)
+    mutable std::vector<std::uint32_t> liveShadow_; ///< sightBlockers' live-sent blockers, reused
     void indexObjects();
     /// The view's ambient from the map's AmbientData and polygons (polygonDrawColor; polygon_ambient.hpp).
     mutable PolygonAmbient ambient_;

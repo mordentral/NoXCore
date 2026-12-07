@@ -657,8 +657,12 @@ void View3D::drawFloorTexture(const Frame& f)
     // What lies on the floor goes into it, drawn as in 2D (BELOW things, pressure plates).
     const auto lightAt = [&](float x, float y) { return f.light ? f.light->sample(x, y) : Rgb{255, 255, 255}; };
     // (The floor's decals first, as the 2D scene draws them: a cave lift's stone ring under its pit.)
+    // (The map's objects within the texture's reach from the object grid, in their order.)
+    f.view.objectGrid_.find(eyeX_ - kFloorRadius - 1, eyeY_ - kFloorRadius - 1, eyeX_ + kFloorRadius + 1, eyeY_ + kFloorRadius + 1,
+                            objectsNear_);
     for (int pass = 0; pass < 2; ++pass) {
-        for (const auto& o : f.view.objects_) {
+        for (const std::uint32_t index : objectsNear_) {
+            const auto& o = f.view.objects_[index];
             // Skipped: no art, neither a floor type nor a plate, drawn from the server's copy instead (its
             // extent is in liveCodes), or past the texture's reach.
             if (!o.art || !(floorType(*o.art) || o.plate) || (f.liveCodes && f.liveCodes->contains(o.extent)) ||
@@ -1964,7 +1968,11 @@ void View3D::addThings(const Frame& f)
             }
         }
     }
-    for (const auto& o : f.view.objects_) {
+    // (The map's objects within the draw distance from the object grid, in their order.)
+    f.view.objectGrid_.find(eyeX_ - kDrawDistance - 1, eyeY_ - kDrawDistance - 1, eyeX_ + kDrawDistance + 1, eyeY_ + kDrawDistance + 1,
+                            objectsNear_);
+    for (const std::uint32_t index : objectsNear_) {
+        const auto& o = f.view.objects_[index];
         if (!o.art || floorType(*o.art) || o.plate) {
             continue; // (in the floor)
         }

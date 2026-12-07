@@ -454,10 +454,11 @@ void Inventory::update(const nox::client::World& world, std::uint32_t frame)
     // Gone ones (MSG_REPORT_DROP, Gui_Inv_OnItemDropped): out of their cells, the grid closed up
     // after each; one on the cursor, the drag over. One reported anew (a later
     // pickup report) goes too, to be filed again.
-    for (const auto& [nc, order] : std::map<std::uint16_t, std::uint32_t>(filed_)) {  // a copy: entries are erased as it goes
+    for (auto f = filed_.begin(); f != filed_.end();) {
+        const auto [nc, order] = *f;
         const auto it = inv.find(nc);
         if (it == inv.end() || it->second.pickupOrder != order) {
-            filed_.erase(nc);
+            f = filed_.erase(f); // (in key order, each looked at once: nothing below touches filed_)
             // Food going (the potions too) re-picks the bottle slots; one not found doesn't.
             if (drag_ && drag_->netCode == nc) {
                 const bool wasFood = food(drag_->typeId);
@@ -472,6 +473,8 @@ void Inventory::update(const nox::client::World& world, std::uint32_t frame)
                     bottles_.pick(grid_);
                 }
             }
+        } else {
+            ++f;
         }
     }
     // New ones in the order their pickup reports came (Gui_Inv_AddPickedUpItem: onto

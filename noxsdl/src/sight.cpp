@@ -24,17 +24,35 @@ SightMap::~SightMap()
     }
 }
 
+namespace {
+// The game's view: the world rectangle on screen in whole units (its viewport's World and
+// Size), the eye at its centre.
+nox::client::SightRegion::View viewOf(const Camera& camera)
+{
+    nox::client::SightRegion::View view;
+    view.left = static_cast<int>(std::floor(camera.left()));
+    view.top = static_cast<int>(std::floor(camera.top()));
+    view.width = static_cast<int>(std::ceil(camera.right())) - view.left;
+    view.height = static_cast<int>(std::ceil(camera.bottom())) - view.top;
+    return view;
+}
+} // namespace
+
+std::array<float, 4> SightMap::blockerArea(const Camera& camera)
+{
+    // (The walls' region looks over the grown view, the floor's over the view inside it.)
+    const auto grown = nox::client::SightRegion::wallView(viewOf(camera));
+    return {static_cast<float>(grown.left), static_cast<float>(grown.top), static_cast<float>(grown.left + grown.width),
+            static_cast<float>(grown.top + grown.height)};
+}
+
 void SightMap::build(const Camera& camera, std::span<const nox::map::Wall> walls, const WallGrid* grid,
                      const std::set<std::uint16_t>& windows, const DoorWalls& doorWalls, const nox::things::ThingDb& things,
                      std::span<const Blocker> blockers, int eyeShiftY)
 {
     // The game's view: the world rectangle on screen in whole units (its viewport's World and
     // Size), the eye at its centre (shifted by the shake's swing).
-    nox::client::SightRegion::View view;
-    view.left = static_cast<int>(std::floor(camera.left()));
-    view.top = static_cast<int>(std::floor(camera.top()));
-    view.width = static_cast<int>(std::ceil(camera.right())) - view.left;
-    view.height = static_cast<int>(std::ceil(camera.bottom())) - view.top;
+    nox::client::SightRegion::View view = viewOf(camera);
     view.eyeShiftY = eyeShiftY;
 
     auto& cells = cells_;
@@ -81,6 +99,7 @@ void SightMap::build(const Camera& camera, std::span<const nox::map::Wall> walls
             o.box = true;
             o.corners = nox::client::SightRegion::boxCorners(b.boxWidth, b.boxHeight);
         }
+        o.id = b.id;
         if (b.key != 0) {
             keys_.emplace_back(b.key, static_cast<std::uint32_t>(objects.size()));
         }

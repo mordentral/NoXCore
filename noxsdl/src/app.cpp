@@ -275,4 +275,11 @@ std::uint32_t clockFrame()
     return static_cast<std::uint32_t>(SDL_GetTicks() * 30 / 1000);
 }
 
+/// The viewer's frame for its lights (30 a second): the clock's, or a --shot-sequence's shot's
+/// own time (as the view's objects take it), so a shot is the same in every run.
+std::uint32_t viewerFrame(const App& app)
+{
+    return app.shotSequence > 1 ? static_cast<std::uint32_t>(static_cast<double>(app.shotAfterSeconds) * 30) : clockFrame();
+}
+
 } // namespace noxsdl

@@ -116,6 +116,9 @@ public:
     /// this frame stop (their thing went away).
     void beginLoops(const Listener& listener);
     void loop(std::uint64_t key, std::uint32_t soundId, float x, float y, bool enabled);
+    /// How far a loop of the sound is heard (loop(): nothing at this distance or more, nor this
+    /// far or more along either axis; 0 or less: nowhere).
+    int loopRange(std::uint32_t soundId) const { return engine_.range(soundId); }
     /// A loop heard everywhere alike (the weather's wind), at `volume` 0-100 (0: silent), centred.
     void loopAt(std::uint64_t key, std::uint32_t soundId, int volume);
     void endLoops();

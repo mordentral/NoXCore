@@ -18,6 +18,7 @@
 
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/net/messages.hpp"
+#include "noxcore/net/recent_endpoints.hpp"
 #include "noxcore/net/transport.hpp"
 #include "noxcore/net/udp_socket.hpp"
 
@@ -375,20 +376,27 @@ private:
     msg::ServerInfo info_{};
     std::optional<lobby::ExtendedServer> extended_;
     std::map<std::uint8_t, Peer> peers_; ///< by stream id (1..)
-    std::map<Endpoint, std::uint32_t> identifying_; ///< extended queries' addresses, when (ms)
-    std::map<Endpoint, std::uint32_t> identifyingFeatures_; ///< those queries' client features (lobby::ClientFeature), when any
-    std::map<Endpoint, std::uint16_t> identifyingLevels_;   ///< and their client levels, when above 0
-    std::map<Endpoint, std::string> identifyingKeys_;       ///< and their client keys, when they proved one
-    std::map<Endpoint, std::string> identifyingLanguages_;  ///< and their UI languages, when they named one
-    /// Queries' added object types' hashes and client levels, and when (ms), for the join's gates
-    /// (kept only by a host with added types or a lowest level): kept apart from identifying_ for
-    /// kAskedKeepMs, over a password prompt too, till the connect from there takes it.
+    /// Extended queries by where they came from, when (ms; the entry's), and what they said: the
+    /// client features (lobby::ClientFeature, 0: none), client level (0: none), client key (when
+    /// it proved one) and UI language (when it named one). Kept kIdentifyKeepMs (swept at the
+    /// next query), at most kRecentQueries of them.
+    struct Identify {
+        std::uint32_t features = 0;
+        std::uint16_t level = 0;
+        std::string key;
+        std::string language;
+    };
+    /// (Far more addresses and ports than query a host in a keep time; past it, a flood's.)
+    static constexpr std::size_t kRecentQueries = 4096;
+    RecentEndpoints<Identify> identifying_{kRecentQueries};
+    /// Queries' added object types' hashes and client levels, and when (ms; the entry's), for the
+    /// join's gates (kept only by a host with added types or a lowest level): kept apart from
+    /// identifying_ for kAskedKeepMs, over a password prompt too, till the connect from there takes it.
     struct Asked {
         std::uint64_t hash = 0;
         std::uint16_t level = 0;
-        std::uint32_t at = 0;
     };
-    std::map<Endpoint, Asked> identifyingAsked_;
+    RecentEndpoints<Asked> identifyingAsked_{kRecentQueries};
     static constexpr std::uint32_t kAskedKeepMs = 600'000;
     static constexpr std::uint32_t kAskedJoinMs = 60'000; ///< (the level gate's at a join, by address alone)
     std::map<std::uint32_t, std::uint32_t> refusalLogged_; ///< (an address's last refusal line, ms: one a minute)

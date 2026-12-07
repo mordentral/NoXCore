@@ -121,6 +121,7 @@ private:
     /// By type id: 1 the Crown, 2 the GameBall (drawn as their markers), else 0; from thing.bin's
     /// names, worked out on the first draw.
     std::vector<std::uint8_t> markerTypes_;
+    std::vector<std::uint32_t> wallsIn_; ///< draw's walls in the map's square (MapView::wallGrid), reused
     const nox::things::ModifierDb* modifiers_ = nullptr;
     int invisibleWall_ = -1;       ///< InvisibleWallSet's material index
     int invisibleBlockingWall_ = -1; ///< InvisibleBlockingWallSet's

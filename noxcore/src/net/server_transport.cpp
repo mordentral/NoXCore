@@ -253,48 +253,27 @@ void ServerTransport::lobby(const Endpoint& from, std::span<const std::uint8_t> 
             }
             // (noxcpp's: a client that asks from the address it then connects from is noxsdl,
             // and gets the identified clients' extras: ServerTransport::identified)
-            std::erase_if(identifying_, [nowMs](const auto& kv) { return nowMs - kv.second > kIdentifyKeepMs; });
-            std::erase_if(identifyingFeatures_, [this](const auto& kv) { return !identifying_.contains(kv.first); });
-            std::erase_if(identifyingLevels_, [this](const auto& kv) { return !identifying_.contains(kv.first); });
-            std::erase_if(identifyingKeys_, [this](const auto& kv) { return !identifying_.contains(kv.first); });
-            std::erase_if(identifyingLanguages_, [this](const auto& kv) { return !identifying_.contains(kv.first); });
+            identifying_.expire(nowMs, kIdentifyKeepMs);
+            Identify& query = identifying_.touch(from, nowMs);
             // (Its UI language, version 7's: taken at its connect from here, as its level is.)
-            if (std::string language = lobby::extendedQueryLanguage(d).value_or(std::string()); !language.empty()) {
-                identifyingLanguages_[from] = std::move(language);
-            } else {
-                identifyingLanguages_.erase(from);
-            }
+            query.language = lobby::extendedQueryLanguage(d).value_or(std::string());
             // (A client's secret for this host's realm: its key, taken at its connect from here; a
             // secret for another realm is no key. Only an unconnected address's query reaches here.)
             if (clientKeyRealm_ != 0) {
                 const auto secret = lobby::extendedQuerySecret(d);
-                std::string key = secret && secret->realm == clientKeyRealm_ ? lobby::clientKeyOf(*secret) : std::string();
-                if (!key.empty()) {
-                    identifyingKeys_[from] = std::move(key);
-                } else {
-                    identifyingKeys_.erase(from);
-                }
+                query.key = secret && secret->realm == clientKeyRealm_ ? lobby::clientKeyOf(*secret) : std::string();
             }
-            identifying_[from] = nowMs;
-            if (const std::uint32_t features = lobby::extendedQueryClientFeatures(d).value_or(0); features != 0) {
-                identifyingFeatures_[from] = features;
-            } else {
-                identifyingFeatures_.erase(from);
-            }
+            query.features = lobby::extendedQueryClientFeatures(d).value_or(0);
             // (a version 4 query too short for its level: level 0)
             const std::uint16_t level = lobby::extendedQueryClientLevel(d).value_or(0);
-            if (level != 0) {
-                identifyingLevels_[from] = level;
-            } else {
-                identifyingLevels_.erase(from);
-            }
+            query.level = level;
             if (typesHash_ != 0 || minClientLevel_ != 0) { // (kept only by a host with a gate: nothing else asks)
-                std::erase_if(identifyingAsked_, [nowMs](const auto& kv) { return nowMs - kv.second.at > kAskedKeepMs; });
+                identifyingAsked_.expire(nowMs, kAskedKeepMs);
                 // A game's query (version 2 on: it names features, types or a level; one cut short
                 // names none, level 0) is kept; a browser's bare one (version 1's) says nothing of
                 // a game, so it's no record.
                 if (lobby::extendedQueryVersion(d).value_or(1) >= 2) {
-                    identifyingAsked_[from] = {lobby::extendedQueryTypesHash(d).value_or(0), level, nowMs};
+                    identifyingAsked_.touch(from, nowMs) = {lobby::extendedQueryTypesHash(d).value_or(0), level};
                 } else {
                     identifyingAsked_.erase(from);
                 }
@@ -407,14 +386,18 @@ bool ServerTransport::sameTypes(const Endpoint& from, bool exact, std::uint32_t 
         return true;
     }
     // A query from there (at that port too when `exact`) naming the same types, within kAskedKeepMs.
-    const auto there = [&](const Endpoint& at) { return at == from || (!exact && at.address == from.address); };
+    // (Its entry, or its address's: those alone are looked at.)
+    const auto sameAs = [&](const RecentEndpoints<Asked>::Entry& e) { return nowMs - e.when <= kAskedKeepMs && e.value.hash == typesHash_; };
     bool same = false;
-    for (const auto& [at, asked] : identifyingAsked_) {
-        same = same || (there(at) && nowMs - asked.at <= kAskedKeepMs && asked.hash == typesHash_);
+    bool asked = false; // (asked at all: a NoX Core game with other types or none, or an older one; else a stock game)
+    if (exact) {
+        const auto* e = identifyingAsked_.find(from);
+        same = e && sameAs(*e);
+        asked = e || identifying_.find(from);
+    } else {
+        same = identifyingAsked_.findAt(from.address, sameAs);
+        asked = identifyingAsked_.anyAt(from.address) || identifying_.anyAt(from.address);
     }
-    // (asked at all: a NoX Core game with other types or none, or an older one; else a stock game)
-    const bool asked = std::ranges::any_of(identifyingAsked_, [&](const auto& kv) { return there(kv.first); }) ||
-                       std::ranges::any_of(identifying_, [&](const auto& kv) { return there(kv.first); });
     if (!same) {
         logRefusal(from, nowMs,
                    from.toString() + " refused: this game's content packs (" + typesPacks_ + ") add object types, and " +
@@ -433,12 +416,10 @@ std::u16string ServerTransport::joinName(const Endpoint& from, std::span<const s
     if (text.plain()) {
         return name;
     }
-    for (const auto& [at, level] : identifyingLevels_) {
-        const auto q = identifying_.find(at);
-        if (at.address == from.address && level >= lobby::kUnicodeTextLevel && q != identifying_.end() &&
-            nowMs - q->second <= kIdentifyKeepMs) {
-            return name;
-        }
+    if (identifying_.findAt(from.address, [&](const RecentEndpoints<Identify>::Entry& e) {
+            return e.value.level >= lobby::kUnicodeTextLevel && nowMs - e.when <= kIdentifyKeepMs;
+        })) {
+        return name;
     }
     return strings::fromWire(name, text);
 }
@@ -452,17 +433,25 @@ bool ServerTransport::levelLetIn(const Endpoint& from, bool exact, std::uint32_t
     // a password prompt too), else within a minute at that address (the join, just after its
     // query: an older one there may be another game's behind the same router): none, a stock
     // game (let in); else one naming the lowest level or above.
-    const auto there = [&](const Endpoint& at) { return at == from || (!exact && at.address == from.address); };
     const std::uint32_t keepMs = exact ? kAskedKeepMs : kAskedJoinMs;
     bool asked = false;
     bool letIn = false;
     std::uint16_t highest = 0;
-    for (const auto& [at, a] : identifyingAsked_) {
-        if (there(at) && nowMs - a.at <= keepMs) {
+    const auto take = [&](const RecentEndpoints<Asked>::Entry& e) {
+        if (nowMs - e.when <= keepMs) {
             asked = true;
-            highest = std::max(highest, a.level);
-            letIn = letIn || a.level >= minClientLevel_;
+            highest = std::max(highest, e.value.level);
+            letIn = letIn || e.value.level >= minClientLevel_;
         }
+        return false; // (each of them)
+    };
+    // (Its entry, or its address's: those alone are looked at.)
+    if (exact) {
+        if (const auto* e = identifyingAsked_.find(from)) {
+            take(*e);
+        }
+    } else {
+        identifyingAsked_.findAt(from.address, take);
     }
     if (asked && !letIn) {
         logRefusal(from, nowMs,
@@ -512,29 +501,15 @@ void ServerTransport::connect(const Endpoint& from, std::span<const std::uint8_t
     // (Identified by a query from this very address, and not long ago: one left by a game that
     // never connected, or the game list's, kept till another query swept it, could otherwise
     // identify a stock client that comes later from the same address.)
-    if (const auto q = identifying_.find(from); q != identifying_.end()) {
-        p.identified = nowMs - q->second <= kIdentifyKeepMs;
-        identifying_.erase(q);
-    }
-    if (const auto f = identifyingFeatures_.find(from); f != identifyingFeatures_.end()) {
-        p.clientFeatures = p.identified ? f->second : 0u;
-        identifyingFeatures_.erase(f);
-    }
-    if (const auto l = identifyingLevels_.find(from); l != identifyingLevels_.end()) {
-        p.clientLevel = p.identified ? l->second : std::uint16_t{0};
-        identifyingLevels_.erase(l);
-    }
-    if (const auto k = identifyingKeys_.find(from); k != identifyingKeys_.end()) {
+    if (auto* q = identifying_.find(from)) {
+        p.identified = nowMs - q->when <= kIdentifyKeepMs;
         if (p.identified) {
-            p.clientKey = std::move(k->second);
+            p.clientFeatures = q->value.features;
+            p.clientLevel = q->value.level;
+            p.clientKey = std::move(q->value.key);
+            p.clientLanguage = std::move(q->value.language);
         }
-        identifyingKeys_.erase(k);
-    }
-    if (const auto l = identifyingLanguages_.find(from); l != identifyingLanguages_.end()) {
-        if (p.identified) {
-            p.clientLanguage = std::move(l->second);
-        }
-        identifyingLanguages_.erase(l);
+        identifying_.erase(from);
     }
     std::optional<std::uint8_t> ack;
     p.stream.acceptDatagram(d, ack); // the connect is its reliable seq 0: expect 1 next

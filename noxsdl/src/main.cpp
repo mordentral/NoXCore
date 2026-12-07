@@ -2471,7 +2471,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
     }
     if (app.lighting) {
             const auto frame = app.live ? gameFrame(app)
-                                     : clockFrame();
+                                     : viewerFrame(app);
         // The camera centre is the local player in a live game.
         const Rgb ambient = app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y));
         app.light.build(app.view3d.worldCamera(app.camera), weather ? weather->ambient(ambient) : ambient, frameLights(app, liveCodes), frame);
@@ -2481,7 +2481,9 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         auto& blockers = app.sightBlockerList;
         blockers.clear();
         sightBlockers(app, blockers); // (the live ones, then the map's)
-        app.view->sightBlockers(blockers, app.live ? &liveCodes : nullptr);
+        // (The map's near enough to matter, each numbered as in the whole list.)
+        const std::array<float, 4> blockerArea = SightMap::blockerArea(app.camera);
+        app.view->sightBlockers(blockers, app.live ? &liveCodes : nullptr, &blockerArea);
         // The eye: the view's centre (which holds the shake the camera took) plus the shake as
         // the scene draw swings it before working out the sight, so a shaken view keeps the
         // eye within a unit of the player.
@@ -2929,8 +2931,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         syncWalls(*app);
         holdMap(*app);
         if (app->view) {
-            app->view->setDoorAngles(client.world().game().doorAngles);
-            app->view->setStatics(client.world().game().statics);
+            const auto& game = client.world().game();
+            app->view->setDoorAngles(game.doorAngles, game.doorAnglesChanged);
+            app->view->setStatics(game.statics, game.staticsChanged);
             app->view->setQuestLocks((client.world().game().gameFlags & 0x1000u) != 0);
         }
         // (A stock server rounds our own place to even units; a noxcpp one, that answered our

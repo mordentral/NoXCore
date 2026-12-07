@@ -99,6 +99,9 @@ public:
         /// A box's corners from its position, as its shape lays them (a rectangle turned 45
         /// degrees): top, left, right, bottom, each x then y. boxCorners() makes them.
         std::array<float, 8> corners{};
+        /// Its place in the whole list when the list given is part of one (the points it casts
+        /// are told apart by it); < 0: its place in the list given.
+        int id = -1;
     };
     /// The corners of a box `width` along (1, 1) and `height` along (-1, 1), as Blocker holds them.
     static std::array<float, 8> boxCorners(float width, float height);
@@ -217,8 +220,11 @@ public:
     static ScreenBox screenBox(const Target& t, int sx, int sy);
     /// The drawable sight test (see the top of this file).
     bool drawableSeen(const Target& t) const;
-    /// Whether the segment between the screen points crosses none of the polygon's edges.
+    /// Whether the segment between the screen points crosses none of the polygon's edges. (One
+    /// from the eye looks only at the edges its angle can meet: the same answer.)
     bool lineClear(int ax, int ay, int bx, int by) const;
+    /// lineClear against every edge of the polygon (the tests' reference).
+    bool lineClearEveryEdge(int ax, int ay, int bx, int by) const;
     /// Whether the screen point (view-relative) is inside the polygon by the game's even-odd test
     /// (Turn Undead's orbs go when theirs isn't): an edge counts when the point's row runs from
     /// one end's y (included) to short of the other's, and the point is left of where the edge
@@ -281,6 +287,9 @@ private:
     /// The interval of the sweep's list that holds the angle (the nearest occluder there).
     const Interval* occluderAt(int angle) const;
     WallState* wallAt(int x, int y);
+    /// The polygon's edges by the angles they span from the eye (lineClear): made from points_ on
+    /// the first lineClear after a build (build is points_' only writer).
+    void buildSectors() const;
 
     View view_;
     bool improved_ = false;
@@ -293,6 +302,15 @@ private:
     std::vector<Interval> input_; ///< (a stack, as the game's)
     std::vector<Interval> list_;  ///< sorted by start angle
     std::vector<ScreenPoint> points_;
+    /// lineClear's index of the polygon's edges (edge e runs from the point before e, the last's
+    /// for 0, to point e): kSectors equal sectors of the turn round the eye, each listing the
+    /// edges (ascending) whose angles from the eye may fall in it; an edge through the eye is in
+    /// all of them. A segment from the eye lies at one angle, so only its sector's edges can meet it.
+    static constexpr int kSectors = 256;
+    mutable bool sectorsBuilt_ = false;
+    mutable std::array<std::uint32_t, kSectors + 1> sectorStart_{};
+    mutable std::vector<std::uint32_t> sectorEdges_;
+    mutable std::vector<std::array<int, 2>> edgeSectors_; ///< each edge's first and last sector (scratch)
     std::vector<std::vector<int>> rows_; ///< per screen row, the polygon's crossings in x, sorted
     /// Improved culling: the same sight without the sight-blocking objects, built when there are
     /// some and a see-over wall in view (else null or stale: bareBuilt_). A see-over wall's base
