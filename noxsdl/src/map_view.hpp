@@ -407,7 +407,8 @@ public:
     };
     const std::vector<SoundSource>& soundSources() const { return sounds_; }
     /// The sound sources (sounds_ indexes, ascending) that may be within `reach` of world point
-    /// (x, y) on either axis; the rest are further. (Good till the next call.)
+    /// (x, y) on either axis, and every one sharing its extent with another (one loop's key: the
+    /// last named sets it); the rest are further. (Good till the next call.)
     std::span<const std::uint32_t> soundsNear(float x, float y, float reach) const
     {
         soundGrid_.find(x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1, soundsFound_);

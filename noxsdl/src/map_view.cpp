@@ -456,7 +456,12 @@ void MapView::indexObjects()
     objectGrid_.build(objects_.size(), [&](std::size_t i) { return std::pair{objects_[i].x, objects_[i].y}; });
     shadowGrid_.build(shadowObjects_.size(), [&](std::size_t k) { return std::pair{objects_[shadowObjects_[k]].x, objects_[shadowObjects_[k]].y}; });
     lightGrid_.build(lights_.size(), [&](std::size_t i) { return std::pair{lights_[i].light.x, lights_[i].light.y}; });
-    soundGrid_.build(sounds_.size(), [&](std::size_t i) { return std::pair{sounds_[i].x, sounds_[i].y}; });
+    // (Sources sharing an extent share one loop, Audio::loop's key, whose volume the last of them
+    // named sets: each is found wherever it stands, so all are named in the list's order as a walk
+    // of them all names them.)
+    soundGrid_.build(
+        sounds_.size(), [&](std::size_t i) { return std::pair{sounds_[i].x, sounds_[i].y}; },
+        [&](std::size_t i) { return soundsByExtent_.find(sounds_[i].extent)->second.size() > 1; });
     // sightBlockers' numbering: which shadow objects give a blocker (a door but a gate, a box, a
     // circle: as sightBlockers asks), and how far any reaches from its place.
     constexpr std::uint32_t kGate = 4;

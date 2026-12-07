@@ -1242,7 +1242,8 @@ void soundLoops(App& app, const std::set<std::uint32_t>& liveCodes)
         constexpr std::uint64_t kMapObject = 1ull << 32;  // keeps map objects' keys apart from net codes
         // Those near enough to be heard (within the furthest range of the map's loops, a unit for
         // its rounding and one more); any further would get no volume, and a loop not named stops
-        // just as one silenced does. (A listener far off any map: all of them.)
+        // just as one silenced does. (A listener far off any map: all of them. Those sharing an
+        // extent, one loop's key, always: the last named sets its volume.)
         int range = 0;
         for (const std::uint32_t id : app.view->soundIds()) {
             range = std::max(range, app.audio->loopRange(id));

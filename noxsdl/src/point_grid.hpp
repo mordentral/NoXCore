@@ -30,12 +30,18 @@ public:
     template <class At>
     void build(std::size_t count, At&& at)
     {
+        build(count, at, [](std::size_t) { return false; });
+    }
+    /// The same, with the points `always(i)` says are in every find, wherever they stand.
+    template <class At, class Always>
+    void build(std::size_t count, At&& at, Always&& always)
+    {
         // A counting sort by cell: each cell's points stay in the list's order.
         start_.fill(0);
         cellOf_.resize(count);
         for (std::size_t i = 0; i < count; ++i) {
             const auto [x, y] = at(i);
-            const int c = cellIndex(x, y);
+            const int c = always(i) ? static_cast<int>(kNowhere) : cellIndex(x, y);
             cellOf_[i] = c;
             ++start_[static_cast<std::size_t>(c) + 1];
         }
@@ -99,7 +105,8 @@ public:
 
 private:
     /// The last slot: the points whose place isn't a number or is further than kFar from the
-    /// map's corner (no map's: a caller's own test on one may do anything with it).
+    /// map's corner (no map's: a caller's own test on one may do anything with it), and those
+    /// built to be in every find.
     static constexpr std::size_t kNowhere = kCells * kCells;
     static constexpr float kFar = 1e6f;
     /// A coordinate's cell along one axis, kept to the grid (a point past an edge is in its cell).
