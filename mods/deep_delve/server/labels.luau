@@ -67,19 +67,35 @@ local function signatureOf(list: { any }): string
 end
 
 -- The labels near a hero: { { o = net code, t = text, r = rarity, p = true (every loot label is
--- clickable: a click picks it up in reach) } } nearest first.
-local function nearOf(h: any): { any }
+-- clickable: a click picks it up in reach) } } nearest first. From the ground's cells about it
+-- (`everything`: from every item on the ground, the check's way).
+local function nearOf(h: any, everything: boolean?): { any }
 	local o = nox.object(h.unit)
 	if not o then
 		return {}
 	end
 	local reach = numbers.labels.reach
 	local found: { any } = {}
-	for _, g in loot.ground() do
-		local dx, dy = g.x - o.x, g.y - o.y
-		local d = dx * dx + dy * dy
-		if d <= reach * reach then
-			table.insert(found, { g = g, d = d })
+	local ground = loot.ground()
+	local near = if everything then nil else loot.groundCellsNear(o.x, o.y, reach)
+	if near then
+		for _, cell in near do
+			for id in cell do
+				local g = ground[id]
+				local dx, dy = g.x - o.x, g.y - o.y
+				local d = dx * dx + dy * dy
+				if d <= reach * reach then
+					table.insert(found, { g = g, d = d })
+				end
+			end
+		end
+	else
+		for _, g in ground do
+			local dx, dy = g.x - o.x, g.y - o.y
+			local d = dx * dx + dy * dy
+			if d <= reach * reach then
+				table.insert(found, { g = g, d = d })
+			end
 		end
 	end
 	table.sort(found, function(a: any, b: any): boolean
@@ -210,7 +226,7 @@ local function tick()
 	local lying: { [number]: boolean } = {}
 	for id, g in ground do
 		if not nox.present(id) then
-			ground[id] = nil
+			loot.forget(id)
 		else
 			lying[g.code] = true
 		end
@@ -295,6 +311,26 @@ function labels.lines(h: any?): { string }
 	table.sort(out)
 	if h then
 		table.insert(out, "sent " .. tostring(h.labelSig or "-"))
+	end
+	return out
+end
+
+-- For "dd labels check": each player's labels now from the ground's cells beside the same from
+-- every item on the ground, "same" or the two lists' signatures.
+function labels.check(): { string }
+	local out = {}
+	for _, h in hero.all() do
+		if h.ready and nox.present(h.unit) then
+			local a, b = nearOf(h), nearOf(h, true)
+			local sa, sb = "", ""
+			for _, l in a do
+				sa ..= tostring(l.o) .. ":" .. tostring(l.t) .. ":" .. tostring(l.r) .. " "
+			end
+			for _, l in b do
+				sb ..= tostring(l.o) .. ":" .. tostring(l.t) .. ":" .. tostring(l.r) .. " "
+			end
+			table.insert(out, if sa == sb then "same " .. tostring(#a) else "differs: " .. sa .. "| " .. sb)
+		end
 	end
 	return out
 end

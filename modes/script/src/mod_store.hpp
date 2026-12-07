@@ -7,7 +7,9 @@
 // Written whole on the store's own writer thread, in order (<file>.tmp, then renamed over it), so
 // a put never stalls the frame; a get or list of a key whose write is still queued answers from the
 // queue. A bad file (its mark, size, CRC or value wrong) is set aside (<file>.bad-<UTC time>),
-// never half-read. The keys are read once (one walk of the folder, at the first call) and kept.
+// never half-read. The keys are read once (one walk of the folder, at the first call) and kept,
+// and so is each value once read whole (or put): a get after that answers from memory (a file
+// changed on disk while the game runs isn't seen till the next start).
 // One store a folder a process, shared by every game of the mod the process runs (a pool runs
 // several); lock() keeps a key to one game. Nothing is made, read or started until the first call.
 // (Internal to the script modes' sources.)
@@ -98,6 +100,15 @@ private:
         std::uint64_t seq = 0;
         std::shared_ptr<const std::vector<std::uint8_t>> file;
     };
+    /// A value kept: its payload is `bytes` from `from` on (a put's file past its header, or a
+    /// read's payload); `seq` its put's (0: read from its file).
+    struct Cached {
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes;
+        std::size_t from = 0;
+        std::uint64_t seq = 0;
+    };
+    static constexpr std::size_t kMaxCached = 32u << 20; ///< bytes kept (past them, all let go)
+    void cacheLocked(std::string_view key, Cached c);
     std::filesystem::path pathOf(std::string_view key) const;
     void indexLocked();
     Got readLocked(std::string_view key);
@@ -116,6 +127,10 @@ private:
     std::thread writer_;
     bool indexed_ = false;
     std::set<std::string, std::less<>> index_;
+    /// The values read or put (get's answers without a file read): kept by get, put, remove, the
+    /// writer's failures and a damaged file's setting aside.
+    std::map<std::string, Cached, std::less<>> cache_;
+    std::size_t cachedBytes_ = 0;
     std::map<std::string, std::uint64_t, std::less<>> locks_;
     std::vector<std::string> errors_;
 };

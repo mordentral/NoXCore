@@ -34,6 +34,16 @@ bool sameName(std::string_view a, std::string_view b)
     return compareNoCase(a, b) == 0;
 }
 
+/// A name folded as compareNoCase folds it: two names are sameName when these are equal.
+std::string foldedName(std::string_view name)
+{
+    std::string out(name);
+    for (char& c : out) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return out;
+}
+
 int toInt(std::string_view s)
 {
     int v = 0;
@@ -211,17 +221,22 @@ void WolChatSession::fail(std::string why, bool refused)
 
 WolChatSession::User* WolChatSession::findUser(std::string_view name)
 {
-    for (auto& u : users_) {
-        if (sameName(u.name, name)) {
-            return &u;
+    // The first of that name in the list (a walk's answer), from its index.
+    if (usersMoved_) {
+        userAt_.clear();
+        for (std::size_t i = 0; i < users_.size(); ++i) {
+            userAt_.try_emplace(foldedName(users_[i].name), i);
         }
+        usersMoved_ = false;
     }
-    return nullptr;
+    const auto it = userAt_.find(foldedName(name));
+    return it == userAt_.end() ? nullptr : &users_[it->second];
 }
 
 void WolChatSession::removeUser(std::string_view name)
 {
     std::erase_if(users_, [&](const User& u) { return sameName(u.name, name); });
+    usersMoved_ = true;
 }
 
 bool WolChatSession::requestChannelList(int type)
@@ -259,6 +274,7 @@ bool WolChatSession::requestChannelLeave()
     outgoing_.push_back("PART #" + channel_);
     channel_.clear();
     users_.clear();
+    usersMoved_ = true;
     naming_.clear();
     return true;
 }
@@ -427,6 +443,7 @@ void WolChatSession::line(std::string_view text)
             channel_ = std::string(name);
             joining_ = false;
             users_.clear();
+            usersMoved_ = true;
             naming_.clear();
             u.flags |= User::kMe;
         } else if (!ours(name)) {
@@ -434,6 +451,7 @@ void WolChatSession::line(std::string_view text)
         } else {
             removeUser(from);
             users_.push_back(u);
+            usersMoved_ = true;
         }
         events_.push_back({Event::Kind::ChannelJoin, std::string(name), u});
         return;
@@ -449,6 +467,7 @@ void WolChatSession::line(std::string_view text)
             if (ours(name)) {
                 channel_.clear();
                 users_.clear();
+                usersMoved_ = true;
             }
         } else {
             const User* known = findUser(from);
@@ -473,6 +492,7 @@ void WolChatSession::line(std::string_view text)
             u.flags |= User::kMe;
             channel_.clear();
             users_.clear();
+            usersMoved_ = true;
         } else {
             removeUser(kicked);
         }
@@ -529,6 +549,7 @@ void WolChatSession::line(std::string_view text)
             return;
         }
         users_ = std::exchange(naming_, {});
+        usersMoved_ = true;
         Event e{Event::Kind::UserList, channel_};
         e.users = users_;
         events_.push_back(std::move(e));

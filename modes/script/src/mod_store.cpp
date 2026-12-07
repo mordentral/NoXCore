@@ -260,6 +260,24 @@ ModStore::Got ModStore::readLocked(std::string_view key)
     return got;
 }
 
+void ModStore::cacheLocked(std::string_view key, Cached c)
+{
+    if (const auto it = cache_.find(key); it != cache_.end()) {
+        cachedBytes_ -= std::min(cachedBytes_, it->second.bytes->size() - it->second.from);
+        cache_.erase(it);
+    }
+    if (!c.bytes) {
+        return; // (let go)
+    }
+    const std::size_t size = c.bytes->size() - c.from;
+    if (cachedBytes_ + size > kMaxCached) {
+        cache_.clear(); // (read again from their files as they're asked for)
+        cachedBytes_ = 0;
+    }
+    cachedBytes_ += size;
+    cache_.emplace(std::string(key), std::move(c));
+}
+
 ModStore::Got ModStore::get(std::string_view key)
 {
     const std::lock_guard lock(m_);
@@ -275,7 +293,17 @@ ModStore::Got ModStore::get(std::string_view key)
     if (!index_.contains(key)) {
         return {};
     }
-    return readLocked(key); // (under the lock: the writer's renames wait for it)
+    if (const auto it = cache_.find(key); it != cache_.end()) {
+        Got got;
+        got.state = Got::State::Found;
+        got.payload.assign(it->second.bytes->begin() + static_cast<std::ptrdiff_t>(it->second.from), it->second.bytes->end());
+        return got;
+    }
+    Got got = readLocked(key); // (under the lock: the writer's renames wait for it)
+    if (got.state == Got::State::Found) {
+        cacheLocked(key, {std::make_shared<const std::vector<std::uint8_t>>(got.payload), 0, 0});
+    }
+    return got;
 }
 
 std::string ModStore::put(std::string_view key, std::vector<std::uint8_t> payload)
@@ -300,6 +328,7 @@ std::string ModStore::put(std::string_view key, std::vector<std::uint8_t> payloa
     const std::uint64_t seq = ++seq_;
     queuedBytes_ += file->size();
     pending_[std::string(key)] = {seq, file};
+    cacheLocked(key, {file, kHeader, seq});
     queue_.push_back({std::string(key), seq, std::move(file)});
     index_.insert(std::string(key));
     startWriterLocked();
@@ -316,6 +345,7 @@ bool ModStore::remove(std::string_view key)
         return false;
     }
     index_.erase(it);
+    cacheLocked(key, {});
     const std::uint64_t seq = ++seq_;
     pending_[std::string(key)] = {seq, nullptr};
     queue_.push_back({std::string(key), seq, nullptr});
@@ -417,6 +447,10 @@ void ModStore::writerLoop()
         if (!failed.empty()) {
             fs::remove(tmp, ec);
             errors_.push_back("store: " + w.key + ": " + failed);
+            // (Its file as it was: what a get reads now, not the value that wasn't written.)
+            if (const auto it = cache_.find(w.key); it != cache_.end() && it->second.seq == w.seq) {
+                cacheLocked(w.key, {});
+            }
         }
         if (const auto it = pending_.find(w.key); it != pending_.end() && it->second.seq == w.seq) {
             pending_.erase(it);

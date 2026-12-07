@@ -804,7 +804,10 @@ function commands.option(args: { string }): { string }
 	return out
 end
 
-function commands.labels(_args: { string }): { string }
+function commands.labels(args: { string }): { string }
+	if args[2] == "check" then
+		return labels.check()
+	end
 	return labels.lines(firstHero())
 end
 

@@ -260,9 +260,15 @@ struct ScriptedMode::Impl {
     /// The owner's functions (the script's `owner` table), by name.
     std::map<std::string, std::function<int(lua_State*)>, std::less<>> ownerFns;
     /// nox.onMapCall's handlers: the map script's LuauCall names, each its function's ref (set by
-    /// the script as it loads; a reload's code sets its own).
-    std::map<std::string, int, std::less<>> mapHandlers;
-    void dropMapHandlers(std::map<std::string, int, std::less<>>& handlers)
+    /// the script as it loads; a reload's code sets its own). Hashed, found by the call's name as
+    /// it stands (no string made): a converted map's start makes tens of thousands of calls.
+    struct HandlerNameHash {
+        using is_transparent = void;
+        std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
+    };
+    using MapHandlers = std::unordered_map<std::string, int, HandlerNameHash, std::equal_to<>>;
+    MapHandlers mapHandlers;
+    void dropMapHandlers(MapHandlers& handlers)
     {
         for (const auto& [name, ref] : handlers) {
             lua_unref(vm->thread(), ref);

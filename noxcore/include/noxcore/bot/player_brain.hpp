@@ -256,6 +256,8 @@ protected:
     /// How much an item is worth going for (0: not at all): potions while there's room (mana
     /// ones for a class that uses mana), gear by gearWorth; nothing out in lava.
     float worth(const BotView& view, const SeenItem& item) const;
+    /// worth without the lava: by its kind and what we carry alone.
+    float kindWorth(const BotView& view, const SeenItem& item) const;
     /// The item to go for, worth at least `atLeast` (keeps to the one it's after).
     const SeenItem* chooseItem(const BotView& view, float atLeast, float maxDistance = kItemReach);
     /// Items are gone for from this far...

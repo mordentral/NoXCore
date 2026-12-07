@@ -328,14 +328,16 @@ void Watchers::evaluateFind(int f, World& world)
     if (!finder.seeking) {
         return;
     }
-    for (auto& [extent, o] : world.objects()) {
-        if (o.typeName == finder.type && !o.gone() && detail::within(o, finder.x, finder.y, finder.radius)) {
+    // (The world's objects of the type, in the extents' order: the first a walk of them all finds,
+    // without the walk.)
+    for (ServerObject* const o : world.objectsOfType(finder.type.view())) {
+        if (!o->gone() && detail::within(*o, finder.x, finder.y, finder.radius)) {
             finder.seeking = false;
             WatchEvent e;
-            e.id = extent;
-            e.unit = &o;
-            e.x = o.x;
-            e.y = o.y;
+            e.id = o->extent;
+            e.unit = o;
+            e.x = o->x;
+            e.y = o->y;
             finder.handler(e);
             return;
         }

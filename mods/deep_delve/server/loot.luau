@@ -32,6 +32,58 @@ local loot = {}
 -- `ground` as it's read: one dropped there is stale).
 local ground: { [number]: any } = {}
 local byCode: { [number]: number } = {}
+-- And by where each was put (they lie still), in square cells CELL a side: cell key -> { [id] =
+-- true }, and id -> its cell's key, so labels.luau's search near a hero reads the cells about it
+-- (loot.groundNear), not the whole ground. A place that isn't a number (no cell) is in `odd`, read
+-- by every search. Kept by index, loot.pickedUp, loot.forget and loot.reset, `ground`'s writers.
+local CELL = 256
+local cells: { [number]: { [number]: boolean } } = {}
+local cellOf: { [number]: number } = {}
+local odd: { [number]: boolean } = {}
+
+local function cellKey(cx: number, cy: number): number
+	return cx * 1048576 + cy
+end
+
+-- The item's cell key; nil for a place outside the cells (not a finite number).
+local function keyOf(x: number, y: number): number?
+	local cx, cy = math.floor(x / CELL), math.floor(y / CELL)
+	if cx ~= cx or cy ~= cy or math.abs(cx) >= 524288 or math.abs(cy) >= 524288 then
+		return nil
+	end
+	return cellKey(cx, cy)
+end
+
+local function unplace(id: number)
+	local key = cellOf[id]
+	if key then
+		cellOf[id] = nil
+		local cell = cells[key]
+		if cell then
+			cell[id] = nil
+			if next(cell) == nil then
+				cells[key] = nil
+			end
+		end
+	end
+	odd[id] = nil
+end
+
+local function place(id: number, x: number, y: number)
+	unplace(id)
+	local key = keyOf(x, y)
+	if key then
+		local cell = cells[key]
+		if not cell then
+			cell = {}
+			cells[key] = cell
+		end
+		cell[id] = true
+		cellOf[id] = key
+	else
+		odd[id] = true
+	end
+end
 
 -- A thing type's name as words ("LeatherBoots": "Leather Boots").
 local function spaced(name: string): string
@@ -49,6 +101,7 @@ local function index(id: number, rec: any, rarity: string, x: number, y: number,
 	-- (a unique or a set piece by its own name)
 	local text = if rarity == "gold" then "Gold" else (uniques.nameOf(rec) or ((if words ~= "" then words .. " " else "") .. spaced(rec.type)))
 	ground[id] = { code = o.netCode, text = text, rarity = rarity, kind = kind, x = x, y = y }
+	place(id, x, y)
 	byCode[o.netCode] = id
 end
 
@@ -61,9 +114,42 @@ function loot.mark(id: number, rarity: string, kind: string)
 	end
 end
 
--- The ground's index (labels.luau reads it; an entry whose item is gone is dropped there).
+-- The ground's index (labels.luau reads it; an entry whose item is gone is dropped there, by
+-- loot.forget).
 function loot.ground(): { [number]: any }
 	return ground
+end
+
+-- An item gone without a pickup's word: out of the ground's index (its net code's entry is
+-- checked as it's read).
+function loot.forget(id: number)
+	ground[id] = nil
+	unplace(id)
+end
+
+-- The cells holding the ground's items put within `r` of (x, y), as sets of their ids (`ground`'s
+-- keys), some items a little further too: every one whose place is within r is in one of them. Nil:
+-- read the whole ground (a reach wider than the cells serve, or a place that isn't a number).
+function loot.groundCellsNear(x: number, y: number, r: number): { { [number]: boolean } }?
+	-- (A cell more each way than the reach needs: rounding never leaves one out.)
+	local x0, x1 = math.floor((x - r) / CELL) - 1, math.floor((x + r) / CELL) + 1
+	local y0, y1 = math.floor((y - r) / CELL) - 1, math.floor((y + r) / CELL) + 1
+	if not (x1 - x0 <= 64 and y1 - y0 <= 64) then
+		return nil
+	end
+	local out: { { [number]: boolean } } = {}
+	for cx = x0, x1 do
+		for cy = y0, y1 do
+			local cell = cells[cellKey(cx, cy)]
+			if cell then
+				table.insert(out, cell)
+			end
+		end
+	end
+	if next(odd) ~= nil then
+		table.insert(out, odd)
+	end
+	return out
 end
 
 -- A death's loot rolls for the party now: `rolls` times the party's loot factor, a part of one a
@@ -591,6 +677,7 @@ function loot.pickedUp(item: number): boolean
 	hide(item)
 	local g = ground[item]
 	ground[item] = nil
+	unplace(item)
 	if g and byCode[g.code] == item then
 		byCode[g.code] = nil
 	end
@@ -626,6 +713,9 @@ function loot.reset()
 	table.clear(shown)
 	table.clear(ground)
 	table.clear(byCode)
+	table.clear(cells)
+	table.clear(cellOf)
+	table.clear(odd)
 	count = 0
 end
 

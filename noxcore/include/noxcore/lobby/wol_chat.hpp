@@ -38,6 +38,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace nox::lobby {
@@ -160,6 +161,10 @@ private:
     std::string channel_;
     bool joining_ = false; ///< a JOIN sent, not yet answered
     std::vector<User> users_;
+    /// findUser's index: each name of users_ folded as sameName folds it, its first place there.
+    /// Made again at the next look after users_ changed (usersMoved_: set by every writer of it).
+    std::unordered_map<std::string, std::size_t> userAt_;
+    bool usersMoved_ = true;
     std::vector<User> naming_; ///< the 353s so far
     std::optional<int> listType_;
     std::vector<Channel> listChannels_;

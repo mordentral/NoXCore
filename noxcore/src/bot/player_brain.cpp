@@ -1405,9 +1405,17 @@ const SeenPlayer* PlayerBrain::pickTarget(const BotView& view)
 
 float PlayerBrain::worth(const BotView& view, const SeenItem& item) const
 {
-    if (!pickupSpot(view, item)) {
-        return 0; // out in the lava: not worth the burns
+    // What it's worth to us, then (only for one worth something: the ring search is the dear part)
+    // whether it can be reached.
+    const float w = kindWorth(view, item);
+    if (w == 0.0f || !pickupSpot(view, item)) {
+        return 0; // (or out in the lava: not worth the burns)
     }
+    return w;
+}
+
+float PlayerBrain::kindWorth(const BotView& view, const SeenItem& item) const
+{
     const auto same = std::ranges::count(view.inventory, item.typeId, &OwnItem::typeId);
     // Obj_PickupDefault refuses a 4th of one food or potion (a 10th in quest and coop
     // games: flags 0x1800).
@@ -1538,8 +1546,11 @@ bool PlayerBrain::gearRun(const BotView& view, BotBody& body, float atLeast)
         // at random: bots on a team don't all run for the same spot.
         std::vector<std::pair<float, std::size_t>> best;
         for (std::size_t i = 0; i < spots.size(); ++i) {
+            if (checkedSpots_.contains(i)) {
+                continue;
+            }
             const float w = worth(view, spots[i]);
-            if (w <= 0 || w < atLeast || checkedSpots_.contains(i)) {
+            if (w <= 0 || w < atLeast) {
                 continue;
             }
             best.emplace_back(distance(view.x, view.y, spots[i].x, spots[i].y) - 6 * w, i);  // distance less 6 per point of worth
