@@ -12664,28 +12664,28 @@ game.data.hosting_other = another game is hosted here
 # noxsdl/src/game_session.cpp:54
 #@ 67d33758: Asked the host for edit rights.
 game.edit_session.asked_rights = Asked the host for edit rights.
-# noxsdl/src/main.cpp:2257
+# noxsdl/src/main.cpp:2262
 #@ 418078d1: Couldn't join {host}
 game.join.couldnt_join = Couldn't join {host}
-# noxsdl/src/main.cpp:2230
+# noxsdl/src/main.cpp:2235
 #@ 816435c2: Couldn't join {host} (see noxcore-log.txt)
 game.join.couldnt_join_log = Couldn't join {host} (see noxcore-log.txt)
-# noxsdl/src/main.cpp:2234
+# noxsdl/src/main.cpp:2239
 #@ 7c8e565d: Couldn't join {host}: {why}
 game.join.couldnt_join_why = Couldn't join {host}: {why}
-# noxsdl/src/main.cpp:2265
+# noxsdl/src/main.cpp:2270
 #@ 1b57fb62: Left {host}
 game.join.left = Left {host}
-# noxsdl/src/main.cpp:2260
+# noxsdl/src/main.cpp:2265
 #@ f23ced59: Couldn't join {host}: it asks for a password
 game.join.needs_password = Couldn't join {host}: it asks for a password
-# noxsdl/src/main.cpp:2244
+# noxsdl/src/main.cpp:2249
 #@ 7db65b67: Couldn't join {host}: its content packs ({packs}) add object types, and yours add other ones. Install the same packs in the mods folder to join.
 game.join.packs_differ = Couldn't join {host}: its content packs ({packs}) add object types, and yours add other ones. Install the same packs in the mods folder to join.
-# noxsdl/src/main.cpp:2247
+# noxsdl/src/main.cpp:2252
 #@ a65b206e: Couldn't join {host}: its content packs ({packs}) add object types. Install the same packs in the mods folder to join.
 game.join.packs_missing = Couldn't join {host}: its content packs ({packs}) add object types. Install the same packs in the mods folder to join.
-# noxsdl/src/main.cpp:2259
+# noxsdl/src/main.cpp:2264
 #@ 8eb8d1c3: Couldn't join {host}: the password was wrong
 game.join.wrong_password = Couldn't join {host}: the password was wrong
 # noxsdl/src/leaving_notice.hpp:44
@@ -13970,7 +13970,7 @@ osk.quick.title = Quick chat
 #@ 8151f533: Wait!
 osk.quick.wait = Wait!
 
-# noxsdl/src/replay_view.cpp:173, noxsdl/src/replay_view.cpp:322
+# noxsdl/src/replay_view.cpp:173, noxsdl/src/replay_view.cpp:329
 #@ 95e4ca85: Chat hidden
 replay.chat_hidden = Chat hidden
 # noxsdl/src/replay_view.cpp:173
@@ -13979,31 +13979,34 @@ replay.chat_shown = Chat shown
 # noxsdl/src/replay_view.cpp:190, noxsdl/src/replay_view.cpp:214
 #@ 1d51cfdd: Camera on the player
 replay.follow_camera = Camera on the player
-# noxsdl/src/replay_view.cpp:213, noxsdl/src/replay_view.cpp:328
+# noxsdl/src/replay_view.cpp:213, noxsdl/src/replay_view.cpp:335
 #@ 1128d00d: Following {name}
 replay.following = Following {name}
 # noxsdl/src/replay_view.cpp:189, noxsdl/src/replay_view.cpp:245
 #@ 2b3243a5: Free camera: W A S D or the right button to move
 replay.free_camera = Free camera: W A S D or the right button to move
-# noxsdl/src/replay_view.cpp:325
+# noxsdl/src/replay_view.cpp:332
 #@ a39926ca: Free camera
 replay.free_camera_short = Free camera
-# noxsdl/src/console_commands.cpp:278, noxsdl/src/main.cpp:1675
+# noxsdl/src/console_commands.cpp:278, noxsdl/src/main.cpp:1680
 #@ 60de9c11: This game's replay will be kept.
 replay.kept = This game's replay will be kept.
-# noxsdl/src/replay_view.cpp:339
+# noxsdl/src/replay_view.hpp:85
 #@ f3053391: Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free camera - Tab player - Esc leave
 replay.keys = Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free camera - Tab player - Esc leave
-# noxsdl/src/replay_view.cpp:319
+# noxsdl/src/replay_view.cpp:326
 #@ 555774a6: (no sound)
 replay.muted = (no sound)
 # noxsdl/src/console_commands.cpp:279
 #@ 0ddcba7f: This game isn't being recorded (Options, More: Record Games).
 replay.not_recording = This game isn't being recorded (Options, More: Record Games).
-# noxsdl/src/replay_view.cpp:315
+# noxsdl/src/replay_view.hpp:88
+#@ 16babb42: {button} leave
+replay.pad_leave = {button} leave
+# noxsdl/src/replay_view.cpp:322
 #@ de281feb: Paused
 replay.paused = Paused
-# noxsdl/src/replay_view.cpp:315
+# noxsdl/src/replay_view.cpp:322
 #@ df450ad5: Playing
 replay.playing = Playing
 # noxsdl/src/game_session.cpp:917
@@ -14024,7 +14027,7 @@ replay.refused.unreadable = This file isn't a replay this version can read.
 # noxsdl/src/replay_view.cpp:162, noxsdl/src/replay_view.cpp:168
 #@ ea2f45b3: Speed {speed}
 replay.speed = Speed {speed}
-# noxsdl/src/replay_view.cpp:332
+# noxsdl/src/replay_view.cpp:339
 #@ b41f9edc: Replay: {player} on {map}
 replay.title = Replay: {player} on {map}
 

@@ -16,14 +16,18 @@
 //   Tab              the camera follows the next player (back to the recorded one after the last)
 //   Escape           back to the Replays screen
 //
+// A game controller's Start leaves too (the one pad button a replay takes; B does nothing here).
+//
 // The free camera pans with W A S D or the right button held (the arrows seek), drawn over what the
 // server sent the recorded player alone: past their view the world is empty or as last seen.
 // A click on the bar's track seeks there.
 #pragma once
 
+#include "pad/gamepad_manager.hpp"
 #include "replay_clock.hpp"
 
 #include "noxcore/client/replay_player.hpp"
+#include "noxcore/strings/l10n.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -33,6 +37,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace noxsdl {
@@ -69,6 +74,21 @@ public:
     void draw(App& app);
     /// A key or click: whether it was the replay's (every other game input goes nowhere).
     bool handleEvent(App& app, const SDL_Event& e);
+    /// A pad button's press or release (all of them the replay's): Start's press leaves, as Escape.
+    void handlePad(App& app, const pad::PadEdge& edge);
+    /// The pad button that leaves a replay: Start alone (the menus' other Back, B, does nothing here).
+    static constexpr bool padLeaves(pad::PadButton b) noexcept { return b == pad::PadButton::Start; }
+    /// The keys' line under the bar; with a pad in use, `padLeave` (Start's name on it) adds how it
+    /// leaves ("... - Esc leave - Start leave").
+    static std::string keysLine(std::string_view padLeave = {})
+    {
+        std::string line = NOX_TR("replay.keys", "Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free "
+                                                 "camera - Tab player - Esc leave");
+        if (!padLeave.empty()) {
+            line += " - " + nox::l10n::format(NOX_TR("replay.pad_leave", "{button} leave"), {{"button", std::string(padLeave)}});
+        }
+        return line;
+    }
     /// A line in the bar's middle for a couple of seconds ("Chat hidden").
     void note(std::string text);
     /// The bar's height as last drawn, in the output's pixels (0: hidden): the kill feed goes under it.

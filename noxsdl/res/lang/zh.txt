@@ -9309,6 +9309,8 @@ replay.keys = 空格 暂停 - 左 / 右 5 秒（Shift 30 秒）- [ ] 速度 - C 
 replay.muted = （无声音）
 #@ 0ddcba7f mt: This game isn't being recorded (Options, More: Record Games).
 replay.not_recording = 本局游戏没有在录制（选项，更多：录制游戏）。
+#@ 16babb42 mt: {button} leave
+replay.pad_leave = {button} 离开
 #@ de281feb mt: Paused
 replay.paused = 已暂停
 #@ df450ad5 mt: Playing

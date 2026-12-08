@@ -1500,7 +1500,12 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                 return SDL_APP_CONTINUE;
             }
         }
-        if (app->replay->handleEvent(*app, *event) || padEdge) {
+        // (a pad's buttons are all the replay's: Start leaves, the rest do nothing)
+        if (padEdge) {
+            app->replay->handlePad(*app, *padEdge);
+            return SDL_APP_CONTINUE;
+        }
+        if (app->replay->handleEvent(*app, *event)) {
             return SDL_APP_CONTINUE;
         }
         if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP) {

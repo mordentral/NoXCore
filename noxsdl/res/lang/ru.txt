@@ -8604,9 +8604,9 @@ game.screenshot.failed = снимок экрана: не удалось запи
 game.screenshot.saved = снимок экрана: {path}
 
 #@ 5b298c95 mt: Spell Set {n}
-hud.quickbar.spell_set = Набор заклинаний {n}
+hud.quickbar.spell_set = Заклинания {n}
 #@ f7fa068e mt: Trap Set {n}
-hud.quickbar.trap_set = Набор ловушек {n}
+hud.quickbar.trap_set = Ловушки {n}
 
 #@ 14bd48c5 mt: NoX Core
 input.noxcore_section = NoX Core
@@ -9407,6 +9407,8 @@ replay.keys = Пробел пауза - Влево / Вправо 5 с (Shift 30
 replay.muted = (без звука)
 #@ 0ddcba7f mt: This game isn't being recorded (Options, More: Record Games).
 replay.not_recording = Эта игра не записывается (Настройки, Ещё: Запись игр).
+#@ 16babb42 mt: {button} leave
+replay.pad_leave = {button} выход
 #@ de281feb mt: Paused
 replay.paused = Пауза
 #@ df450ad5 mt: Playing

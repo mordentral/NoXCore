@@ -9309,6 +9309,8 @@ replay.keys = Space 일시정지 - 왼쪽 / 오른쪽 5초 (Shift 30초) - [ ] �
 replay.muted = (소리 없음)
 #@ 0ddcba7f mt: This game isn't being recorded (Options, More: Record Games).
 replay.not_recording = 이 게임은 녹화되고 있지 않습니다 (옵션, 더 보기: 게임 녹화).
+#@ 16babb42 mt: {button} leave
+replay.pad_leave = {button} 나가기
 #@ de281feb mt: Paused
 replay.paused = 일시정지
 #@ df450ad5 mt: Playing

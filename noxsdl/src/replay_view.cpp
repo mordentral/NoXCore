@@ -264,6 +264,13 @@ bool ReplayView::handleEvent(App& app, const SDL_Event& e)
     }
 }
 
+void ReplayView::handlePad(App& app, const pad::PadEdge& edge)
+{
+    if (edge.down && padLeaves(edge.button) && app.live) {
+        app.live->quit(); // (as Escape: back to the Replays screen)
+    }
+}
+
 void ReplayView::draw(App& app)
 {
     if (!app.font) {
@@ -336,9 +343,11 @@ void ReplayView::draw(App& app)
         app.font->draw(right, track_.x + track_.w - rw, ty, size, {200, 190, 170, 255});
     }
     if (help) {
-        app.font->draw(NOX_TR("replay.keys", "Space pause - Left / Right 5 s (Shift 30 s) - [ ] speed - C chat - H HUD - B bar - F free "
-                                             "camera - Tab player - Esc leave"),
-                       track_.x, ty + line, size, {170, 160, 140, 255});
+        // (with a pad in use, how it leaves too: Start's name as the pad prints it)
+        const std::string padLeave = app.pads.connected() && app.pads.padInUse()
+                                         ? pad::labelWords(app.pads.label(pad::PadButton::Start, app.padConfig.settings.prompts))
+                                         : std::string();
+        app.font->draw(keysLine(padLeave), track_.x, ty + line, size, {170, 160, 140, 255});
     }
 }
 
