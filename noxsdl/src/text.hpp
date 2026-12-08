@@ -45,13 +45,32 @@ public:
         float offsetY = 0;
     };
     /// Glyph `index` of `face` at `scale` (font units to pixels).
+    /// Its page gets the glyph's pixels at the next upload(): draw it only after one (pending()).
     const Raster& get(const Typeface& face, int index, float scale);
     SDL_Renderer* renderer() const { return renderer_; }
+    /// (noxcpp) Glyphs made since the last upload, which puts them all on their page at once.
+    bool pending() const { return dirty_.w > 0; }
+    void upload();
+
+    /// (noxcpp) What it holds and what making it took (the console's "fonts").
+    struct Stats {
+        std::size_t glyphs = 0;  ///< glyphs at a scale kept (blank ones too)
+        std::size_t pages = 0;   ///< kPageSize square RGBA pages
+        std::size_t uploads = 0; ///< to the pages
+        double milliseconds = 0; ///< rasterising and uploading them, all told
+        double slowest = 0;      ///< the slowest glyph's or upload's
+    };
+    Stats stats() const { return {rasters_.size(), pages_.size(), uploads_, milliseconds_, slowest_}; }
 
 private:
     SDL_Renderer* renderer_;
     std::unordered_map<std::uint64_t, Raster> rasters_;
     std::vector<SDL_Texture*> pages_;
+    std::vector<std::uint8_t> shadow_; ///< the newest page's coverage (a byte a pixel), for upload
+    SDL_Rect dirty_{};                 ///< its part not uploaded yet (none: w 0)
+    std::size_t uploads_ = 0;
+    double milliseconds_ = 0;
+    double slowest_ = 0;
     int shelfX_ = 0;
     int shelfY_ = 0;
     int shelfHeight_ = 0;
@@ -75,6 +94,11 @@ public:
     struct Link {
         const Typeface* face = nullptr;
         GlyphAtlas* atlas = nullptr;
+        /// (noxcpp) A pixel face (the Han pixel faces): its font units a pixel. It's drawn on its
+        /// own grid, one of its pixels to a game pixel, not sized by its capitals. 0: not one.
+        float unitsPerPixel = 0;
+        /// (noxcpp) Game pixels added to this face's em (the Han faces' size: kHanSizeBump).
+        float extraPixels = 0;
     };
 
     explicit Font(GameCell cell = kDefaultCell) : cell_(cell) {}
@@ -127,6 +151,7 @@ public:
 
 private:
     struct Glyph {
+        GlyphAtlas* atlas = nullptr; ///< its page's (pending uploads)
         SDL_Texture* page = nullptr; ///< none for a blank glyph (space)
         SDL_FRect source{};
         float offsetX = 0; ///< bitmap corner relative to the pen on the baseline
@@ -159,8 +184,21 @@ private:
 /// The game text's faces, each loaded once on first use and kept with its atlas: the Nox-style
 /// fonts from `fontDir` (font_choice.hpp), Caudex Bold (or the game folder's default.ttf /
 /// default.otf in its place) and Noto Sans, those two compiled in; last, for Hangul (an official
-/// Korean install's nox.csf, NoX Core's Korean text), Noto Sans KR's Hangul from `fontDir`.
+/// Korean install's nox.csf, NoX Core's Korean text), Noto Sans KR's Hangul from `fontDir`, and
+/// (noxcpp) for Chinese, Noto Sans SC's general standard characters (kHanFontFile), before them
+/// with the Nox-style pixel fonts the Han pixel faces (kHanPixelFontFiles: 10 pixels beside
+/// default.fnt's, 12 beside large.fnt's; a character they lack from Noto Sans SC). Under Chinese
+/// the Han faces come before the Hangul one (whose CJK punctuation is Korean's).
 inline constexpr const char* kHangulFontFile = "NotoSansKR-SemiBold-Hangul.ttf";
+inline constexpr const char* kHanFontFile = "NotoSansSC-SemiBold-Hans.ttf";
+inline constexpr std::array<const char*, 2> kHanPixelFontFiles{"HanPixel10-Hans.ttf", "HanPixel12-Hans.ttf"};
+inline constexpr float kHanPixelUnits = 100; ///< the Han pixel faces' font units a pixel
+/// (noxcpp) Game pixels added to Noto Sans SC's em beside the game's letters (its capitals matched
+/// to theirs otherwise): 1 (the owner's choice, 2026-12-07), or what noxcore.cfg's HanSizeBump says
+/// (0-4). The pixel faces keep
+/// their own grid: from a bump of 2 default.fnt's text takes the 12-pixel one.
+inline constexpr int kHanSizeBump = 1;
+inline constexpr int kHanSizeBumpMost = 4;
 class GameFonts {
 public:
     GameFonts(SDL_Renderer* renderer, const std::filesystem::path& gameDir, std::filesystem::path fontDir);
@@ -168,9 +206,20 @@ public:
     GameFonts(const GameFonts&) = delete;
     GameFonts& operator=(const GameFonts&) = delete;
 
+    /// (noxcpp) How the Han faces join the chain: `first` (Chinese in use: before the Hangul face)
+    /// and Noto Sans SC's size bump in game pixels (kHanSizeBump).
+    struct Han {
+        bool first = false;
+        int sizeBump = kHanSizeBump;
+        bool operator==(const Han&) const = default;
+    };
+
     /// default.fnt's and large.fnt's Fonts set to the faces font_choice.hpp picks (a role whose
-    /// face is unchanged left as it is).
-    void apply(Font& standard, Font& large, bool originalStyle, bool hdImages);
+    /// faces are unchanged left as it is).
+    void apply(Font& standard, Font& large, bool originalStyle, bool hdImages, Han han = {});
+
+    /// (noxcpp) Each loaded face's name and its atlas's numbers (the console's "fonts").
+    std::vector<std::pair<std::string, GlyphAtlas::Stats>> atlasStats() const;
 
 private:
     struct Loaded {
@@ -181,7 +230,9 @@ private:
     Loaded make(std::vector<std::uint8_t> data, std::string name);
     /// A Nox-style face loaded the first time it's chosen; one that won't load is marked missing.
     bool loadNox(FontFace face);
-    void applyRole(Font& font, FontRole role, bool originalStyle, bool hdImages);
+    /// A Han pixel face (by FontRole) loaded the first time it's wanted; null without its file.
+    const Loaded* hanPixel(FontRole role);
+    void applyRole(Font& font, FontRole role, bool originalStyle, bool hdImages, Han han);
 
     SDL_Renderer* renderer_;
     std::filesystem::path fontDir_;
@@ -189,8 +240,12 @@ private:
     std::array<Loaded, kNoxFaces> nox_{}; ///< by FontFace
     Loaded plain_;                        ///< Caudex Bold, or the game folder's default.ttf
     Loaded noto_;
-    Loaded hangul_; ///< the chain's last face, for Korean (fonts/kHangulFontFile; none without the file)
+    Loaded hangul_; ///< for Korean (fonts/kHangulFontFile; none without the file)
+    Loaded han_;    ///< for Chinese (fonts/kHanFontFile; none without the file)
+    std::array<Loaded, 2> hanPixel_{}; ///< by FontRole (fonts/kHanPixelFontFiles), loaded when first wanted
+    std::array<bool, 2> hanPixelTried_{};
     std::array<int, 2> chosen_{-1, -1};   ///< by FontRole: the FontFace each Font has (-1 none yet)
+    std::array<Han, 2> chosenHan_{};      ///< by FontRole: the Han placement it has
 };
 
 } // namespace noxsdl

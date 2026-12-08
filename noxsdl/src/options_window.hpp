@@ -8,6 +8,9 @@
 //                         much of the world a game shows (App::viewWidth). All five can be
 //                         chosen in a game too, applied at once (the game, game_initOptionsInGame, leaves only
 //                         the one in use on).
+//   Language              (noxcpp) under the resolution's drop-down: NoX Core's text's language
+//                         (noxcore.cfg's Language), each named in its own script; taken at the
+//                         next start, as the note under it says.
 //   Game Window Size      VideoSize: 65, 75, 85 or 100 percent (windowOptionsProc).
 //   Colour depth          16-bit, as always here; 8-bit is off.
 //   Input Config          closes this and opens the input configuration (InputCfg.wnd).
@@ -88,9 +91,16 @@ public:
         static constexpr int kCsfTextAuto = 0;
         static constexpr int kCsfTextLatin1 = 1;
         static constexpr int kCsfTextCp1251 = 2;
-        /// Not shown here: NoX Core's own text's language (noxcore.cfg's Language = de; empty:
-        /// nox.csf's, else the system's: nox::l10n::chooseLanguage). Kept as it was when saved.
+        /// NoX Core's own text's language (noxcore.cfg's Language = de; empty: nox.csf's, else the
+        /// system's: nox::l10n::chooseLanguage), taken at the next start. (noxcpp) The Language row
+        /// under the resolution sets it, from `languages`.
         std::string language;
+        /// (noxcpp) The languages there are lang files for, English first (App::languages, found
+        /// once at start): the Language row's choices.
+        std::vector<std::string> languages;
+        /// Not shown here: (noxcpp) game pixels added to the Chinese characters' size (noxcore.cfg's
+        /// HanSizeBump, 0-4; text.hpp's kHanSizeBump). Kept as it was when saved.
+        int hanSizeBump = kHanSizeBump;
         int gamma = 1;           ///< Insert / Delete's brightness, 1-10 (not on the panel)
         bool gpu = false;          ///< whether the GPU renderer's shaders are there (the last three need them)
         /// Win Mouse Accel: Windows' pointer speed and acceleration (Enhance Pointer Precision)
@@ -225,6 +235,11 @@ private:
     /// The resolution drop-down: the one in use (kResolutions' index, -1 none) on its button and lit
     /// in its list, the list shown or not.
     void showResolutions(int inUse, bool open);
+    /// (noxcpp) The Language drop-down: its list shown or not, its button's text (the language
+    /// chosen, in its own script), and the restart note under it while the choice isn't the
+    /// language in use.
+    void showLanguages(bool open);
+    void setLanguageText();
     /// The mouse speed's label, with the speed ("Mouse x1.25").
     void setMouseText();
     /// (noxcpp) Interface Size's and Text Size's labels, with their sizes ("Text x1.50").
@@ -244,6 +259,10 @@ private:
     Extras extras_;
     SoundOn sound_{true, true, true};
     int resolution_ = -1; ///< the resolution drop-down's choice (kResolutions' index, -1 none)
+    /// (noxcpp) The Language row's choices (language codes: English, Russian, Korean, Chinese,
+    /// then any other in code order) and the one shown (an index, -1 none).
+    std::vector<std::string> languageCodes_;
+    int languageShown_ = -1;
     bool inGame_ = false;
     optionstrip::WindowLife life_;   ///< open, sliding out (the input ignored), gone
     gui::Slide* slide_ = nullptr;    ///< the menus' slide in and out (none in a game)

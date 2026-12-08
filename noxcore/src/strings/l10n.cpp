@@ -282,6 +282,66 @@ std::string format(std::string_view pattern, std::span<const Arg> args)
     return out;
 }
 
+namespace {
+
+/// The ']' closing the '[' at p[open] (groups nest), or npos.
+std::size_t groupEnd(std::string_view p, std::size_t open)
+{
+    int depth = 0;
+    for (std::size_t i = open; i < p.size(); ++i) {
+        if (p[i] == '[') {
+            ++depth;
+        } else if (p[i] == ']' && --depth == 0) {
+            return i;
+        }
+    }
+    return std::string_view::npos;
+}
+
+/// p's text from `i` to `end` onto `out` (formatParts'), its groups kept or dropped; whether a
+/// {name} in it (its kept groups' included) had a value.
+bool appendParts(std::string_view p, std::size_t i, std::size_t end, std::span<const Arg> args, std::string& out)
+{
+    bool any = false;
+    while (i < end) {
+        if (p[i] == '[') {
+            if (const std::size_t close = groupEnd(p, i); close != std::string_view::npos && close < end) {
+                const std::size_t before = out.size();
+                if (appendParts(p, i + 1, close, args, out)) {
+                    any = true;
+                } else {
+                    out.resize(before); // (a group with nothing in it: gone, its words with it)
+                }
+                i = close + 1;
+                continue;
+            }
+        } else if (p[i] == '{') {
+            if (const std::size_t n = placeholderAt(p, i)) {
+                const std::string_view name = p.substr(i + 1, n - 2);
+                const auto a = std::find_if(args.begin(), args.end(), [&](const Arg& x) { return x.name == name; });
+                if (a != args.end()) {
+                    out += a->value;
+                    any = any || !a->value.empty();
+                    i += n;
+                    continue;
+                }
+            }
+        }
+        out += p[i++];
+    }
+    return any;
+}
+
+} // namespace
+
+std::string formatParts(std::string_view pattern, std::initializer_list<Arg> args)
+{
+    std::string out;
+    out.reserve(pattern.size() + 32);
+    appendParts(pattern, 0, pattern.size(), std::span<const Arg>(args.begin(), args.size()), out);
+    return out;
+}
+
 std::vector<std::string> placeholders(std::string_view text)
 {
     std::vector<std::string> out;
@@ -481,7 +541,7 @@ std::string_view languageName(std::string_view code)
         {"en", "English"},  {"de", "Deutsch"},  {"fr", "Fran\xC3\xA7" "ais"}, {"it", "Italiano"},
         {"es", "Espa\xC3\xB1ol"}, {"pl", "Polski"}, {"cs", "\xC4\x8C" "e\xC5\xA1tina"},
         {"ru", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"}, {"ja", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E"},
-        {"ko", "\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4"}};
+        {"ko", "\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4"}, {"zh", "\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87"}};
     for (const auto& [c, n] : kNames) {
         if (c == code) return n;
     }
@@ -496,6 +556,30 @@ std::string languageOfLocale(std::string_view locale)
         out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     return out.size() >= 2 && out.size() <= 3 ? out : std::string();
+}
+
+bool traditionalChinese(std::string_view locale)
+{
+    std::string l;
+    for (const char c : locale) {
+        l += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (!l.starts_with("zh") || (l.size() > 2 && std::isalpha(static_cast<unsigned char>(l[2])))) {
+        return false;
+    }
+    // Its other parts: the script (Hant) or a region that writes Traditional characters.
+    for (std::size_t at = 2; at < l.size();) {
+        const std::size_t end = l.find_first_of("-_.@", at + 1);
+        const std::string_view part = std::string_view(l).substr(at + 1, end == std::string::npos ? std::string::npos : end - at - 1);
+        if (part == "hant" || part == "tw" || part == "hk" || part == "mo") {
+            return true;
+        }
+        if (part == "hans") {
+            return false;
+        }
+        at = end == std::string::npos ? l.size() : end;
+    }
+    return false;
 }
 
 LanguageChoice chooseLanguage(std::string_view configured, std::string_view csfLanguage,
@@ -525,6 +609,7 @@ LanguageChoice chooseLanguage(std::string_view configured, std::string_view csfL
     for (const std::string& s : systemLanguages) {
         const std::string l = languageOfLocale(s);
         if (l.empty()) continue;
+        if (l == "zh" && traditionalChinese(s)) continue; // (zh.txt is Simplified: not chosen for them)
         if (l == "en" || have(l)) {
             ch.code = l;
             ch.reason += "the system's language";

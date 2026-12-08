@@ -24,6 +24,11 @@ constexpr std::int32_t kRes640 = 321, kRes1024Wide = 324; // (800x600 and 1024x7
 // noxsdl's resolution drop-down in their place (five rows don't fit the panel's box): its button and
 // first choice.
 constexpr std::int32_t kResBox = 326, kResItem = 3260;
+// (noxcpp) The Language row under it, in the room the drop-down left: a label, a drop-down (its button,
+// its first choice) and the note that it's taken at the next start.
+constexpr std::int32_t kLangLabel = 327, kLangBox = 328, kLangNote = 329, kLangItem = 3280;
+constexpr int kLangRowGap = 22;    ///< from the resolution's button down to the Language row
+constexpr int kLangLabelWidth = 58; ///< the label's width; the button takes the rest of the row
 constexpr std::int32_t kDepth8 = 331, kDepth16 = 332;
 constexpr std::int32_t kInputConfig = 341;
 constexpr std::int32_t kController = 342; ///< (noxsdl's) under Input Config, kControllerGap below it
@@ -346,6 +351,11 @@ std::string_view extraTooltip(std::int32_t id)
     case kWeatherItem + 2:
         return NOX_TR("options.tip.weather_off",
                       "Off: no weather is drawn.");
+    case kLangLabel:
+    case kLangBox:
+        return NOX_TR("options.tip.language",
+                      "The language of NoX Core's text and of the game's,\n"
+                      "from the next start.");
     case kTabGeneral:
         return NOX_TR("options.tip.tab_general",
                       "The everyday settings.");
@@ -466,6 +476,36 @@ void OptionsWindow::showResolutions(int inUse, bool open)
     if (gui::Window* box = window_ ? window_->find(kResBox) : nullptr) {
         box->text = inUse >= 0 ? kResolutions[static_cast<std::size_t>(inUse)].name : "";
     }
+    // ((noxcpp) The Language row under the open list: its button off, as showDrop does, its list shut.)
+    if (open) {
+        showLanguages(false);
+    }
+    gui::setEnabled(window_ ? window_->find(kLangBox) : nullptr, !open);
+}
+
+void OptionsWindow::showLanguages(bool open)
+{
+    for (int i = 0; i < static_cast<int>(languageCodes_.size()); ++i) {
+        if (gui::Window* w = window_ ? window_->find(kLangItem + i) : nullptr) {
+            w->show(open);
+            w->state = i == languageShown_ ? (w->state | gui::kPressed) : (w->state & ~gui::kPressed); // (the one chosen lit)
+        }
+    }
+}
+
+void OptionsWindow::setLanguageText()
+{
+    // The language chosen, else the one the text is in now (chosen at start: nox.csf's or the system's).
+    const std::string shown = extras_.language.empty() || extras_.language == "auto" ? std::string(nox::l10n::language())
+                                                                                     : extras_.language;
+    const auto at = std::ranges::find(languageCodes_, shown);
+    languageShown_ = at != languageCodes_.end() ? static_cast<int>(at - languageCodes_.begin()) : -1;
+    if (gui::Window* box = window_ ? window_->find(kLangBox) : nullptr) {
+        box->text = std::string(nox::l10n::languageName(shown));
+    }
+    if (gui::Window* note = window_ ? window_->find(kLangNote) : nullptr) {
+        note->show(shown != nox::l10n::language());
+    }
 }
 
 void OptionsWindow::setDropText(const DropDown& d)
@@ -526,7 +566,56 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             item.status |= st::Hidden;
             items.push_back(std::move(item));
         }
+        // (noxcpp) The Language row: a label and a drop-down like the resolution's, and its note
+        // under them (shown once another language is chosen). Its list goes before the rest, the
+        // resolution's before it: an open list is drawn over the rows below it.
+        nox::gui::WindowDef langLabel = box;
+        langLabel.id = kLangLabel;
+        langLabel.type = nox::gui::WindowType::StaticText;
+        langLabel.typeName = "STATICTEXT";
+        langLabel.status = st::Enabled | st::NoFocus | st::NoInput;
+        langLabel.style = nox::gui::style::StaticText;
+        langLabel.data = nox::gui::StaticTextData{};
+        langLabel.y = box.y + kLangRowGap;
+        langLabel.width = kLangLabelWidth - 2;
+        const nox::gui::Color none{0, 0, 0, true};
+        langLabel.enabledColor = langLabel.disabledColor = langLabel.backgroundColor = langLabel.hiliteColor =
+            langLabel.selectedColor = none;
+        nox::gui::WindowDef note = langLabel;
+        note.id = kLangNote;
+        note.y = langLabel.y + 19;
+        note.width = box.width;
+        note.status |= st::Hidden;
+        nox::gui::WindowDef langBox = box;
+        langBox.id = kLangBox;
+        langBox.x = box.x + kLangLabelWidth;
+        langBox.y = langLabel.y;
+        langBox.width = box.width - kLangLabelWidth;
+        languageCodes_ = extras.languages;
+        if (languageCodes_.empty()) {
+            languageCodes_.push_back("en");
+        }
+        // English, Russian, Korean, Chinese, then the rest as found (in code order).
+        const auto rank = [](const std::string& code) {
+            static constexpr std::array<std::string_view, 4> kFirst{"en", "ru", "ko", "zh"};
+            const auto at = std::ranges::find(kFirst, code);
+            return static_cast<int>(at - kFirst.begin());
+        };
+        std::ranges::stable_sort(languageCodes_, {}, rank);
+        std::vector<nox::gui::WindowDef> langItems;
+        for (int i = 0; i < static_cast<int>(languageCodes_.size()); ++i) {
+            nox::gui::WindowDef item = langBox;
+            item.id = kLangItem + i;
+            item.y = langBox.y + 17 * (i + 1);
+            item.status |= st::Hidden;
+            langItems.push_back(std::move(item));
+        }
         optionsDef.children.push_back(std::move(box));
+        optionsDef.children.push_back(std::move(langLabel));
+        optionsDef.children.push_back(std::move(note));
+        optionsDef.children.push_back(std::move(langBox));
+        optionsDef.children.insert(optionsDef.children.begin(), std::make_move_iterator(langItems.begin()),
+                                   std::make_move_iterator(langItems.end()));
         optionsDef.children.insert(optionsDef.children.begin(), std::make_move_iterator(items.begin()),
                                    std::make_move_iterator(items.end()));
     }
@@ -590,6 +679,26 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     for (int i = 0; i < static_cast<int>(kResolutions.size()); ++i) {
         if (gui::Window* w = window_->find(kResItem + i)) {
             w->text = kResolutions[static_cast<std::size_t>(i)].name;
+            w->largeFont = false;
+        }
+    }
+    // (noxcpp) The Language row: the languages each in its own name and script (all the faces
+    // are in every font's chain), the label and note in the language in use.
+    if (gui::Window* box = window_->find(kLangBox)) {
+        box->dropArrow = true;
+        box->largeFont = false;
+    }
+    for (int i = 0; i < static_cast<int>(languageCodes_.size()); ++i) {
+        if (gui::Window* w = window_->find(kLangItem + i)) {
+            w->text = std::string(nox::l10n::languageName(languageCodes_[static_cast<std::size_t>(i)]));
+            w->largeFont = false;
+        }
+    }
+    for (const auto& [id, text] : {std::pair{kLangLabel, NOX_TRC("options.language", "Language")},
+                                   std::pair{kLangNote, NOX_TRC("options.language_restart", "Takes effect on restart")}}) {
+        if (gui::Window* w = window_->find(id)) {
+            w->text = text;
+            w->oneLine = true;
             w->largeFont = false;
         }
     }
@@ -813,6 +922,8 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // game too, a deliberate deviation.)
     const auto inUse = std::ranges::find_if(kResolutions, [&](const Resolution& r) { return r.width == width && r.height == height; });
     showResolutions(inUse != kResolutions.end() ? static_cast<int>(inUse - kResolutions.begin()) : -1, false);
+    setLanguageText();
+    showLanguages(false);
     const int size = number(config_.setting("VideoSize"), 100);
     for (const auto& [id, percent] : kWindowSizes) {
         gui::setChecked(window_->find(id), percent == size);
@@ -1130,6 +1241,26 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         return true;
     }
     showResolutions(resolution_, false);
+    // (noxcpp) The Language drop-down likewise; a choice is noxcore.cfg's Language (onExtras),
+    // taken at the next start.
+    if (from.id == kLangBox) {
+        const gui::Window* first = window_->find(kLangItem);
+        const bool opening = first && (first->status & st::Hidden);
+        showLanguages(opening);
+        gui_.padFocus(opening ? window_->find(kLangItem + std::max(languageShown_, 0)) : &from);
+        return true;
+    }
+    if (from.id >= kLangItem && from.id < kLangItem + static_cast<std::int32_t>(languageCodes_.size())) {
+        extras_.language = languageCodes_[static_cast<std::size_t>(from.id - kLangItem)];
+        showLanguages(false);
+        gui_.padFocus(window_->find(kLangBox));
+        setLanguageText();
+        if (callbacks_.onExtras) {
+            callbacks_.onExtras(extras_);
+        }
+        return true;
+    }
+    showLanguages(false);
     // The sound switches (FX, dialog, music: ids in that order, like sound_).
     if (from.id == kFxOn || from.id == kDialogOn || from.id == kMusicOn) {
         sound_[static_cast<std::size_t>(from.id - kFxOn)] = (from.state & gui::kPressed) != 0;
@@ -1202,6 +1333,11 @@ bool OptionsWindow::handleEvent(const SDL_Event& event, int width, int height)
         if (const gui::Window* first = window_ ? window_->find(kResItem) : nullptr; first && !first->hidden()) {
             showResolutions(resolution_, false);
             gui_.padFocus(window_->find(kResBox));
+            return true;
+        }
+        if (const gui::Window* first = window_ ? window_->find(kLangItem) : nullptr; first && !first->hidden()) {
+            showLanguages(false);
+            gui_.padFocus(window_->find(kLangBox));
             return true;
         }
         for (const DropDown& d : drops()) {

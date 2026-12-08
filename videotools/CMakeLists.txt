@@ -121,8 +121,10 @@ nox_app_icon(noxcontent ICON "${CMAKE_CURRENT_SOURCE_DIR}/res/noxcontent.ico" DE
 # beside both).
 add_custom_command(TARGET noxcontent POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/noxsdl/res/lang $<TARGET_FILE_DIR:noxcontent>/lang
-    # (and the Hangul face its panels merge in for Korean text: imgui_host.cpp)
+    # (and the Hangul and Han faces its panels merge in for Korean and Chinese text: imgui_host.cpp)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PROJECT_SOURCE_DIR}/noxsdl/res/fonts/NotoSansKR-SemiBold-Hangul.ttf
             $<TARGET_FILE_DIR:noxcontent>/fonts/NotoSansKR-SemiBold-Hangul.ttf
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PROJECT_SOURCE_DIR}/noxsdl/res/fonts/NotoSansSC-SemiBold-Hans.ttf
+            $<TARGET_FILE_DIR:noxcontent>/fonts/NotoSansSC-SemiBold-Hans.ttf
     VERBATIM
 )

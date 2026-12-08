@@ -11,6 +11,7 @@
 // scroll) and the parsing.
 #pragma once
 
+#include "ime.hpp"
 #include "text.hpp"
 
 #include "noxcore/strings/string_table.hpp"
@@ -111,6 +112,7 @@ private:
     std::vector<Command> commands_;
     std::deque<Line> lines_;
     std::string input_;
+    ImeComposition ime_; ///< (noxcpp) the input method's text being composed after input_
     std::vector<std::string> history_;
     std::size_t historyAt_ = 0;
     int scroll_ = 0; ///< lines scrolled up from the newest

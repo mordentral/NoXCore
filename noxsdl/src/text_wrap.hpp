@@ -19,6 +19,11 @@
 //                 newline ending one; a word too long alone is a line of its own (drawn wrapped
 //                 inside the width, so as more than one row; at the text's end, where the game
 //                 reads on past it, the text ends: OB-419).
+//
+// (noxcpp) Chinese and Japanese have no spaces: in all three a line may also break beside an
+// ideograph (kana, CJK punctuation, fullwidth forms), nothing skipped there, but never before a
+// closing mark (，。、；：？！）」』” and the like) or after an opening one (（「『“). Text without
+// them, Korean's Hangul included, breaks exactly as above.
 #pragma once
 
 #include <cstddef>

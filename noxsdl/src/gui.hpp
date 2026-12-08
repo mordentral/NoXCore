@@ -26,6 +26,7 @@
 
 #include "gui_nav.hpp"
 #include "sprite_cache.hpp"
+#include "ime.hpp"
 #include "text.hpp"
 
 #include "noxcore/gui/window_file.hpp"
@@ -461,7 +462,15 @@ public:
     Window* hovered() const { return hover_; }
     /// The window the left button's press went to (the enabled one under it), till its release.
     Window* pressed() const { return pressed_; }
-    void setFocus(Window* w) { focus_ = w; }
+    void setFocus(Window* w)
+    {
+        if (w != focus_) {
+            ime_.clear(); // ((noxcpp) a composition stays with its field)
+        }
+        focus_ = w;
+    }
+    /// (noxcpp) What the system's input method is composing for the focused entry field.
+    const ImeComposition& composition() const { return ime_; }
 
     /// (noxcpp) The game controller's focus (gui_nav.hpp), or null.
     Window* navFocus() const { return nav_.focus(); }
@@ -534,6 +543,7 @@ private:
     Window* pressed_ = nullptr;
     Window* modal_ = nullptr;
     Window* focus_ = nullptr;
+    ImeComposition ime_; ///< (noxcpp) the input method's text being composed for focus_
     Navigator nav_;
     std::function<bool(int)> tabs_;
     bool padNav_ = true;

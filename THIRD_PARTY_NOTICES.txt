@@ -36,6 +36,17 @@ or links the following third-party code, each under its own licence, reproduced 
   Noto Sans KR SemiBold (its       SIL Open Font License 1.1  fonts/NotoSansKR-SemiBold-Hangul.ttf (noxcore,
     Hangul, subset; Reserved Font                                noxcontent: Korean text; NotoSansKR-OFL.txt)
     Name "Source")
+  Noto Sans SC SemiBold (the 8,105  SIL Open Font License 1.1  fonts/NotoSansSC-SemiBold-Hans.ttf (noxcore,
+    general standard Chinese                                     noxcontent: Chinese text; NotoSansSC-OFL.txt)
+    characters and CJK punctuation,
+    subset; Reserved Font Name
+    "Source")
+  Fusion Pixel Font 10px and 12px  SIL Open Font License 1.1  fonts/HanPixel10-Hans.ttf, fonts/HanPixel12-Hans.ttf
+    zh_hans (its Han and CJK         (with its sources' notices) (noxcore: Chinese beside the Nox-style
+    punctuation, subset and renamed;                             pixel letters; HanPixel-OFL.txt)
+    glyphs from Ark Pixel Font,
+    BoutiqueBitmap9x9, Cubic 11,
+    Galmuri)
   Dear ImGui (docking branch)        MIT                        noxcore.exe (the map editor's panels,
                                                                 static), noxcontent
   ProggyForever (Dear ImGui's        MIT                        noxcore.exe (the map editor's script panel's

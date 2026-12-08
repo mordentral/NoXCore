@@ -174,6 +174,11 @@ CsfFallback parseCsfFallback(std::string_view text)
     return f;
 }
 
+CsfFallbackRule csfFallbackRule(std::string_view language)
+{
+    return language == "zh" ? CsfFallbackRule::Replace : CsfFallbackRule::Fill;
+}
+
 std::filesystem::path csfFallbackPath(const std::filesystem::path& dir, std::string_view language)
 {
     return dir / ("csf_" + std::string(language) + ".txt");

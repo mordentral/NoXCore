@@ -6,6 +6,11 @@
 // the player's language instead. The csf's own text always wins (StringTable::find asks the
 // fallback last); English has no file (the English csf has every label).
 //
+// That is the rule for a language the game was sold in (ru, ko: the install's own translation
+// kept). A language no install is in (zh: the player's csf is English or another language) has
+// the other rule, Replace (csfFallbackRule): each label the file has replaces the csf's text
+// (StringTable::replaceTexts), a label it lacks keeps the csf's, and the speech stays the csf's.
+//
 // The file: "#@ <hash> [mt]: <codes>" (the English's hash and format codes, for the checks), then
 // "<label> = <text>", or "<label>[N] = <text>" for each of a label's several texts. In a text \n is
 // a new line, \t a tab, \s a space at either end, \\ a backslash. Read once at start and indexed by
@@ -42,6 +47,12 @@ std::filesystem::path csfFallbackPath(const std::filesystem::path& dir, std::str
 
 /// The fallback for `language` from `dir`, once: null for English ("" or "en") or without a file.
 std::shared_ptr<const CsfFallback> loadCsfFallback(const std::filesystem::path& dir, std::string_view language);
+
+/// How a language's file joins the player's csf: Fill, only the labels the csf lacks (a language
+/// the game has installs in); Replace, each label the file has over the csf's text (one it has
+/// none in: Simplified Chinese).
+enum class CsfFallbackRule { Fill, Replace };
+CsfFallbackRule csfFallbackRule(std::string_view language);
 
 /// A text's format codes (%s, %d, %S, %ls, %%, widths...), then a "\n" per new line and a "\t" per
 /// tab: what a fallback's text keeps of the English's (the #@ line's codes).

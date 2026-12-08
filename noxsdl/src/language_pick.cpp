@@ -37,7 +37,9 @@ nox::l10n::LoadReport pickLanguage(std::string_view configured, const nox::strin
     if (SDL_Locale** locales = SDL_GetPreferredLocales(&count)) {
         for (int i = 0; i < count && locales[i]; ++i) {
             if (locales[i]->language) {
-                system.emplace_back(locales[i]->language);
+                // (with its country: a Traditional Chinese one isn't taken for zh)
+                system.emplace_back(std::string(locales[i]->language) +
+                                    (locales[i]->country ? "_" + std::string(locales[i]->country) : std::string()));
             }
         }
         SDL_free(locales);
@@ -104,8 +106,15 @@ void attachCsfFallback(nox::strings::StringTable& csf)
     for (const auto& [label, entry] : fallback->entries) {
         lacking += csf.find(label) == nullptr ? 1 : 0;
     }
-    SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu errors",
-            language.c_str(), fallback->entries.size(), lacking, fallback->errors.size());
+    if (nox::strings::csfFallbackRule(language) == nox::strings::CsfFallbackRule::Replace) {
+        // (noxcpp) No install is in this language: its texts over the csf's (the speech kept).
+        const std::size_t replaced = csf.replaceTexts(*fallback);
+        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts, over %zu of the csf's labels, %zu for labels it lacks; %zu errors",
+                language.c_str(), fallback->entries.size(), replaced, lacking, fallback->errors.size());
+    } else {
+        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu errors",
+                language.c_str(), fallback->entries.size(), lacking, fallback->errors.size());
+    }
     for (std::size_t i = 0; i < fallback->errors.size() && i < 10; ++i) {
         SDL_Log("lang/csf_%s.txt:%s", language.c_str(), fallback->errors[i].c_str());
     }

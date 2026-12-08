@@ -3,6 +3,7 @@
 #include "text_wrap.hpp"
 
 #include <cstdint>
+#include <string_view>
 
 namespace noxsdl {
 
@@ -46,7 +47,49 @@ public:
         return w;
     }
 
+    /// (noxcpp) Whether a line may break before code point `i` though no space is there: the
+    /// Chinese and Japanese rule, a break beside an ideograph (or its punctuation), but no line
+    /// starting with a closing mark or ending with an opening one. Text with none of them (Latin,
+    /// Cyrillic, Korean, which breaks at its spaces) never has such a break.
+    bool ideographBreakBefore(std::ptrdiff_t i) const
+    {
+        if (i <= 0 || i >= size()) {
+            return false;
+        }
+        const char32_t before = at(i - 1);
+        const char32_t c = at(i);
+        const auto blank = [](char32_t x) { return x == ' ' || x == '\n' || x == '\r' || x == '\t'; };
+        return (breaksAround(before) || breaksAround(c)) && !noLineStart(c) && !noLineEnd(before) && !blank(c) &&
+               !blank(before);
+    }
+
 private:
+    /// Ideographs, kana, bopomofo, CJK punctuation and the fullwidth forms: a line may break on
+    /// either side of one (not Hangul).
+    static bool breaksAround(char32_t c)
+    {
+        return (c >= 0x2E80 && c <= 0x2FDF) || (c >= 0x3000 && c <= 0x312F) || (c >= 0x3190 && c <= 0x31FF) ||
+               (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) ||
+               (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF01 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) ||
+               (c >= 0x20000 && c <= 0x3FFFF);
+    }
+    /// Never at a line's start: closing brackets and quotes, the stops and commas (full and half
+    /// width), the ellipsis, the middle dot, the percent sign.
+    static bool noLineStart(char32_t c)
+    {
+        static constexpr std::u32string_view kMarks = U"，。、；：？！）」』”"
+                                                      U"’》】〕〉〗…·・％"
+                                                      U"．］｝,.;:!?)]}%";
+        return kMarks.find(c) != std::u32string_view::npos;
+    }
+    /// Never at a line's end: opening brackets and quotes.
+    static bool noLineEnd(char32_t c)
+    {
+        static constexpr std::u32string_view kMarks = U"（「『“‘《【〔〈〖"
+                                                      U"［｛([{";
+        return kMarks.find(c) != std::u32string_view::npos;
+    }
+
     std::string_view text_;
     std::vector<char32_t> points_;
     std::vector<std::size_t> starts_;
@@ -95,6 +138,7 @@ std::vector<std::string> wrapLines(std::string_view utf8, float maxWidth, const 
     std::vector<std::string> lines;
     std::ptrdiff_t from = 0;
     std::ptrdiff_t lastSpace = -1; // the last space seen; a newline doesn't forget it (OB-417)
+    std::ptrdiff_t lastIdeograph = -1; // (noxcpp) this line's last break beside an ideograph (before it)
     char32_t prev = 0;
     float width = 0;
     // The line drawn up to `to` (nothing when `from` is already past it).
@@ -113,11 +157,14 @@ std::vector<std::string> wrapLines(std::string_view utf8, float maxWidth, const 
                 width = 0;
             }
             ++from;
+            lastIdeograph = -1;
         } else if (c == '\t') {
             width += advance(c); // (to the tab stop; a tab never breaks the line)
         } else {
             if (c == ' ') {
                 lastSpace = i;
+            } else if (i > from && t.ideographBreakBefore(i)) {
+                lastIdeograph = i;
             }
             const float before = width;
             width += advance(c);
@@ -126,7 +173,15 @@ std::vector<std::string> wrapLines(std::string_view utf8, float maxWidth, const 
             // counted again, but not the character a word with no space gave up (OB-416).
             // (A glyph wider than the whole width on a line of its own stays: the game would
             // break before it for ever.)
-            if (maxWidth > 0 && width > maxWidth && (lastSpace >= 0 || before > 0)) {
+            if (maxWidth > 0 && width > maxWidth && lastIdeograph > from && lastIdeograph > lastSpace) {
+                // (noxcpp) Chinese or Japanese: the line ends before its last break beside an
+                // ideograph, what follows carried over and counted again (nothing skipped).
+                endLine(lastIdeograph);
+                width = 0;
+                i = lastIdeograph - 1; // (on from the break)
+                lastIdeograph = -1;
+                lastSpace = -1; // (it was on the line just ended)
+            } else if (maxWidth > 0 && width > maxWidth && (lastSpace >= 0 || before > 0)) {
                 const std::ptrdiff_t end = lastSpace >= 0 ? lastSpace : i - 1;
                 endLine(end);
                 if (lastSpace >= 0) {
@@ -165,13 +220,14 @@ std::vector<std::string> dialogLines(std::string_view utf8, float maxWidth, std:
         while (true) {
             // The rest whole if it fits; else back from its end, space by space, to the longest
             // run of words that fits; with no space to go back to, as many characters as fit.
+            // (noxcpp) A break beside an ideograph is one to go back to too (nothing skipped).
             std::ptrdiff_t cut = n - a;
             std::ptrdiff_t back = n - a;
             float width = p.width(a, n, advance);
             while (width > maxWidth) {
                 std::ptrdiff_t at = back;
                 bool noSpace = at == 0;
-                while (!noSpace && p.at(a + at) != ' ') {
+                while (!noSpace && p.at(a + at) != ' ' && !(a + at < n && p.ideographBreakBefore(a + at))) {
                     if (--at == 0) {
                         noSpace = true;
                     }
@@ -214,6 +270,9 @@ std::vector<std::string> centredLines(std::string_view utf8, float maxWidth, con
     const Decoded t(utf8);
     const std::ptrdiff_t n = t.size();
     std::vector<std::string> lines;
+    // A word's end: a space, a newline or the text's end, passed over; else the ideograph after
+    // a break beside one, which starts the next word.
+    const auto passed = [&](std::ptrdiff_t end) { return end >= n || !t.ideographBreakBefore(end); };
     std::ptrdiff_t pos = 0;
     while (true) {
         // Words onto the line while it fits: each try runs to the next space (or the end), cut
@@ -224,8 +283,8 @@ std::vector<std::string> centredLines(std::string_view utf8, float maxWidth, con
         bool last = false;
         while (true) {
             std::ptrdiff_t end = scan;
-            while (end < n && t.at(end) != ' ') {
-                ++end;
+            while (end < n && t.at(end) != ' ' && !(end > scan && t.ideographBreakBefore(end))) {
+                ++end; // (noxcpp: a word also ends before a break beside an ideograph)
             }
             last = end >= n;
             bool newline = false;
@@ -239,7 +298,7 @@ std::vector<std::string> centredLines(std::string_view utf8, float maxWidth, con
             }
             if (t.width(lineStart, end, advance) <= maxWidth) {
                 accepted = end;
-                scan = end + 1;
+                scan = end + (passed(end) ? 1 : 0);
                 if (last || newline) {
                     break;
                 }
@@ -253,7 +312,7 @@ std::vector<std::string> centredLines(std::string_view utf8, float maxWidth, con
             break;
         }
         lines.push_back(t.sub(lineStart, accepted));
-        pos = accepted + 1; // past the space or newline
+        pos = accepted + (passed(accepted) ? 1 : 0); // past the space or newline (not an ideograph)
         // (A word too long alone at the very end leaves the game reading on past the text's
         // end; here the text ends there: OB-419.)
         if (last || pos > n) {

@@ -103,6 +103,12 @@ struct Arg {
 std::string format(std::string_view pattern, std::initializer_list<Arg> args);
 /// The same with the values made at run time.
 std::string format(std::string_view pattern, std::span<const Arg> args);
+/// (noxcpp) format() for a text built from parts, any of which may be empty (an item's name from
+/// its modifiers' words): a [group] is kept, without its brackets, only when one of its {names}
+/// has a value (groups nest); so "[{a} ]{b}[ {c}]" is "x y", "y z" or "y" as parts are there, and
+/// a language puts the parts in its own order and joins them its own way ("[{a}][{c}[ & {d}] of ]{b}").
+/// A bracket with no partner stays as it is.
+std::string formatParts(std::string_view pattern, std::initializer_list<Arg> args);
 /// The {name} placeholders in a text, in order (the checks compare them).
 std::vector<std::string> placeholders(std::string_view text);
 
@@ -170,6 +176,10 @@ LanguageChoice chooseLanguage(std::string_view configured, std::string_view csfL
                               std::span<const std::string> systemLanguages, std::span<const std::string> available);
 /// A locale name to its language code: "de_DE.UTF-8", "de-AT" and "DE" to "de".
 std::string languageOfLocale(std::string_view locale);
+/// (noxcpp) Whether a Chinese locale writes Traditional characters: "zh-Hant", "zh_TW", "zh-HK",
+/// "zh-MO" ("zh-Hans-HK" not). chooseLanguage never takes the system's "zh" from one of them (the
+/// zh file is Simplified Chinese); noxcore.cfg's Language = zh still chooses it.
+bool traditionalChinese(std::string_view locale);
 
 } // namespace nox::l10n
 

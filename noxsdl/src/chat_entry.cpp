@@ -52,7 +52,7 @@ void ChatEntry::draw(SDL_Renderer* renderer, int width, int height)
     // The box grows with what's typed, 100 to 320 wide, centred across at two-thirds down, in the
     // menus' 640 x 480 layout.
     gui::Painter p(nullptr, gui_.resources(), width, height);
-    const int textWidth = p.textWidth(nox::strings::toUtf8(field_->entry), window_->largeFont);
+    const int textWidth = p.textWidth(nox::strings::toUtf8(field_->entry) + gui_.composition().text(), window_->largeFont);
     const int w = std::clamp(textWidth + 10, 100, 320);
     window_->rect = {(640 - w) / 2, 480 * 2 / 3, w, 20};
     field_->rect = {0, 0, w, 20};
@@ -91,6 +91,9 @@ bool ChatEntry::handleEvent(SDL_Window* window, const SDL_Event& event, int widt
         return false;
     }
     if (event.type == SDL_EVENT_KEY_DOWN) {
+        if (gui_.composition().composing()) {
+            return true; // ((noxcpp) Enter, Escape and Backspace are the input method's while it composes)
+        }
         if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) {
             enter(window);
             return true;
@@ -102,8 +105,8 @@ bool ChatEntry::handleEvent(SDL_Window* window, const SDL_Event& event, int widt
         gui_.handleEvent(event, width, height); // Backspace
         return true;
     }
-    if (event.type == SDL_EVENT_TEXT_INPUT) {
-        gui_.handleEvent(event, width, height);
+    if (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_TEXT_EDITING) {
+        gui_.handleEvent(event, width, height); // ((noxcpp) and an input method's composition)
         return true;
     }
     return event.type == SDL_EVENT_KEY_UP; // (the keyboard is ours; the mouse still plays)

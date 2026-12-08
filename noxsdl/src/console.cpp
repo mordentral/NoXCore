@@ -86,6 +86,7 @@ void Console::toggle(SDL_Window* window)
 void Console::close(SDL_Window* window)
 {
     open_ = false;
+    ime_.clear();
     SDL_StopTextInput(window); // the game's keys are keys again
 }
 
@@ -217,10 +218,20 @@ void Console::draw(SDL_Renderer* renderer, int width, int height, float scale, b
     // The typed line and a blinking caret.
     const float ty = h - entry + (entry - lineH) / 2;
     font_->draw(input_, margin, ty, size, kColors[White]);
-    if ((SDL_GetTicks() / 400) % 2 == 0) {
-        const float cx = margin + font_->measure(input_, size) + 1;
+    float cx = margin + font_->measure(input_, size) + 1;
+    if (ime_.composing()) {
+        // (noxcpp) The input method's text being composed, underlined, the caret at its cursor.
+        const float start = cx - 1;
+        font_->draw(ime_.text(), start, ty, size, kColors[White]);
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-        const SDL_FRect caret{cx, ty + 2, std::max(1.0f, scale), lineH - 4};
+        const SDL_FRect underline{start, ty + lineH - 2, font_->measure(ime_.text(), size), std::max(1.0f, scale)};
+        SDL_RenderFillRect(renderer, &underline);
+        cx = start + font_->measure(ime_.beforeCursor(), size) + 1;
+    }
+    const SDL_FRect caret{cx, ty + 2, std::max(1.0f, scale), lineH - 4};
+    ime_.place(renderer, caret); // ((noxcpp) the candidate window beside it, only when it moved)
+    if ((SDL_GetTicks() / 400) % 2 == 0) {
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
         SDL_RenderFillRect(renderer, &caret);
     }
 }
@@ -229,6 +240,12 @@ bool Console::handleEvent(SDL_Window* window, const SDL_Event& event)
 {
     if (!open_) {
         return false;
+    }
+    if (ime_.handle(event)) {
+        return true; // ((noxcpp) an input method's composition, drawn till it's typed)
+    }
+    if (event.type == SDL_EVENT_KEY_DOWN && ime_.composing()) {
+        return true; // ((noxcpp) Enter, Escape and Backspace are the input method's while it composes)
     }
     switch (event.type) {
     case SDL_EVENT_TEXT_INPUT:

@@ -763,6 +763,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     }
 
     SDL_SetAppMetadata("NoX Core", nox::version(), nullptr);
+    // (noxcpp) An input method's text being composed (Chinese pinyin, Japanese kana) comes to us
+    // (SDL_EVENT_TEXT_EDITING) and is drawn in the field at its caret (ime.hpp); its candidate
+    // window stays the system's.
+    SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;

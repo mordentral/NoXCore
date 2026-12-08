@@ -485,15 +485,17 @@ ImGuiHost::ImGuiHost(SDL_Window* window, SDL_Renderer* renderer, std::string ini
     font.FontDataOwnedByAtlas = false; // (compiled into the program)
     io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kEmbeddedFont), static_cast<int>(kEmbeddedFontSize), 0.0f, &font);
     {
-        // Hangul (Korean text) merged in after it, from the fonts folder beside the program: only
-        // what Noto Sans lacks is taken from it.
+        // Hangul (Korean text) and (noxcpp) Han (Chinese) merged in after it, from the fonts folder
+        // beside the program: only what Noto Sans lacks is taken from them (glyphs loaded as used).
         const char* base = SDL_GetBasePath();
-        const std::string hangul = std::string(base ? base : "") + "fonts/NotoSansKR-SemiBold-Hangul.ttf";
-        if (ImFileHandle f = ImFileOpen(hangul.c_str(), "rb")) { // (UTF-8 paths, as ImGui opens it)
-            ImFileClose(f);
-            ImFontConfig merge;
-            merge.MergeMode = true;
-            io.Fonts->AddFontFromFileTTF(hangul.c_str(), 0.0f, &merge);
+        for (const char* file : {"fonts/NotoSansKR-SemiBold-Hangul.ttf", "fonts/NotoSansSC-SemiBold-Hans.ttf"}) {
+            const std::string path = std::string(base ? base : "") + file;
+            if (ImFileHandle f = ImFileOpen(path.c_str(), "rb")) { // (UTF-8 paths, as ImGui opens it)
+                ImFileClose(f);
+                ImFontConfig merge;
+                merge.MergeMode = true;
+                io.Fonts->AddFontFromFileTTF(path.c_str(), 0.0f, &merge);
+            }
         }
     }
     mono_ = io.Fonts->AddFontDefaultVector(); // (the script panel's fixed-width source font)

@@ -60,6 +60,7 @@ LANGUAGES = OrderedDict([
     ("ru", "Русский (Russian)"), ("ko", "한국어 (Korean)"), ("de", "Deutsch (German)"),
     ("fr", "Français (French)"), ("it", "Italiano (Italian)"), ("es", "Español (Spanish)"),
     ("pl", "Polski (Polish)"), ("cs", "Čeština (Czech)"), ("ja", "日本語 (Japanese)"),
+    ("zh", "简体中文 (Simplified Chinese)"),
 ])
 # The plural forms each language's files must give (CLDR's integer rules, as l10n.cpp applies them).
 PLURAL_FORMS = {"ru": ["one", "few", "many"], "pl": ["one", "few", "many"], "cs": ["one", "few", "other"],

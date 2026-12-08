@@ -10,6 +10,7 @@
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/things/object_class.hpp"
+#include "noxcore/util/text.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -172,6 +173,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             std::string v = line.substr(eq + 1);
             std::erase_if(v, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
             e.language = nox::util::lowered(v);
+        } else if (name == "HanSizeBump") {
+            e.hanSizeBump = std::clamp(std::atoi(line.c_str() + eq + 1), 0, kHanSizeBumpMost);
         } else if (name == "Gamma") {
             e.gamma = std::clamp(std::atoi(line.c_str() + eq + 1), 1, 10);
         } else if (name == "MouseAccel") {
@@ -254,6 +257,9 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     if (!e.language.empty()) {
         out << "Language = " << e.language << "\n"; // (only when set: an unset one stays chosen at start)
     }
+    if (e.hanSizeBump != kHanSizeBump) {
+        out << "HanSizeBump = " << e.hanSizeBump << "\n"; // (only when set)
+    }
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
     }
@@ -286,6 +292,8 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.csfText = app.csfText;
     e.csfShift = app.csfShift;
     e.language = app.language;
+    e.languages = app.languages;
+    e.hanSizeBump = app.hanSizeBump;
     e.gamma = app.gamma;
     e.gpu = app.shaders != nullptr && app.white != nullptr;
     e.mouseAccel = app.mouseAccel;
@@ -552,6 +560,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     }
     // Original Style Fonts, and the HD Nox-style fonts with the HD images.
     app.originalFonts = e.originalFonts;
+    app.hanSizeBump = e.hanSizeBump;
     applyFonts(app);
     app.csfText = e.csfText; // (taken at start, with nox.csf: applyTextCodepage)
     app.csfShift = e.csfShift;
@@ -582,7 +591,9 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
 void applyFonts(App& app)
 {
     if (app.fontFaces && app.font && app.largeFont) {
-        app.fontFaces->apply(*app.font, *app.largeFont, app.originalFonts, app.sprites && app.sprites->usingPack());
+        // (noxcpp) The Han faces before the Hangul one under Chinese.
+        const GameFonts::Han han{nox::l10n::language() == "zh", app.hanSizeBump};
+        app.fontFaces->apply(*app.font, *app.largeFont, app.originalFonts, app.sprites && app.sprites->usingPack(), han);
     }
 }
 
@@ -613,6 +624,31 @@ void applyTextCodepage(App& app)
     }
 }
 
+/// noxcore.cfg's Language line set to app.language, the file's other lines as they are (not the
+/// whole file rewritten: this run's command line switches aren't settings).
+static void rememberLanguage(const App& app)
+{
+    const fs::path file = backend::settingsDirectory(app.gameDir) / "noxcore.cfg";
+    std::string kept;
+    if (std::ifstream in(file); in) {
+        std::string line;
+        while (std::getline(in, line)) {
+            const auto eq = line.find('=');
+            if (eq != std::string::npos && nox::util::trim(std::string_view(line).substr(0, eq)) == "Language") {
+                continue;
+            }
+            kept += line + "\n";
+        }
+    }
+    std::ofstream out(file, std::ios::trunc);
+    out << kept << "Language = " << app.language << "\n";
+    if (out) {
+        SDL_Log("noxcore.cfg: Language = %s (the system's)", app.language.c_str());
+    } else {
+        SDL_Log("noxcore.cfg: couldn't write Language = %s", app.language.c_str());
+    }
+}
+
 /// NoX Core's own text's language, once at start after applyTextCodepage (language_pick.hpp):
 /// noxcore.cfg's Language, else nox.csf's, else the system's, else English. Before the menus and
 /// windows are built, so they are built in it. (noxcpp) Then nox.csf's fallback in that language
@@ -620,9 +656,19 @@ void applyTextCodepage(App& app)
 void applyLanguage(App& app)
 {
     pickLanguage(app.language, app.strings.get(), nox::strings::wireCodepage());
+    app.languages = nox::l10n::availableLanguages(languageDirectory()); // ((noxcpp) Options' Language row)
     if (app.strings) {
         attachCsfFallback(*app.strings);
     }
+    // (noxcpp) Simplified Chinese taken from a Chinese system with no Language set yet (no csf is
+    // ever Chinese): written to noxcore.cfg, so it was chosen on the first start only and stays
+    // (the others are chosen afresh each start, as before). A language chosen in Options is
+    // noxcore.cfg's Language: never overruled here.
+    if ((app.language.empty() || app.language == "auto") && nox::l10n::language() == "zh") {
+        app.language = "zh";
+        rememberLanguage(app);
+    }
+    applyFonts(app); // (noxcpp: the Han faces' place follows the language)
 }
 
 /// Opens the Options window on the current settings (in a game the resolution stays).

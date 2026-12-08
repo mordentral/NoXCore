@@ -495,8 +495,9 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             app.autoSpawn = true;
         } else if (a == "--console") {
             app.consoleRun = next();
-        } else if (a == "--chat-test") {
-            app.chatTest = next();
+        } else if (a == "--chat-test" || a == "--ime-test") {
+            // (--ime-test: (noxcpp) an input method composing it in the chat, not typed)
+            (a == "--chat-test" ? app.chatTest : app.imeTest) = next();
             app.autoSpawn = true;
         } else if (a == "--hold-move") {
             app.holdMoveTest = true; // tests: walking or running toward the cursor (--mouse)

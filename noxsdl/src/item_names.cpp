@@ -1,6 +1,7 @@
 // Item names as their tooltips (and identify) show them (item_names.hpp).
 #include "item_names.hpp"
 
+#include "noxcore/strings/l10n.hpp"
 #include "noxcore/things/field_guide.hpp"
 #include "noxcore/things/object_class.hpp"
 
@@ -67,22 +68,16 @@ std::string ItemNames::name(std::uint16_t netCode, std::uint16_t typeId, const s
             const nox::things::ModifierDef* m = words ? modifiers_.modifier(mods[i]) : nullptr;
             return m ? text(secondary ? m->secondaryDesc : m->desc) : std::string();
         };
-        // English's order (Gui_Tooltip_GetDrawableText's default case).
-        // Modifier slots 0 and 1 go before the item's own name, 2 after it, then 3 in its secondary wording.
-        std::string out;
-        for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) {
-            if (const auto w = word(i, false); !w.empty()) {
-                out += w + " ";
-            }
-        }
-        out += text(def->desc);
-        if (const auto w = word(2, false); !w.empty()) {
-            out += " " + w;
-        }
-        if (const auto w = word(3, true); !w.empty()) {
-            out += " " + w;
-        }
-        return out;
+        // English's order (Gui_Tooltip_GetDrawableText's default case): modifier slots 0 and 1
+        // before the item's own name, 2 after it, then 3 in its secondary wording, a space between
+        // each. (noxcpp) The order and the joins are the language's (l10n::formatParts), English's
+        // as the game's.
+        return nox::l10n::formatParts(NOX_TR("item.name.order", "[{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]"),
+                                      {{"quality", word(0, false)},
+                                       {"material", word(1, false)},
+                                       {"item", text(def->desc)},
+                                       {"enchant", word(2, false)},
+                                       {"enchant2", word(3, true)}});
     }
     if (a->classes & oc::InfoBook) {
         // Spell book (SUBCLASS 1), lore scroll (2), ability book (4): what it holds, asked once.
@@ -106,7 +101,8 @@ std::string ItemNames::name(std::uint16_t netCode, std::uint16_t typeId, const s
             }
             const std::string creature =
                 text("creature:" + std::string(nox::things::kGuideNames[static_cast<std::size_t>(id - 1)]));
-            return creature + " " + text("LoreScroll", "ToolTip.c");
+            return nox::l10n::format(NOX_TR("item.name.lore_scroll", "{creature} {lore_scroll}"),
+                                     {{"creature", creature}, {"lore_scroll", text("LoreScroll", "ToolTip.c")}});
         }
         // A spell book (kind 1) or an ability book (kind 4): "Book of" and what it teaches.
         std::string title;
@@ -117,7 +113,9 @@ std::string ItemNames::name(std::uint16_t netCode, std::uint16_t typeId, const s
         } else if (id >= 1 && id <= things_.abilities.size()) {
             title = text(things_.abilities[id - 1u].title);
         }
-        return title.empty() ? std::string() : text("BookOf", "ToolTip.c") + " " + title;
+        return title.empty() ? std::string()
+                             : nox::l10n::format(NOX_TR("item.name.book", "{book_of} {title}"),
+                                                 {{"book_of", text("BookOf", "ToolTip.c")}, {"title", title}});
     }
     return pretty();
 }

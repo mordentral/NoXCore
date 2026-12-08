@@ -8532,6 +8532,13 @@ input_mode.text = 게임 컨트롤러가 연결되었습니다. 무엇으로 플
 #@ 36e491e1 mt: Game Controller
 input_mode.title = 게임 컨트롤러
 
+#@ b95594ac mt: {book_of} {title}
+item.name.book = {book_of} {title}
+#@ dcdac724 mt: {creature} {lore_scroll}
+item.name.lore_scroll = {creature} {lore_scroll}
+#@ efc0a68a mt: [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
+item.name.order = [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
+
 #@ 37c3069e mt: ping {to}: {error}
 lobby.browser.ping_failed = 핑 {to}: {error}
 #@ 36b47ca6 mt: UDP: {error}
@@ -9098,6 +9105,10 @@ options.label.display = 화면
 options.label.smoothing = 움직임 보정
 #@ 48649149 mt: Weather Effects
 options.label.weather = 날씨 효과
+#@ 9a73db9b mt: Language
+options.language = 언어
+#@ b6f01e8e mt: Takes effect on restart
+options.language_restart = 다시 시작하면 적용됩니다
 #@ 5be3bf27 mt: Mouse x{speed}
 options.mouse_speed = 마우스 x{speed}
 #@ 77911928 mt: 3D Mouse x{speed}
@@ -9170,6 +9181,8 @@ options.tip.hd_spell_fx = 원작의 스프라이트 대신 새로 그린 주문 
 options.tip.interface_size = 게임의 HUD와 창(막대, 인벤토리, 책, 상점, 대화)을\n원작의 가장 작은 화면이 창에 들어가는 만큼 크게 합니다.\n잘리는 것은 없습니다.\n메뉴는 이미 창을 가득 채웁니다.
 #@ 35ed71be mt: Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.
 options.tip.kill_feed = 누가 누구를 무엇으로 처치했는지 화면 위쪽 가운데에\n몇 초 동안 원작처럼 표시합니다.\n끄면: 콘솔에만 표시.
+#@ bc1f79a9 mt: The language of NoX Core's text and of the game's,\nfrom the next start.
+options.tip.language = NoX Core와 게임 텍스트의 언어입니다.\n다음 실행부터 적용됩니다.
 #@ 8a4df3f1 mt: Windows' pointer speed and acceleration (Enhance Pointer\nPrecision) on the mouse's raw movement.\nOff: the raw movement alone, one count a game pixel,\nas the original read it (at Mouse x1.00).
 options.tip.mouse_accel = 마우스의 원시 이동에 Windows 포인터 속도와 가속(포인터 정확도\n향상)을 적용합니다.\n끄면: 원시 이동만 사용하며 1카운트가 게임 1픽셀로,\n원작이 읽던 방식과 같습니다(마우스 x1.00일 때).
 #@ ea1d8231 mt: How fast the cursor moves: x0.25 to x3. At x1.00 one count\nof the mouse moves the cursor one pixel of the game's screen,\nas the original. The cursor stays in the window while the\ngame has the focus, as the original's did.

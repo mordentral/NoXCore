@@ -2833,6 +2833,9 @@ void Menus::handleEvent(const SDL_Event& event, int width, int height, std::uint
         const SDL_FPoint at = gui::Painter(nullptr, gui_.resources(), width, height).toLayout(x, y);
         mouse_ = {static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y))};
     }
+    if (event.type == SDL_EVENT_KEY_DOWN && gui_.composition().composing()) {
+        return; // (noxcpp) Enter, Escape and Backspace are the input method's while it composes
+    }
     if (creditsUp()) {
         // The credits' window is modal with the input (Escape too: any key or click skips them).
         credits_->handleEvent(event, width, height);

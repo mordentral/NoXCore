@@ -838,6 +838,10 @@ struct App {
     nox::strings::CodepageGuess csfGuess;
     /// noxcore.cfg's Language (empty: chosen: applyLanguage), taken at start.
     std::string language;
+    /// (noxcpp) The languages there are lang files for, English first: found once at start
+    /// (applyLanguage), Options' Language row's choices.
+    std::vector<std::string> languages;
+    int hanSizeBump = kHanSizeBump; ///< noxcore.cfg's HanSizeBump (applyFonts)
     bool namePlates = true; ///< N toggles
     std::uint32_t joinTeam = 0; ///< --team: asked for once we're in the game
     bool autoSpawn = false;     ///< --spawn: leave observer mode once in the game (for tests)
@@ -907,6 +911,8 @@ struct App {
     std::string fakeDialogPic;  ///< --fake-dialog-pic NAME: the fake dialog's picture (else AirshipCaptainPic)
     bool holdMoveTest = false;                 ///< --hold-move: the move button held from 1.5 s in
     std::string chatTest;                      ///< --chat-test TEXT: says it (Enter, TEXT, Enter), 2.5 s in
+    std::string imeTest;                       ///< (noxcpp) --ime-test TEXT: the chat opened 2.5 s in, TEXT as an input method's composition
+    std::uint64_t imeTestLogMs = 0;            ///< then when the candidate window's place is logged
     std::string consoleRun; ///< --console "cmd; cmd": the console opened and these run (in a game, once in)
     std::uint64_t consoleWaitUntil = 0; ///< --console's "wait MS": the rest runs from then
     bool testMoving = false;                   ///< set by --hold-move once it has pressed the button

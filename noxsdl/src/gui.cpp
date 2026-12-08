@@ -1006,8 +1006,20 @@ void Gui::drawByType(Window& w, Painter& p)
             }
         }
         p.text(utf8, bx + 5, ty, w.largeFont, textColor);
+        int caret = bx + 5 + tw;
+        if (focus_ == &w && ime_.composing()) {
+            // (noxcpp) The input method's text being composed, after the text, underlined, the
+            // caret at the IME's cursor in it; its candidate window put there.
+            const int cw = p.textWidth(ime_.text(), w.largeFont);
+            p.text(ime_.text(), caret, ty, w.largeFont, textColor);
+            p.fill(caret, ty + fh, cw, 1, textColor);
+            caret += p.textWidth(std::string(ime_.beforeCursor()), w.largeFont);
+        }
+        if (focus_ == &w) {
+            ime_.place(p.renderer(), p.toOutput(caret, ty, 2, fh)); // ((noxcpp) only when it moved)
+        }
         if (focus_ == &w && (SDL_GetTicks() / 267) % 2 == 0) { // every 8 frames at 30 a second
-            p.fill(bx + 5 + tw, ty, 2, fh, w.textColor);
+            p.fill(caret, ty, 2, fh, w.textColor);
         }
         return;
     }
@@ -1116,23 +1128,35 @@ bool Gui::handleEvent(const SDL_Event& event, int width, int height)
             h->state |= kPressed; // message 5
         }
         if (h && h->enabled() && h->type == WindowType::EntryField) {
-            focus_ = h; // an entry field takes the focus when clicked
+            setFocus(h); // an entry field takes the focus when clicked
         }
         if (h && h->enabled() && (h->type == WindowType::VertSlider || h->type == WindowType::HorzSlider)) {
             dragSlider(*h, at); // the thumb jumps to the mouse, and follows it while held
         }
         return h != nullptr;
     }
+    case SDL_EVENT_TEXT_EDITING: {
+        // (noxcpp) The input method's composition, drawn in the field until it's typed.
+        if (!focus_ || !focus_->enabled() || focus_->type != WindowType::EntryField) {
+            return false;
+        }
+        ime_.handle(event);
+        return true;
+    }
     case SDL_EVENT_TEXT_INPUT: {
         if (!focus_ || !focus_->enabled() || !event.text.text) {
             return false;
         }
+        ime_.clear();
         typeInto(*focus_, event.text.text); // (printable ones, up to its limit: gui_window.cpp)
         return true;
     }
     case SDL_EVENT_KEY_DOWN: {
         if (!focus_ || !focus_->enabled()) {
             return false;
+        }
+        if (ime_.composing()) {
+            return true; // ((noxcpp) the input method's keys while it composes)
         }
         if (event.key.key == SDLK_BACKSPACE) {
             eraseLast(*focus_);

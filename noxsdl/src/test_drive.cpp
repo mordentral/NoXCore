@@ -1,10 +1,14 @@
 // Test automation (app.hpp): the --fake-* screens, --pickup-test, and the scripted keys and
 // mouse of --mouse-script.
 #include "app.hpp"
+#include "text_wrap.hpp"
 
 #include "noxcore/net/messages.hpp"
 #include "noxcore/things/object_class.hpp"
 
+#include <algorithm>
+#include <array>
+#include <string_view>
 #include <utility>
 
 namespace noxsdl {
@@ -149,15 +153,31 @@ void fakeScreen(App& app, int which)
         std::uint16_t nc = 0x7F00;
         const std::array<std::pair<const char*, std::uint32_t>, 6> stock{
             {{"Longsword", 120}, {"RedPotion", 25}, {"RedPotion", 25}, {"RedPotion", 25}, {"BluePotion", 30}, {"WarHammer", 9000}}};
+        // (noxcpp) A second Longsword with all four modifiers: an enchanted name's words in order.
+        const auto mod = [&app](const char* name) -> std::uint8_t {
+            const auto* d = app.modifiers.findModifier(name);
+            return d ? d->id : 0xFF;
+        };
+        const std::array<std::uint8_t, 4> enchanted{mod("WeaponPower4"), mod("Material6"), mod("Fire3"),
+                                                    mod("Lightning2")};
         for (const auto& [name, price] : stock) {
             m = {0xC9, 0x08};
-            // Type, a net code for the item, price, 100, then four 0xFF modifier bytes.
+            // Type, a net code for the item, price, 100, then four modifier bytes (0xFF none).
             u16(typeIdOf(app.things, name));
             u16(nc++);
             u32(price);
             u32(100);
             ascii("\xFF\xFF\xFF\xFF", 4);
             client.injectForTest(m);
+            if (std::string_view(name) == "Longsword") {
+                m = {0xC9, 0x08};
+                u16(typeIdOf(app.things, name));
+                u16(nc++);
+                u32(price * 10);
+                u32(100);
+                m.insert(m.end(), enchanted.begin(), enchanted.end());
+                client.injectForTest(m);
+            }
         }
 
     } else {
@@ -263,6 +283,33 @@ void runGameTests(App& app, bool inGame)
         t.text.text = typed.c_str();
         SDL_PushEvent(&t);
         SDL_PushEvent(&e);
+    }
+    if (inGame && !app.imeTest.empty() && app.autoDone && SDL_GetTicks() - app.inGameSinceMs > 2500) {
+        // (noxcpp) Enter, then the text as an input method sends what it's composing, its cursor
+        // one character from the end: drawn in the chat entry, not typed.
+        static std::string composing;
+        composing = std::exchange(app.imeTest, {});
+        SDL_Event e = keyEvent(SDLK_RETURN, SDL_SCANCODE_RETURN);
+        SDL_PushEvent(&e);
+        int chars = 0;
+        for (std::size_t pos = 0; pos < composing.size(); ++chars) {
+            nextCodepoint(composing, pos);
+        }
+        SDL_Event t{};
+        t.type = SDL_EVENT_TEXT_EDITING;
+        t.edit.text = composing.c_str();
+        t.edit.start = std::max(0, chars - 1);
+        t.edit.length = 0;
+        SDL_PushEvent(&t);
+        app.imeTestLogMs = SDL_GetTicks() + 1000;
+    }
+    if (app.imeTestLogMs != 0 && SDL_GetTicks() >= app.imeTestLogMs) {
+        app.imeTestLogMs = 0;
+        SDL_Rect area{};
+        int cursor = 0;
+        if (SDL_GetTextInputArea(app.window, &area, &cursor)) {
+            SDL_Log("ime test: the candidate window's place %d,%d %dx%d (window coordinates)", area.x, area.y, area.w, area.h);
+        }
     }
     if (inGame && app.dropEquipped && app.autoDone && client.world().self().inventoryLoaded &&
         SDL_GetTicks() - app.inGameSinceMs > 1500) {

@@ -279,6 +279,10 @@ public:
     /// moves it, the secondary box makes it the secondary); whether one was held.
     bool padPlace(const PadSpot& spot, const nox::client::World& world, const Actions& actions);
 
+    /// The page button's press (the mouse's and the pad's; (noxcpp) the console's journal test):
+    /// the tray swapped for the journal's page, or back.
+    void toggleJournal();
+
 private:
     static constexpr int kCellSize = 50;
     std::optional<std::pair<int, int>> testCharges_;
@@ -307,8 +311,7 @@ private:
     /// The item in a pad cell as the mouse's press would take it (the cell's first taken out of
     /// it), nullopt with none or where the press takes nothing (identifying, a shop's mode).
     std::optional<Drag> padGrab(const PadSpot& spot, int w, int h, const nox::client::World& world, std::uint32_t nowMs);
-    /// The page buttons' and the magnifier's presses (the mouse's and the pad's).
-    void toggleJournal();
+    /// The magnifier's press (the mouse's and the pad's).
     void toggleIdentify();
 
     const nox::things::ImageDef* image(const std::string& name) const;

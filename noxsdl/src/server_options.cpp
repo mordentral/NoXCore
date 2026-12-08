@@ -988,6 +988,10 @@ bool ServerOptions::handleEvent(SDL_Window* sdlWindow, const SDL_Event& event, i
     bool took = false;
     switch (event.type) {
     case SDL_EVENT_KEY_DOWN:
+        if (gui_.composition().composing()) {
+            took = true; // ((noxcpp) Enter, Escape and Backspace are the input method's while it composes)
+            break;
+        }
         // guiServerOptionsProc: Escape closes it (0xE7). Enter or Tab leaves a field.
         if (event.key.key == SDLK_ESCAPE && !event.key.repeat) {
             // (Over it the Advanced Server window takes the keys: nothing; the
@@ -1027,6 +1031,7 @@ bool ServerOptions::handleEvent(SDL_Window* sdlWindow, const SDL_Event& event, i
         took = gui_.handleEvent(event, width, height) || wasTyping;
         break;
     case SDL_EVENT_TEXT_INPUT:
+    case SDL_EVENT_TEXT_EDITING: // ((noxcpp) an input method's composition)
         took = gui_.handleEvent(event, width, height) || wasTyping;
         break;
     case SDL_EVENT_MOUSE_MOTION: {

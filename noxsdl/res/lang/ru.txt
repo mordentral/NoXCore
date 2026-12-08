@@ -8624,6 +8624,13 @@ input_mode.text = Подключён игровой контроллер. Чем
 #@ 36e491e1 mt: Game Controller
 input_mode.title = Игровой контроллер
 
+#@ b95594ac mt: {book_of} {title}
+item.name.book = {book_of} {title}
+#@ dcdac724 mt: {creature} {lore_scroll}
+item.name.lore_scroll = {creature} {lore_scroll}
+#@ efc0a68a mt: [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
+item.name.order = [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
+
 #@ 37c3069e mt: ping {to}: {error}
 lobby.browser.ping_failed = пинг {to}: {error}
 #@ 36b47ca6 mt: UDP: {error}
@@ -9196,6 +9203,10 @@ options.label.display = Экран
 options.label.smoothing = Сглаживание
 #@ 48649149 mt: Weather Effects
 options.label.weather = Погодные эффекты
+#@ 9a73db9b mt: Language
+options.language = Язык
+#@ b6f01e8e mt: Takes effect on restart
+options.language_restart = Вступит в силу после перезапуска
 #@ 5be3bf27 mt: Mouse x{speed}
 options.mouse_speed = Мышь x{speed}
 #@ 77911928 mt: 3D Mouse x{speed}
@@ -9268,6 +9279,8 @@ options.tip.hd_spell_fx = Заклинания, нарисованные зан�
 options.tip.interface_size = HUD и окна игры крупнее (полосы, инвентарь,\nкнига, магазины и диалоги), пока самый маленький экран\nоригинала помещается в ваше окно, так что ничего не обрезается.\nМеню и так заполняют окно.
 #@ 35ed71be mt: Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.
 options.tip.kill_feed = Кто кого убил и чем — по центру вверху\nэкрана на несколько секунд, как в оригинале.\nВыкл.: только в консоли.
+#@ bc1f79a9 mt: The language of NoX Core's text and of the game's,\nfrom the next start.
+options.tip.language = Язык текста NoX Core и игры,\nсо следующего запуска.
 #@ 8a4df3f1 mt: Windows' pointer speed and acceleration (Enhance Pointer\nPrecision) on the mouse's raw movement.\nOff: the raw movement alone, one count a game pixel,\nas the original read it (at Mouse x1.00).
 options.tip.mouse_accel = Скорость и ускорение указателя Windows («Повышенная точность\nустановки указателя») для необработанного движения мыши.\nВыкл.: только необработанное движение, один отсчет на пиксель игры,\nкак его читал оригинал (при «Мышь x1.00»).
 #@ ea1d8231 mt: How fast the cursor moves: x0.25 to x3. At x1.00 one count\nof the mouse moves the cursor one pixel of the game's screen,\nas the original. The cursor stays in the window while the\ngame has the focus, as the original's did.

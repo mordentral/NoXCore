@@ -47,6 +47,7 @@ const GlyphAtlas::Raster& GlyphAtlas::get(const Typeface& face, int index, float
     if (const auto it = rasters_.find(key); it != rasters_.end()) {
         return it->second;
     }
+    const std::uint64_t began = SDL_GetPerformanceCounter();
     Raster r;
     int x0 = 0;
     int y0 = 0;
@@ -65,31 +66,30 @@ const GlyphAtlas::Raster& GlyphAtlas::get(const Typeface& face, int index, float
             shelfHeight_ = 0;
         }
         if (pages_.empty() || shelfY_ + h + kPadding > kPageSize) {
+            upload(); // (the full page's last glyphs)
             SDL_Texture* page = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kPageSize,
                                                   kPageSize);
             if (page) {
                 SDL_SetTextureBlendMode(page, SDL_BLENDMODE_BLEND);
                 SDL_SetTextureScaleMode(page, SDL_SCALEMODE_NEAREST); // drawn 1:1 on whole pixels
-                const std::vector<std::uint8_t> clear(static_cast<std::size_t>(kPageSize) * kPageSize * 4, 0);
-                SDL_UpdateTexture(page, nullptr, clear.data(), kPageSize * 4);
                 pages_.push_back(page);
+                shadow_.assign(static_cast<std::size_t>(kPageSize) * kPageSize, 0);
+                dirty_ = {0, 0, kPageSize, kPageSize}; // cleared with its first glyphs
             }
             shelfX_ = 0;
             shelfY_ = 0;
             shelfHeight_ = 0;
         }
         if (!pages_.empty()) {
-            std::vector<std::uint8_t> coverage(static_cast<std::size_t>(w) * h);
-            stbtt_MakeGlyphBitmap(&face.info(), coverage.data(), w, h, w, scale, scale, index);
-            std::vector<std::uint8_t> rgba(coverage.size() * 4);
-            for (std::size_t i = 0; i < coverage.size(); ++i) {
-                rgba[i * 4 + 0] = 0xFF;
-                rgba[i * 4 + 1] = 0xFF;
-                rgba[i * 4 + 2] = 0xFF;
-                rgba[i * 4 + 3] = coverage[i];
-            }
+            // (noxcpp) Into the page's copy; it goes to the page with the other new glyphs (upload).
+            stbtt_MakeGlyphBitmap(&face.info(), shadow_.data() + static_cast<std::size_t>(shelfY_) * kPageSize + shelfX_, w,
+                                  h, kPageSize, scale, scale, index);
             const SDL_Rect dest{shelfX_, shelfY_, w, h};
-            SDL_UpdateTexture(pages_.back(), &dest, rgba.data(), w * 4);
+            if (dirty_.w <= 0) {
+                dirty_ = dest;
+            } else {
+                SDL_GetRectUnion(&dirty_, &dest, &dirty_);
+            }
             r.page = pages_.back();
             r.source = {static_cast<float>(shelfX_), static_cast<float>(shelfY_), static_cast<float>(w),
                         static_cast<float>(h)};
@@ -99,7 +99,42 @@ const GlyphAtlas::Raster& GlyphAtlas::get(const Typeface& face, int index, float
             shelfHeight_ = std::max(shelfHeight_, h + kPadding);
         }
     }
+    const double ms = static_cast<double>(SDL_GetPerformanceCounter() - began) * 1000.0 /
+                      static_cast<double>(SDL_GetPerformanceFrequency());
+    milliseconds_ += ms;
+    slowest_ = std::max(slowest_, ms);
     return rasters_.emplace(key, r).first->second;
+}
+
+// (noxcpp) The newest page's new glyphs to the page at once: an upload costs about the same for a
+// glyph as for a band of them, so a page of new text (a book in Chinese) costs one, not hundreds.
+void GlyphAtlas::upload()
+{
+    if (dirty_.w <= 0 || dirty_.h <= 0 || pages_.empty()) {
+        dirty_ = {};
+        return;
+    }
+    const std::uint64_t began = SDL_GetPerformanceCounter();
+    static std::vector<std::uint8_t> rgba; // (the drawing thread's; its room kept)
+    rgba.resize(static_cast<std::size_t>(dirty_.w) * dirty_.h * 4);
+    std::uint8_t* out = rgba.data();
+    for (int y = 0; y < dirty_.h; ++y) {
+        const std::uint8_t* in = shadow_.data() + static_cast<std::size_t>(dirty_.y + y) * kPageSize + dirty_.x;
+        // White pixels whose alpha is the glyph's coverage, so a colour mod tints them.
+        for (int x = 0; x < dirty_.w; ++x) {
+            *out++ = 0xFF;
+            *out++ = 0xFF;
+            *out++ = 0xFF;
+            *out++ = in[x];
+        }
+    }
+    SDL_UpdateTexture(pages_.back(), &dirty_, rgba.data(), dirty_.w * 4);
+    dirty_ = {};
+    ++uploads_;
+    const double ms = static_cast<double>(SDL_GetPerformanceCounter() - began) * 1000.0 /
+                      static_cast<double>(SDL_GetPerformanceFrequency());
+    milliseconds_ += ms;
+    slowest_ = std::max(slowest_, ms);
 }
 
 // ---------------------------------------------------------------------------------------- Font
@@ -143,8 +178,15 @@ Font::Face& Font::face(int pixelSize)
             f.lineHeight = std::ceil(static_cast<float>(main.ascent() - main.descent()) * f.scale);
         }
         f.scales.push_back(f.scale);
+        // (noxcpp) A game pixel at this size, as gameFontSize sizes it (the Han faces' sizes).
+        const float gamePixel = onGameCell_ ? px / cell_.rows : px * main.capPerEm() / cell_.capHeight;
         for (std::size_t i = 1; i < faces_.size(); ++i) {
-            f.scales.push_back(fallbackScale(main, f.scale, *faces_[i]));
+            const Link& l = chain_[i];
+            float scale = l.unitsPerPixel > 0 ? gamePixel / l.unitsPerPixel : fallbackScale(main, f.scale, *faces_[i]);
+            if (l.unitsPerPixel <= 0 && l.extraPixels != 0) {
+                scale += l.extraPixels * gamePixel * faces_[i]->scaleForEm(1.0f);
+            }
+            f.scales.push_back(scale);
         }
     }
     return f;
@@ -165,6 +207,7 @@ const Font::Glyph& Font::glyph(Face& f, char32_t codepoint)
         const float scale = f.scales[at.face];
         g.advance = static_cast<float>(l.face->advanceUnits(at.index)) * scale;
         const GlyphAtlas::Raster& r = l.atlas->get(*l.face, at.index, scale);
+        g.atlas = r.page ? l.atlas : nullptr;
         g.page = r.page;
         g.source = r.source;
         g.offsetX = r.offsetX;
@@ -248,6 +291,16 @@ void Font::drawRun(std::string_view utf8, float x, float y, Face& f, SDL_Color c
     for (std::size_t pos = 0; pos < utf8.size();) {
         const Glyph& g = glyph(f, nextCodepoint(utf8, pos));
         if (g.page) {
+            if (g.atlas->pending()) {
+                // (noxcpp) New glyphs: the rest of the run's are made too, then each atlas's new
+                // ones go to its page in one upload before any is drawn.
+                for (std::size_t rest = pos; rest < utf8.size();) {
+                    glyph(f, nextCodepoint(utf8, rest));
+                }
+                for (const Link& l : chain_) {
+                    l.atlas->upload();
+                }
+            }
             SDL_SetTextureColorMod(g.page, color.r, color.g, color.b);
             SDL_SetTextureAlphaMod(g.page, color.a);
             const SDL_FRect dest{std::round(pen) + g.offsetX, baseline + g.offsetY, g.source.w, g.source.h};
@@ -316,6 +369,14 @@ GameFonts::GameFonts(SDL_Renderer* renderer, const std::filesystem::path& gameDi
             SDL_Log("%s: %s (no Hangul)", nox::pathUtf8(path).c_str(), ex.what());
         }
     }
+    // (noxcpp) Han: Noto Sans SC's general standard characters and CJK punctuation.
+    if (const auto path = fontDir_ / kHanFontFile; std::filesystem::is_regular_file(path)) {
+        try {
+            han_ = make(nox::readFileBytes(path), kHanFontFile);
+        } catch (const std::exception& ex) {
+            SDL_Log("%s: %s (no Han)", nox::pathUtf8(path).c_str(), ex.what());
+        }
+    }
     // Which Nox-style files there are, looked for once (read when first chosen).
     std::string missing;
     for (std::size_t i = 0; i < kNoxFaces; ++i) {
@@ -362,34 +423,97 @@ bool GameFonts::loadNox(FontFace face)
     }
 }
 
-void GameFonts::applyRole(Font& font, FontRole role, bool originalStyle, bool hdImages)
+const GameFonts::Loaded* GameFonts::hanPixel(FontRole role)
+{
+    const std::size_t i = role == FontRole::Large ? 1 : 0;
+    if (!hanPixelTried_[i]) {
+        hanPixelTried_[i] = true;
+        const auto path = fontDir_ / kHanPixelFontFiles[i];
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(path, ec)) {
+            try {
+                hanPixel_[i] = make(nox::readFileBytes(path), kHanPixelFontFiles[i]);
+            } catch (const std::exception& ex) {
+                SDL_Log("%s: %s (not used)", nox::pathUtf8(path).c_str(), ex.what());
+            }
+        }
+    }
+    return hanPixel_[i].face ? &hanPixel_[i] : nullptr;
+}
+
+void GameFonts::applyRole(Font& font, FontRole role, bool originalStyle, bool hdImages, Han han)
 {
     FontFace face = chooseFace(role, originalStyle, hdImages, files_);
     while (isNoxFace(face) && !loadNox(face)) {
         face = chooseFace(role, originalStyle, hdImages, files_); // (it's marked missing now)
     }
-    int& chosen = chosen_[role == FontRole::Large ? 1 : 0];
-    if (chosen == static_cast<int>(face)) {
+    const std::size_t r = role == FontRole::Large ? 1 : 0;
+    han.sizeBump = std::clamp(han.sizeBump, 0, kHanSizeBumpMost);
+    if (chosen_[r] == static_cast<int>(face) && chosenHan_[r] == han) {
         return;
     }
-    chosen = static_cast<int>(face);
+    chosen_[r] = static_cast<int>(face);
+    chosenHan_[r] = han;
     std::vector<Font::Link> chain;
     if (isNoxFace(face)) {
         chain.push_back(nox_[static_cast<std::size_t>(face)].link());
     }
     chain.push_back(plain_.link());
     chain.push_back(noto_.link());
+    // (noxcpp) The Han faces: the pixel one beside the Nox-style pixel letters, then Noto Sans SC.
+    // The pixel faces come in 10 and 12 pixels: a size bump of 2 or more takes the 12 for
+    // default.fnt's text too.
+    std::vector<Font::Link> hanFaces;
+    if (face == FontFace::NoxDefault || face == FontFace::NoxLarge) {
+        if (const Loaded* pixel = hanPixel(han.sizeBump >= 2 ? FontRole::Large : role)) {
+            Font::Link l = pixel->link();
+            l.unitsPerPixel = kHanPixelUnits;
+            hanFaces.push_back(l);
+        }
+    }
+    if (han_.face) {
+        Font::Link l = han_.link();
+        l.extraPixels = static_cast<float>(han.sizeBump);
+        hanFaces.push_back(l);
+    }
+    if (han.first) {
+        chain.insert(chain.end(), hanFaces.begin(), hanFaces.end());
+    }
     if (hangul_.face) {
         chain.push_back(hangul_.link());
+    }
+    if (!han.first) {
+        chain.insert(chain.end(), hanFaces.begin(), hanFaces.end());
     }
     font.setFaces(std::move(chain), isNoxFace(face));
     SDL_Log("font: %s for %s's text", font.name().c_str(), role == FontRole::Large ? "large.fnt" : "default.fnt");
 }
 
-void GameFonts::apply(Font& standard, Font& large, bool originalStyle, bool hdImages)
+std::vector<std::pair<std::string, GlyphAtlas::Stats>> GameFonts::atlasStats() const
 {
-    applyRole(standard, FontRole::Default, originalStyle, hdImages);
-    applyRole(large, FontRole::Large, originalStyle, hdImages);
+    std::vector<std::pair<std::string, GlyphAtlas::Stats>> out;
+    const auto add = [&out](const Loaded& l) {
+        if (l.face && l.atlas) {
+            out.emplace_back(l.face->name(), l.atlas->stats());
+        }
+    };
+    for (const Loaded& l : nox_) {
+        add(l);
+    }
+    add(plain_);
+    add(noto_);
+    add(hangul_);
+    add(han_);
+    for (const Loaded& l : hanPixel_) {
+        add(l);
+    }
+    return out;
+}
+
+void GameFonts::apply(Font& standard, Font& large, bool originalStyle, bool hdImages, Han han)
+{
+    applyRole(standard, FontRole::Default, originalStyle, hdImages, han);
+    applyRole(large, FontRole::Large, originalStyle, hdImages, han);
 }
 
 } // namespace noxsdl

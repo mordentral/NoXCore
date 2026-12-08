@@ -44,7 +44,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 LANG_DIR = os.path.join(ROOT, "noxsdl", "res", "lang")
 
-LANGUAGES = OrderedDict([("ru", "Русский (Russian)"), ("ko", "한국어 (Korean)")])
+LANGUAGES = OrderedDict([("ru", "Русский (Russian)"), ("ko", "한국어 (Korean)"),
+                         ("zh", "简体中文 (Simplified Chinese)")])
 # The exe's printf directives in csf text (wide sprintf: %s %S %ls %d %i %u %x %c %f, widths).
 CODE_RX = re.compile(r"%[-+#0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|h|ll|l|I64)?[diouxXeEfgGcCsSp%]")
 

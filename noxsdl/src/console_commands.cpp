@@ -10,8 +10,11 @@
 #include "noxcore/version.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -490,6 +493,72 @@ std::vector<Console::Command> consoleCommands(App& app)
                        Yellow);
          }},
         {"fps", Console::kNoxsdl, "[on|off]: the frame-rate counter (--no-fps)", toggle("fps", &App::showFps)},
+        {"fonts", Console::kNoxsdl,
+         "[csf [size]]: each face's glyph atlas (glyphs, pages, time spent); csf first measures every text of nox.csf "
+         "(as the language has it) at the HUD's text size, or `size` pixels",
+         [&app, &con](const Args& a) {
+             if (!app.fontFaces || !app.font || !app.largeFont) {
+                 return;
+             }
+             if (!a.empty() && a[0] == "csf" && app.strings) {
+                 const float s = Hud::scale(app.camera.viewWidth, app.camera.viewHeight);
+                 const int size = a.size() > 1 ? std::max(6, std::atoi(a[1].c_str())) : app.font->gameFontSize(s);
+                 const int large = a.size() > 1 ? size : app.largeFont->gameFontSize(s);
+                 const std::uint64_t began = SDL_GetPerformanceCounter();
+                 std::size_t texts = 0;
+                 for (const auto& e : app.strings->entries()) {
+                     for (const auto& v : e.variants) {
+                         const std::string t = nox::strings::toUtf8(v.text);
+                         app.font->measure(t, size);
+                         app.largeFont->measure(t, large);
+                         ++texts;
+                     }
+                 }
+                 const double ms = static_cast<double>(SDL_GetPerformanceCounter() - began) * 1000.0 /
+                                   static_cast<double>(SDL_GetPerformanceFrequency());
+                 con.print("fonts: " + std::to_string(texts) + " texts measured at " + std::to_string(size) + " and " +
+                               std::to_string(large) + " px in " + std::to_string(static_cast<int>(ms)) + " ms",
+                           Yellow);
+             }
+             for (const auto& [name, st] : app.fontFaces->atlasStats()) {
+                 // (one line a face; snprintf: the counts and times side by side)
+                 char line[256];
+                 std::snprintf(line, sizeof line, "%s: %zu glyphs, %zu pages (%zu MB), %zu uploads, %.1f ms (slowest %.2f ms)",
+                               name.c_str(), st.glyphs, st.pages, st.pages * 4, st.uploads, st.milliseconds, st.slowest);
+                 con.print(line, White);
+                 SDL_Log("fonts: %s", line);
+             }
+         }},
+        {"journal", Console::kNoxsdl,
+         "test [N]: the journal filled with the csf's first N (all) Journal: entries, as if the server had sent them, and "
+         "opened (the text's look in a language)",
+         [&app, &con](const Args& a) {
+             if (a.empty() || a[0] != "test" || !app.live || !app.strings || !app.inventory) {
+                 return;
+             }
+             const std::size_t most = a.size() > 1 ? static_cast<std::size_t>(std::max(0, std::atoi(a[1].c_str()))) : SIZE_MAX;
+             std::size_t added = 0;
+             for (const auto& e : app.strings->entries()) {
+                 constexpr std::string_view kPrefix = "Journal:";
+                 if (added >= most || !e.label.starts_with(kPrefix) || e.label.ends_with("Label") ||
+                     e.label.size() - kPrefix.size() >= 64) {
+                     continue;
+                 }
+                 // MSG_JOURNAL_MSG: add (1), the entry's label (64 bytes), its type (white, quest, done, hint).
+                 std::array<std::uint8_t, 68> m{0xD5, 1};
+                 const std::string_view entry = std::string_view(e.label).substr(kPrefix.size());
+                 std::copy(entry.begin(), entry.end(), m.begin() + 2);
+                 const std::uint16_t type = std::array<std::uint16_t, 4>{1, 2, 4, 8}[added % 4];
+                 m[66] = static_cast<std::uint8_t>(type);
+                 app.live->client().injectForTest(m);
+                 ++added;
+             }
+             if (!app.inventory->isOpen()) {
+                 app.inventory->toggle();
+             }
+             app.inventory->toggleJournal();
+             con.print("journal: " + std::to_string(added) + " entries", Yellow);
+         }},
         {"killfeed", Console::kNoxsdl, "[on|off|test]: the kill feed (Options' Kill Feed); test shows three kills",
          [&app, onOff, says](const Args& a) {
              if (!a.empty() && a[0] == "test" && app.live) {
