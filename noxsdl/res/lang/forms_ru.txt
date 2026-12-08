@@ -1,0 +1,72 @@
+# Agreement in item names: Русский (Russian)
+# Status: hand-written for NoX Core's own words (csf_ru.txt), not yet reviewed by a native speaker.
+# An item's name is the quality's and the material's adjectives before the item's own noun
+# ("Прочная Кольчуга"); csf_ru.txt gives the adjectives in the masculine. This file gives the
+# nouns that aren't masculine and the adjectives' other forms. Used only while both words are
+# NoX Core's own (csf_ru.txt's text): a Russian install's own csf keeps its words as they are.
+# Checked by noxsdl/l10n/csf_fallback.py check. Lines:
+#   gender <label> = f | n | pl          (a noun's gender; m, the default, isn't written)
+#   form <label> = <f> | <n> | <pl>      (an adjective's feminine, neuter and plural forms)
+
+# ---- Nouns (an EquipDef's DESC)
+
+gender modifier.db:ArcherArrowDesc = f
+gender modifier.db:ChainTunicDesc = f
+gender modifier.db:MedievalShirtDesc = f
+gender modifier.db:MorningStarDesc = f
+gender modifier.db:OblivionHalberdDesc = f
+gender modifier.db:OblivionHeartDesc = f
+gender modifier.db:OblivionWierdlingDesc = f
+gender modifier.db:StreetShirtDesc = f
+gender modifier.db:TeamBaseDesc = f
+gender modifier.db:WizardRobeDesc = f
+
+gender modifier.db:ChainLeggingsDesc = pl
+gender modifier.db:LeatherArmbandsDesc = pl
+gender modifier.db:LeatherArmoredBootsDesc = pl
+gender modifier.db:LeatherBootsDesc = pl
+gender modifier.db:LeatherLeggingsDesc = pl
+gender modifier.db:MedievalPantsDesc = pl
+gender modifier.db:PlateArmsDesc = pl
+gender modifier.db:PlateBootsDesc = pl
+gender modifier.db:PlateLeggingsDesc = pl
+gender modifier.db:StreetPantsDesc = pl
+gender modifier.db:StreetSneakersDesc = pl
+
+# ---- Quality (modifier slot 0): armour's and weapons'
+
+form modifier.db:ArmorQuality1Desc = Хлипкая | Хлипкое | Хлипкие
+form modifier.db:ArmorQuality2Desc = Прочная | Прочное | Прочные
+form modifier.db:ArmorQuality3Desc = Могучая | Могучее | Могучие
+form modifier.db:ArmorQuality4Desc = Великолепная | Великолепное | Великолепные
+form modifier.db:ArmorQuality5Desc = Титаническая | Титаническое | Титанические
+form modifier.db:ArmorQuality6Desc = Божественная | Божественное | Божественные
+
+form modifier.db:WeaponPower1Desc = Хлипкая | Хлипкое | Хлипкие
+form modifier.db:WeaponPower2Desc = Прочная | Прочное | Прочные
+form modifier.db:WeaponPower3Desc = Могучая | Могучее | Могучие
+form modifier.db:WeaponPower4Desc = Великолепная | Великолепное | Великолепные
+form modifier.db:WeaponPower5Desc = Титаническая | Титаническое | Титанические
+form modifier.db:WeaponPower6Desc = Божественная | Божественное | Божественные
+
+# ---- Material (modifier slot 1)
+
+form modifier.db:Material1Desc = Медная | Медное | Медные
+form modifier.db:Material2Desc = Железная | Железное | Железные
+form modifier.db:Material3Desc = Бронзовая | Бронзовое | Бронзовые
+form modifier.db:Material4Desc = Серебряная | Серебряное | Серебряные
+form modifier.db:Material5Desc = Золотая | Золотое | Золотые
+form modifier.db:Material6Desc = Титановая | Титановое | Титановые
+form modifier.db:Material7Desc = Алмазная | Алмазное | Алмазные
+
+# The team colours as an item's material (a flag's, a team base's). Their other uses (team names,
+# messages) are other labels and stay as they are.
+form modifier.db:MaterialTeamBlackDesc = Черная | Черное | Черные
+form modifier.db:MaterialTeamBlueDesc = Синяя | Синее | Синие
+form modifier.db:MaterialTeamCyanDesc = Голубая | Голубое | Голубые
+form modifier.db:MaterialTeamGreenDesc = Зеленая | Зеленое | Зеленые
+form modifier.db:MaterialTeamOrangeDesc = Оранжевая | Оранжевое | Оранжевые
+form modifier.db:MaterialTeamRedDesc = Красная | Красное | Красные
+form modifier.db:MaterialTeamVioletDesc = Фиолетовая | Фиолетовое | Фиолетовые
+form modifier.db:MaterialTeamWhiteDesc = Белая | Белое | Белые
+form modifier.db:MaterialTeamYellowDesc = Желтая | Желтое | Желтые

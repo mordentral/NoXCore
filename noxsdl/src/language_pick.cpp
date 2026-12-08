@@ -128,6 +128,14 @@ void attachCsfFallback(nox::strings::StringTable& csf, const nox::strings::CsfLa
     for (std::size_t i = 0; i < fallback->errors.size() && i < 10; ++i) {
         SDL_Log("lang/csf_%s.txt:%s", language.c_str(), fallback->errors[i].c_str());
     }
+    if (!fallback->genders.empty() || !fallback->forms.empty() || !fallback->formErrors.empty()) {
+        // (noxcpp) lang/forms_<code>.txt: item names' agreement (strings/item_name.hpp).
+        SDL_Log("lang/forms_%s.txt: %zu nouns' genders, %zu adjectives' forms; %zu errors", language.c_str(),
+                fallback->genders.size(), fallback->forms.size(), fallback->formErrors.size());
+        for (std::size_t i = 0; i < fallback->formErrors.size() && i < 10; ++i) {
+            SDL_Log("lang/forms_%s.txt:%s", language.c_str(), fallback->formErrors[i].c_str());
+        }
+    }
     csf.setFallback(std::move(fallback));
 }
 

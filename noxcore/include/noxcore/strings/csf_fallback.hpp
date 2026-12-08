@@ -17,11 +17,22 @@
 // "<label> = <text>", or "<label>[N] = <text>" for each of a label's several texts. In a text \n is
 // a new line, \t a tab, \s a space at either end, \\ a backslash. Read once at start and indexed by
 // label (without case, as the game matches); nothing is parsed again.
+//
+// Beside it, lang/forms_<code>.txt (only forms_ru.txt so far), read at the same moment: the
+// grammatical gender of the item nouns (an EquipDef's DESC, "modifier.db:ChainTunicDesc") and the
+// other forms of the adjectives placed before them (the quality and material words), so an item's
+// name agrees ("Прочная Кольчуга", not "Прочный Кольчуга"). The csf_<code>.txt texts are the
+// masculine forms. Lines:
+//   gender <label> = f | n | pl          (m, the default, needn't be written)
+//   form <label> = <f> | <n> | <pl>      (the adjective's feminine, neuter and plural forms)
+// "#" starts a comment. strings/item_name.hpp applies them, and only to NoX Core's own words.
 #pragma once
 
 #include "noxcore/strings/string_table.hpp"
 #include "noxcore/util/text.hpp"
 
+#include <array>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -31,6 +42,9 @@
 
 namespace nox::strings {
 
+/// A noun's grammatical gender (forms_<code>.txt): what the adjectives before it agree with.
+enum class Gender : std::uint8_t { Masculine, Feminine, Neuter, Plural };
+
 struct CsfFallback {
     std::string language; ///< the code its file is for ("ru")
     /// By label (any case): the entry, its texts in order.
@@ -38,16 +52,31 @@ struct CsfFallback {
     /// Per entry (by label), the format codes its #@ line lists: the English's (the checks).
     std::unordered_map<std::string, std::vector<std::string>, util::NoCaseHash, util::NoCaseEqual> codes;
     std::vector<std::string> errors; ///< "line: why", for the log
+
+    // ---- forms_<code>.txt (no file: both maps empty)
+    /// By noun label (any case): its gender, when not masculine.
+    std::unordered_map<std::string, Gender, util::NoCaseHash, util::NoCaseEqual> genders;
+    /// By adjective label (any case): its feminine, neuter and plural forms (Gender - 1).
+    std::unordered_map<std::string, std::array<std::u16string, 3>, util::NoCaseHash, util::NoCaseEqual> forms;
+    std::vector<std::string> formErrors; ///< forms_<code>.txt's "line: why", for the log
 };
 
 /// Reads a fallback file's text (UTF-8, a BOM allowed). Each text's whitespace collapsed as the
 /// game's own are (collapseWhitespace).
 CsfFallback parseCsfFallback(std::string_view fileText);
 
+/// Reads a forms file's text (UTF-8, a BOM allowed) into `into`'s genders and forms (errors to
+/// its formErrors).
+void parseWordForms(std::string_view fileText, CsfFallback& into);
+
 /// `dir`/csf_<language>.txt.
 std::filesystem::path csfFallbackPath(const std::filesystem::path& dir, std::string_view language);
 
+/// `dir`/forms_<language>.txt.
+std::filesystem::path wordFormsPath(const std::filesystem::path& dir, std::string_view language);
+
 /// The fallback for `language` from `dir`, once: null for English ("" or "en") or without a file.
+/// Its forms_<language>.txt, when there is one, read with it.
 std::shared_ptr<const CsfFallback> loadCsfFallback(const std::filesystem::path& dir, std::string_view language);
 
 /// How a language's file joins the player's csf: Fill, only the labels the csf lacks (the csf is

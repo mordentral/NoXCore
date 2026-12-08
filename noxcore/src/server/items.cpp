@@ -18,6 +18,7 @@
 #include "noxcore/server/sound.hpp"
 #include "noxcore/server/spells.hpp"
 #include "noxcore/server/trade.hpp"
+#include "noxcore/strings/item_name.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/bytes.hpp"
 #include "noxcore/util/x87.hpp"
@@ -1079,28 +1080,18 @@ std::u16string Items::fullName(const ServerObject& item) const
         return s;
     }
     // (A modifier whose word is missing adds nothing, its space neither.)
-    const auto word = [&](std::size_t at, bool secondary) -> std::u16string {
+    const auto word = [&](std::size_t at, bool secondary) -> strings::ItemWord {
         const things::ModifierDef* m = modifiers->modifier(item.modifiers[at]);
-        const std::string& id = m ? (secondary ? m->secondaryDesc : m->desc) : std::string();
-        return id.empty() ? std::u16string() : world.text(id);
+        const std::string_view id = m ? std::string_view(secondary ? m->secondaryDesc : m->desc) : std::string_view();
+        return {id, id.empty() ? std::u16string() : world.text(id)};
     };
-    std::u16string out;
-    if (const auto w = word(0, false); !w.empty()) {
-        out += w + u" ";
-    }
-    if (const auto w = word(1, false); !w.empty()) {
-        out += w + u" ";
-    }
-    if (!def->desc.empty()) {
-        out += world.text(def->desc);
-    }
-    if (const auto w = word(2, false); !w.empty()) {
-        out += u" " + w;
-    }
-    if (const auto w = word(3, true); !w.empty()) {
-        out += u" " + w;
-    }
-    return out;
+    // (noxcpp) The words joined as the client's tooltip joins them (strings::itemName: the
+    // language's order, the adjectives agreeing with the noun; English's as the exe's).
+    return strings::fromUtf8(strings::itemName(world.strings, {.quality = word(0, false),
+                                                               .material = word(1, false),
+                                                               .item = {def->desc, def->desc.empty() ? std::u16string() : world.text(def->desc)},
+                                                               .enchant = word(2, false),
+                                                               .enchant2 = word(3, true)}));
 }
 
 void Items::use(ServerObject& player, ServerObject& item)

@@ -22,6 +22,8 @@ usage: python -I noxsdl/l10n/csf_fallback.py <command> [args]
         every csf_*.txt readable, each text with the English's format codes (%s, %d ...), new lines
         and tabs (its #@ line lists the codes). With --english: every label is the English csf's and
         its hash and codes are current; with --csf too: every label LANG's csfs lack has an entry.
+        Each forms_*.txt too: readable, beside its csf_LANG.txt, every label one csf_LANG.txt has
+        (and with --english the English csf), genders m, f, n or pl, adjectives with three forms.
   stats [--english EN.csf --csf LANG=A.csf ...]
         entries and machine translations per language (and the labels each csf lacks).
 
@@ -32,6 +34,11 @@ The file: a header, then per label
 in order (only those: the English text itself isn't kept), "mt" a machine translation not yet
 checked by a native speaker. In a text \\n is a new line, \\t a tab, \\s a space at either end, \\\\ a
 backslash; a label with several texts (the game picks one at random) gives each as <label>[N].
+
+Beside a csf_LANG.txt, forms_LANG.txt (hand-written; only Russian so far) makes the item names
+agree: "gender <label> = f|n|pl" for each noun that isn't masculine (an EquipDef's DESC) and
+"form <label> = <f> | <n> | <pl>" for each adjective before it (quality, material), whose
+csf_LANG.txt text is the masculine. noxcore strings/item_name.cpp applies it.
 
 Reading csf files: untrusted input. Run with -I; the files are only read.
 """
@@ -291,6 +298,50 @@ def file_path(code):
     return os.path.join(LANG_DIR, f"csf_{code}.txt")
 
 
+def forms_path(code):
+    return os.path.join(LANG_DIR, f"forms_{code}.txt")
+
+
+def parse_forms(path):
+    """{label lowered: ('gender', label, g)} / ('form', label, [f, n, pl]), errors; as
+    csf_fallback.cpp's parseWordForms reads it."""
+    entries, errors = OrderedDict(), []
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    for n, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip(" \t\r")
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^(\S+)[ \t]+(\S+)[ \t]*=(.*)$", line)
+        if not m:
+            errors.append(f"{n}: not 'gender <label> = <g>' or 'form <label> = <f> | <n> | <pl>'")
+            continue
+        kind, label, value = m.group(1), m.group(2), m.group(3).strip(" \t")
+        if any(c <= " " or c > "~" for c in label):
+            errors.append(f"{n}: bad label {label!r}")
+            continue
+        key = (kind, label.lower())
+        if key in entries:
+            errors.append(f"{n}: {label}: {kind} given twice")
+            continue
+        if kind == "gender":
+            if value not in ("m", "f", "n", "pl"):
+                errors.append(f"{n}: {label}: gender {value!r} (m, f, n or pl)")
+                continue
+            entries[key] = ("gender", label, value)
+        elif kind == "form":
+            forms = [x.strip(" \t") for x in value.split("|")]
+            if len(forms) != 3 or not all(forms):
+                errors.append(f"{n}: {label}: not three forms (feminine | neuter | plural)")
+                continue
+            entries[key] = ("form", label, forms)
+        else:
+            errors.append(f"{n}: {kind!r}: not gender or form")
+    return entries, errors
+
+
 def write_file(code, entries):
     total = len(entries)
     mt = sum(1 for e in entries.values() if e["mt"])
@@ -450,6 +501,10 @@ def fallback_codes():
         if re.match(r"^csf_[a-z]{2,3}\.txt$", f) and f[4:-4] not in LANGUAGES)
 
 
+def forms_codes():
+    return sorted(f[6:-4] for f in os.listdir(LANG_DIR) if re.match(r"^forms_[a-z]{2,3}\.txt$", f))
+
+
 def lang_csfs(specs):
     out = {}
     for s in specs:
@@ -476,9 +531,22 @@ def cmd_check(args):
             gone = [english[k][0] for k in labels if k not in entries]
             if gone:
                 failures.append(f"csf_{code}.txt: {len(gone)} labels its csfs lack have no entry: {', '.join(gone[:10])}")
+    for code in forms_codes():
+        name = f"forms_{code}.txt"
+        if not os.path.exists(file_path(code)):
+            failures.append(f"{name}: no csf_{code}.txt beside it (its words are that file's)")
+            continue
+        texts, _ = parse_file(file_path(code))
+        forms, errs = parse_forms(forms_path(code))
+        failures += [f"{name}:{e}" for e in errs]
+        for (kind, k), (_, label, value) in forms.items():
+            if k not in texts:
+                failures.append(f"{name}: {label}: no such label in csf_{code}.txt")
+            if english is not None and k not in english:
+                failures.append(f"{name}: {label}: no such label in the English csf")
     for f in failures:
         print(f)
-    print(f"csf fallbacks: {', '.join(fallback_codes()) or 'none'}: " +
+    print(f"csf fallbacks: {', '.join(fallback_codes()) or 'none'}; forms: {', '.join(forms_codes()) or 'none'}: " +
           ("clean" if not failures else f"{len(failures)} problems"))
     return 1 if failures else 0
 

@@ -12835,13 +12835,13 @@ input_mode.text = A game controller is connected. Which will you play with?
 #@ 36e491e1: Game Controller
 input_mode.title = Game Controller
 
-# noxsdl/src/item_names.cpp:117
+# noxsdl/src/item_names.cpp:116
 #@ b95594ac: {book_of} {title}
 item.name.book = {book_of} {title}
-# noxsdl/src/item_names.cpp:104
+# noxsdl/src/item_names.cpp:103
 #@ dcdac724: {creature} {lore_scroll}
 item.name.lore_scroll = {creature} {lore_scroll}
-# noxsdl/src/item_names.cpp:75
+# noxcore/src/strings/item_name.cpp:42
 #@ efc0a68a: [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
 item.name.order = [{quality} ][{material} ]{item}[ {enchant}][ {enchant2}]
 

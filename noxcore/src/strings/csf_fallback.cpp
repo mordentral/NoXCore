@@ -180,9 +180,91 @@ CsfFallbackRule csfFallbackRule(std::string_view language, bool csfInLanguage)
     return language != "zh" && csfInLanguage ? CsfFallbackRule::Fill : CsfFallbackRule::Replace;
 }
 
+void parseWordForms(std::string_view text, CsfFallback& into)
+{
+    if (text.starts_with("\xEF\xBB\xBF")) {
+        text.remove_prefix(3);
+    }
+    int lineNo = 0;
+    const auto fail = [&](const std::string& why) { into.formErrors.push_back(std::to_string(lineNo) + ": " + why); };
+    while (!text.empty()) {
+        const std::size_t nl = text.find('\n');
+        const std::string_view line = trimmed(text.substr(0, nl));
+        text = nl == std::string_view::npos ? std::string_view() : text.substr(nl + 1);
+        ++lineNo;
+        if (line.empty() || line.front() == '#') {
+            continue;
+        }
+        // "<gender|form> <label> = <value>"
+        const std::size_t sp = line.find_first_of(" \t");
+        const std::size_t eq = line.find('=');
+        if (sp == std::string_view::npos || eq == std::string_view::npos || eq < sp) {
+            fail("not \"gender <label> = <g>\" or \"form <label> = <f> | <n> | <pl>\"");
+            continue;
+        }
+        const std::string_view kind = line.substr(0, sp);
+        const std::string_view label = trimmed(line.substr(sp, eq - sp));
+        const std::string_view value = trimmed(line.substr(eq + 1));
+        if (!validLabel(label)) {
+            fail("bad label \"" + std::string(label) + "\"");
+            continue;
+        }
+        const std::string key(label);
+        if (kind == "gender") {
+            Gender g{};
+            if (value == "m") g = Gender::Masculine;
+            else if (value == "f") g = Gender::Feminine;
+            else if (value == "n") g = Gender::Neuter;
+            else if (value == "pl") g = Gender::Plural;
+            else {
+                fail(key + ": gender \"" + std::string(value) + "\" (m, f, n or pl)");
+                continue;
+            }
+            if (into.genders.contains(key)) {
+                fail(key + ": gender given twice");
+                continue;
+            }
+            if (g != Gender::Masculine) {
+                into.genders.emplace(key, g);
+            }
+        } else if (kind == "form") {
+            std::array<std::u16string, 3> forms;
+            std::size_t n = 0;
+            std::string_view rest = value;
+            bool ok = true;
+            while (ok) {
+                const std::size_t bar = rest.find('|');
+                const std::string_view one = trimmed(rest.substr(0, bar));
+                ok = n < forms.size() && !one.empty();
+                if (ok) {
+                    forms[n++] = fromUtf8(one);
+                }
+                if (bar == std::string_view::npos) {
+                    break;
+                }
+                rest = rest.substr(bar + 1);
+            }
+            if (!ok || n != forms.size()) {
+                fail(key + ": not three forms (feminine | neuter | plural)");
+                continue;
+            }
+            if (!into.forms.emplace(key, std::move(forms)).second) {
+                fail(key + ": forms given twice");
+            }
+        } else {
+            fail("\"" + std::string(kind) + "\": not gender or form");
+        }
+    }
+}
+
 std::filesystem::path csfFallbackPath(const std::filesystem::path& dir, std::string_view language)
 {
     return dir / ("csf_" + std::string(language) + ".txt");
+}
+
+std::filesystem::path wordFormsPath(const std::filesystem::path& dir, std::string_view language)
+{
+    return dir / ("forms_" + std::string(language) + ".txt");
 }
 
 std::shared_ptr<const CsfFallback> loadCsfFallback(const std::filesystem::path& dir, std::string_view language)
@@ -198,6 +280,11 @@ std::shared_ptr<const CsfFallback> loadCsfFallback(const std::filesystem::path& 
     buf << in.rdbuf();
     auto f = std::make_shared<CsfFallback>(parseCsfFallback(buf.str()));
     f->language = std::string(language);
+    if (std::ifstream forms(wordFormsPath(dir, language), std::ios::binary); forms) {
+        std::ostringstream formsText;
+        formsText << forms.rdbuf();
+        parseWordForms(formsText.str(), *f);
+    }
     return f;
 }
 
