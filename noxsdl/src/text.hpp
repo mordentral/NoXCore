@@ -199,6 +199,13 @@ inline constexpr float kHanPixelUnits = 100; ///< the Han pixel faces' font unit
 /// their own grid: from a bump of 2 default.fnt's text takes the 12-pixel one.
 inline constexpr int kHanSizeBump = 1;
 inline constexpr int kHanSizeBumpMost = 4;
+/// (noxcpp) How the Han faces join the chain: `first` (Chinese in use: before the Hangul face)
+/// and Noto Sans SC's size bump in game pixels (kHanSizeBump).
+struct HanFonts {
+    bool first = false;
+    int sizeBump = kHanSizeBump;
+    bool operator==(const HanFonts&) const = default;
+};
 class GameFonts {
 public:
     GameFonts(SDL_Renderer* renderer, const std::filesystem::path& gameDir, std::filesystem::path fontDir);
@@ -206,13 +213,9 @@ public:
     GameFonts(const GameFonts&) = delete;
     GameFonts& operator=(const GameFonts&) = delete;
 
-    /// (noxcpp) How the Han faces join the chain: `first` (Chinese in use: before the Hangul face)
-    /// and Noto Sans SC's size bump in game pixels (kHanSizeBump).
-    struct Han {
-        bool first = false;
-        int sizeBump = kHanSizeBump;
-        bool operator==(const Han&) const = default;
-    };
+    /// (noxcpp) How the Han faces join the chain (HanFonts, outside the class: a nested struct's
+    /// member defaults can't serve this class's own default arguments under GCC).
+    using Han = HanFonts;
 
     /// default.fnt's and large.fnt's Fonts set to the faces font_choice.hpp picks (a role whose
     /// faces are unchanged left as it is).
