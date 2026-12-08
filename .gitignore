@@ -20,6 +20,10 @@ compile_commands.json
 Thumbs.db
 desktop.ini
 
+# Python (the language tools in noxsdl/l10n)
+__pycache__/
+*.pyc
+
 # Running the programs from the source tree: their logs, settings and saves
 noxcore-log.txt
 noxcontent-log.txt
