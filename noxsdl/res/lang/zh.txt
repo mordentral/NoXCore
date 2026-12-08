@@ -9412,6 +9412,8 @@ server.upnp.not_connected = UPnP 路由器未连接
 #@ 07809e57 mt: the router refused the mapping ({why})
 server.upnp.refused = 路由器拒绝了映射（{why}）
 
+#@ 27b05f68 mt: Checking for updates
+update.checking = 正在检查更新
 #@ 6964bb19 mt: Download
 update.download = 下载
 #@ 26c4018b mt: Downloading {name}:\n{done} of {total} MB ({percent}%)

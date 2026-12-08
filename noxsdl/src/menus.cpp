@@ -9,6 +9,7 @@
 #include "console.hpp"
 #include "menu_rules.hpp"
 #include "mode_ui.hpp"
+#include "startup_black.hpp"
 #include "text_fit.hpp"
 #include "wol_screens.hpp"
 
@@ -223,6 +224,7 @@ void Menus::reset()
 void Menus::showMainMenu()
 {
     nowMs_ = SDL_GetTicks(); // (the clock stood still through a game)
+    startUpBlack_ = false;   // ((noxcpp) the start-up's black over by now: the legal screen's end)
     reset();
     showLoading(false);
     stack_.clear();
@@ -2812,12 +2814,26 @@ std::optional<nox::client::PlayerProfile> Menus::saveNewCharacter()
 
 void Menus::draw(SDL_Renderer* renderer, int width, int height)
 {
+    if (const StartUpShown shown = startUpShown(startUpBlack_, dialog_ != nullptr, false); !shown.menus) {
+        // (noxcpp) The start-up's black: the updater's box alone, if it's up.
+        if (shown.dialog) {
+            gui_.drawOnly(renderer, width, height, *dialog_);
+        }
+        return;
+    }
     // The credits' screen in place of the hidden menu.
     if (creditsUp()) {
         credits_->drawScreens(renderer, width, height);
         return;
     }
     gui_.draw(renderer, width, height);
+}
+
+void Menus::drawNotice(SDL_Renderer* renderer, int width, int height, const std::string& text, const std::string& steady)
+{
+    gui::Painter p(renderer, gui_.resources(), width, height);
+    const int w = p.textWidth(steady, true);
+    p.text(text, (640 - w) / 2, (480 - p.fontHeight(true)) / 2, true, nox::gui::Color{240, 180, 42});
 }
 
 void Menus::drawOverAll(SDL_Renderer* renderer, int width, int height) const
@@ -2841,6 +2857,9 @@ void Menus::handleEvent(const SDL_Event& event, int width, int height, std::uint
     }
     if (event.type == SDL_EVENT_KEY_DOWN && gui_.composition().composing()) {
         return; // (noxcpp) Enter, Escape and Backspace are the input method's while it composes
+    }
+    if (!startUpTakesInput(startUpBlack_, dialog_ != nullptr)) {
+        return; // (noxcpp) the start-up's black: the windows not drawn take no clicks, keys or pad
     }
     if (creditsUp()) {
         // The credits' window is modal with the input (Escape too: any key or click skips them).

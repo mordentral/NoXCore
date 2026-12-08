@@ -2,6 +2,7 @@
 #include "updater.hpp"
 
 #include "app.hpp"
+#include "startup_black.hpp"
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -477,6 +478,43 @@ void updateGate(App& app, std::function<void()> then)
     }
     app.updateGateState.then = std::move(then);
     app.updateGateState.step = UpdateGateState::Step::Waiting;
+    app.updateGateState.waitSinceMs = SDL_GetTicks();
+}
+
+std::optional<UpdateWaitNotice> updateWaitNotice(const App& app, std::uint64_t nowMs)
+{
+    const UpdateGateState& g = app.updateGateState;
+    if (!app.updater || g.step != UpdateGateState::Step::Waiting) {
+        return std::nullopt;
+    }
+    const int dots = updateNoticeDots(nowMs - std::min(nowMs, g.waitSinceMs));
+    if (dots < 0) {
+        return std::nullopt;
+    }
+    const std::string line = NOX_TR("update.checking", "Checking for updates");
+    return UpdateWaitNotice{line + std::string(static_cast<std::size_t>(dots), '.'), line + "..."};
+}
+
+bool updateWaitSkips(const App& app, const SDL_Event& event)
+{
+    if (!app.updater || app.updateGateState.step != UpdateGateState::Step::Waiting) {
+        return false;
+    }
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+        return event.key.key == SDLK_ESCAPE && !event.key.repeat;
+    }
+    return event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+           (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST || event.gbutton.button == SDL_GAMEPAD_BUTTON_START);
+}
+
+void skipUpdateWait(App& app)
+{
+    if (app.updateGateState.step != UpdateGateState::Step::Waiting) {
+        return;
+    }
+    SDL_Log("update check: skipped by the player after %llu ms",
+            static_cast<unsigned long long>(SDL_GetTicks() - app.updateGateState.waitSinceMs));
+    proceed(app);
 }
 
 void updateFrame(App& app)

@@ -513,6 +513,8 @@ public:
     /// Steps the slides (30 a second).
     void update(std::uint64_t nowMs);
     void draw(SDL_Renderer* renderer, int width, int height);
+    /// (noxcpp) One top-level window alone (and the pad's focus): the start-up's message box on black.
+    void drawOnly(SDL_Renderer* renderer, int width, int height, Window& top);
     /// Mouse input; returns whether a window took it.
     bool handleEvent(const SDL_Event& event, int width, int height);
 

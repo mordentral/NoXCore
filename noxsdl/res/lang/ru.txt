@@ -9510,6 +9510,8 @@ server.upnp.not_connected = роутер UPnP не подключен
 #@ 07809e57 mt: the router refused the mapping ({why})
 server.upnp.refused = роутер отказал в пробросе ({why})
 
+#@ 27b05f68 mt: Checking for updates
+update.checking = Проверка обновлений
 #@ 6964bb19 mt: Download
 update.download = Скачать
 #@ 26c4018b mt: Downloading {name}:\n{done} of {total} MB ({percent}%)

@@ -191,9 +191,9 @@ public:
     /// A notice over the screen (Gui_Dialog_Create with flags 0x21: OK), its title and text string
     /// ids ("Noxworld.c:Notification", "Noxworld.c:Timeout": Gui_ShowTimeoutNotice's).
     void notice(const std::string& titleId, const std::string& textId);
-    /// (noxcpp) The updater's message box (updater.hpp), before any screen is up: dialog()'s, over the
-    /// background alone (the Options / Back bar hidden till a screen comes), Escape its No or Cancel
-    /// (nothing with neither).
+    /// (noxcpp) The updater's message box (updater.hpp), before any screen is up: dialog()'s, on the
+    /// start-up's black (setStartUpBlack; else over the background alone, the Options / Back bar hidden
+    /// till a screen comes), Escape its No or Cancel (nothing with neither).
     void updaterDialog(const std::string& title, const std::string& text, std::uint32_t flags, std::function<void()> onOk,
                        std::function<void()> onCancel, const std::string& yesText = {}, const std::string& noText = {});
     /// Its text now (a download's progress).
@@ -259,6 +259,18 @@ public:
     /// The Options window has gone (Escape, the bar's Back): the screen it was opened from comes
     /// back, as Back from any screen.
     void optionsClosed();
+
+    /// (noxcpp) The start-up's black (startup_black.hpp), from launch till its legal screen: nothing of
+    /// the menus is drawn but a message box that's up (the updater's), and nothing but that box takes
+    /// input. Off again with the main menu at the latest (showMainMenu).
+    void setStartUpBlack(bool on) { startUpBlack_ = on; }
+    bool startUpBlack() const { return startUpBlack_; }
+    /// A message box is up (at start-up, the updater's).
+    bool dialogUp() const { return dialog_ != nullptr; }
+    /// (noxcpp) A line in the middle of the menus' 640 x 480, in the large font and the message boxes'
+    /// gold: the update check's wait (updateWaitNotice). Placed by `steady` (the line at its widest,
+    /// its moving dots all there) so it doesn't shift as they change.
+    void drawNotice(SDL_Renderer* renderer, int width, int height, const std::string& text, const std::string& steady);
 
     void update(std::uint64_t nowMs);
     void draw(SDL_Renderer* renderer, int width, int height);
@@ -543,6 +555,7 @@ private:
     std::string charScreen_;
     std::map<std::string, bool, std::less<>> modeOnly_;
     gui::Window* dialog_ = nullptr;
+    bool startUpBlack_ = false; ///< (noxcpp) setStartUpBlack
     /// The keys of the dialog `dialogKeysOf_` (noxcpp's mode lists: arrows and Enter) while it's
     /// the one up; true when it took the key.
     std::function<bool(const SDL_KeyboardEvent&)> dialogKeys_;

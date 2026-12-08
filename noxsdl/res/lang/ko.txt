@@ -9412,6 +9412,8 @@ server.upnp.not_connected = UPnP 공유기가 연결되어 있지 않습니다
 #@ 07809e57 mt: the router refused the mapping ({why})
 server.upnp.refused = 공유기가 매핑을 거부했습니다({why})
 
+#@ 27b05f68 mt: Checking for updates
+update.checking = 업데이트 확인 중
 #@ 6964bb19 mt: Download
 update.download = 다운로드
 #@ 26c4018b mt: Downloading {name}:\n{done} of {total} MB ({percent}%)

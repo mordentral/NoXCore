@@ -3,7 +3,8 @@
 // Options' "Check for updates at start" on, the site's latest.txt is fetched on a thread of its own
 // as the program loads. Before the start-up's movies and the main menu, the menus wait for it a
 // moment at most (kGateMs from the check's start; no network or no answer: skipped, said in the log
-// only); a newer program is offered in the game's message box: Update Now downloads it (progress,
+// only; a wait past a moment says "Checking for updates" on the start-up's black, and Escape or the
+// pad's B or Start skips it as the time running out does); a newer program is offered in the game's message box: Update Now downloads it (progress,
 // Cancel), checks its size and SHA-256, unpacks the files the package's list names (never the
 // player's: update.hpp's protectedPath) to a staging folder, swaps them in (the old ones moved aside,
 // every move undone if one fails) and starts the new program; or Skip. Then, with the HD images pack
@@ -24,6 +25,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+union SDL_Event;
 
 namespace noxsdl {
 
@@ -108,6 +111,7 @@ struct UpdateGateState {
     };
     Step step = Step::None;
     std::function<void()> then;
+    std::uint64_t waitSinceMs = 0; ///< when the gate began waiting (its notice comes a moment after)
     bool hd = false;   ///< the work is the HD pack's
     std::string name;  ///< the release's name
     std::uint64_t shownKey = ~0ull; ///< the progress the box's text shows (its stage and tenths of a megabyte)
@@ -118,5 +122,17 @@ struct UpdateGateState {
 void updateGate(App& app, std::function<void()> then);
 /// Each menus frame: the gate's waiting, its offers and their progress.
 void updateFrame(App& app);
+/// While the gate waits for the check, once it has waited kUpdateNoticeAfterMs (startup_black.hpp):
+/// "Checking for updates" and its moving dots, for the start-up's black; none otherwise. `steady`:
+/// the line with all its dots (where it's placed, so it doesn't shift).
+struct UpdateWaitNotice {
+    std::string text;
+    std::string steady;
+};
+std::optional<UpdateWaitNotice> updateWaitNotice(const App& app, std::uint64_t nowMs);
+/// Whether `event` (as SDL gave it) skips the wait: Escape, or the pad's B or Start, while it waits.
+bool updateWaitSkips(const App& app, const SDL_Event& event);
+/// The wait given up, as its time running out does (said in the log).
+void skipUpdateWait(App& app);
 
 } // namespace noxsdl

@@ -430,6 +430,15 @@ void Gui::draw(SDL_Renderer* renderer, int width, int height)
     }
 }
 
+void Gui::drawOnly(SDL_Renderer* renderer, int width, int height, Window& top)
+{
+    Painter p = painter(renderer, width, height);
+    drawWindow(top, p);
+    if (navConnected()) {
+        drawNav(p);
+    }
+}
+
 void Gui::drawNav(Painter& p)
 {
     if (!padNav_) {
