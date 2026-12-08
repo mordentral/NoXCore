@@ -8,7 +8,9 @@
 //   400    Westwood Online or network (ArnaMain.wnd). Westwood Online logs in first
 //          (1700); Network goes straight to 10000 without a login, as before. Network's game
 //          list is LAN play's, as the game's: the LAN's games (and servers.txt's, after them),
-//          never XWIS's. Westwood Online's lists XWIS, plus the LAN and servers.txt.
+//          never XWIS's. Westwood Online's lists XWIS, plus the LAN and servers.txt. (noxcpp:
+//          Replays, under Network, goes on to 520, the replays (menus_replays.cpp); its Back and
+//          a replay's end come back here.)
 //   1700   the XWIS login (wollogin.c, wolapi.wnd): the saved logins (WOLAPI's
 //          Wchat\Nick1-128, io/wol_login.hpp) in the list, a pick filling the name, the password
 //          (saved encoded) and "Save This Login?"; Login logs in to XWIS (lobby/wol_chat), saves
@@ -174,7 +176,7 @@ public:
     Menus& operator=(const Menus&) = delete;
 
     void showMainMenu();
-    /// (noxcpp) The Replays screen (the main menu on the back stack): a replay's end.
+    /// (noxcpp) The Replays screen (the Online screen under it): a replay's end.
     void showReplays();
     /// Straight to the game browser (main menu and online / network on the back stack).
     void showGameBrowser();
@@ -286,6 +288,9 @@ private:
     bool shellSound(int message) const;
     bool onMainMenu(gui::Window& from);
     bool onOnline(gui::Window& from);
+    /// Multiplay's choice (no solo, no quest): before the Online screen, from the main menu or a
+    /// replay's end.
+    void chooseMultiplay();
     bool onBrowser(gui::Window& from);
     bool onOptsBack(gui::Window& from);
     bool onSelChar(gui::Window& from);
@@ -418,7 +423,7 @@ private:
     void enterRestore();
     void fillRestoreList();
     bool onRestore(gui::Window& from);
-    // (noxcpp) Replays (menus_replays.cpp): the main menu's "Replays" and the screen listing them.
+    // (noxcpp) Replays (menus_replays.cpp): the Online screen's "Replays" and the screen listing them.
     void addReplaysButton(nox::gui::WindowDef& def);
     void drawReplaysButton();
     void enterReplays();

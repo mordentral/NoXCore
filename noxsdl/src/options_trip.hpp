@@ -29,7 +29,7 @@ enum class MenuState {
     Online = 400,
     SelChar = 500,
     Restore = 510, ///< (noxcpp) a save's copies (menus_restore.cpp), from SelChar's "Restore backup..."
-    Replays = 520, ///< (noxcpp) the replays (menus_replays.cpp), from the main menu
+    Replays = 520, ///< (noxcpp) the replays (menus_replays.cpp), from the Online screen
     SelClass = 600,
     SelColor = 700,
     Login = 1700,

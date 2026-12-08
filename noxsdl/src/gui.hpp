@@ -158,7 +158,7 @@ public:
     std::string backgroundImage, enabledImage, disabledImage, hiliteImage, selectedImage;
     SDL_Point imageOffset{};
     /// (noxcpp) A button's images drawn only inside this (relative to the window; none: whole): a
-    /// copy of a game button whose picture holds the art round it (the main menu's Replays).
+    /// copy of a game button whose picture holds the art round it (the Online screen's Replays).
     std::optional<SDL_Rect> imageClip;
     bool largeFont = false;
     /// (noxsdl's) The large font drawn at this share of its size (its 16-unit line), for screens whose

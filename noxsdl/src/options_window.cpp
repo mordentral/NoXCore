@@ -303,7 +303,7 @@ std::string_view extraTooltip(std::int32_t id)
     case kRecordGames:
         return NOX_TR("options.tip.record_games",
                       "Records every game you play (solo, hosted or joined) as a\n"
-                      "replay, to watch again from the main menu's Replays.\n"
+                      "replay, to watch again under Multiplay > Replays.\n"
                       "The last 20 are kept in the replays folder; mark one Keep\n"
                       "there (or press F8 in the game) to keep it for good.\n"
                       "A replay shows what the game sent you: chat included.");

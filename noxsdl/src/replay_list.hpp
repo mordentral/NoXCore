@@ -1,10 +1,12 @@
 // (noxcpp) What the Replays screen (menus_replays.cpp) says of each replay: its date and time, map,
-// mode, length and players. No SDL here (the tests use it).
+// mode, length and players; and the Online screen's button that opens it. No SDL here (the tests
+// use it).
 #pragma once
 
 #include "mode_column.hpp"
 
 #include "noxcore/client/replay_file.hpp"
+#include "noxcore/gui/window_file.hpp"
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/strings/l10n.hpp"
 
@@ -15,6 +17,37 @@
 #include <utility>
 
 namespace noxsdl::replay_list {
+
+/// The Online screen's "Replays" (ArnaMain.wnd, the screen Multiplay opens): its id (no game window
+/// file uses it) and where it goes in the bottom half (420, from 240 down): under Network (421, at
+/// 237, 16), in the same column, on the rods Network's hanger hangs down to the bar.
+inline constexpr std::int32_t kOnlineBottom = 420, kNetwork = 421, kReplaysButton = 4296;
+inline constexpr int kReplaysButtonX = 237, kReplaysButtonY = 100;
+
+/// Adds the button to the Online screen's `def`: a copy of Network's (its pictures and font), its
+/// text and tooltip left to the caller, first in the bottom half's children (drawn last, over the
+/// hanger rods it crosses). False when the file has no Network button.
+inline bool addOnlineButton(nox::gui::WindowDef& def)
+{
+    for (auto& half : def.children) {
+        if (half.id != kOnlineBottom) {
+            continue;
+        }
+        const nox::gui::WindowDef* network = half.find(kNetwork);
+        if (!network) {
+            return false;
+        }
+        nox::gui::WindowDef b = *network;
+        b.id = kReplaysButton;
+        b.x = kReplaysButtonX;
+        b.y = kReplaysButtonY;
+        b.text.clear();
+        b.tooltip.clear();
+        half.children.insert(half.children.begin(), std::move(b));
+        return true;
+    }
+    return false;
+}
 
 /// A length as the screen shows it: "4:05", "1:02:03".
 inline std::string lengthText(std::uint32_t ms)

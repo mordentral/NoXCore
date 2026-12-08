@@ -12866,16 +12866,16 @@ lobby.browser.xwis_logging_in = XWIS: logging in as {nick}
 # noxcore/src/lobby/browser.cpp:283
 #@ a1d5c981: XWIS: timed out
 lobby.browser.xwis_timed_out = XWIS: timed out
-# noxsdl/src/menus.cpp:1192
+# noxsdl/src/menus.cpp:1198
 #@ 639e2803: Log in to XWIS (a new name makes a new account with this password)
 lobby.login.go_tip = Log in to XWIS (a new name makes a new account with this password)
 # noxsdl/src/wol_screens.hpp:35
 #@ 7d20314c: Log in with your XWIS account. A new name becomes your account with the password you type; for a name registered at xwis.net, use the game password from xwis.net/ga. Skip Login plays with no name (a game you host is listed under a generated one).
 lobby.login.help = Log in with your XWIS account. A new name becomes your account with the password you type; for a name registered at xwis.net, use the game password from xwis.net/ga. Skip Login plays with no name (a game you host is listed under a generated one).
-# noxsdl/src/menus.cpp:1187
+# noxsdl/src/menus.cpp:1193
 #@ 68ee0803: Skip Login
 lobby.login.skip = Skip Login
-# noxsdl/src/menus.cpp:1188
+# noxsdl/src/menus.cpp:1194
 #@ f4f63f02: Go to the game list with no login name (a game you host is listed on XWIS under a generated one)
 lobby.login.skip_tip = Go to the game list with no login name (a game you host is listed on XWIS under a generated one)
 # noxcore/src/lobby/servserv.cpp:282, noxcore/src/lobby/servserv.cpp:293, noxcore/src/lobby/servserv.cpp:430
@@ -13086,7 +13086,7 @@ menus.host_listing.why_no_xwis = XWIS is off here (--no-xwis)
 # noxsdl/src/host_listing.hpp:42
 #@ 353cc175: you aren't logged in to XWIS (Online > Network), and XWIS lists a game under its host's login
 menus.host_listing.why_not_logged_in = you aren't logged in to XWIS (Online > Network), and XWIS lists a game under its host's login
-# noxsdl/src/menus.cpp:454, noxsdl/src/menus_modes.cpp:480
+# noxsdl/src/menus.cpp:450, noxsdl/src/menus_modes.cpp:480
 #@ 291bbe93: Game Modes
 menus.main.game_modes = Game Modes
 # noxsdl/src/menus_modes.cpp:412
@@ -13188,51 +13188,51 @@ menus.modes.start = Start
 # noxsdl/src/mode_list.cpp:50
 #@ b3a43630: Yes
 menus.modes.yes = Yes
-# noxsdl/src/menus_replays.cpp:66
+# noxsdl/src/menus_replays.cpp:50
 #@ d29d8613: Replays
 menus.replays.button = Replays
-# noxsdl/src/menus_replays.cpp:247
+# noxsdl/src/menus_replays.cpp:234
 #@ 2bd11a65: Delete this replay? It can't be brought back.
 menus.replays.confirm_delete = Delete this replay? It can't be brought back.
-# noxsdl/src/menus_replays.cpp:142
+# noxsdl/src/menus_replays.cpp:129
 #@ 5797ea6a: Delete
 menus.replays.delete = Delete
-# noxsdl/src/menus_replays.cpp:190, noxsdl/src/menus_replays.cpp:215
+# noxsdl/src/menus_replays.cpp:177, noxsdl/src/menus_replays.cpp:202
 #@ 555cbe68: Keep
 menus.replays.keep = Keep
-# noxsdl/src/replay_list.hpp:88
+# noxsdl/src/replay_list.hpp:121
 #@ 4f40de79: Kept
 menus.replays.kept_mark = Kept
-# noxsdl/src/replay_list.hpp:112
+# noxsdl/src/replay_list.hpp:145
 #@ 519354e1: +{n} map | +{n} maps
 menus.replays.more_maps[one] = +{n} map
 menus.replays.more_maps[other] = +{n} maps
-# noxsdl/src/replay_list.hpp:104
+# noxsdl/src/replay_list.hpp:137
 #@ f5a34173: Recorded with a newer NoX Core
 menus.replays.newer = Recorded with a newer NoX Core
-# noxsdl/src/menus_replays.cpp:120
+# noxsdl/src/menus_replays.cpp:107
 #@ 407de373: No replays yet: turn on Record Games in Options (More).
 menus.replays.none = No replays yet: turn on Record Games in Options (More).
-# noxsdl/src/replay_list.hpp:118
+# noxsdl/src/replay_list.hpp:151
 #@ 7d3ff7b9: {n} player | {n} players
 menus.replays.players[one] = {n} player
 menus.replays.players[other] = {n} players
-# noxsdl/src/replay_list.hpp:78
+# noxsdl/src/replay_list.hpp:111
 #@ 073361d5: Recorded with: {build}
 menus.replays.recorded_with = Recorded with: {build}
-# noxsdl/src/replay_list.hpp:75
+# noxsdl/src/replay_list.hpp:108
 #@ d591df99: a source build
 menus.replays.source_build = a source build
-# noxsdl/src/menus_replays.cpp:106, noxsdl/src/menus_replays.cpp:226, noxsdl/src/menus_replays.cpp:247
+# noxsdl/src/menus_replays.cpp:93, noxsdl/src/menus_replays.cpp:213, noxsdl/src/menus_replays.cpp:234
 #@ d29d8613: Replays
 menus.replays.title = Replays
-# noxsdl/src/menus_replays.cpp:190, noxsdl/src/menus_replays.cpp:214
+# noxsdl/src/menus_replays.cpp:177, noxsdl/src/menus_replays.cpp:201
 #@ e646a226: Don't Keep
 menus.replays.unkeep = Don't Keep
-# noxsdl/src/replay_list.hpp:107
+# noxsdl/src/replay_list.hpp:140
 #@ aefd7d7e: Not a replay this version can read
 menus.replays.unreadable = Not a replay this version can read
-# noxsdl/src/menus_replays.cpp:139
+# noxsdl/src/menus_replays.cpp:126
 #@ ec266ec8: Watch
 menus.replays.watch = Watch
 # noxsdl/src/menus_restore.cpp:61
@@ -13259,25 +13259,25 @@ menus.restore.restore = Restore
 # noxsdl/src/menus_restore.cpp:89
 #@ 493204fe: Saved game {slot}
 menus.restore.slot = Saved game {slot}
-# noxsdl/src/menus.cpp:2705
+# noxsdl/src/menus.cpp:2711
 #@ 034ee216: Check that your save folder is writable and has free space. See the log for details.
 menus.save_failed.body = Check that your save folder is writable and has free space. See the log for details.
-# noxsdl/src/menus.cpp:2704
+# noxsdl/src/menus.cpp:2710
 #@ 0685388d: Save failed
 menus.save_failed.title = Save failed
 # noxsdl/src/menus_servers.cpp:154, noxsdl/src/menus_servers.cpp:217
 #@ 9dc3aa14: Add
 menus.servers.add = Add
-# noxsdl/src/menus.cpp:691
+# noxsdl/src/menus.cpp:692
 #@ 02f448d1: Add/Remove
 menus.servers.add_remove = Add/Remove
-# noxsdl/src/menus.cpp:693
+# noxsdl/src/menus.cpp:694
 #@ 06e309b3: Add or remove saved server addresses
 menus.servers.add_remove_tip = Add or remove saved server addresses
 # noxsdl/src/menus_servers.cpp:188
 #@ 858b3346: Server added.
 menus.servers.added = Server added.
-# noxsdl/src/menus.cpp:2246
+# noxsdl/src/menus.cpp:2252
 #@ aa489a85: Address not found. Refresh to try again.
 menus.servers.address_not_found_refresh = Address not found. Refresh to try again.
 # noxsdl/src/menus_servers.cpp:215
@@ -13301,13 +13301,13 @@ menus.servers.confirm_remove = Remove saved address?
 # noxsdl/src/menus_servers.cpp:101
 #@ 435c2969: Add/Remove Servers
 menus.servers.dialog_title = Add/Remove Servers
-# noxsdl/src/menus.cpp:703, noxsdl/src/menus_modes.cpp:480
+# noxsdl/src/menus.cpp:704, noxsdl/src/menus_modes.cpp:480
 #@ c67511e6: Host Custom
 menus.servers.host_custom = Host Custom
-# noxsdl/src/menus.cpp:1448
+# noxsdl/src/menus.cpp:1454
 #@ 6a810ecf: Saved server
 menus.servers.info_saved_server = Saved server
-# noxsdl/src/menus.cpp:1448
+# noxsdl/src/menus.cpp:1454
 #@ 6d7302f2: Server
 menus.servers.info_server = Server
 # noxsdl/src/menus_servers.cpp:120
@@ -13825,8 +13825,8 @@ options.tip.original_fonts = The game's text in Nox-style fonts: the original's 
 #@ 46422cf8: Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 options.tip.pixel_light = Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 # noxsdl/src/options_window.cpp:304
-#@ 8dd66cb3: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again from the main menu's Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
-options.tip.record_games = Records every game you play (solo, hosted or joined) as a\nreplay, to watch again from the main menu's Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+#@ fdfe4155: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again under Multiplay > Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+options.tip.record_games = Records every game you play (solo, hosted or joined) as a\nreplay, to watch again under Multiplay > Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
 # noxsdl/src/options_window.cpp:188
 #@ a39596a7: Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).
 options.tip.smooth_fx = Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).

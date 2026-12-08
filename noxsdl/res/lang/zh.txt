@@ -9191,8 +9191,8 @@ options.tip.mouse_speed = 光标移动的速度：x0.25 到 x3。在 x1.00 时�
 options.tip.original_fonts = 用 Nox 风格的字体显示游戏文本：原版的字形，\n开启“使用高清图像”时平滑绘制。\n关闭：使用书籍字体 Caudex，缺少的字符由 Noto Sans 补充。
 #@ 46422cf8 mt: Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 options.tip.pixel_light = 光照逐像素平滑着色。\n+ 光照平滑，没有块状边缘。\n- 关闭：使用原版较粗的光照网格。
-#@ 8dd66cb3 mt: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again from the main menu's Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
-options.tip.record_games = 把你玩的每局游戏（单人、主持或加入的）\n录制为录像，可在主菜单的“录像”中重看。\n录像文件夹保留最近 20 个；在那里标记“保留”\n（或在游戏中按 F8）即可永久保留。\n录像显示游戏发送给你的内容：包括聊天。
+#@ fdfe4155 mt: Records every game you play (solo, hosted or joined) as a\nreplay, to watch again under Multiplay > Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+options.tip.record_games = 把你玩的每局游戏（单人、主持或加入的）\n录制为录像，可在“多人”>“录像”中重看。\n录像文件夹保留最近 20 个；在那里标记“保留”\n（或在游戏中按 F8）即可永久保留。\n录像显示游戏发送给你的内容：包括聊天。
 #@ a39596a7 mt: Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).
 options.tip.smooth_fx = 火花、射线、光晕、线条和点在你的屏幕分辨率下\n平滑绘制，烟雾爆炸呈现为柔和的尘雾。\n+ 火花、射线和光晕更清晰。\n- 关闭：使用原版的像素形状。\n毒云和力场属于“高清特效”\n（在“更多”页）。
 #@ fa78311a mt: How movement between the server's 30 updates a second is drawn.\nOff: in the server's 30 steps a second, at your frame rate.\nSmooth Movement: each step spread over the frames between updates.\nSmooth Network: everything drawn between updates (adds latency).\nMatch Server: follow server updates; normally 60 FPS in solo play.

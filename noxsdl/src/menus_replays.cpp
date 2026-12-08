@@ -1,6 +1,7 @@
-// (noxcpp) Replays in the menus (noxcore client/replay_file.hpp): "Replays" under the main menu's
-// buttons, and the screen it opens, the character screen's own window file listing the replays in
-// the game folder's replays\, newest first: each one's date, time, map, mode, length and players.
+// (noxcpp) Replays in the menus (noxcore client/replay_file.hpp): "Replays" under the Online
+// screen's buttons (the screen Multiplay opens), and the screen it opens, the character screen's own
+// window file listing the replays in the game folder's replays\, newest first: each one's date,
+// time, map, mode, length and players.
 // Watch plays the selected one; Keep marks it kept (never rotated out: the rotation deletes only
 // the oldest of the rest) or not; Delete asks, then deletes it.
 #include "menus.hpp"
@@ -25,13 +26,12 @@ namespace {
 
 // SelChar.wnd
 constexpr std::int32_t kKeep = 501, kWatch = 502, kDelete = 503, kLabel = 509, kLists = 510, kKind = 511, kName = 512;
-// The main menu's button (in its bottom half, MainMenu.wnd's 120: under Play Intro, left of Credits'
-// hanger) and the screen's line above the lists (the strip the character screen shows
-// places in). No game window file uses the ids.
-constexpr std::int32_t kMainBottom = 120, kCredits = 122, kReplaysButton = 4296, kReplaysLine = 4297;
-constexpr SDL_Point kButtonAt{125, 104}; // (in the bottom half: it starts 270 down)
-// Credits' picture is the art round its button too (its hanger below): the bar and its end caps alone.
-constexpr SDL_Rect kButtonArt{-42, -8, 248, 49};
+// The screen's line above the lists (the strip the character screen shows places in). No game
+// window file uses the id.
+constexpr std::int32_t kReplaysLine = 4297;
+// Network's picture is the art round its button too (its hanger below): the Online screen's
+// button's, the bar and its end caps alone.
+constexpr SDL_Rect kButtonArt{-56, -10, 278, 52};
 constexpr SDL_Rect kLineRect{108, 92, 400, 14};
 
 namespace replay = nox::client::replay;
@@ -41,39 +41,26 @@ namespace fs = std::filesystem;
 
 void Menus::addReplaysButton(nox::gui::WindowDef& def)
 {
-    // A copy of Credits' button (its pictures and font), in the bottom half's free corner.
-    for (auto& child : def.children) {
-        if (child.id != kMainBottom) {
-            continue;
-        }
-        if (const nox::gui::WindowDef* credits = child.find(kCredits)) {
-            nox::gui::WindowDef b = *credits;
-            b.id = kReplaysButton;
-            b.x = kButtonAt.x;
-            b.y = kButtonAt.y;
-            b.text.clear();
-            b.tooltip.clear();
-            // (First: drawn last, over the other buttons' rods and hangers it crosses.)
-            child.children.insert(child.children.begin(), std::move(b));
-        }
-        return;
-    }
+    replay_list::addOnlineButton(def); // (a copy of Network's, under it)
 }
 
 void Menus::drawReplaysButton()
 {
-    if (gui::Window* w = screen_ ? screen_->find(kReplaysButton) : nullptr) {
+    if (gui::Window* w = screen_ ? screen_->find(replay_list::kReplaysButton) : nullptr) {
         w->text = NOX_TR("menus.replays.button", "Replays");
-        w->imageClip = kButtonArt; // (Credits' bar and end caps alone: not its hanger)
+        w->imageClip = kButtonArt; // (Network's bar and end caps alone: not its hanger)
     }
 }
 
 void Menus::showReplays()
 {
+    // Back from a replay (or --replay / --replays): the Online screen under it, as Multiplay leaves
+    // it (no solo, no quest).
     nowMs_ = SDL_GetTicks(); // (the clock stood still through the replay)
     reset();
     showLoading(false);
-    stack_ = {State::MainMenu};
+    chooseMultiplay();
+    stack_ = {State::MainMenu, State::Online};
     enter(State::Replays);
 }
 
