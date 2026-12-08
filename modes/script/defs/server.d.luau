@@ -473,7 +473,7 @@ declare nox: {
     --- Sets a thing's pickup by name: "DefaultPickup", "WeaponPickup" or "ArmorPickup" (an Oblivion staff's without its own line, OblivionUp and wear); nil gives it its type's own back.
     setPickup: (id: number, name: string?) -> (),
     --- # Player levels
-    --- Sets a player's level (1-10), its numbers worked out again.
+    --- Sets a player's level (1-127: past 10 as the engine's own level-up goes once the experience passes XPTable's level 10; the class's numbers stop at 10's), its numbers worked out again (health and mana full).
     setLevel: (unit: number, level: number) -> (),
     --- Sets a player's experience, its client told.
     setExperience: (unit: number, experience: number) -> (),

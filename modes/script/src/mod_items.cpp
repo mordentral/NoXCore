@@ -565,12 +565,14 @@ int noxSecondaryWeapon(lua_State* L)
 
 int noxSetLevel(lua_State* L)
 {
-    // nox.setLevel(unit, level): the stock level (1-10) as the engine sets it (its values read
-    // again: health and mana full; told to its client).
+    // nox.setLevel(unit, level): the level as the engine sets it (its values read again: health
+    // and mana full; told to its client). 1-127: past 10 as the engine's own level-up goes once the
+    // experience passes XPTable's level 10 (no cap there, as in the original; the class's numbers
+    // stop at 10's); the level is read as a signed byte, so no more than 127.
     toolbox::refuseInsideAsked(L, "nox.setLevel");
     server::ServerObject& u = toolbox::playerUnitArg(L, 1);
     const double level = luaL_checknumber(L, 2);
-    luaL_argcheck(L, level >= 1 && level <= 10 && level == std::floor(level), 2, "a level, 1-10");
+    luaL_argcheck(L, level >= 1 && level <= 127 && level == std::floor(level), 2, "a level, 1-127");
     u.player->level = static_cast<std::uint8_t>(level);
     server::readVals(toolbox::worldOf(L), u, true);
     return 0;
