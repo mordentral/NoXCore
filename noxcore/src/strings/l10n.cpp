@@ -1,6 +1,8 @@
 // NoX Core's own text in the player's language: the slots, the language files, the choice.
 #include "noxcore/strings/l10n.hpp"
 
+#include "noxcore/strings/lang_file.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -40,8 +42,19 @@ std::string imguiLabel(const std::string& text, const std::string& en)
     return text + "###" + en;
 }
 
+/// Whether a translation may stand for `s`: the printf directives of each of its texts are the
+/// English's (a plural's [other] form's), so a call site that formats it can't be misled.
+bool sameDirectives(const Slot& s, const Entry& e)
+{
+    const std::vector<std::string> want = printfDirectives(s.plural ? s.enOther : s.en);
+    if (!s.plural) {
+        return printfDirectives(e.text) == want;
+    }
+    return std::all_of(e.forms.begin(), e.forms.end(), [&](const std::string& f) { return f.empty() || printfDirectives(f) == want; });
+}
+
 /// Shows `s` in the language in use (store's catalog; its lock held).
-void apply(Store& st, Slot& s, std::size_t* applied, std::size_t* stale)
+void apply(Store& st, Slot& s, std::size_t* applied, std::size_t* mismatched)
 {
     s.translated = false;
     s.text = s.en;
@@ -53,9 +66,13 @@ void apply(Store& st, Slot& s, std::size_t* applied, std::size_t* stale)
     if (st.language != "en") {
         if (const auto it = st.catalog.entries.find(s.id); it != st.catalog.entries.end()) {
             const Entry& e = it->second;
-            if (e.hash && *e.hash != s.enHash) {
-                if (stale) ++*stale;
-            } else if (e.plural == s.plural) {
+            if (e.stale) {
+                // (the English changed since it was translated: the English shown)
+            } else if (e.plural != s.plural) {
+                // (a plural given as one text, or one text as forms: the English shown)
+            } else if (!sameDirectives(s, e)) {
+                if (mismatched) ++*mismatched;
+            } else {
                 if (s.plural) {
                     // A form the file lacks: its [other], else the English.
                     const std::string& other = e.forms[static_cast<std::size_t>(PluralForm::Other)];
@@ -91,36 +108,9 @@ Slot& make(std::string_view id, std::string_view en, std::string_view other, boo
     s.en = std::string(en);
     s.plural = plural;
     s.enOther = plural ? std::string(other) : std::string();
-    s.enHash = plural ? hashEnglish(en, other) : hashEnglish(en);
     apply(st, s, nullptr, nullptr);
     st.byId.emplace(s.id, &s);
     return s;
-}
-
-std::string_view trimView(std::string_view s)
-{
-    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
-    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.remove_suffix(1);
-    return s;
-}
-
-std::string unescape(std::string_view s)
-{
-    std::string out;
-    out.reserve(s.size());
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        if (s[i] == '\\' && i + 1 < s.size()) {
-            switch (s[i + 1]) {
-            case 'n': out += '\n'; ++i; continue;
-            case 't': out += '\t'; ++i; continue;
-            case 's': out += ' '; ++i; continue;
-            case '\\': out += '\\'; ++i; continue;
-            default: break;
-            }
-        }
-        out += s[i];
-    }
-    return out;
 }
 
 bool validKey(std::string_view k)
@@ -155,34 +145,6 @@ std::size_t placeholderAt(std::string_view s, std::size_t i)
 }
 
 } // namespace
-
-std::uint32_t hashEnglish(std::string_view en, std::string_view enOther)
-{
-    std::uint32_t h = 2166136261u;
-    const auto add = [&](std::string_view s) {
-        for (const char c : s) {
-            h ^= static_cast<unsigned char>(c);
-            h *= 16777619u;
-        }
-    };
-    add(en);
-    if (!enOther.empty()) {
-        add("\x1F");
-        add(enOther);
-    }
-    return h;
-}
-
-std::string hashText(std::uint32_t hash)
-{
-    static constexpr char kHex[] = "0123456789abcdef";
-    std::string s(8, '0');
-    for (int i = 7; i >= 0; --i) {
-        s[static_cast<std::size_t>(i)] = kHex[hash & 0xF];
-        hash >>= 4;
-    }
-    return s;
-}
 
 const Slot& slot(std::string_view id, std::string_view en)
 {
@@ -356,91 +318,64 @@ std::vector<std::string> placeholders(std::string_view text)
     return out;
 }
 
+std::vector<std::string> printfDirectives(std::string_view t)
+{
+    // l10n.py's: %[-+#0]*(\d+|\*)?(\.(\d+|\*))?(hh|h|ll|l|z|j|t|L|I64)?[diouxXeEfgGcspn%]
+    std::vector<std::string> out;
+    const auto digit = [&](std::size_t i) { return i < t.size() && t[i] >= '0' && t[i] <= '9'; };
+    for (std::size_t i = 0; i < t.size(); ++i) {
+        if (t[i] != '%') continue;
+        std::size_t j = i + 1;
+        while (j < t.size() && (t[j] == '-' || t[j] == '+' || t[j] == '#' || t[j] == '0')) ++j;
+        if (j < t.size() && t[j] == '*') ++j;
+        else while (digit(j)) ++j;
+        if (j < t.size() && t[j] == '.' && (digit(j + 1) || (j + 1 < t.size() && t[j + 1] == '*'))) {
+            ++j;
+            if (t[j] == '*') ++j;
+            else while (digit(j)) ++j;
+        }
+        const std::string_view rest = t.substr(j);
+        if (rest.starts_with("hh") || rest.starts_with("ll")) j += 2;
+        else if (rest.starts_with("I64")) j += 3;
+        else if (!rest.empty() && std::string_view("hlzjtL").find(rest.front()) != std::string_view::npos) j += 1;
+        if (j < t.size() && std::string_view("diouxXeEfgGcspn%").find(t[j]) != std::string_view::npos) {
+            out.emplace_back(t.substr(i, j + 1 - i));
+            i = j;
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 Catalog parseCatalog(std::string_view text)
 {
     Catalog c;
-    if (text.starts_with("\xEF\xBB\xBF")) {
-        text.remove_prefix(3);
-    }
-    std::optional<std::uint32_t> pendingHash;
-    bool pendingMachine = false;
-    std::string pendingKey; // the plural whose forms the hash covers
-    int lineNo = 0;
-    while (!text.empty()) {
-        const std::size_t nl = text.find('\n');
-        std::string_view line = text.substr(0, nl);
-        text = nl == std::string_view::npos ? std::string_view() : text.substr(nl + 1);
-        ++lineNo;
-        line = trimView(line);
-        if (line.empty()) {
-            continue;
-        }
-        if (line.starts_with("#@")) {
-            // "#@ <hash> [flags]: <English>"
-            std::string_view rest = trimView(line.substr(2));
-            const std::size_t colon = rest.find(':');
-            std::string_view head = trimView(rest.substr(0, colon));
-            const std::size_t sp = head.find(' ');
-            const std::string_view hex = head.substr(0, sp);
-            std::uint32_t h = 0;
-            bool ok = hex.size() == 8;
-            for (const char ch : hex) {
-                h <<= 4;
-                if (ch >= '0' && ch <= '9') h |= static_cast<std::uint32_t>(ch - '0');
-                else if (ch >= 'a' && ch <= 'f') h |= static_cast<std::uint32_t>(ch - 'a' + 10);
-                else ok = false;
-            }
-            if (!ok) {
-                c.errors.push_back(std::to_string(lineNo) + ": a \"#@\" line without an 8-digit hash");
-                pendingHash.reset();
-                continue;
-            }
-            pendingHash = h;
-            pendingMachine = sp != std::string_view::npos && head.substr(sp).find("mt") != std::string_view::npos;
-            pendingKey.clear();
-            continue;
-        }
-        if (line.front() == '#') {
-            continue;
-        }
-        const std::size_t eq = line.find('=');
-        if (eq == std::string_view::npos) {
-            c.errors.push_back(std::to_string(lineNo) + ": not \"key = text\"");
-            continue;
-        }
-        std::string_view key = trimView(line.substr(0, eq));
-        const std::string value = unescape(trimView(line.substr(eq + 1)));
+    for (strings::langfile::Line& l : strings::langfile::parse(text, '.', strings::langfile::kOk | strings::langfile::kStale, c.errors)) {
+        const auto fail = [&](const std::string& why) { c.errors.push_back(std::to_string(l.line) + ": " + why); };
         std::optional<PluralForm> form;
-        if (const std::size_t br = key.find('['); br != std::string_view::npos && key.back() == ']') {
-            form = formNamed(key.substr(br + 1, key.size() - br - 2));
+        if (l.hasPart) {
+            form = formNamed(l.part);
             if (!form) {
-                c.errors.push_back(std::to_string(lineNo) + ": unknown plural form in " + std::string(key));
+                fail("unknown plural form [" + l.part + "]");
                 continue;
             }
-            key = key.substr(0, br);
         }
-        if (!validKey(key)) {
-            c.errors.push_back(std::to_string(lineNo) + ": bad key \"" + std::string(key) + "\"");
+        if (!validKey(l.key)) {
+            fail("bad key \"" + l.key + "\"");
             continue;
         }
-        const std::string k(key);
-        Entry& e = c.entries[k];
+        Entry& e = c.entries[l.key];
         if (e.line == 0) {
-            e.line = lineNo;
+            e.line = l.line;
         }
-        // The hash line covers the entry after it, and a plural's later forms.
-        if (pendingHash && (pendingKey.empty() || pendingKey == k)) {
-            e.hash = pendingHash;
-            e.machine = pendingMachine;
-        }
+        // (an entry's tags are its lines' together)
+        e.reviewed = e.reviewed || (l.tags & strings::langfile::kOk) != 0;
+        e.stale = e.stale || (l.tags & strings::langfile::kStale) != 0;
         if (form) {
             e.plural = true;
-            e.forms[static_cast<std::size_t>(*form)] = value;
-            pendingKey = k;
+            e.forms[static_cast<std::size_t>(*form)] = std::move(l.text);
         } else {
-            e.text = value;
-            pendingHash.reset();
-            pendingKey.clear();
+            e.text = std::move(l.text);
         }
     }
     return c;
@@ -448,17 +383,7 @@ Catalog parseCatalog(std::string_view text)
 
 std::string escapeText(std::string_view text)
 {
-    std::string out;
-    out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const char ch = text[i];
-        if (ch == '\\') out += "\\\\";
-        else if (ch == '\n') out += "\\n";
-        else if (ch == '\t') out += "\\t";
-        else if (ch == ' ' && (i == 0 || i + 1 == text.size())) out += "\\s";
-        else out += ch;
-    }
-    return out;
+    return strings::langfile::escapeText(text);
 }
 
 LoadReport setLanguage(std::string_view code, Catalog catalog)
@@ -469,13 +394,14 @@ LoadReport setLanguage(std::string_view code, Catalog catalog)
     r.loaded = true;
     r.entries = catalog.entries.size();
     r.errors = catalog.errors;
+    r.stale = static_cast<std::size_t>(std::count_if(catalog.entries.begin(), catalog.entries.end(), [](const auto& e) { return e.second.stale; }));
     Store& st = store();
     {
         std::lock_guard lock(st.mutex);
         st.language = std::string(code);
         st.catalog = std::move(catalog);
         for (Slot& s : st.slots) {
-            apply(st, s, &r.applied, &r.stale);
+            apply(st, s, &r.applied, &r.mismatched);
         }
         ++st.revision;
     }

@@ -2,8 +2,8 @@
 // (noxsdl item_names.cpp) and the server's messages (server::Items::fullName) both word it: the
 // quality's and the material's words, the item's own name, the enchantments' words, in the
 // language's order (l10n item.name.order: English's "[{quality} ][{material} ]{item}[ {enchant}][
-// {enchant2}]"), the two adjectives agreeing with the noun where the language's forms file says how
-// (csf_fallback.hpp, forms_<code>.txt: Russian's "Прочная Кольчуга").
+// {enchant2}]"), the two adjectives agreeing with the noun where the language's csf fallback says how
+// (csf_fallback.hpp: csf_<code>.txt's genders and forms; Russian's "Прочная Кольчуга").
 //
 // Agreement only between NoX Core's own words: an adjective and a noun whose texts in use are the
 // csf fallback's for their labels (always so under the Replace rule, an English install in

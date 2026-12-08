@@ -61,9 +61,9 @@ nox::l10n::LoadReport pickLanguage(std::string_view configured, const nox::strin
     if (choice.code == "en") {
         SDL_Log("language: English (%s; have: %s; %.1f ms)", choice.reason.c_str(), have.c_str(), ms);
     } else {
-        SDL_Log("language: %s (%s): lang/%s.txt, %zu entries, %zu errors (%.1f ms)",
+        SDL_Log("language: %s (%s): lang/%s.txt, %zu entries (%zu stale), %zu errors (%.1f ms)",
                 std::string(nox::l10n::languageName(choice.code)).c_str(), choice.reason.c_str(), choice.code.c_str(),
-                report.entries, report.errors.size(), ms);
+                report.entries, report.stale, report.errors.size(), ms);
         for (std::size_t i = 0; i < report.errors.size() && i < 10; ++i) {
             SDL_Log("lang/%s.txt:%s", choice.code.c_str(), report.errors[i].c_str());
         }
@@ -115,26 +115,25 @@ void attachCsfFallback(nox::strings::StringTable& csf, const nox::strings::CsfLa
     if (nox::strings::csfFallbackRule(language, csfInLanguage) == nox::strings::CsfFallbackRule::Replace) {
         // (noxcpp) The csf isn't in this language (the language no install is in, or an install in
         // another): its texts over the csf's (the speech kept).
-        const std::size_t replaced = csf.replaceTexts(*fallback);
+        std::size_t kept = 0;
+        const std::size_t replaced = csf.replaceTexts(*fallback, &kept);
         SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts, over %zu of the csf's labels (it is %s), %zu for labels it lacks; "
-                "%zu errors",
+                "%zu texts left the csf's (their format codes differ); %zu stale; %zu errors",
                 language.c_str(), fallback->entries.size(), replaced,
                 csfGuess.code.empty() ? "in an unknown language" : ("in " + csfGuess.code + ", by its text").c_str(), lacking,
-                fallback->errors.size());
+                kept, fallback->stale, fallback->errors.size());
     } else {
-        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu errors",
-                language.c_str(), fallback->entries.size(), lacking, fallback->errors.size());
+        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu stale; "
+                "%zu errors",
+                language.c_str(), fallback->entries.size(), lacking, fallback->stale, fallback->errors.size());
+    }
+    if (!fallback->genders.empty() || !fallback->forms.empty()) {
+        // (noxcpp) Item names' agreement (strings/item_name.hpp).
+        SDL_Log("lang/csf_%s.txt: %zu nouns' genders, %zu adjectives' forms", language.c_str(), fallback->genders.size(),
+                fallback->forms.size());
     }
     for (std::size_t i = 0; i < fallback->errors.size() && i < 10; ++i) {
         SDL_Log("lang/csf_%s.txt:%s", language.c_str(), fallback->errors[i].c_str());
-    }
-    if (!fallback->genders.empty() || !fallback->forms.empty() || !fallback->formErrors.empty()) {
-        // (noxcpp) lang/forms_<code>.txt: item names' agreement (strings/item_name.hpp).
-        SDL_Log("lang/forms_%s.txt: %zu nouns' genders, %zu adjectives' forms; %zu errors", language.c_str(),
-                fallback->genders.size(), fallback->forms.size(), fallback->formErrors.size());
-        for (std::size_t i = 0; i < fallback->formErrors.size() && i < 10; ++i) {
-            SDL_Log("lang/forms_%s.txt:%s", language.c_str(), fallback->formErrors[i].c_str());
-        }
     }
     csf.setFallback(std::move(fallback));
 }

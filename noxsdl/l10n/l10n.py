@@ -6,25 +6,31 @@ usage: python noxsdl/l10n/l10n.py <command> [args]
 
   extract            read every NOX_TR / NOX_TRC / NOX_TRI / NOX_TRP / NOX_TRK call site and write
                      the English catalog, noxsdl/res/lang/en.txt (run it after changing English).
+                     A key whose English differs from the en.txt it replaces is tagged @stale in
+                     every language (shown in English until translated again); a language's key
+                     the English no longer has is dropped.
   check              fail (exit 1) when: en.txt isn't what the source says; a language lacks a key
-                     (missing); a key's English changed since it was translated (stale: the hash on
-                     its "#@" line differs); a language has a key the English doesn't (orphaned); a
+                     (missing), has one tagged @stale, or one the English doesn't (orphaned); a
                      translation's placeholders ({name}, printf's %d, Dear ImGui's ## id) or plural
-                     forms differ from the English's; or player-facing English is written in the UI
-                     code without NOX_TR (the lint: noxsdl/l10n/lint_allow.txt lists the exceptions).
+                     forms differ from the English's; a file isn't in the tools' order (sections
+                     and names sorted); or player-facing English is written in the UI code without
+                     NOX_TR (the lint: noxsdl/l10n/lint_allow.txt lists the exceptions).
   todo LANG|all [-o FILE]
                      a worksheet of LANG's missing and stale entries (the English, and the old
                      translation of a stale one), to fill in; to stdout, or FILE.
   apply LANG FILE [--reviewed]
-                     merge a filled worksheet into LANG's file: each entry gets the hash of the
-                     English it now translates; flagged "mt" (machine translation) unless its #@
-                     line says otherwise or --reviewed is given.
+                     merge a filled worksheet into LANG's file (its @stale gone); each entry a
+                     machine translation unless its line ends in @ok or --reviewed is given.
+  format [LANG|all]  rewrite a language file in the tools' order (its header kept, other comments
+                     dropped).
   stats              entries, missing, stale and machine-translated counts per language.
   lint [--all]       the lint alone (--all: every hit, the allowlist ignored).
 
+The files' format: noxsdl/l10n/langfile.py (and CONTRIBUTING.md).
+
 THE RULE: whoever adds or changes English text updates every language in the same commit. Change
 the English, run `extract`, then `todo all -o work.txt`, translate (machine translation is fine:
-keep the entry's "mt" flag so a native speaker knows to review it), `apply` each language, and
+leave it without @ok so a native speaker knows to review it), `apply` each language, and
 `check` must pass. ctest runs `check` (the l10n_check test) and so does the public build.
 """
 import os
@@ -33,6 +39,9 @@ import sys
 from collections import OrderedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import langfile  # noqa: E402 (the language files' format, beside this script)
+
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 LANG_DIR = os.path.join(ROOT, "noxsdl", "res", "lang")
 ALLOW_FILE = os.path.join(HERE, "lint_allow.txt")
@@ -263,161 +272,121 @@ def extract():
 
 # ----------------------------------------------------------------------------- language files
 
-def fnv(en, other=None):
-    h = 2166136261
-    data = en.encode("utf-8")
-    if other:
-        data += b"\x1f" + other.encode("utf-8")
-    for b in data:
-        h ^= b
-        h = (h * 16777619) & 0xFFFFFFFF
-    return f"{h:08x}"
-
-
-def english_hash(e):
-    return fnv(e["en"], e["other"] if e["plural"] else None)
+UI_TAGS = {"ok", "stale"}
 
 
 def unescape(s):
-    out, i = [], 0
-    while i < len(s):
-        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] in "nts\\":
-            out.append({"n": "\n", "t": "\t", "s": " ", "\\": "\\"}[s[i + 1]])
-            i += 2
-        else:
-            out.append(s[i])
-            i += 1
-    return "".join(out)
+    return langfile.unescape(s)
 
 
 def escape(s):
-    out = []
-    for i, ch in enumerate(s):
-        if ch == "\\": out.append("\\\\")
-        elif ch == "\n": out.append("\\n")
-        elif ch == "\t": out.append("\\t")
-        elif ch == " " and (i == 0 or i == len(s) - 1): out.append("\\s")
-        else: out.append(ch)
-    return "".join(out)
+    return langfile.escape_text(s)
 
 
-def parse_lang(path):
-    """{key: {'hash', 'mt', 'text', 'forms': {form: text}, 'line'}}, errors (as l10n.cpp reads)."""
+def parse_text(text):
+    """{key: {'tags': set, 'text', 'forms': {form: text}, 'line'}}, errors (as lang_file.cpp and
+    l10n.cpp read it)."""
     entries, errors = OrderedDict(), []
-    pending, pending_mt, pending_key = None, False, None
-    text = read(path)
-    if text.startswith("\ufeff"):
-        text = text[1:]
-    for n, raw in enumerate(text.split("\n"), 1):
-        line = raw.strip(" \t\r")
-        if not line:
+    lines, errs = langfile.parse(text, ".", UI_TAGS)
+    errors += errs
+    for e in lines:
+        key, part, n = e["key"], e["part"], e["line"]
+        if part is not None and part not in FORM_NAMES:
+            errors.append(f"{n}: unknown plural form [{part}]")
             continue
-        if line.startswith("#@"):
-            m = re.match(r"#@\s+([0-9a-f]{8})((?:\s+\w+)*)\s*:", line)
-            if not m:
-                errors.append(f"{n}: a '#@' line without an 8-digit hash")
-                pending = None
-                continue
-            pending, pending_mt, pending_key = m.group(1), "mt" in m.group(2).split(), None
-            continue
-        if line.startswith("#"):
-            continue
-        if "=" not in line:
-            errors.append(f"{n}: not 'key = text'")
-            continue
-        key, val = line.split("=", 1)
-        key, val = key.strip(), unescape(val.strip(" \t\r"))
-        form = None
-        m = re.match(r"^(.*)\[(\w+)\]$", key)
-        if m:
-            key, form = m.group(1), m.group(2)
-            if form not in FORM_NAMES:
-                errors.append(f"{n}: unknown plural form [{form}]")
-                continue
         if not KEY_RX.match(key):
             errors.append(f"{n}: bad key {key!r}")
             continue
-        e = entries.setdefault(key, {"hash": None, "mt": False, "text": None, "forms": {}, "line": n})
-        if pending and (pending_key is None or pending_key == key):
-            e["hash"], e["mt"] = pending, pending_mt
-        if form:
-            e["forms"][form] = val
-            pending_key = key
-        else:
-            if e["text"] is not None:
+        t = entries.setdefault(key, {"tags": set(), "text": None, "forms": {}, "line": n})
+        t["tags"].update(e["tags"])
+        if part is None:
+            if t["text"] is not None:
                 errors.append(f"{n}: {key} given twice")
-            e["text"] = val
-            pending, pending_key = None, None
+            t["text"] = e["text"]
+        else:
+            if part in t["forms"]:
+                errors.append(f"{n}: {key}[{part}] given twice")
+            t["forms"][part] = e["text"]
     return entries, errors
+
+
+def parse_lang(path):
+    return parse_text(read(path))
 
 
 def lang_path(code):
     return os.path.join(LANG_DIR, code + ".txt")
 
 
-def header(code, entries):
-    total = len(entries)
-    mt = sum(1 for e in entries.values() if e["mt"])
+def default_header(code):
     name = LANGUAGES.get(code, code)
-    status = ("machine translation, not yet reviewed by a native speaker" if mt == total and total else
-              f"{total - mt} of {total} entries reviewed; those flagged \"mt\" are machine translations")
     return [
-        f"# NoX Core's own text: {name}",
-        f"# Status: {status}.",
-        "# Each entry is \"key = text\", after a \"#@ <hash> [mt]: <English>\" line: <hash> is the",
-        "# English it translates (noxsdl/l10n/l10n.py keeps it), \"mt\" marks a machine translation a",
-        "# native speaker hasn't checked yet (drop it once checked). Keep every {placeholder}, %d and",
-        "# ## id as the English has them. \\n is a new line, \\s a space at either end.",
-        "",
+        f"# NoX Core's own text: {name}. UTF-8; written by noxsdl/l10n/l10n.py (extract, apply, format).",
+        "# Machine translation unless marked @ok (a native speaker checked it).",
+        "# [section], then \"name = text\": the key is section.name; name[one] [few] [many] [other] give a",
+        "# plural's forms. @stale: the English changed since (shown in English until translated again).",
+        "# Keep every {placeholder}, %d and ## id. \\n is a new line, \\t a tab, \\s a space at either end,",
+        "# \\\\ a backslash, \\@ an @ starting a text's last word. CONTRIBUTING.md has the whole format.",
     ]
 
 
-def write_lang(code, entries, cat):
-    """Writes LANG's file: the English catalog's order, each entry after its #@ line."""
-    lines = header(code, entries)
-    last_area = None
-    for key, e in cat.items():
-        t = entries.get(key)
-        if not t:
+def render_items(entries, cat=None):
+    """(key, parts, tags) for langfile.render: every entry, or only the English's keys with `cat`."""
+    items = []
+    for key, t in entries.items():
+        if cat is not None and key not in cat:
             continue
-        area = key.split(".")[0]
-        if last_area is not None and area != last_area:
-            lines.append("")
-        last_area = area
-        en = e["en"] + (" | " + e["other"] if e["plural"] else "")
-        lines.append(f"#@ {t['hash']}{' mt' if t['mt'] else ''}: {escape(en)}")
-        if e["plural"]:
-            for f in FORM_NAMES:
-                if f in t["forms"]:
-                    lines.append(f"{key}[{f}] = {escape(t['forms'][f])}")
+        if t["forms"]:
+            parts = [(f, t["forms"][f]) for f in FORM_NAMES if f in t["forms"]]
         else:
-            lines.append(f"{key} = {escape(t['text'] or '')}")
-    with open(lang_path(code), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
+            parts = [(None, t["text"] or "")]
+        items.append((key, parts, sorted(t["tags"])))
+    return items
+
+
+def write_lang(code, entries, cat=None):
+    """Writes LANG's file in the tools' order, its header kept (a new file: the default one);
+    with `cat`, only the English's keys (an orphan dropped)."""
+    p = lang_path(code)
+    header = langfile.header_of(read(p)) if os.path.exists(p) else []
+    text = langfile.render(header or default_header(code), render_items(entries, cat), ".")
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+ENGLISH_HEADER = [
+    "# NoX Core's own text: English, the source. Written by noxsdl/l10n/l10n.py extract from the NOX_TR",
+    "# call sites: never edit it by hand. The program has this text built in and never reads this file:",
+    "# it is the template for a new language (copy it to <code>.txt and translate each text) and the",
+    "# English the languages are checked against. When extract finds a key's English changed from this",
+    "# file's, it tags that key @stale in every language. CONTRIBUTING.md has the format.",
+]
 
 
 def write_english(cat):
-    lines = [
-        "# NoX Core's own text: English, the source (written by noxsdl/l10n/l10n.py extract from the",
-        "# NOX_TR call sites; never edit it by hand). The program has this text built in and never",
-        "# reads this file: it is the template for a new language (copy it to <code>.txt, translate",
-        "# each entry and keep its #@ line) and what l10n.py check compares the languages with.",
-        "",
-    ]
-    last_area = None
-    for key, e in cat.items():
-        area = key.split(".")[0]
-        if last_area is not None and area != last_area:
-            lines.append("")
-        last_area = area
-        lines.append(f"# {', '.join(e['where'][:3])}{' ...' if len(e['where']) > 3 else ''}")
-        lines.append(f"#@ {english_hash(e)}: {escape(e['en'] + (' | ' + e['other'] if e['plural'] else ''))}")
-        if e["plural"]:
-            lines.append(f"{key}[one] = {escape(e['en'])}")
-            lines.append(f"{key}[other] = {escape(e['other'])}")
+    items = [(k, [("one", e["en"]), ("other", e["other"])] if e["plural"] else [(None, e["en"])], [])
+             for k, e in cat.items()]
+    return langfile.render(ENGLISH_HEADER, items, ".")
+
+
+def signature(e):
+    """What a key's English is (its text, a plural's other form): what a change of tags @stale."""
+    return (e["en"], e["other"] if e["plural"] else None, e["plural"])
+
+
+def english_file():
+    """The committed English catalog (en.txt) as {key: signature}: the baseline extract compares with."""
+    p = lang_path("en")
+    if not os.path.exists(p):
+        return {}
+    entries, _ = parse_lang(p)
+    out = {}
+    for key, t in entries.items():
+        if t["forms"]:
+            out[key] = (t["forms"].get("one", ""), t["forms"].get("other", ""), True)
         else:
-            lines.append(f"{key} = {escape(e['en'])}")
-    return "\n".join(lines) + "\n"
+            out[key] = (t["text"] or "", None, False)
+    return out
 
 
 def languages():
@@ -471,23 +440,28 @@ def cmd_check():
     if not os.path.exists(en_path) or read(en_path).replace("\r\n", "\n") != english:
         failures.append("noxsdl/res/lang/en.txt is out of date: run `python noxsdl/l10n/l10n.py extract`")
     for code in languages():
-        entries, errs = parse_lang(lang_path(code))
+        text = read(lang_path(code))
+        entries, errs = parse_text(text)
         failures += [f"{code}.txt:{e}" for e in errs]
+        order = langfile.order_problems(text, ".")
+        if order:
+            failures += [f"{code}.txt:{p}" for p in order[:5]]
+            failures.append(f"{code}.txt: not in the tools' order ({len(order)} places): "
+                            f"run `python noxsdl/l10n/l10n.py format {code}`")
         missing, stale, orphan = [], [], []
         for key, e in cat.items():
             t = entries.get(key)
             if t is None:
                 missing.append(key)
                 continue
-            if t["hash"] is None:
-                failures.append(f"{code}.txt:{t['line']}: {key} has no #@ line (the English it translates)")
-            elif t["hash"] != english_hash(e):
+            if "stale" in t["tags"]:
                 stale.append(key)
             failures += [f"{code}.txt:{t['line']}: {p}" for p in check_entry(code, key, e, t)]
         for key, t in entries.items():
             if key not in cat:
                 orphan.append(key)
-        for what, keys in (("missing", missing), ("stale (the English changed since)", stale), ("orphaned (no English)", orphan)):
+        for what, keys in (("missing", missing), ("stale (@stale: the English changed since)", stale),
+                           ("orphaned (no English)", orphan)):
             if keys:
                 shown = ", ".join(keys[:8]) + (f" and {len(keys) - 8} more" if len(keys) > 8 else "")
                 failures.append(f"{code}.txt: {len(keys)} {what}: {shown}")
@@ -509,10 +483,27 @@ def cmd_extract():
     cat, errors = extract()
     for e in errors:
         print(e)
+    before = english_file()
+    changed = [k for k, e in cat.items() if k in before and before[k] != signature(e)]
     with open(lang_path("en"), "w", encoding="utf-8", newline="\n") as f:
         f.write(write_english(cat))
-    print(f"en.txt: {len(cat)} keys")
-    return 1 if errors else 0
+    print(f"en.txt: {len(cat)} keys" + (f", {len(changed)} with changed English" if changed else ""))
+    if errors:
+        print("the languages left as they are: fix the call sites first, then extract again")
+        return 1
+    for code in languages():
+        entries, errs = parse_lang(lang_path(code))
+        if errs:
+            print(f"{code}.txt: {len(errs)} unreadable lines (check lists them): left as it is")
+            continue
+        tagged = [k for k in changed if k in entries and "stale" not in entries[k]["tags"]]
+        for k in tagged:
+            entries[k]["tags"].add("stale")
+        orphans = [k for k in entries if k not in cat]
+        if tagged or orphans:
+            write_lang(code, entries, cat)
+            print(f"{code}.txt: {len(tagged)} tagged @stale" + (f", {len(orphans)} orphaned dropped" if orphans else ""))
+    return 0
 
 
 def cmd_todo(args):
@@ -523,32 +514,34 @@ def cmd_todo(args):
         del args[i:i + 2]
     codes = languages() if args[0] == "all" else [args[0]]
     cat, _ = extract()
-    lines = ["# l10n worksheet: fill in each entry's text after '=' (keep {placeholders}, %d, ## ids),",
-             "# then: python noxsdl/l10n/l10n.py apply <lang> <this file> (one language's section each).",
-             "# Leave \"mt\" on a machine translation's #@ line; drop it for one a native speaker wrote.", ""]
+    lines = ["# l10n worksheet: write each translation after its '=' (keep {placeholders}, %d, ## ids), then:",
+             "# python noxsdl/l10n/l10n.py apply <lang> <this file> (one language's part each). Each goes in",
+             "# as a machine translation; end a line with @ok for one a native speaker wrote or checked.", ""]
     count = 0
     for code in codes:
         p = lang_path(code)
         entries = parse_lang(p)[0] if os.path.exists(p) else {}
-        section = []
+        part, last_sec = [], None
         for key, e in cat.items():
             t = entries.get(key)
-            if t is not None and t["hash"] == english_hash(e):
+            if t is not None and "stale" not in t["tags"]:
                 continue
             count += 1
-            en = e["en"] + (" | " + e["other"] if e["plural"] else "")
-            section.append(f"# {e['where'][0]}{'  (stale: the English changed)' if t else ''}")
+            sec, name = langfile.split_key(key, ".")
+            if sec != last_sec:
+                part += ["", "[" + langfile.escape_name(sec) + "]"]
+                last_sec = sec
+            part.append(f"# en: {escape(e['en'] + (' | ' + e['other'] if e['plural'] else ''))}")
             if t:
                 old = t["text"] if t["text"] is not None else " | ".join(f"[{f}] {v}" for f, v in t["forms"].items())
-                section.append(f"# was: {escape(old)}")
-            section.append(f"#@ {english_hash(e)} mt: {escape(en)}")
+                part.append(f"# was (stale: the English changed): {escape(old)}")
             if e["plural"]:
                 for f in PLURAL_FORMS.get(code, DEFAULT_FORMS):
-                    section.append(f"{key}[{f}] = ")
+                    part.append(f"{name}[{f}] = ")
             else:
-                section.append(f"{key} = ")
-        if section:
-            lines += [f"#### {code}", ""] + section + [""]
+                part.append(f"{name} = ")
+        if part:
+            lines += [f"#### {code}"] + part + [""]
     text = "\n".join(lines) + "\n"
     if out:
         with open(out, "w", encoding="utf-8", newline="\n") as f:
@@ -561,18 +554,16 @@ def cmd_todo(args):
 
 
 def cmd_apply(args):
+    reviewed = "--reviewed" in args
+    args = [a for a in args if a != "--reviewed"]
     code, sheet = args[0], args[1]
     cat, _ = extract()
-    # A worksheet may hold several languages' sections ("#### de"): only this one's is read.
+    # A worksheet may hold several languages' parts ("#### de"): only this one's is read.
     text = read(sheet)
     if "\n#### " in "\n" + text:
         parts = re.split(r"(?m)^#### (\w+)\s*$", text)
         text = "".join(parts[i + 1] for i in range(1, len(parts) - 1, 2) if parts[i] == code)
-    tmp = sheet + ".part"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    new, errs = parse_lang(tmp)
-    os.remove(tmp)
+    new, errs = parse_text(text)
     for e in errs:
         print(f"{sheet}: {e}")
     p = lang_path(code)
@@ -586,9 +577,7 @@ def cmd_apply(args):
             continue
         if not e["plural"]:
             t["forms"] = {}
-        if t["hash"] is None:
-            t["mt"] = "--reviewed" not in args  # (a bare "key = text": a machine translation unless said)
-        t["hash"] = english_hash(e)
+        t["tags"] = {"ok"} if reviewed or "ok" in t["tags"] else set()
         entries[key] = t
         applied += 1
     write_lang(code, entries, cat)
@@ -597,14 +586,28 @@ def cmd_apply(args):
     return 1 if errs else 0
 
 
+def cmd_format(args):
+    codes = languages() if not args or args[0] == "all" else args
+    bad = 0
+    for code in codes:
+        entries, errs = parse_lang(lang_path(code))
+        if errs:
+            print(f"{code}.txt: {len(errs)} unreadable lines, left as it is: " + "; ".join(errs[:5]))
+            bad += 1
+            continue
+        write_lang(code, entries)
+        print(f"{code}.txt: {len(entries)} entries, in the tools' order")
+    return 1 if bad else 0
+
+
 def cmd_stats():
     cat, _ = extract()
     print(f"English: {len(cat)} keys")
     for code in languages():
         entries, _ = parse_lang(lang_path(code))
         have = [k for k in cat if k in entries]
-        stale = [k for k in have if entries[k]["hash"] != english_hash(cat[k])]
-        mt = [k for k in have if entries[k]["mt"]]
+        stale = [k for k in have if "stale" in entries[k]["tags"]]
+        mt = [k for k in have if "ok" not in entries[k]["tags"]]
         print(f"{code}: {len(have)} of {len(cat)}, {len(cat) - len(have)} missing, {len(stale)} stale, "
               f"{len(mt)} machine-translated, {len(entries) - len(have)} orphaned")
     return 0
@@ -788,6 +791,7 @@ def main(argv):
     if cmd == "todo": return cmd_todo(args)
     if cmd == "apply": return cmd_apply(args)
     if cmd == "stats": return cmd_stats()
+    if cmd == "format": return cmd_format(args)
     if cmd == "lint": return cmd_lint(args)
     print(__doc__)
     return 2

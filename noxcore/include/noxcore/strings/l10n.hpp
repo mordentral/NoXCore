@@ -2,14 +2,16 @@
 //
 // English is the source: each piece of text is written where it is used, with a stable key,
 //   w->text = NOX_TR("menus.main.game_modes", "Game Modes");
-// and the language files (lang/<code>.txt beside the program, UTF-8) give it in other languages:
-//   #@ 3f1c2a9b mt: Game Modes
-//   menus.main.game_modes = Spielmodi
-// A key a file lacks, or whose "#@" hash isn't the English's (the English changed since it was
-// translated: stale), shows the English. The key and its English must be literals at the call site:
-// noxsdl/l10n/l10n.py reads them from the source (the English catalog, lang/en.txt, and the checks
-// that keep every language current). Not translated: log lines, the developer console, command
-// line help, and text whose bytes a protocol or file format fixes.
+// and the language files (lang/<code>.txt beside the program, UTF-8; strings/lang_file.hpp's
+// format) give it in other languages:
+//   [menus.main]
+//   game_modes = Spielmodi
+// A key a file lacks, or tags @stale (its English changed since it was translated: l10n.py extract
+// tags it), shows the English; so does a translation whose printf directives (%d, %s...) aren't its
+// English's (a call site may hand the text to printf). The key and its English must be literals at
+// the call site: noxsdl/l10n/l10n.py reads them from the source (the English catalog, lang/en.txt,
+// and the checks that keep every language current). Not translated: log lines, the developer
+// console, command line help, and text whose bytes a protocol or file format fixes.
 //
 // Each call site resolves once: its macro keeps a reference to the key's slot (a static, made the
 // first time it runs), and the slot holds the text in the language in use. setLanguage rewrites
@@ -46,18 +48,11 @@ struct Slot {
     std::string en;      ///< the English (a plural's [one] form)
     std::string enOther; ///< a plural's English [other] form; empty otherwise
     bool plural = false;
-    std::uint32_t enHash = 0; ///< hashEnglish(en[, enOther])
-    std::string text;         ///< shown: the translation, or the English
+    std::string text;        ///< shown: the translation, or the English
     std::string imgui;        ///< as a Dear ImGui label: text, with "###<English>" when they differ
     std::array<std::string, kPluralForms> forms; ///< a plural's shown forms (English's in one and other)
     bool translated = false;
 };
-
-/// The short hash of an English text that a language file's "#@" line keeps (FNV-1a, 32 bits): a
-/// plural's two forms joined by U+001F.
-std::uint32_t hashEnglish(std::string_view en, std::string_view enOther = {});
-/// As 8 lower-case hex digits.
-std::string hashText(std::uint32_t hash);
 
 /// The slot for a key, made on first use (from its English). Thread-safe; the reference stays
 /// valid for the program's life. A key met again with other English keeps its first.
@@ -111,14 +106,17 @@ std::string format(std::string_view pattern, std::span<const Arg> args);
 std::string formatParts(std::string_view pattern, std::initializer_list<Arg> args);
 /// The {name} placeholders in a text, in order (the checks compare them).
 std::vector<std::string> placeholders(std::string_view text);
+/// A text's printf directives (%d, %-3s, %%...), sorted: a translation's must be its English's
+/// (l10n.py check's rule; a translation whose aren't is never shown).
+std::vector<std::string> printfDirectives(std::string_view text);
 
 // ------------------------------------------------------------------- language files
 
 /// One entry of a language file.
 struct Entry {
-    std::optional<std::uint32_t> hash; ///< its "#@" line's: the English it was translated from
-    bool machine = false;              ///< flagged "mt": a machine translation not yet reviewed
-    std::string text;                  ///< the plain entry's text
+    bool reviewed = false; ///< tagged @ok: a native speaker checked it (else a machine translation)
+    bool stale = false;    ///< tagged @stale: its English changed since (the English is shown)
+    std::string text;      ///< the plain entry's text
     std::array<std::string, kPluralForms> forms; ///< a plural's [one] [few] [many] [other]
     bool plural = false;
     int line = 0;
@@ -130,9 +128,9 @@ struct Catalog {
     std::vector<std::string> errors;
 };
 
-/// Reads a language file's text (UTF-8, a BOM allowed). Lines: "# comment", "#@ <hash> [mt]: <English>"
-/// (for the entry after it), "key = text" and "key[form] = text". In a text, \n is a new line, \t a
-/// tab, \s a space (for one at either end: the text is trimmed), \\ a backslash.
+/// Reads a language file's text (UTF-8, a BOM allowed; strings/lang_file.hpp's format, '.' joining
+/// a section and a name): "name = text", "name[form] = text" (a plural's [one] [few] [many]
+/// [other]), tags @ok and @stale.
 Catalog parseCatalog(std::string_view fileText);
 /// A text as a language file writes it (parseCatalog's escapes).
 std::string escapeText(std::string_view text);
@@ -144,7 +142,8 @@ struct LoadReport {
     bool loaded = false;      ///< the file was there and read
     std::size_t entries = 0;  ///< in the file
     std::size_t applied = 0;  ///< slots shown translated (so far: slots are made as text is first used)
-    std::size_t stale = 0;    ///< entries left English because the English changed since
+    std::size_t stale = 0;    ///< entries tagged @stale (left English: the English changed since)
+    std::size_t mismatched = 0; ///< slots left English: the translation's printf directives aren't the English's
     std::vector<std::string> errors;
     double milliseconds = 0;  ///< reading and applying
 };

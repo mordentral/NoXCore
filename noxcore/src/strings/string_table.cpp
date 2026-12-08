@@ -195,7 +195,7 @@ const StringEntry* StringTable::find(std::string_view label) const
     return nullptr;
 }
 
-std::size_t StringTable::replaceTexts(const CsfFallback& texts)
+std::size_t StringTable::replaceTexts(const CsfFallback& texts, std::size_t* kept)
 {
     std::size_t changed = 0;
     for (StringEntry& e : entries_) {
@@ -205,10 +205,18 @@ std::size_t StringTable::replaceTexts(const CsfFallback& texts)
         }
         // (the count kept: a server's random pick among them, and the speech beside each, stay)
         const std::size_t n = std::min(e.variants.size(), it->second.variants.size());
+        bool any = false;
         for (std::size_t i = 0; i < n; ++i) {
+            // (a text whose format codes aren't the csf's own: the game's printf would read its
+            // arguments wrongly, so the csf's text stays)
+            if (!sameFormatCodes(e.variants[i].text, it->second.variants[i].text)) {
+                if (kept) ++*kept;
+                continue;
+            }
             e.variants[i].text = it->second.variants[i].text;
+            any = true;
         }
-        changed += n > 0 ? 1 : 0;
+        changed += any ? 1 : 0;
     }
     return changed;
 }

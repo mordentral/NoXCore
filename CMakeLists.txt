@@ -84,7 +84,7 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/noxsdl/l10n/l10n.py")
     enable_testing()
     add_test(NAME l10n_check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/noxsdl/l10n/l10n.py" check)
-    # The csf fallbacks (lang/csf_<code>.txt): readable, each text with the English's format codes.
+    # The csf fallbacks (lang/csf_<code>.txt): readable, in order, none stale, the format codes agreeing.
     add_test(NAME csf_fallback_check COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/noxsdl/l10n/csf_fallback.py" check)
 endif()
 
