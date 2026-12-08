@@ -174,9 +174,10 @@ CsfFallback parseCsfFallback(std::string_view text)
     return f;
 }
 
-CsfFallbackRule csfFallbackRule(std::string_view language)
+CsfFallbackRule csfFallbackRule(std::string_view language, bool csfInLanguage)
 {
-    return language == "zh" ? CsfFallbackRule::Replace : CsfFallbackRule::Fill;
+    // (No csf is ever Chinese: whatever the guess said, never kept.)
+    return language != "zh" && csfInLanguage ? CsfFallbackRule::Fill : CsfFallbackRule::Replace;
 }
 
 std::filesystem::path csfFallbackPath(const std::filesystem::path& dir, std::string_view language)

@@ -22,15 +22,20 @@ std::filesystem::path languageDirectory()
 }
 
 nox::l10n::LoadReport pickLanguage(std::string_view configured, const nox::strings::StringTable* csf,
-                                   nox::strings::LegacyCodepage codepage)
+                                   nox::strings::LegacyCodepage codepage,
+                                   nox::strings::CsfLanguageGuess* csfGuess)
 {
     const auto start = std::chrono::steady_clock::now();
     std::string csfLanguage;
     if (csf) {
         const auto g = nox::strings::guessCsfLanguage(*csf, codepage);
         csfLanguage = g.code;
-        SDL_Log("nox.csf's language: %s (%s; %zu words, %.1f%% its own, %.1f%% the next)",
-                g.code.empty() ? "unknown" : g.code.c_str(), g.reason, g.words, g.share * 100.0, g.runnerUp * 100.0);
+        SDL_Log("nox.csf's language: %s (%s; %zu words, %.1f%% its own, %.1f%% the next; %.1f%% Cyrillic, %.1f%% Hangul)",
+                g.code.empty() ? "unknown" : g.code.c_str(), g.reason, g.words, g.share * 100.0, g.runnerUp * 100.0,
+                g.cyrillic * 100.0, g.hangul * 100.0);
+        if (csfGuess) {
+            *csfGuess = g;
+        }
     }
     std::vector<std::string> system;
     int count = 0;
@@ -95,7 +100,7 @@ nox::l10n::LoadReport pickLanguageFor(const std::filesystem::path& gameDir)
     return pickLanguage(configured, table ? &*table : nullptr, codepage);
 }
 
-void attachCsfFallback(nox::strings::StringTable& csf)
+void attachCsfFallback(nox::strings::StringTable& csf, const nox::strings::CsfLanguageGuess& csfGuess)
 {
     const std::string language(nox::l10n::language());
     auto fallback = nox::strings::loadCsfFallback(languageDirectory(), language);
@@ -106,11 +111,16 @@ void attachCsfFallback(nox::strings::StringTable& csf)
     for (const auto& [label, entry] : fallback->entries) {
         lacking += csf.find(label) == nullptr ? 1 : 0;
     }
-    if (nox::strings::csfFallbackRule(language) == nox::strings::CsfFallbackRule::Replace) {
-        // (noxcpp) No install is in this language: its texts over the csf's (the speech kept).
+    const bool csfInLanguage = nox::strings::csfIsInLanguage(csfGuess, language);
+    if (nox::strings::csfFallbackRule(language, csfInLanguage) == nox::strings::CsfFallbackRule::Replace) {
+        // (noxcpp) The csf isn't in this language (the language no install is in, or an install in
+        // another): its texts over the csf's (the speech kept).
         const std::size_t replaced = csf.replaceTexts(*fallback);
-        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts, over %zu of the csf's labels, %zu for labels it lacks; %zu errors",
-                language.c_str(), fallback->entries.size(), replaced, lacking, fallback->errors.size());
+        SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts, over %zu of the csf's labels (it is %s), %zu for labels it lacks; "
+                "%zu errors",
+                language.c_str(), fallback->entries.size(), replaced,
+                csfGuess.code.empty() ? "in an unknown language" : ("in " + csfGuess.code + ", by its text").c_str(), lacking,
+                fallback->errors.size());
     } else {
         SDL_Log("nox.csf: lang/csf_%s.txt: %zu texts for labels a csf may lack, %zu of them this one lacks; %zu errors",
                 language.c_str(), fallback->entries.size(), lacking, fallback->errors.size());

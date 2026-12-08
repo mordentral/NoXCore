@@ -5,8 +5,9 @@ The game looks its text up in nox.csf by label ("GUIRank.c:LivesHeading"); a lab
 lacks shows as the bare label. Translations made for older releases (the Russian fan csfs) lack
 the labels later releases added (the quests' splash and secret texts, the vote and rank screens),
 so NoX Core supplies them in the player's language: noxsdl/res/lang/csf_<lang>.txt, read once at
-start (StringTable's fallback). The csf's own text always wins; English needs no file (the English
-csf has every label).
+start (StringTable's fallback). A csf in the player's language keeps its own text; one in another
+language (an English install with Language = ru) takes the file's text over its own, so the files
+cover every label the English csf has. English needs no file.
 
 usage: python -I noxsdl/l10n/csf_fallback.py <command> [args]
 
@@ -297,9 +298,10 @@ def write_file(code, entries):
     status = ("machine translation, not yet reviewed by a native speaker" if mt == total and total else
               f"{total - mt} of {total} entries reviewed; those flagged \"mt\" are machine translations")
     lines = [
-        f"# The game's text where the player's nox.csf lacks it: {name}",
+        f"# The game's own text in NoX Core's translation: {name}",
         f"# Status: {status}.",
-        "# Shown only for a label the csf in use lacks (the csf's own text always wins). Written by",
+        "# Over the csf's text when the csf in use isn't in this language (an English install), else",
+        "# only for a label it lacks (its own text wins). Written by",
         "# noxsdl/l10n/csf_fallback.py (missing / apply; hand fixes are kept). Each entry is",
         "# \"label = text\" after a \"#@ <hash> [mt]: <codes>\" line: <hash> is the English text's, <codes>",
         "# its format codes, new lines and tabs, which the text must keep. \"mt\" marks a machine",

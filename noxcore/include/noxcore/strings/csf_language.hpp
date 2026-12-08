@@ -22,6 +22,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 
 namespace nox::strings {
 
@@ -31,6 +32,11 @@ struct CsfLanguageGuess {
     std::size_t words = 0;   ///< words read
     double share = 0;        ///< the chosen language's share of them
     double runnerUp = 0;     ///< the next language's
+    /// (noxcpp) The share of the words read that are Cyrillic, and Hangul, whatever decided the
+    /// code (csfIsInLanguage: a table taken for Russian or Korean from its header or codepage alone
+    /// may hold English text).
+    double cyrillic = 0;
+    double hangul = 0;
 };
 
 /// The language of `table`, from its text (its strings as decoded: after decodeLegacy under
@@ -39,5 +45,13 @@ struct CsfLanguageGuess {
 CsfLanguageGuess guessCsfLanguage(const StringTable& table, LegacyCodepage codepage);
 inline constexpr std::size_t kMaxWords = 60000;
 inline constexpr double kMinShare = 0.03;
+
+/// (noxcpp) Whether the table `guess` was made from is in `language`, sure enough to keep its own
+/// text over NoX Core's (csfFallbackRule): the guess's code is `language` and, for Russian and
+/// Korean, at least kMinScriptShare of its words are in that script (an English csf read as
+/// Windows-1251, or with a Korean header, is not Russian or Korean text). An unknown table ("")
+/// is in no language.
+bool csfIsInLanguage(const CsfLanguageGuess& guess, std::string_view language);
+inline constexpr double kMinScriptShare = 0.25;
 
 } // namespace nox::strings

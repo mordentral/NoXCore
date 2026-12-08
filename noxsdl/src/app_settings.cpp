@@ -655,10 +655,11 @@ static void rememberLanguage(const App& app)
 /// for the labels it lacks (attachCsfFallback).
 void applyLanguage(App& app)
 {
-    pickLanguage(app.language, app.strings.get(), nox::strings::wireCodepage());
+    nox::strings::CsfLanguageGuess csfLanguage;
+    pickLanguage(app.language, app.strings.get(), nox::strings::wireCodepage(), &csfLanguage);
     app.languages = nox::l10n::availableLanguages(languageDirectory()); // ((noxcpp) Options' Language row)
     if (app.strings) {
-        attachCsfFallback(*app.strings);
+        attachCsfFallback(*app.strings, csfLanguage);
     }
     // (noxcpp) Simplified Chinese taken from a Chinese system with no Language set yet (no csf is
     // ever Chinese): written to noxcore.cfg, so it was chosen on the first start only and stays
