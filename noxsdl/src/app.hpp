@@ -877,6 +877,7 @@ struct App {
         SDL_FPoint pos{}, step{}, target{};
         std::uint32_t frames = 0; ///< client frames (30 a second) since it started
         bool burst = false;
+        bool halfSparked = true; ///< this step's second trail spark thrown halfway (drawFlight)
     };
     std::optional<AwardFlight> flight;
     /// The quiet ability awards (MSG_REPORT_ABILITY_AWARD without 0x80, which fill no slot) the

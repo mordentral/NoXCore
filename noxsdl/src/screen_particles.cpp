@@ -195,7 +195,7 @@ void ScreenParticles::shellPointer(SDL_Point mouse, bool pressed, const std::fun
 }
 
 void ScreenParticles::draw(SDL_Renderer* renderer, std::uint32_t frame, float scale, float offsetX, float offsetY,
-                           float width, float height, bool glow)
+                           float width, float height, bool glow, float between)
 {
     if (frame_ == 0 || frame < frame_) {
         frame_ = frame;
@@ -225,20 +225,35 @@ void ScreenParticles::draw(SDL_Renderer* renderer, std::uint32_t frame, float sc
     camera.y = -offsetY / scale + static_cast<float>(outH) / (2 * scale);
     SDL_Texture* tex = glow ? glowTexture(renderer) : nullptr;
     const bool smooth = fxdraw::smoothOn();
-    for (const auto& s : sparks_) {
-        const auto& c = kColors[static_cast<std::size_t>(s.kind)];
-        // Smooth drawing takes the exact position; the exe's shapes sit on whole pixels.
-        const float x = smooth ? static_cast<float>(s.x) / 65536.0f : static_cast<float>(s.x >> 16);
-        const float y = smooth ? static_cast<float>(s.y) / 65536.0f : static_cast<float>(s.y >> 16);
-        if (tex && s.size > 0) {
-            // The glow: size + 4 round, intensity size x 32, added on.
-            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
-            fxdraw::glow(renderer, camera, tex, x, y, c.glow, static_cast<float>(s.size + 4), s.size * 32);
+    // Smooth drawing takes the exact position; the exe's shapes sit on whole pixels.
+    // `between` of the way to its next step (its velocity, gravity's pull too).
+    const auto at = [&](const Spark& s) {
+        const float bx = static_cast<float>(s.x) + static_cast<float>(s.vx) * between;
+        const float by = static_cast<float>(s.y) + (static_cast<float>(s.vy) + static_cast<float>(s.gravity) * between) * between;
+        return SDL_FPoint{smooth ? bx / 65536.0f : std::floor(bx / 65536.0f), smooth ? by / 65536.0f : std::floor(by / 65536.0f)};
+    };
+    // All the glows, then all the points: drawn spark by spark, the blend and the drawing
+    // kind changed twice a spark, so the renderer couldn't batch them - a spellbook award's burst (600
+    // sparks, their trails up to 2048) was thousands of GPU draws, a 35 ms frame. In two runs each is a
+    // batch. (A point now sits over a later spark's glow instead of under it: not to be seen.)
+    if (tex) {
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+        for (const auto& s : sparks_) {
+            if (s.size > 0) {
+                // The glow: size + 4 round, intensity size x 32, added on.
+                const SDL_FPoint p = at(s);
+                fxdraw::glow(renderer, camera, tex, p.x, p.y, kColors[static_cast<std::size_t>(s.kind)].glow,
+                             static_cast<float>(s.size + 4), s.size * 32);
+            }
         }
+    }
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    for (const auto& s : sparks_) {
         // The point (drawPointMB), size / 2.
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        const auto& c = kColors[static_cast<std::size_t>(s.kind)];
+        const SDL_FPoint p = at(s);
         SDL_SetRenderDrawColor(renderer, c.point.r, c.point.g, c.point.b, 255);
-        fxdraw::point(renderer, camera, x, y, s.size >> 1);
+        fxdraw::point(renderer, camera, p.x, p.y, s.size >> 1);
     }
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 }
