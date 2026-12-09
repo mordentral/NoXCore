@@ -61,8 +61,8 @@ std::unique_ptr<DepthPass> DepthPass::create(SDL_Renderer* renderer)
         return s;
     };
     out->vertex_ = shader(ShaderId::view3d_scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-    out->plain_ = shader(ShaderId::view3d_scene, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-    out->material_ = shader(ShaderId::view3d_material, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+    out->plain_ = shader(ShaderId::view3d_scene, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);       // (+ the mask atlas)
+    out->material_ = shader(ShaderId::view3d_material, SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 1);
     out->particle_ = shader(ShaderId::view3d_particle, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     if (!out->vertex_ || !out->plain_ || !out->material_ || !out->particle_) {
         return nullptr;
@@ -87,7 +87,7 @@ std::unique_ptr<DepthPass> DepthPass::create(SDL_Renderer* renderer)
     // (The casts: MSVC's offsetof isn't a constant expression to clang-cl, which then refuses the
     // narrowing in the braces.)
     attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, static_cast<Uint32>(offsetof(Vertex, x))};
-    attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, static_cast<Uint32>(offsetof(Vertex, u))};
+    attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, static_cast<Uint32>(offsetof(Vertex, u))}; // (u, v, fog)
     attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, static_cast<Uint32>(offsetof(Vertex, r))};
     // Straight alpha blending into the scene texture (every pipeline; the added ones change it below).
     SDL_GPUColorTargetDescription target{};
@@ -158,6 +158,20 @@ std::unique_ptr<DepthPass> DepthPass::create(SDL_Renderer* renderer)
     if (!out->nearest_ || !out->linear_) {
         return nullptr;
     }
+    // The mask atlas (4 MB): the sprites' baked shadows' pixels, not drawn.
+    SDL_GPUTextureCreateInfo maskInfo{};
+    maskInfo.type = SDL_GPU_TEXTURETYPE_2D;
+    maskInfo.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
+    maskInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    maskInfo.width = kMaskSide;
+    maskInfo.height = kMaskSide;
+    maskInfo.layer_count_or_depth = 1;
+    maskInfo.num_levels = 1;
+    out->masks_ = SDL_CreateGPUTexture(device, &maskInfo);
+    if (!out->masks_) {
+        SDL_Log("view3d: mask atlas: %s", SDL_GetError());
+        return nullptr;
+    }
     // The 1x1 target render() reads back to submit the renderer's queued work.
     out->sync_ = SDL_CreateTexture(renderer, kSceneFormat, SDL_TEXTUREACCESS_TARGET, 1, 1);
     if (!out->sync_) {
@@ -194,6 +208,8 @@ DepthPass::~DepthPass()
     release(nearest_, SDL_ReleaseGPUSampler);
     release(linear_, SDL_ReleaseGPUSampler);
     release(depth_, SDL_ReleaseGPUTexture);
+    release(masks_, SDL_ReleaseGPUTexture);
+    release(maskTransfer_, SDL_ReleaseGPUTransferBuffer);
     release(vertexBuffer_, SDL_ReleaseGPUBuffer);
     release(transfer_, SDL_ReleaseGPUTransferBuffer);
     if (scene_) {
@@ -240,6 +256,43 @@ bool DepthPass::ensureTargets(SDL_Renderer* renderer, int width, int height)
 }
 
 // Vertex and upload buffers of at least `bytes`, grown by half again (1 MB at the least).
+DepthPass::MaskRect DepthPass::mask(std::int32_t key, int w, int h, std::span<const std::uint8_t> bits)
+{
+    if (const auto it = maskPlaces_.find(key); it != maskPlaces_.end()) {
+        return it->second;
+    }
+    if (w <= 0 || h <= 0 || w > kMaskSide || h > kMaskSide || bits.size() < static_cast<std::size_t>(w) * h) {
+        return {};
+    }
+    if (shelfX_ + w > kMaskSide) {
+        shelfX_ = 0;
+        shelfY_ += shelfHeight_;
+        shelfHeight_ = 0;
+    }
+    if (shelfY_ + h > kMaskSide) {
+        masksFull_ = true; // (emptied after this frame's render; this one goes in next time)
+        return {};
+    }
+    const MaskRect place{shelfX_, shelfY_, w, h};
+    shelfX_ += w;
+    shelfHeight_ = std::max(shelfHeight_, h);
+    maskPlaces_.emplace(key, place);
+    PendingMask pending{place, std::vector<std::uint8_t>(static_cast<std::size_t>(w) * h)};
+    for (std::size_t i = 0; i < pending.bytes.size(); ++i) {
+        pending.bytes[i] = bits[i] ? 255 : 0;
+    }
+    pendingMasks_.push_back(std::move(pending));
+    return place;
+}
+
+void DepthPass::forgetMasks()
+{
+    masksFull_ = false;
+    maskPlaces_.clear();
+    pendingMasks_.clear();
+    shelfX_ = shelfY_ = shelfHeight_ = 0;
+}
+
 bool DepthPass::ensureBuffers(std::uint32_t bytes)
 {
     if (bytes <= bufferBytes_) {
@@ -322,9 +375,64 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         SDL_UploadToGPUBuffer(copy, &from, &to, true);
         SDL_EndGPUCopyPass(copy);
     }
+    if (!pendingMasks_.empty()) {
+        // The new masks onto the atlas: each at a 512-byte boundary in one transfer buffer.
+        constexpr std::uint32_t kAlign = 512;
+        std::uint32_t total = 0;
+        for (const auto& m : pendingMasks_) {
+            total += (static_cast<std::uint32_t>(m.bytes.size()) + kAlign - 1) / kAlign * kAlign;
+        }
+        if (total > maskTransferBytes_) {
+            if (maskTransfer_) {
+                SDL_ReleaseGPUTransferBuffer(device_, maskTransfer_);
+            }
+            SDL_GPUTransferBufferCreateInfo t{};
+            t.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            t.size = std::max<std::uint32_t>(total, 1u << 18);
+            maskTransfer_ = SDL_CreateGPUTransferBuffer(device_, &t);
+            maskTransferBytes_ = maskTransfer_ ? t.size : 0;
+        }
+        auto* mapped = maskTransfer_ ? static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, maskTransfer_, true)) : nullptr;
+        SDL_GPUCopyPass* copy = mapped ? SDL_BeginGPUCopyPass(cmd) : nullptr;
+        if (copy) {
+            std::uint32_t offset = 0;
+            for (const auto& m : pendingMasks_) {
+                std::memcpy(mapped + offset, m.bytes.data(), m.bytes.size());
+                offset += (static_cast<std::uint32_t>(m.bytes.size()) + kAlign - 1) / kAlign * kAlign;
+            }
+            SDL_UnmapGPUTransferBuffer(device_, maskTransfer_);
+            offset = 0;
+            for (const auto& m : pendingMasks_) {
+                SDL_GPUTextureTransferInfo from{};
+                from.transfer_buffer = maskTransfer_;
+                from.offset = offset;
+                from.pixels_per_row = static_cast<Uint32>(m.place.w);
+                from.rows_per_layer = static_cast<Uint32>(m.place.h);
+                SDL_GPUTextureRegion to{};
+                to.texture = masks_;
+                to.x = static_cast<Uint32>(m.place.x);
+                to.y = static_cast<Uint32>(m.place.y);
+                to.w = static_cast<Uint32>(m.place.w);
+                to.h = static_cast<Uint32>(m.place.h);
+                to.d = 1;
+                SDL_UploadToGPUTexture(copy, &from, &to, false);
+                offset += (static_cast<std::uint32_t>(m.bytes.size()) + kAlign - 1) / kAlign * kAlign;
+            }
+            SDL_EndGPUCopyPass(copy);
+            pendingMasks_.clear();
+        } else {
+            if (mapped) {
+                SDL_UnmapGPUTransferBuffer(device_, maskTransfer_);
+            }
+            forgetMasks(); // (not uploaded: none of them used, tried again next frame)
+            for (Draw& d : draws) {
+                d.mask = {};
+            }
+        }
+    }
     SDL_GPUColorTargetInfo target{};
     target.texture = colour;
-    target.clear_color = {0, 0, 0, 1};
+    target.clear_color = {fog_.r, fog_.g, fog_.b, 1};
     target.load_op = SDL_GPU_LOADOP_CLEAR;
     target.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo depth{};
@@ -346,7 +454,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         // Opaque first; then the translucent, far to near; then the particles, the blended far to
         // near and the added (in any order) last.
         const auto rank = [](const Draw& d) {
-            return d.kind == Kind::ParticlesAdded ? 3 : d.kind == Kind::ParticlesBlended ? 2 : d.blend ? 1 : 0;
+            return d.kind == Kind::Sky ? -1 : d.kind == Kind::ParticlesAdded ? 3 : d.kind == Kind::ParticlesBlended ? 2 : d.blend ? 1 : 0;
         };
         std::stable_sort(draws.begin(), draws.end(), [&](const Draw& a, const Draw& b) {
             const int ra = rank(a);
@@ -386,10 +494,14 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
             }
             // A material sprite's material bytes: beside its image in the same texture, or (a BC7
             // image) on a page of their own.
-            const SDL_GPUTextureSamplerBinding samplers[2] = {
+            // Then the mask atlas.
+            const SDL_GPUTextureSamplerBinding samplers[3] = {
                 {texture, d.linear && !material ? linear_ : nearest_},
-                {material && d.sprite->labelTexture ? d.sprite->labelTexture : texture, nearest_}};
-            SDL_BindGPUFragmentSamplers(pass, 0, samplers, material ? 2 : 1);
+                {material ? (d.sprite->labelTexture ? d.sprite->labelTexture : texture) : masks_, nearest_},
+                {masks_, nearest_}};
+            SDL_BindGPUFragmentSamplers(pass, 0, samplers, material ? 3 : 2);
+            const float maskRect[4] = {static_cast<float>(d.mask.x), static_cast<float>(d.mask.y), static_cast<float>(d.mask.w),
+                                       static_cast<float>(d.mask.h)};
             const float cut = d.blend ? kBlendCut : kOpaqueCut;
             if (material) {
                 // The material shader's uniforms (view3d_material.frag.hlsl): the 7 material colours, the
@@ -400,7 +512,14 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
                     float params[4];
                     float place[4];
                     float labels[4];
+                    float fog[4];
+                    float mask[4];
                 } u{};
+                std::memcpy(u.mask, maskRect, sizeof(maskRect));
+                u.fog[0] = fog_.r;
+                u.fog[1] = fog_.g;
+                u.fog[2] = fog_.b;
+                u.fog[3] = d.sprite->hd ? 0.0f : 1.0f; // (the original art smoothed up close)
                 for (std::size_t i = 0; i < 7; ++i) {
                     for (std::size_t c = 0; c < 3; ++c) {
                         u.colour[i][c] = static_cast<float>((*d.sprite->tint)[i][c]);
@@ -419,13 +538,31 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
                 u.labels[1] = d.sprite->labelTexture ? d.sprite->labels.y : d.sprite->rect.y;
                 SDL_PushGPUFragmentUniformData(cmd, 0, &u, sizeof(u));
             } else {
-                const float params[4] = {cut, 0, 0, 0};
+                // (The original art, drawn nearest, smoothed up close: view3d_scene.frag.hlsl.)
+                // The sprite's place in its texture (0-1), for its mask.
+                float place[4] = {0, 0, 1, 1};
+                if (d.sprite && d.mask.w > 0) {
+                    float tw = 0, th = 0;
+                    SDL_GetTextureSize(d.texture, &tw, &th);
+                    if (tw > 0 && th > 0) {
+                        place[0] = d.sprite->rect.x / tw;
+                        place[1] = d.sprite->rect.y / th;
+                        place[2] = d.sprite->imageWidth() / tw;
+                        place[3] = d.sprite->rect.h / th;
+                    }
+                }
+                const float params[16] = {cut,         fog_.r,      fog_.g,      fog_.b,      d.linear ? 0.0f : 1.0f, 0, 0, 0,
+                                          maskRect[0], maskRect[1], maskRect[2], maskRect[3], place[0], place[1], place[2],
+                                          place[3]};
                 SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
             }
             SDL_DrawGPUPrimitives(pass, static_cast<Uint32>(d.count), 1, static_cast<Uint32>(d.first), 0);
         }
     }
     SDL_EndGPURenderPass(pass);
+    if (masksFull_) {
+        forgetMasks(); // (the atlas full: emptied, its masks put again as they're next drawn)
+    }
     return SDL_SubmitGPUCommandBuffer(cmd) ? scene_ : nullptr;
 }
 

@@ -29,10 +29,18 @@ struct Camera {
     /// Screen rectangle for a world rectangle, with edges snapped to whole pixels.
     SDL_FRect toScreen(float wx, float wy, float ww, float wh) const
     {
-        const float x0 = std::floor((wx - left()) * zoom);
-        const float y0 = std::floor((wy - top()) * zoom);
-        const float x1 = std::floor((wx + ww - left()) * zoom);
-        const float y1 = std::floor((wy + wh - top()) * zoom);
+        // In doubles, a hair over: many edges fall exactly on a pixel (a whole world unit at a
+        // zoom like 1.25 or 1.5), and a camera on whole screen pixels sits at fractions of a unit
+        // a float can't hold, so float rounding put each edge on either side of its pixel as the
+        // camera moved: things wobbled a pixel against the floor.
+        constexpr double kHair = 1e-3;
+        const double z = zoom;
+        const double l = static_cast<double>(x) - viewWidth / (2 * z);
+        const double t = static_cast<double>(y) - viewHeight / (2 * z);
+        const auto x0 = static_cast<float>(std::floor((wx - l) * z + kHair));
+        const auto y0 = static_cast<float>(std::floor((wy - t) * z + kHair));
+        const auto x1 = static_cast<float>(std::floor((static_cast<double>(wx) + ww - l) * z + kHair));
+        const auto y1 = static_cast<float>(std::floor((static_cast<double>(wy) + wh - t) * z + kHair));
         return {x0, y0, x1 - x0, y1 - y0};
     }
 };

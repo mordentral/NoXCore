@@ -379,6 +379,7 @@ void padAction(App& app, pad::PadAction action, bool down)
 
 PadSteer padSteer(App& app)
 {
+    app.view3d.setPadWalk(0, 0, 0); // (the 3D view's walk: the stick's, set again below while it leans)
     if (!app.pads.connected()) {
         if (app.padPlay.hasPointer || app.padPlay.collecting) {
             padPlayIdle(app); // (the last pad gone)
@@ -399,7 +400,7 @@ PadSteer padSteer(App& app)
     followReleases(app);
     padRumbleFrame(app);
     const auto at = app.live->client().position();
-    if (!padGameInput(app) || app.view3d.active() || !at || (app.cinematics && app.cinematics->screenUp())) {
+    if (!padGameInput(app) || !at || (app.cinematics && app.cinematics->screenUp())) {
         padPlayIdle(app); // (a briefing's screen, chat, a menu: the facing stays as it was)
         padPanelsIdle(app);
         return PadSteer::None;
@@ -411,7 +412,9 @@ PadSteer padSteer(App& app)
     }
     // The stick's walk (its cursor point out by its tilt), the aim and the target, the pointer
     // (pad_play.cpp).
-    const PadSteer steer = padPlaySteer(app, static_cast<float>(at->first), static_cast<float>(at->second));
+    // (The 3D view: the right stick its look, the left its walk, the crosshair the aim.)
+    const PadSteer steer = app.view3d.active() ? padPlaySteer3D(app, static_cast<float>(at->first), static_cast<float>(at->second))
+                                               : padPlaySteer(app, static_cast<float>(at->first), static_cast<float>(at->second));
     if (panels == PanelFrame::Dpad) {
         padPanelsPointer(app); // (on the window's spot, over the aim)
     }
@@ -419,6 +422,21 @@ PadSteer padSteer(App& app)
         // (--pad-script runs: the facing and the move as they change, and our animation, for the
         // test's log)
         static std::uint32_t logged = 0xFFFFFFFFu;
+        if (app.view3d.active() && steer == PadSteer::None) {
+            // (the 3D view's move is sendGameInput's, after this: its way as the view gives it)
+            static const int kAction = InputBindings::control("Action");
+            const bool attacking = app.input && app.input->held(kAction);
+            const auto f = app.view3d.facing();
+            const bool walks = app.view3d.walking(attacking);
+            const std::uint32_t now = (walks ? app.view3d.walkFacing(0, attacking) : f.value_or(0)) | (walks ? 0x100u : 0u) | 0x200u |
+                                      (static_cast<std::uint32_t>(ownAnimState(app) & 0xFF) << 16);
+            if (now != logged) {
+                logged = now;
+                SDL_Log("pad: 3D facing %u%s, view %u, animation %d, tilt %.2f", now & 0xFFu, walks ? " moving" : "",
+                        static_cast<unsigned>(f.value_or(0)), ownAnimState(app), app.pads.frame().left.length());
+            }
+            return steer;
+        }
         const auto& in = app.live->client().lastInput();
         const std::uint32_t now = in.facing | (in.move ? 0x100u : 0u) | (static_cast<std::uint32_t>(ownAnimState(app) & 0xFF) << 16);
         if (now != logged) {

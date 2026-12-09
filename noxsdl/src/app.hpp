@@ -1102,7 +1102,9 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
 /// no HD water.
 void feedWaterRipples(App& app);
 void soundLoops(App& app, const std::set<std::uint32_t>& liveCodes);
-std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& liveCodes);
+/// This frame's lights: the map's near `around` (null: the light map's own area, the view's), the
+/// effects', the modes' and the drawables'.
+std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& liveCodes, const Camera* around = nullptr);
 
 // overlays.cpp
 void drawFps(App& app);

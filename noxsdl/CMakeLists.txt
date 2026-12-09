@@ -201,6 +201,7 @@ add_executable(noxsdl WIN32
     src/thing_art.cpp
     src/view3d.cpp
     src/view3d_gpu.cpp
+    src/view3d_app.cpp
     src/weather.cpp
 )
 # The program is noxcore.exe (Linux: noxcore); the target keeps its name, noxsdl, for the build

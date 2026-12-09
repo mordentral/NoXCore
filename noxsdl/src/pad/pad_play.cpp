@@ -99,6 +99,23 @@ WorldPoint ahead(WorldPoint from, StickVec dir, float by)
     return {from.x + dir.x * by, from.y + dir.y * by};
 }
 
+/// The 3D view's flat forward, as an aim way.
+StickVec viewForward(const App& app)
+{
+    const SDL_FPoint f = app.view3d.forward();
+    return {f.x, f.y};
+}
+
+/// The 3D view's crosshair as a world point (cursorMouse, as mousePos gives it), if it's on one.
+std::optional<WorldPoint> crosshairPoint(const App& app)
+{
+    const auto v = app.view3d.cursorMouse(app.camera);
+    if (!v) {
+        return std::nullopt;
+    }
+    return WorldPoint{app.camera.left() + v->x / app.camera.zoom, app.camera.top() + v->y / app.camera.zoom};
+}
+
 // ------------------------------------------------------------------------- interact
 
 float extentRing(const TypeArt* art)
@@ -171,10 +188,37 @@ void pickInteract(App& app, WorldPoint from, StickVec dir)
     }
 }
 
+/// The 3D view: what the crosshair is on, if a hand takes it there (chooseCursor's, as the mouse's
+/// click would take it).
+std::optional<pad::PlayState::Interact> crosshairInteract(App& app)
+{
+    if (!app.view3d.looking() || !takes(app.cursorType)) {
+        return std::nullopt;
+    }
+    pad::PlayState::Interact it;
+    it.cursor = static_cast<std::uint8_t>(app.cursorType);
+    if (app.cursorType == CursorType::Use && app.cursorUseable) {
+        it.extent = app.cursorUseable->extent;
+        it.at = {app.cursorUseable->x, app.cursorUseable->y};
+        return it;
+    }
+    if (!app.cursorHovered) {
+        return std::nullopt;
+    }
+    it.drawable = app.cursorHovered;
+    return it;
+}
+
 void interact(App& app)
 {
     auto& s = app.padPlay;
-    if (!s.interact && s.collecting) {
+    if (app.view3d.active()) {
+        // What the crosshair is on; else, as in 2D, the best near us in front (the view's way).
+        s.interact = crosshairInteract(app);
+        if (!s.interact) {
+            pickInteract(app, s.from, viewForward(app));
+        }
+    } else if (!s.interact && s.collecting) {
         pickInteract(app, s.from, s.dir); // (none picked this frame yet: from what last frame saw)
     }
     if (!s.interact) {
@@ -237,6 +281,26 @@ void aimCast(App& app, pad::SpellAim kind, std::uint32_t spell)
         return;
     }
     const WorldPoint from{static_cast<float>(at->first), static_cast<float>(at->second)};
+    if (app.view3d.active()) {
+        // The 3D view: at the crosshair, as the mouse's cast there (on a thing, at it); with no
+        // crosshair (a window has the view), a short way ahead of the view.
+        const auto cross = crosshairPoint(app);
+        const WorldPoint point = cross ? *cross : ahead(from, viewForward(app), pad::kCastAhead);
+        const std::optional<std::uint16_t> sprite = cross && app.view3d.onThing() ? app.hovered : std::nullopt;
+        client.setCursor(static_cast<int>(point.x), static_cast<int>(point.y));
+        client.setCursorSprite(sprite);
+        if (const auto f = app.view3d.facing()) {
+            client.face(*f);
+        }
+        client.flushCursor();
+        s.castAt = point;
+        s.castTarget = sprite;
+        s.castUntilMs = SDL_GetTicks() + castHoldMs(app, spell);
+        if (app.scriptPad) {
+            SDL_Log("pad: 3D cast %u aimed at %.0f, %.0f (target %d)", spell, point.x, point.y, sprite ? static_cast<int>(*sprite) : -1);
+        }
+        return;
+    }
     const auto target = kind == pad::SpellAim::Self ? std::nullopt : s.targetAt;
     const auto point = pad::castPoint(kind, target, from, s.dir);
     if (!point) {
@@ -457,11 +521,65 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
     return PadSteer::Holds;
 }
 
+PadSteer padPlaySteer3D(App& app, float fromX, float fromY)
+{
+    auto& s = app.padPlay;
+    const auto& frame = app.pads.frame();
+    const auto& settings = app.padConfig.settings;
+    // No target, aim point or pointer of the pad's own: the crosshair is the aim (mousePos). What's
+    // near is gathered still, for A's pick in front when the crosshair is on nothing it takes.
+    s.from = {fromX, fromY};
+    s.dir = viewForward(app);
+    s.targeter.clear();
+    s.right.clear();
+    s.target.reset();
+    s.targetAt.reset();
+    s.aimAt.reset();
+    s.pendingStep = 0;
+    s.interact.reset();
+    s.hasPointer = false;
+    s.enemies.clear();
+    s.near.clear();
+    s.collecting = true;
+    // The right stick turns the view (not while a window has the pad; the inventory's and the
+    // book's cursor, which has it too, stops the steer before this).
+    if (!padMenusUp(app)) {
+        const StickVec turn = pad::lookTurn(frame.right, frame.seconds);
+        app.view3d.padLook(turn.x, turn.y);
+    }
+    const StickVec left = frame.left;
+    const float tilt = left.length();
+    if (tilt <= 0) {
+        s.walkAgainUntilMs = 0;
+        return PadSteer::None;
+    }
+    // Running, the stick leaned back to a walk: the move let go till the run has ended, as in 2D
+    // (padPlaySteer), then it walks on.
+    const std::uint64_t now = SDL_GetTicks();
+    const bool walkAgain = ownAnimState(app) == 6 && pad::walkAgain(tilt, settings.runThreshold);
+    if (s.walkAgainUntilMs == 0 && walkAgain && now >= s.walkAgainNotBeforeMs) {
+        s.walkAgainUntilMs = now + 300;
+    }
+    if (s.walkAgainUntilMs != 0) {
+        if (walkAgain && now < s.walkAgainUntilMs) {
+            return PadSteer::None; // (no walk this frame: sendGameInput lets the run go)
+        }
+        if (walkAgain) {
+            s.walkAgainNotBeforeMs = now + 1000;
+        }
+        s.walkAgainUntilMs = 0;
+    }
+    // The stick from the view: up ahead, right to the right; out by its lean as in 2D.
+    const pad::ViewWalk walk = pad::viewWalk(left, settings.runThreshold);
+    app.view3d.setPadWalk(walk.right, walk.forward, walk.reach);
+    return PadSteer::None;
+}
+
 // ---------------------------------------------------------------------------- buttons
 
 bool padPlayControls(App& app, const pad::PadActionSet& actions, const std::vector<std::string>& controls)
 {
-    if (app.view3d.active() || !app.pads.padInUse()) {
+    if (!app.pads.padInUse()) {
         return false;
     }
     const bool slot = std::ranges::any_of(controls, isSlotControl);
@@ -471,7 +589,11 @@ bool padPlayControls(App& app, const pad::PadActionSet& actions, const std::vect
     }
     for (const auto& c : controls) {
         if (isSlotControl(c)) {
-            if (const auto aim = slotAim(app, static_cast<std::size_t>(c[10] - '1')); aim && aim->first != pad::SpellAim::Self) {
+            const auto aim = slotAim(app, static_cast<std::size_t>(c[10] - '1'));
+            if (app.view3d.active()) {
+                app.view3d.noteCast(castHoldMs(app, aim ? aim->second : 0)); // (facing the crosshair, as after 1-5)
+            }
+            if (aim && aim->first != pad::SpellAim::Self) {
                 aimCast(app, aim->first, aim->second);
             }
             break;
@@ -596,8 +718,8 @@ void drawPadOverlay(App& app)
 {
     drawPadPanels(app); // (the panels' snap cursor, pad_panels.cpp)
     const auto& s = app.padPlay;
-    // A's prompt over what it takes.
-    if (s.interact && app.font && app.renderGui) {
+    // A's prompt over what it takes (the 2D view's: the 3D view's crosshair shows its hand).
+    if (s.interact && app.font && app.renderGui && !app.view3d.active()) {
         std::string_view word;
         switch (static_cast<CursorType>(s.interact->cursor)) {
         case CursorType::Pickup:

@@ -101,10 +101,12 @@ struct TypeArt {
     /// them, 0 to 30 high without a ZSIZE line.
     pick::Shape hover;
     /// What its name says to the 3D view (view3d.hpp): "Shadow" or "Bridge" in it (laid in the
-    /// floor), "Obelisk" (a box), "Shield" (held on the left).
+    /// floor), "Obelisk" (a box), "Shield" (held on the left), "Barrel", "Column" or "Pillar"
+    /// (a round one stands as a column).
     bool nameShadowOrBridge = false;
     bool nameObelisk = false;
     bool nameShield = false;
+    bool nameRound = false;
 };
 
 /// A door's leaf for each of its 32 angles (the exe's table): from the door's position to this

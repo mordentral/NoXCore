@@ -1,4 +1,4 @@
-// The Interpolator (interpolator.hpp): buffers the server's snapshots, fits a render clock to their
+﻿// The Interpolator (interpolator.hpp): buffers the server's snapshots, fits a render clock to their
 // arrivals, and answers where each drawable and the camera are drawn this render frame.
 #include "interpolator.hpp"
 
@@ -111,43 +111,142 @@ void Interpolator::averageSelf(Snapshot& s)
     }
 }
 
-Interpolator::Position Interpolator::Ease::at(double nowMs) const
+// Smooth Movement's follow (tuned offline on traces and simulated runs: 60 and 144 Hz displays,
+// 30 and 60 updates a second, stock-server arrival jitter). Half a frame behind adds no delay
+// over the old ease-per-snapshot (within a ms; mostly less); further behind is smoother still
+// but later, which a competitive game doesn't want.
+constexpr float kFollowBehind = 0.5f;  // frames of its pace it's kept behind the newest place
+constexpr float kFollowNudge = 0.15f;  // how hard the pace is nudged toward that (per unit of error)
+constexpr double kFollowWindow = 4.0;  // frames of changes the pace is measured over
+constexpr double kFollowStopped = 1.3; // frames with no change: stopped (glides in, no lag kept)
+
+void Interpolator::Follow::reset(double frame, const Position& to, double nowMs)
 {
-    const auto t = static_cast<float>(std::clamp((nowMs - startMs) / ms, 0.0, 1.0));
-    return {lerp(from.x, to.x, t), lerp(from.y, to.y, t), lerp(from.z, to.z, t)};
+    changes[0] = {frame, to.x, to.y};
+    count = 1;
+    x = to.x;
+    y = to.y;
+    zFrom = zTo = to.z;
+    zStartMs = nowMs;
+    err = 0;
+    stepMs = nowMs;
 }
 
-void Interpolator::startEases(double nowMs)
+void Interpolator::Follow::place(double frame, const Position& to, double nowMs, float snap)
 {
-    // Smooth Movement: the newest snapshot's positions, each from where it's drawn now over the
-    // server frames since the last (one, ~33 ms at the fitted rate, as they come; at most three).
-    const Snapshot& s = snapshots_.back();
-    const double frames =
-        easedFrame_ != 0 && s.serverFrame > easedFrame_ ? std::min(s.serverFrame - easedFrame_, 3.0) : 1.0;
-    const double ms = frames / framesPerMs_;
-    easedFrame_ = s.serverFrame;
-    for (auto it = eases_.begin(); it != eases_.end();) {
-        it = s.positions.contains(it->first) ? std::next(it) : eases_.erase(it);
-    }
-    for (const auto& [netCode, to] : s.positions) {
-        const auto [it, fresh] = eases_.try_emplace(netCode);
-        Ease& e = it->second;
-        Position from = fresh ? to : e.at(nowMs);
-        if (farApart(from.x, from.y, to.x, to.y, kSnapDistance)) {
-            from = to; // (just seen, or a jump: there at once)
-        }
-        e = Ease{from, to, nowMs, ms};
-    }
-    if (!s.camera) {
-        cameraEase_.reset();
+    const Change last = changes[count - 1];
+    if (farApart(last.x, last.y, to.x, to.y, snap) || farApart(x, y, to.x, to.y, snap)) {
+        reset(frame, to, nowMs); // (a teleport: there at once)
         return;
     }
-    const Position to{static_cast<float>(s.camera->first), static_cast<float>(s.camera->second), 0};
-    Position from = cameraEase_ ? cameraEase_->at(nowMs) : to;
-    if (farApart(from.x, from.y, to.x, to.y, kCameraSnapDistance)) {
-        from = to;
+    if (to.z != zTo) {
+        zFrom = at(nowMs).z;
+        zTo = to.z;
+        zStartMs = nowMs;
     }
-    cameraEase_ = Ease{from, to, nowMs, ms};
+    if (to.x == last.x && to.y == last.y) {
+        return; // (the same place again: no news; a stop is told by the time with none)
+    }
+    // The window: the changes of the last few frames (a stop's resting place drops out of it).
+    std::size_t keep = 0;
+    while (keep < count && frame - changes[keep].frame > kFollowWindow) {
+        ++keep;
+    }
+    if (keep > 0) {
+        std::copy(changes.begin() + static_cast<std::ptrdiff_t>(keep), changes.begin() + count, changes.begin());
+        count = static_cast<std::uint8_t>(count - keep);
+    }
+    if (count == kChanges) {
+        std::copy(changes.begin() + 1, changes.end(), changes.begin());
+        --count;
+    }
+    changes[count++] = {frame, to.x, to.y};
+}
+
+void Interpolator::Follow::step(double nowMs, double newestFrame, double framesPerMs)
+{
+    const auto dt = static_cast<float>(std::max(0.0, nowMs - stepMs) * framesPerMs);
+    stepMs = std::max(stepMs, nowMs);
+    if (dt <= 0 || count == 0) {
+        return;
+    }
+    const Change& to = changes[count - 1];
+    const float dx = to.x - x;
+    const float dy = to.y - y;
+    const float dist = std::hypot(dx, dy);
+    if (dist < 1e-3f) {
+        x = to.x;
+        y = to.y;
+        return;
+    }
+    // Its pace: the path over the window's changes per frame between the first and last (a lone
+    // change, setting off: its step over a frame).
+    float pace = dist;
+    if (count >= 2) {
+        float path = 0;
+        for (std::size_t i = 1; i < count; ++i) {
+            path += std::hypot(changes[i].x - changes[i - 1].x, changes[i].y - changes[i - 1].y);
+        }
+        if (const auto span = static_cast<float>(to.frame - changes[0].frame); span > 0) {
+            pace = path / span;
+        }
+    }
+    pace = std::max(pace, 0.5f);
+    float move = 0;
+    if (newestFrame - to.frame >= kFollowStopped) {
+        move = std::max(pace, dist / 2) * dt; // (stopped: in at the pace it had, no lag kept)
+    } else {
+        // Nudged to keep about kFollowBehind frames of its pace behind (the error smoothed over a
+        // frame: the distance saws as each step comes).
+        const float want = pace * kFollowBehind;
+        const float e = (dist - want) / std::max(want, 1.0f);
+        err += (e - err) * std::min(dt, 1.0f);
+        move = pace * std::clamp(1 + kFollowNudge * err, 0.6f, 1.6f) * dt;
+    }
+    if (move >= dist) {
+        x = to.x;
+        y = to.y;
+    } else {
+        x += dx / dist * move;
+        y += dy / dist * move;
+    }
+}
+
+Interpolator::Position Interpolator::Follow::at(double nowMs) const
+{
+    // (its height over a frame from the last change: ~33 ms)
+    const auto t = static_cast<float>(std::clamp((nowMs - zStartMs) / (1000.0 / 30), 0.0, 1.0));
+    return {x, y, lerp(zFrom, zTo, t)};
+}
+
+void Interpolator::startFollows(double nowMs)
+{
+    // Smooth Movement: the newest snapshot's places, each a change for what's following it (this
+    // render frame's move, when it's asked for, already heads for it: no frame spent on the old).
+    const Snapshot& s = snapshots_.back();
+    for (auto it = follows_.begin(); it != follows_.end();) {
+        it = s.positions.contains(it->first) ? std::next(it) : follows_.erase(it);
+    }
+    for (const auto& [netCode, to] : s.positions) {
+        const auto [it, fresh] = follows_.try_emplace(netCode);
+        Follow& f = it->second;
+        if (fresh) {
+            f.reset(s.serverFrame, to, nowMs); // (just seen: there at once)
+            continue;
+        }
+        f.place(s.serverFrame, to, nowMs, kSnapDistance);
+    }
+    if (!s.camera) {
+        cameraFollow_.reset();
+        return;
+    }
+    const Position to{s.camera->first, s.camera->second, 0};
+    if (!cameraFollow_) {
+        cameraFollow_.emplace();
+        cameraFollow_->reset(s.serverFrame, to, nowMs);
+        return;
+    }
+    cameraFollow_->place(s.serverFrame, to, nowMs, kCameraSnapDistance);
 }
 
 void Interpolator::update(const nox::client::HeadlessClient& client, double nowMs)
@@ -197,8 +296,12 @@ void Interpolator::update(const nox::client::HeadlessClient& client, double nowM
             arrivals_.pop_front();
         }
         fitClock();
+        newest_ = snapshots_.back().serverFrame;
         if (easing_) {
-            startEases(nowMs);
+            startFollows(nowMs);
+        } else if (!follows_.empty() || cameraFollow_) {
+            follows_.clear();
+            cameraFollow_.reset();
         }
     }
     from_ = to_ = nullptr;
@@ -271,13 +374,19 @@ Interpolator::Position Interpolator::position(std::uint16_t netCode, const nox::
     }
     if (easing_) {
         // Smooth Movement: on its way to the newest position; we as the camera is (it's on us).
-        if (netCode == self_ && cameraEase_ && std::abs(cameraEase_->to.x - static_cast<float>(d.x)) <= 4 &&
-            std::abs(cameraEase_->to.y - static_cast<float>(d.y)) <= 4) {
-            const Position c = cameraEase_->at(easeNowMs_);
-            return {c.x, c.y, latest.z};
+        if (netCode == self_ && cameraFollow_ && cameraFollow_->count > 0) {
+            const Follow::Change& to = cameraFollow_->changes[cameraFollow_->count - 1];
+            if (std::abs(to.x - static_cast<float>(d.x)) <= 4 && std::abs(to.y - static_cast<float>(d.y)) <= 4) {
+                cameraFollow_->step(easeNowMs_, newest_, framesPerMs_);
+                return {cameraFollow_->x, cameraFollow_->y, latest.z};
+            }
         }
-        const auto it = eases_.find(netCode);
-        return it != eases_.end() ? it->second.at(easeNowMs_) : latest;
+        const auto it = follows_.find(netCode);
+        if (it == follows_.end()) {
+            return latest;
+        }
+        it->second.step(easeNowMs_, newest_, framesPerMs_);
+        return it->second.at(easeNowMs_);
     }
     if (!from_ || !to_) {
         return latest;
@@ -352,11 +461,11 @@ std::optional<SDL_FPoint> Interpolator::camera() const
         return predictor_.position(); // the camera is on us (MovePredictor checks)
     }
     if (easing_) {
-        if (!cameraEase_) {
+        if (!cameraFollow_) {
             return std::nullopt;
         }
-        const Position c = cameraEase_->at(easeNowMs_);
-        return SDL_FPoint{c.x, c.y};
+        cameraFollow_->step(easeNowMs_, newest_, framesPerMs_);
+        return SDL_FPoint{cameraFollow_->x, cameraFollow_->y};
     }
     if (!from_ || !to_ || !to_->camera) {
         return std::nullopt;

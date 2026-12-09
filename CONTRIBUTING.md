@@ -4,6 +4,15 @@ Bug reports and pull requests are welcome on GitHub. Please keep a change focuse
 feature per pull request), build it on Windows or Linux as BUILDING.txt says, and run `ctest`
 before you send it.
 
+## Where code goes: keep `main.cpp` lean
+
+`noxsdl/src/main.cpp` is the client's startup and frame loop. A feature keeps its work in its own
+files and gives `main.cpp` as little as it can: one call where the frame needs it, not the
+feature's logic inline. If a feature needs something built from the app each frame, make a
+function for it in the feature's own file (the 3D view's frame is `drawWorld3D` in
+`view3d_app.cpp`). The same goes for the other shared files (`app.hpp`, `map_view`,
+`live_scene`): a getter or a field, not a feature's code.
+
 ## Text that players see: always through the translations
 
 NoX Core shows its own text (menus, Options, the HUD, hosting screens, the map editor, the

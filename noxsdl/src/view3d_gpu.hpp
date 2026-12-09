@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 namespace noxsdl {
@@ -37,11 +38,17 @@ public:
     struct Vertex {
         float x = 0, y = 0, z = 0, w = 1; ///< clip space
         float u = 0, v = 0;               ///< in the texture (0-1)
+        float fog = 0;                    ///< how much of the fog colour is added (0-1)
         float r = 1, g = 1, b = 1, a = 1;
     };
     /// What a draw is: the world's textured triangles, or particles (view3d_particle: no
-    /// texture, after everything else, testing depth without writing it).
-    enum class Kind : std::uint8_t { Scene, ParticlesAdded, ParticlesBlended };
+    /// texture, after everything else, testing depth without writing it), or the sky (the
+    /// particle shader's flat colour, first of all, writing no depth: behind everything).
+    enum class Kind : std::uint8_t { Scene, ParticlesAdded, ParticlesBlended, Sky };
+    /// A mask's place on the mask atlas (mask()); w 0: none.
+    struct MaskRect {
+        int x = 0, y = 0, w = 0, h = 0;
+    };
     struct Draw {
         SDL_Texture* texture = nullptr;
         const Sprite* sprite = nullptr; ///< for a material sprite's colours and place
@@ -51,12 +58,21 @@ public:
         bool linear = false;            ///< filtered (HD art, the floor); else nearest
         float depth = 0;                ///< for the translucent's order
         Kind kind = Kind::Scene;
+        MaskRect mask{};                ///< the sprite's pixels not drawn (its art's baked shadow)
     };
 
     /// Draws the triangles into a texture `width` x `height` (black where nothing is) and
     /// returns it, for the caller to draw; nullptr if it couldn't.
     SDL_Texture* render(SDL_Renderer* renderer, int width, int height, std::span<const Vertex> vertices,
                         std::vector<Draw>& draws);
+    /// The colour the distance fades to (each vertex's `fog` of it added), and where nothing is.
+    void setFogColour(SDL_FColor colour) { fog_ = colour; }
+    /// Where image `key`'s mask (w x h, nonzero: not drawn; at the sprite's own size, laid over
+    /// its whole picture whatever its texture's size) is on the mask atlas, put there (uploaded
+    /// at the next render) the first time; none when it's full (then emptied for the next ones).
+    MaskRect mask(std::int32_t key, int w, int h, std::span<const std::uint8_t> bits);
+    /// The masks forgotten (their images' numbers mean others now).
+    void forgetMasks();
 
 private:
     DepthPass() = default;
@@ -86,6 +102,21 @@ private:
     SDL_GPUBuffer* vertexBuffer_ = nullptr;
     SDL_GPUTransferBuffer* transfer_ = nullptr;
     std::uint32_t bufferBytes_ = 0;
+    SDL_FColor fog_{0, 0, 0, 1};
+    // The mask atlas (kMaskSide square, one byte a texel): shelves filled left to right, top to
+    // bottom; the masks put since the last render waiting for its copy pass.
+    static constexpr int kMaskSide = 2048;
+    SDL_GPUTexture* masks_ = nullptr;
+    std::unordered_map<std::int32_t, MaskRect> maskPlaces_;
+    int shelfX_ = 0, shelfY_ = 0, shelfHeight_ = 0;
+    struct PendingMask {
+        MaskRect place;
+        std::vector<std::uint8_t> bytes;
+    };
+    std::vector<PendingMask> pendingMasks_;
+    SDL_GPUTransferBuffer* maskTransfer_ = nullptr;
+    std::uint32_t maskTransferBytes_ = 0;
+    bool masksFull_ = false; ///< emptied after this render (its draws' places kept till then)
 };
 
 } // namespace noxsdl

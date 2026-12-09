@@ -60,6 +60,7 @@
 #include "predicted_drop.hpp"
 #include "snapshot_pacing.hpp"
 #include "startup_black.hpp"
+#include "view3d_app.hpp"
 #include "window_density.hpp"
 #if NOX_PRIVATE_TOOLS
 #include "dev_hooks.hpp"
@@ -2552,22 +2553,8 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         app.minimap->observe(app.live->client().world(), app.camera, sight); // obelisks seen
     }
     if (app.view3d.active()) {
-        // The world in first person (view3d.hpp); the HUD and windows draw over it. The ring
-        // under what the crosshair is on, on its floor (only while it aims).
-        app.view3d.setRing(app.view3d.looking() ? hoverRing(app) : std::nullopt);
-        static const int kActionControl = InputBindings::control("Action"); // (its place in the control table)
-        // In a game, release builds hold it to the 2D view's sight: nothing it hides (behind
-        // sight blockers, past the screen's edge) is drawn in 3D either.
-#ifdef NOX_NO_TEST_COMMANDS
-        const SightMap* sight3d = sight;
-#else
-        const SightMap* sight3d = app.view3dSight ? sight : nullptr;
-#endif
-        app.view3d.draw({app.renderer, *app.view, *app.sprites, app.camera, light, extra,
-                          app.live ? &liveCodes : nullptr, app.live ? &app.live->client() : nullptr,
-                          app.art.get(), &app.modifiers,
-                          app.live ? app.interpolator.gameTime() : static_cast<double>(SDL_GetTicks()) * 30 / 1000,
-                          app.input && app.input->held(kActionControl), app.effects.get(), sight3d});
+        // The world in first person (view3d_app.hpp); the HUD and windows draw over it.
+        drawWorld3D(app, light, extra, liveCodes, sight);
     } else {
         const std::uint64_t worldDrawStart = app.frameStats ? SDL_GetTicksNS() : 0;
         app.view->drawFloor(app.renderer, app.camera, *app.sprites, light, sight);

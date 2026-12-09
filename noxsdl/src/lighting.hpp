@@ -80,6 +80,8 @@ public:
     /// Light at a world position (bilinear); full ambient outside the grid. Per-pixel: the
     /// formula worked out exactly there.
     Rgb sample(float x, float y) const;
+    /// The ambient build was given (the map's, or its polygon's, round the camera).
+    Rgb ambient() const { return ambient_; }
     /// Multiplies the grid over what's already drawn, in `camera`'s space.
     void drawOverlay(SDL_Renderer* renderer, const Camera& camera);
 

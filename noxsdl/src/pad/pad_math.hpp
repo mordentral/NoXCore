@@ -102,6 +102,47 @@ inline bool walkAgain(float tilt, float runThreshold = kDefaultRunThreshold)
     return tilt > 0 && tilt < std::clamp(runThreshold, 0.3f, 0.95f) - kWalkAgainBelow;
 }
 
+/// The 3D view's look on the right stick: radians a second at full tilt, across and up and down.
+inline constexpr float kLookYawRate = 3.5f;   // about 200 degrees a second
+inline constexpr float kLookPitchRate = 2.2f; // about 125
+/// Of the tilt (0 to 1, after the dead zone), the share of the full rate: a little linear for
+/// the first touch, mostly cubed, so small leans aim finely and a full one turns round fast.
+inline float lookCurve(float tilt)
+{
+    const float t = std::clamp(tilt, 0.0f, 1.0f);
+    return 0.25f * t + 0.75f * t * t * t;
+}
+
+/// The right stick's turn of the 3D view over `seconds`: {yaw, pitch} in radians, yaw toward the
+/// stick's x (right: clockwise, as the mouse moved right), pitch up for the stick pushed up (y
+/// negative; InvertY is already in the stick as read). The direction is kept as pushed.
+inline StickVec lookTurn(StickVec right, float seconds)
+{
+    const float m = right.length();
+    if (m <= 0.0f || seconds <= 0.0f) {
+        return {};
+    }
+    const float k = lookCurve(m) / m * seconds;
+    return {right.x * k * kLookYawRate, -right.y * k * kLookPitchRate};
+}
+
+/// The 3D view's walk on the left stick: from the view (`right` across, `forward` ahead: the stick
+/// pushed up) and the cursor point's distance for its lean (stickReach: a walk under the run
+/// threshold, a run past it). All 0 at rest.
+struct ViewWalk {
+    float right = 0;
+    float forward = 0;
+    float reach = 0;
+};
+inline ViewWalk viewWalk(StickVec left, float runThreshold = kDefaultRunThreshold)
+{
+    const float tilt = left.length();
+    if (tilt <= 0.0f) {
+        return {};
+    }
+    return {left.x, -left.y, stickReach(tilt, runThreshold)};
+}
+
 /// The rumble's cue (noxcore_controller.cfg's Rumble): the player's health and level as last seen,
 /// a pulse when the health drops (the same player, the same maximum: not a new life or a new
 /// level's bigger bar) or the level goes up. The first reading of a player only takes note.

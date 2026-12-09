@@ -495,6 +495,8 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 a.nameShadowOrBridge = a.name.find("Shadow") != std::string::npos || a.name.find("Bridge") != std::string::npos;
                 a.nameObelisk = a.name.find("Obelisk") != std::string::npos;
                 a.nameShield = a.name.find("Shield") != std::string::npos;
+                a.nameRound = a.name.find("Barrel") != std::string::npos || a.name.find("Column") != std::string::npos ||
+                              a.name.find("Pillar") != std::string::npos;
                 // Kept if it draws anything, gives light (ColorLight has no image) or makes
                 // effects (TeleportWake draws nothing itself; LevelUpDraw and the like draw
                 // effects rather than an image).

@@ -5,6 +5,7 @@ noxsdl/src/pad/pad_game.cpp: "NoX Core script pad"
 noxsdl/src/pad/virtual_pad.hpp: "NoX Core test pad"
 # (the game's control names and the pad's action names, as InputBindings and noxcore_controller.cfg take them; a pointer source's name in the log)
 noxsdl/src/pad/pad_play.cpp: "Action"
+noxsdl/src/pad/pad_game.cpp: "Action"
 noxsdl/src/pad/pad_play.cpp: "Interact"
 noxsdl/src/mouse_handover.hpp: "the game controller"
 file noxsdl/src/pad/pad_remap.cpp      # the actions' names as noxcore_controller.cfg has them (their titles beside them are NOX_TRK)

@@ -23,12 +23,14 @@
 //
 // Options' Smoothing:
 //   Off               the newest snapshot as it comes (as vanilla draws: in 30 fps steps);
-//   Smooth Movement   no clock and no buffering: when a snapshot brings a new position, the
-//                     camera and every drawable move from where they're drawn to it over one
-//                     server frame (~33 ms, by the fitted rate, at whatever the frame rate), then
-//                     hold there till the next: each 30 fps step spread over the frames between,
-//                     about half a server frame behind on average, never past where the server
-//                     put it (a late snapshot holds, a teleport snaps);
+//   Smooth Movement   no clock and no buffering: the camera and every drawable travel toward
+//                     the newest place the server gave them at their own pace (the path of their
+//                     last few frames' changes, by the frames those came in), nudged to stay
+//                     about a server frame behind it; never past it, so a stop ends there with no
+//                     step back, and a teleport snaps. Only a change of place counts: an update
+//                     that repeats it (a noxcpp server's substeps, which carry our own place only
+//                     while it moves within the frame) isn't a step, so whole-unit positions
+//                     changing at 30 a second under 60 a second of updates don't stutter;
 //   Smooth Network    (the default) everything drawn on the clock above, between snapshots;
 //   Match Server      Off, with frames drawn as each snapshot comes, including movement substeps
 //                     (main.cpp).
@@ -52,6 +54,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -128,18 +131,33 @@ private:
         double ms = 0;      ///< local time it was seen
         double frame = 0;   ///< its server frame (unwrapped)
     };
-    /// Smooth Movement's: from where it was drawn as the newest position came to that position.
-    struct Ease {
-        Position from;
-        Position to;
-        double startMs = 0;
-        double ms = 1; ///< how long the move takes
+    /// Smooth Movement's: where one thing (or the camera) is drawn, travelling toward the newest
+    /// place it was given (Interpolator.cpp, Follow::step).
+    struct Follow {
+        struct Change {
+            double frame = 0; ///< the server frame of the update it came in
+            float x = 0, y = 0;
+        };
+        static constexpr std::size_t kChanges = 12; ///< (a few frames' worth, two a frame with substeps)
+        std::array<Change, kChanges> changes{}; ///< oldest first: the pace's window
+        std::uint8_t count = 0;
+        float x = 0, y = 0;                     ///< where it's drawn
+        float zFrom = 0, zTo = 0;               ///< its height, eased over a frame from each change
+        double zStartMs = 0;
+        float err = 0;                          ///< how far off the wanted distance behind, smoothed
+        double stepMs = 0;                      ///< the render clock it was moved to
+
+        void reset(double frame, const Position& at, double nowMs);
+        /// A new place from a snapshot: a change joins the window (a teleport snaps).
+        void place(double frame, const Position& at, double nowMs, float snap);
+        /// Moved on to nowMs; newestFrame is the newest snapshot's (a stop: no change for a while).
+        void step(double nowMs, double newestFrame, double framesPerMs);
         Position at(double nowMs) const;
     };
 
     void fitClock();
     void updateVelocities();
-    void startEases(double nowMs);
+    void startFollows(double nowMs);
     double serverNow(double nowMs) const { return lead_ + (nowMs - leadMs_) * framesPerMs_; }
 
     std::uint32_t seen_ = 0;
@@ -160,10 +178,10 @@ private:
     bool smoothing_ = true;
     bool scrolling_ = true;
     bool easing_ = false;
-    std::unordered_map<std::uint16_t, Ease> eases_; ///< by net code
-    std::optional<Ease> cameraEase_;
+    // (Moved on when asked for, at the render clock of the last update: a thing not drawn isn't.)
+    mutable std::unordered_map<std::uint16_t, Follow> follows_; ///< by net code
+    mutable std::optional<Follow> cameraFollow_;
     double easeNowMs_ = 0;     ///< the render clock at the last update
-    double easedFrame_ = 0; ///< the newest snapshot's server frame the eases head for
     double newest_ = 0; ///< the newest snapshot's frame
     bool predict_ = false;
     Others others_ = Others::Smooth;

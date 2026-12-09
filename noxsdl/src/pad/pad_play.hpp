@@ -20,6 +20,10 @@ namespace noxsdl {
 /// padSteer's while the pad drives the game (padGameInput, the 2D view), `from` our spot as the
 /// server last put us: the move, the facing and the cursor point sent; the pointer at the aim.
 PadSteer padPlaySteer(App& app, float fromX, float fromY);
+/// padSteer's in the 3D view (view3d.hpp): the right stick turns the view, the left stick walks
+/// from it (View3D::setPadWalk); the facing, the move and the cursor point (the crosshair's) are
+/// sendGameInput's, as with W A S D. No target or pointer of the pad's own: always PadSteer::None.
+PadSteer padPlaySteer3D(App& app, float fromX, float fromY);
 /// The pad isn't driving the game this frame: its pointer and aim dropped, nothing gathered.
 void padPlayIdle(App& app);
 
@@ -35,7 +39,7 @@ void padPlayAction(App& app, pad::PadAction action, bool down);
 bool padWants(const App& app, const nox::client::Drawable& d, const TypeArt& a);
 void padNoteSeen(App& app, std::uint16_t netCode, const nox::client::Drawable& d, const TypeArt& a);
 
-/// Whether the pad is the device in use in a game (the 2D view): the mouse's pointer and the hover
+/// Whether the pad is the device in use in a game (the 2D view; the 3D view's crosshair stays): the mouse's pointer and the hover
 /// ring under it aren't drawn; the target's ring and A's prompt are.
 bool padHidesPointer(const App& app);
 /// The ring under the pad's target (hoverRing's while padHidesPointer), and the one under what A

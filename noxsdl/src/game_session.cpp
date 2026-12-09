@@ -131,7 +131,12 @@ void consoleEvent(App& app, const nox::client::ClientEvent& e)
         break;
     case Kind::PlayerJoined:
         // MSG_PLAYER_JOIN (CliNet_OnPacket 0x2D): cdecode.c:PlayerJoined, centred (the client's
-        // new players here; the exe's every 0x2D).
+        // new players here; the exe's every 0x2D). Not ourselves (a solo game's only player),
+        // nor those already there before we've our own net code.
+        if (app.live && !app.replay &&
+            (app.live->client().netCode() == 0 || e.netCode == app.live->client().netCode())) {
+            break;
+        }
         centredMessage(app, nox::client::inform::format(gameString(app, "cdecode.c:PlayerJoined"), {e.name}));
         break;
     case Kind::PlayerLeft:

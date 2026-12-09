@@ -197,16 +197,17 @@ void drawCursor(App& app, CursorType type, float scale)
     // (noxcpp) The game controller's mode: no pointer at all, in the menus too (the focus's outline
     // shows where the pad is); in a game the pad's prompts and snap cursor instead. The question
     // which to play with keeps the mouse's (it may be clicked).
+    // The 3D view's crosshair is the pad's aim too (below).
     if (app.pads.padInUse() && !app.editor && !padModeAsking(app)) {
-        if (padHidesPointer(app)) {
-            drawPadOverlay(app);
+        if (padHidesPointer(app) || (app.live && app.view3d.active())) {
+            drawPadOverlay(app); // (in 3D the panels' cursor alone)
         }
+        if (!app.view3d.looking()) {
+            return;
+        }
+    } else if (!app.cursor || (!app.testMouse && SDL_GetMouseFocus() != app.window)) {
         return;
-    }
-    if (!app.cursor || (!app.testMouse && SDL_GetMouseFocus() != app.window)) {
-        return;
-    }
-    if (gameInPanel(app) && !app.playTestCaptured) {
+    } else if (gameInPanel(app) && !app.playTestCaptured) {
         return; // (a play-test in the editor's Map panel, the mouse the editor's: its pointer the system's)
     }
     if (app.view3d.looking()) {

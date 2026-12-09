@@ -36,6 +36,11 @@
 // Keys: W A S D or the arrows walk (forward, back, sideways); 1-5 the spell slots, E / R the spell
 // sets; Left Alt held frees the cursor. Command line (tests): --3d starts in it, --3d-look YAW PITCH
 // (degrees) aims it.
+//
+// The game controller (pad/pad_play.cpp's padPlaySteer3D): the left stick walks as W A S D do, by
+// its lean (a light one walks, a full one runs: the cursor point's distance, as in 2D); the right
+// stick turns the view as the mouse does; the crosshair is the pad's aim (no target of its own).
+// Its own made-up clicks on windows (the D-pad's cursor) aren't moved off them.
 #pragma once
 
 #include "camera.hpp"
@@ -49,11 +54,13 @@
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/things/modifier.hpp"
 
+#include <array>
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -124,6 +131,26 @@ public:
     /// The facing to run at: the keys' direction from the view's (the view's own while aiming),
     /// or `fallback`.
     std::uint8_t walkFacing(std::uint8_t fallback, bool attacking) const;
+
+    // The game controller (padPlaySteer3D), each frame it drives the game.
+    /// The left stick from the view (`right` across, `forward` ahead, each -1 to 1 after its dead
+    /// zone) and the cursor point's distance for its lean (pad::stickReach: under the run distance
+    /// the game walks); all 0 when it's let go. walking() and walkFacing() take it as the keys (the
+    /// keys first); while it walks cursorMouse puts the ground point that far out ahead.
+    void setPadWalk(float right, float forward, float reach)
+    {
+        padRight_ = right;
+        padForward_ = forward;
+        padReach_ = reach;
+    }
+    /// The right stick's turn (radians: yaw clockwise, pitch up), while the view looks.
+    void padLook(float yaw, float pitch);
+    /// A cast from the pad's slot buttons: facing the crosshair through its chant (`holdMs`, at
+    /// least the moment 1-5 give).
+    void noteCast(std::uint64_t holdMs) { aimUntilMs_ = SDL_GetTicks() + std::max<std::uint64_t>(holdMs, kAimMs); }
+    /// The camera's flat forward (x, y; length 1), for the pad's pick in front.
+    SDL_FPoint forward() const { return {std::cos(yaw_), std::sin(yaw_)}; }
+
     /// The area the light map is built over: the 3D view's, else `camera`.
     Camera worldCamera(const Camera& camera) const;
     /// A drawable's AnimDir (3 x 3 grid, 4 unused) for its picture as the eye sees it: the art is
@@ -163,6 +190,19 @@ public:
         /// (camera) and seen by its sight test. Release builds always give it, so the 3D view never
         /// shows what the 2D view hides (behind sight blockers, past the screen's edge).
         const SightMap* sight = nullptr;
+        /// Live: our own player as noxsdl draws it, for the eye's height (jumpLift): its height (z:
+        /// riding an elevator, dropping into a pit), its type, and its animation state with the
+        /// game frame it began (live_scene's AnimTrack: a jump's held landing in it).
+        struct Self {
+            float z = 0;
+            std::uint16_t typeId = 0;
+            std::uint8_t animState = 0;
+            double animStart = 0;
+        };
+        std::optional<Self> self;
+        /// With `light`: builds a light map over another area as noxsdl builds the frame's (a
+        /// ride's old place, Ride), its lights the same.
+        std::function<void(LightMap&, const Camera&)> lightAt;
     };
     /// The world, in the frame's target (camera.viewWidth x viewHeight).
     void draw(const Frame& f);
@@ -191,6 +231,16 @@ private:
         std::uint8_t alpha = 255; ///< under 255: translucent (drawn after the opaque, blended)
         bool linear = false;      ///< filtered (HD art, the floor)
         DepthPass::Kind kind = DepthPass::Kind::Scene; ///< particles: no texture (view3d_particle)
+        std::int32_t shadowImage = -1; ///< its picture's image: its baked shadow not drawn (DepthPass::mask)
+    };
+    /// Something that casts its own shadow on the floor (drawShadows): a picture's body stood at
+    /// `base` (row y at height base - y), or a box (its diamond, `height` tall).
+    struct Caster {
+        const Sprite* sprite = nullptr; ///< null: the box
+        SDL_Rect body{};                ///< in the sprite's own pixels
+        float left = 0, base = 0, top = 0;
+        SDL_FPoint corners[4]{};
+        float height = 0;
     };
     /// A particle's quad (addParticle, addRibbon): its corners and how far it is.
     struct ParticleQuad {
@@ -231,17 +281,29 @@ private:
     void drawSorted(const Frame& f);
     /// This frame's batches through the depth pass; false if it couldn't.
     bool drawDepth(const Frame& f);
+    /// The sky's colours this frame (skyTop_, skyHorizon_): outdoors, a sky tinted by the
+    /// ambient light (day to night); indoors (the floor round the eye is rooms, caves,
+    /// dungeons: outdoorShare), a dark rock gradient; eased between over about a second.
+    void updateSky(const Frame& f, float dt);
+    /// How much of the floor round the eye is outdoor ground (grass, dirt, water, streets)
+    /// rather than indoor floor (wood, rugs, brick, tiles, cave, dungeon), 0-1; -1 none known.
+    float outdoorShare(const Frame& f);
+    /// The sky behind everything (DepthPass Kind::Sky): bands at a far depth, the horizon's
+    /// colour below the horizon, rising to the top colour.
+    void addSky();
     /// A vertical face from (ax, ay) to (bx, by), z0 to z1, split into a grid; the texture
     /// coordinates from the sprite at the line (mx0, my0) - (mx1, my1) (the face's own line, or
     /// the wall's centre line), by the oblique projection; `zScale` sprite rows per unit of height
     /// (below 1: the picture stretched taller), the rows taken from `zShift` lower down (a wall's
     /// repeated band).
+    /// `nudge`: its points that share nearer the eye along their rays (the same pixels), so a layer
+    /// drawn over another in the same plane wins the depth test.
     void addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, float bx, float by, float mx0, float my0,
                  float mx1, float my1, float z0, float z1, const LightMap* light, bool twoSided, float zScale = 1,
-                 float zShift = 0);
-    /// A wall's face (addFace) as tall as kWallRaise makes it: the band in the middle repeated.
+                 float zShift = 0, float nudge = 0);
+    /// A wall's face (addFace) taller than pictured by wallRaise_, the picture stretched evenly.
     void addWallFace(const Sprite& s, float sx0, float sy0, float ax, float ay, float bx, float by, float mx0, float my0,
-                     float mx1, float my1, float height, const LightMap* light);
+                     float mx1, float my1, float height, const LightMap* light, float nudge = 0);
     /// A thing on a wall (a switch, a banner, a torch): its picture on the face of the wall it's
     /// on, as the 2D view places it there. False if there's no wall by it.
     bool addOnWall(const Frame& f, const Sprite& s, float sx, float sy, const MapView::Object& o, const LightMap* light);
@@ -256,6 +318,56 @@ private:
     /// diamond (rotated 45 degrees, as the game's boxes are) stood up to the sprite's height.
     void addSolid(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, const TypeArt& art, float ox,
                   float oy, const LightMap* light);
+    /// A round one (solidType: a barrel, a column, a pillar): its picture's lathe shape
+    /// (columnFit), twelve sides round, the picture fitted to it as addFurniture's to a box.
+    /// False (nothing drawn) when its picture isn't a column's (a lump wider than tall).
+    bool addColumn(const Frame& f, const Sprite& s, std::int32_t image, const TypeArt& art, float ox, float oy,
+                   const LightMap* light);
+    /// Furniture and the like (solidType, not an obelisk; a round one addColumn): a box of the
+    /// type's own EXTENT (its diamond, as the game lays boxes) and ZSIZE, with its picture fitted
+    /// to the box's outline in the 2D view's projection (screen = x, y - z), so the sides seen in 2D and the top are the
+    /// picture as drawn. The hidden sides take `back`'s picture (the type facing the other way:
+    /// Desk1's is Desk3's) at the point turned half round the box's centre, else its own.
+    /// False (nothing drawn) when its picture stands far taller than the box (a statue whose
+    /// ZSIZE is its base's): it's left a billboard.
+    bool addFurniture(const Frame& f, const Sprite& s, std::int32_t image, const TypeArt& art, float ox, float oy,
+                      const LightMap* light, const Sprite* back, std::int32_t backImage);
+    /// The type facing the other way (its numbered variant across the family: Desk1 <-> Desk3 of
+    /// Desk1-4, a chair's N <-> N+4 of 1-8) with the same extent, or null. Looked up once a type.
+    const TypeArt* oppositeVariant(const Frame& f, const TypeArt& art);
+    std::unordered_map<const TypeArt*, const TypeArt*> opposite_;
+    /// Where the crosshair's ray (flat forward, rising by the pitch) first enters an upright prism
+    /// (a convex footprint, z0 to z1): its distance along the flat forward; nullopt if it misses.
+    std::optional<float> rayPrism(const SDL_FPoint* poly, int n, float z0, float z1) const;
+    /// A thing's 3D bounds for the crosshair: a box facing the eye round what's drawn of it (its
+    /// picture's solid pixels: `across` its middle's offset to our right from the foot, `half` its
+    /// half width, z0 to z1 its rows' heights), at the foot (fx, fy). A hit: the pick is its foot.
+    void pickBounds(float fx, float fy, float across, float half, float z0, float z1);
+    /// The same for what lies in the floor: the ground rectangle (x0, y0)-(x1, y1) it's drawn over.
+    void pickFlat(float fx, float fy, float x0, float y0, float x1, float y1);
+    /// What's an art's baked ground shadow (the flat dark grey patches the art paints on the
+    /// ground beside a thing): `mask` (one byte a pixel of its original, 1 shadow), and `body`
+    /// the bounds of its solid pixels but those. Worked out once an image, from its original.
+    struct ShadowInfo {
+        std::vector<std::uint8_t> mask;
+        int width = 0, height = 0;
+        SDL_Rect body{0, 0, 0, 0};
+        bool any = false;
+        /// As a round thing's picture (columnFit), measured on first asking: its side's height
+        /// in rows (0: not a column), the row of its base's middle, and its half width and
+        /// middle column at each of kColumnRings + 1 heights up the side, bottom first.
+        mutable bool columnMeasured = false;
+        mutable float columnSide = 0, columnBaseRow = 0;
+        mutable std::array<float, 13> columnRadius{}, columnMiddle{};
+    };
+    static constexpr int kColumnRings = 12;
+    const ShadowInfo& shadowInfo(const Frame& f, std::int32_t image);
+    /// A round thing's picture (a barrel, a column) as a body turned on a lathe, seen in the 2D
+    /// view (screen = x, y - z: a ring of radius r at height z spans r rows each way about row
+    /// base - z): its half width at each ring's middle row (shadowInfo's, measured once).
+    const ShadowInfo& columnFit(const Frame& f, std::int32_t image);
+    std::unordered_map<std::int32_t, ShadowInfo> shadows_;
+    const void* shadowMods_ = nullptr; ///< (noxcpp) the mod pictures shadows_' from kModImageBase are of
     /// Whether a type is drawn as a solid (IMMOBILE with a box extent, not hung on a wall, not
     /// animated, not a floor thing).
     static bool solidType(const TypeArt& art);
@@ -265,6 +377,9 @@ private:
     void addCanopy(const Sprite& s, float sx, float sy, float raised, const LightMap* light);
     /// Whether a type is an item lying on the ground (PICKUP, not a creature or fixture, low).
     static bool itemType(const TypeArt& art);
+    /// Whether the crosshair should find a type by its 3D bounds (pickBounds): an item, a
+    /// creature or player, something to use.
+    static bool interactiveType(const TypeArt& art);
     /// The world y an item's billboard stands on so all of it is upright (its lowest solid row).
     float standingBase(const Frame& f, std::int32_t image, float sy, float height);
     /// An image's opaque pixels' bounds (its own pixels), measured once.
@@ -288,25 +403,63 @@ private:
     /// setRing's ring lying on the floor (a ribbon bent round its circle).
     void addRing();
     /// A billboard for a sprite drawn in 2D at world top-left (sx, sy), standing at (bx, by).
-    void addBoard(const Sprite& s, float sx, float sy, float bx, float by, Rgb light, std::uint8_t alpha, float bias);
+    /// `shadowImage`: the picture's image, its baked shadow left out and its own cast instead
+    /// (casters_); -1 drawn as it is.
+    void addBoard(const Sprite& s, float sx, float sy, float bx, float by, Rgb light, std::uint8_t alpha, float bias,
+                  std::int32_t shadowImage = -1);
+    /// This frame's casters' shadows into floorTexture_: each picture's body (its baked shadow
+    /// left out) laid down along the light, each box's outline and its top's; dark, see-through.
+    void drawShadows(const Frame& f);
+    /// A picture drawn at (sx, sy) standing on `base`: when its art has a baked shadow, its body
+    /// is a caster (casters_) and its image returned (for addBoard to leave that shadow out);
+    /// else -1.
+    std::int32_t castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base);
     void drawFloorTexture(const Frame& f);
     void drawHeld(const Frame& f);
+    /// How far a jump lifts our eye now (world units, negative: the crouches), from jumpCurve_.
+    float jumpLift(const Frame& f);
+    /// jumpCurve_ worked out for a player type's art (once a type).
+    void makeJumpCurve(const Frame& f, const TypeArt& art);
+    /// One eye's view of the world (eyeX_, eyeY_, eyeZ_ with the look) into the render target:
+    /// the floor texture, the geometry, then the depth pass or drawSorted. draw() runs it for our
+    /// eye, and during a ride first for the old place's (drawRide).
+    void drawEye(const Frame& f);
+    /// A ride (Ride) begun: its eye at the old place, and which way.
+    void startRide(const Frame& f, float x, float y, float z, bool up);
+    /// The old place's view into rideTarget_, lit by rideLight_ (built here over it).
+    void drawRide(const Frame& f);
+    /// rideTarget_ laid over our view on the band's near side, and the band.
+    void compositeRide(const Frame& f);
+    /// The ride over: its target and light map let go.
+    void endRide();
     float wallHeight(const Frame& f, std::uint8_t material);
     /// A wall's image as drawScene picks it, or nullptr.
     static const nox::things::WallImage* wallImage(const Frame& f, const nox::map::Wall& w);
-    /// A wall's picture with the pictures of the neighbours it carries straight on into under
-    /// its clear pixels (cells: the walls by wallKey), and where its top-left is in the world
-    /// (sx0, sy0); nullptr without one.
-    const Sprite* wallSprite(const Frame& f, const nox::map::Wall& w,
-                             const std::unordered_map<std::uint16_t, const nox::map::Wall*>& cells, float& sx0,
-                             float& sy0);
+    /// One picture on a wall's faces: the sprite (HD when the pack has it) and its world top-left.
+    struct WallLayer {
+        const Sprite* sprite = nullptr;
+        float sx0 = 0, sy0 = 0;
+    };
+    /// A wall's pictures in the 2D view's order (each over the ones before): its own and those of
+    /// the neighbours it carries straight on into, whose pictures fill its clear ends in 2D
+    /// (cells: the walls by wallKey). Empty without a picture.
+    void wallLayers(const Frame& f, const nox::map::Wall& w, const std::unordered_map<std::uint16_t, const nox::map::Wall*>& cells,
+                    std::vector<WallLayer>& out);
+    std::vector<WallLayer> wallLayers_; ///< addWalls' reused list
 
     bool enabled_ = false;
     bool inWorld_ = false;
     bool windowWantsMouse_ = false;
     bool altHeld_ = false;
     bool keyUp_ = false, keyDown_ = false, keyLeft_ = false, keyRight_ = false;
-    std::uint64_t castMs_ = 0; ///< SDL ticks of the last cast from 1-5 (aiming for a moment after)
+    static constexpr std::uint64_t kAimMs = 500; ///< the aim after a cast from 1-5
+    std::uint64_t aimUntilMs_ = 0; ///< SDL ticks: aiming till then (a cast from 1-5, or the pad's)
+    float padRight_ = 0, padForward_ = 0, padReach_ = 0; ///< setPadWalk's
+    /// The walk's way from the view: {forward, side} from the keys (each -1, 0 or 1), else the
+    /// pad's stick (padWalks).
+    std::pair<float, float> walkInput() const;
+    /// The pad's stick walks (no walking key held).
+    bool padWalks() const;
     float yaw_ = -1.5707964f; ///< radians, Nox's screen angles (0 east, +pi/2 south)
     /// Where the server has us (the eye trails it a little, smoothed): the crosshair's ground
     /// point is laid along the view's facing from here, so the cursor's way is exactly ours.
@@ -353,6 +506,16 @@ private:
     bool depthTried_ = false;
     bool depthFallbackLogged_ = false; ///< (a failed depth pass said once, not every frame)
     std::vector<DepthPass::Vertex> gpuVerts_;
+    // The sky (updateSky): the map it was worked out for, each 46-unit cell's floor (+ outdoor,
+    // - indoor, 0 neither or none), each floor type's kind, the outdoor share eased.
+    std::uint64_t skyMap_ = 0;
+    std::vector<std::int8_t> outdoorCells_;
+    float skyOutdoor_ = -1;
+    std::vector<Caster> casters_; ///< this frame's (addBoard, addFurniture)
+    float frameDt_ = 0;     ///< this frame's time (draw's dt, capped)
+    bool sideEye_ = false;  ///< drawing the ride's old eye (drawRide)
+    SDL_FColor skyTop_{0, 0, 0, 1};
+    SDL_FColor skyHorizon_{0, 0, 0, 1};
     std::vector<DepthPass::Draw> gpuDraws_;
 
     /// The crosshair's pick: the nearest hit along the ray, and its point on the ground.
@@ -374,6 +537,38 @@ private:
     const void* opaqueMods_ = nullptr;           ///< (noxcpp) the mod pictures opaque_'s from kModImageBase are of
 
     SDL_Texture* heldTarget_ = nullptr; ///< a held item drawn before it's turned onto the screen
+    /// A jump's eye: the head of the player's JUMP animation, each frame's rise (world units) over
+    /// its IDLE's (the top of its body's picture: frame top = offsetY on the shared canvas), the
+    /// east and west facings averaged (their forward travel is across the screen, so the frame's
+    /// rise is all height). Worked out once a player type, from its art (makeJumpCurve).
+    struct JumpCurve {
+        const TypeArt* art = nullptr; ///< the type it's of
+        std::vector<float> rise;      ///< by frame
+        float step = 2;               ///< game frames a frame
+    };
+    JumpCurve jumpCurve_;
+    double jumpStart_ = -1; ///< the game frame our latest jump began (-1: none)
+
+    /// A ride: an elevator carrying us to its shaft or back, or a pit dropping us at its
+    /// elevator, all in one map. The client sees it as a teleport while we're well above the
+    /// floor (an elevator rising: up) or below it (a shaft sinking, a pit: down). From then a band
+    /// like the floor's thickness crosses the view (up: down from the top; down: up from the
+    /// bottom): the new place on its far side, the old place, still live, on its near side, from
+    /// a second eye at the last one before the teleport. Its target and light map exist only
+    /// while it runs.
+    struct Ride {
+        float x = 0, y = 0, z = 0; ///< the old place's eye
+        bool up = false;
+        double start = 0; ///< the game frame it began
+    };
+    std::optional<Ride> ride_;
+    SDL_Texture* rideTarget_ = nullptr;   ///< the old place's view, the view's size
+    std::unique_ptr<LightMap> rideLight_; ///< the old place's light (the map's lights there, the grid's)
+    float lastSelfZ_ = 0;                 ///< our height last frame
+    /// NOXSDL_VIEW3D_DEBUG: draw()'s time, outside rides and in them (ms, frames), logged.
+    double drawMs_ = 0, rideDrawMs_ = 0;
+    int drawFrames_ = 0, rideDrawFrames_ = 0;
+
     std::uint64_t lastNs_ = 0;
     float walkPhase_ = 0;   ///< the held weapon's bob
     double swingStart_ = -1; ///< SDL ticks (s) the current swing began

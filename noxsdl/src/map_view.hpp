@@ -157,6 +157,9 @@ public:
         float scale = 1.0f;
         float pivotX = std::numeric_limits<float>::quiet_NaN();
         float pivotY = std::numeric_limits<float>::quiet_NaN();
+        /// The generic drawable draw's body: its video.bag image (the 3D view leaves its baked
+        /// shadow out and casts its own); -1 anything else.
+        std::int32_t image = -1;
     };
 
     /// A sprite drawn this frame that matters to the bloom (bloomSprites), as it was drawn: a light
