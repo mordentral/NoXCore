@@ -225,17 +225,16 @@ void ScreenParticles::draw(SDL_Renderer* renderer, std::uint32_t frame, float sc
     camera.y = -offsetY / scale + static_cast<float>(outH) / (2 * scale);
     SDL_Texture* tex = glow ? glowTexture(renderer) : nullptr;
     const bool smooth = fxdraw::smoothOn();
-    // Smooth drawing takes the exact position; the exe's shapes sit on whole pixels.
-    // `between` of the way to its next step (its velocity, gravity's pull too).
+    // `between` of the way to its next step (step(): gravity first, then the move). Smooth drawing
+    // takes the exact position; the exe's shapes sit on whole pixels (in double: exact for 16.16).
     const auto at = [&](const Spark& s) {
-        const float bx = static_cast<float>(s.x) + static_cast<float>(s.vx) * between;
-        const float by = static_cast<float>(s.y) + (static_cast<float>(s.vy) + static_cast<float>(s.gravity) * between) * between;
-        return SDL_FPoint{smooth ? bx / 65536.0f : std::floor(bx / 65536.0f), smooth ? by / 65536.0f : std::floor(by / 65536.0f)};
+        const double t = between;
+        const double x = (s.x + s.vx * t) / 65536.0;
+        const double y = (s.y + (s.vy + s.gravity * t) * t) / 65536.0;
+        return SDL_FPoint{static_cast<float>(smooth ? x : std::floor(x)), static_cast<float>(smooth ? y : std::floor(y))};
     };
-    // All the glows, then all the points: drawn spark by spark, the blend and the drawing
-    // kind changed twice a spark, so the renderer couldn't batch them - a spellbook award's burst (600
-    // sparks, their trails up to 2048) was thousands of GPU draws, a 35 ms frame. In two runs each is a
-    // batch. (A point now sits over a later spark's glow instead of under it: not to be seen.)
+    // All the glows, then all the points: one blend and one kind of draw each, so they batch (spark by
+    // spark, a burst and its trails were thousands of draws). Points now sit over every glow.
     if (tex) {
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
         for (const auto& s : sparks_) {

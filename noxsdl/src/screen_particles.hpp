@@ -43,8 +43,7 @@ public:
 
     /// Moves them on to `frame` (30 a second) and draws them: game pixel (x, y) at output
     /// (offsetX + x * scale, offsetY + y * scale), on a screen `width` x `height` game pixels.
-    /// `between`: how far (0-1) the clock is past `frame` toward the next: each spark drawn
-    /// that far along its velocity, so at 60 FPS it moves every drawn frame, not every other.
+    /// `between` (0-1): how far the clock is past `frame`; each spark drawn that far along its step.
     void draw(SDL_Renderer* renderer, std::uint32_t frame, float scale, float offsetX, float offsetY, float width,
               float height, bool glow, float between = 0.0f);
 

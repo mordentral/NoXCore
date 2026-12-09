@@ -275,6 +275,14 @@ std::uint32_t clockFrame()
     return static_cast<std::uint32_t>(SDL_GetTicks() * 30 / 1000);
 }
 
+/// How far (0-1) the wall clock is past client frame `frame` toward the next: what's stepped 30
+/// a second (the award's sparks and flight) drawn between its steps at higher frame rates.
+float clockBetween(std::uint32_t frame)
+{
+    const double clock = static_cast<double>(SDL_GetTicksNS()) * 30.0 / 1e9;
+    return static_cast<float>(std::clamp(clock - static_cast<double>(frame), 0.0, 1.0));
+}
+
 /// The viewer's frame for its lights (30 a second): the clock's, or a --shot-sequence's shot's
 /// own time (as the view's objects take it), so a shot is the same in every run.
 std::uint32_t viewerFrame(const App& app)

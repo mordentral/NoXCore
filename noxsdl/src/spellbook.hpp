@@ -69,6 +69,8 @@ struct BookContext {
     /// The client's own frame (clockFrame: 30 a second, running on while a solo game is paused for
     /// an award): the page turns and the sparks (book_award.hpp).
     std::uint32_t frame = 0;
+    /// How far (0-1) the clock is past `frame` (clockBetween): the sparks drawn that far along.
+    float between = 0.0f;
     /// noxcpp's multiclass, a mode's: every class's spells and the abilities in one book, an
     /// ability's entry tagged (nox::client::kAbilityTag); the guide whatever the class.
     bool multiclass = false;

@@ -646,12 +646,8 @@ void Spellbook::draw(SDL_Renderer* renderer, const BookContext& ctx, int w, int 
 {
     const float s = Hud::scale(w, h);
     lastHeight_ = static_cast<int>(static_cast<float>(h) / s);
-    // ctx.frame is clockFrame (30 a second): how far the clock is into it, for the sparks' in-between.
-    // (From ctx.frame, what the sparks are stepped to: measured from the clock's own frame, one whose context was
-    // made just before the clock turned over was drawn a step back.)
-    const double clock = static_cast<double>(SDL_GetTicksNS()) * 30.0 / 1e9;
-    const float between = static_cast<float>(std::clamp(clock - static_cast<double>(ctx.frame), 0.0, 1.0));
-    particles.draw(renderer, ctx.frame, s, 0, 0, static_cast<float>(w) / s, static_cast<float>(h) / s, true, between);
+    particles.draw(renderer, ctx.frame, s, 0, 0, static_cast<float>(w) / s, static_cast<float>(h) / s, true,
+                   ctx.between);
     if (!open_) {
         return;
     }
