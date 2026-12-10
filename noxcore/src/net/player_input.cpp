@@ -13,26 +13,27 @@ namespace {
 
 constexpr std::array<std::string_view, kControlCodeCount> kNames = {
     "Null", "Orientation", "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Action", "Jump", "Chat",
-    "TeamChat", "ReadSpellbook", "ToggleConsole", "IncreaseWindowSize", "DecreaseWindowSize", "Quit", "QuitMenu",
-    "ReadMap", "Inventory", "SpellGestureUp", "SpellGestureDown", "SpellGestureLeft", "SpellGestureRight",
-    "SpellGestureUpperRight", "SpellGestureUpperLeft", "SpellGestureLowerRight", "SpellGestureLowerLeft",
-    "SpellPatternEnd", "CastQueuedSpell", "CastMostRecentSpell", "CastSpell1", "CastSpell2", "CastSpell3",
-    "CastSpell4", "CastSpell5", "MapZoomIn", "MapZoomOut", "NextWeapon", "QuickHealthPotion", "QuickManaPotion",
-    "QuickCurePoisonPotion", "NextSpellSet", "PreviousSpellSet", "SelectSpellSet", "BuildTrap", "ServerOptions",
-    "Taunt", "Laugh", "Point", "InvertSpellTarget", "ToggleRank", "ToggleNetstat", "ToggleGUI", "AutoSave",
-    "AutoLoad", "ScreenShot",
+    "TeamChat", "ReadSpellbook", "ToggleConsole", "IncreaseWindowSize", "DecreaseWindowSize", "IncreaseGamma",
+    "DecreaseGamma", "Quit", "QuitMenu", "ReadMap", "Inventory", "SpellGestureUp", "SpellGestureDown",
+    "SpellGestureLeft", "SpellGestureRight", "SpellGestureUpperRight", "SpellGestureUpperLeft",
+    "SpellGestureLowerRight", "SpellGestureLowerLeft", "SpellPatternEnd", "CastQueuedSpell", "CastMostRecentSpell",
+    "CastSpell1", "CastSpell2", "CastSpell3", "CastSpell4", "CastSpell5", "MapZoomIn", "MapZoomOut", "NextWeapon",
+    "QuickHealthPotion", "QuickManaPotion", "QuickCurePoisonPotion", "NextSpellSet", "PreviousSpellSet",
+    "SelectSpellSet", "BuildTrap", "ServerOptions", "Taunt", "Laugh", "Point", "InvertSpellTarget", "ToggleRank",
+    "ToggleNetstat", "ToggleGUI", "AutoSave", "AutoLoad", "ScreenShot",
 };
 
-bool known(ControlCode code)
+/// On the wire (the exe's table sizes the data of 0-0x36 only).
+bool onWire(ControlCode code)
 {
-    return static_cast<std::uint8_t>(code) < kControlCodeCount;
+    return static_cast<std::uint8_t>(code) < kWireControlCodeCount;
 }
 
 } // namespace
 
 std::string_view controlName(ControlCode code) noexcept
 {
-    return known(code) ? kNames[static_cast<std::uint8_t>(code)] : std::string_view{};
+    return static_cast<std::uint8_t>(code) < kControlCodeCount ? kNames[static_cast<std::uint8_t>(code)] : std::string_view{};
 }
 
 std::size_t controlPayloadSize(ControlCode code) noexcept
@@ -43,10 +44,10 @@ std::size_t controlPayloadSize(ControlCode code) noexcept
     case ControlCode::MoveBackward:
     case ControlCode::MoveLeft:
     case ControlCode::MoveRight:
-    case ControlCode::SpellPatternEnd:
+    case ControlCode::SpellGestureLowerRight: // (the table's SpellPatternEnd)
         return 1;
-    case ControlCode::CastQueuedSpell:
-    case ControlCode::CastMostRecentSpell:
+    case ControlCode::SpellGestureLowerLeft: // (the table's CastQueuedSpell)
+    case ControlCode::SpellPatternEnd:       // (the table's CastMostRecentSpell)
         return 4;
     default:
         return 0;
@@ -57,7 +58,7 @@ std::vector<std::uint8_t> encodeControls(std::span<const ControlEntry> entries)
 {
     ByteWriter w;
     for (const auto& e : entries) {
-        if (!known(e.code)) {
+        if (!onWire(e.code)) {
             throw FormatError("player input: unknown control code " + std::to_string(static_cast<int>(e.code)));
         }
         // Each entry starts with the control code as a u32, then its payload (controlPayloadSize).
@@ -95,7 +96,7 @@ void decodeControls(std::span<const std::uint8_t> entries, std::vector<ControlEn
         ControlEntry e;
         // Only the low byte of the u32 code is used.
         e.code = static_cast<ControlCode>(r.u32() & 0xFF);
-        if (!known(e.code)) {
+        if (!onWire(e.code)) {
             r.fail("unknown control code " + std::to_string(static_cast<int>(e.code)));
         }
         switch (controlPayloadSize(e.code)) {

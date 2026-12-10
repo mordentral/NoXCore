@@ -591,8 +591,8 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   CastSpell1 / 2, which carry no data: the creature the client names as their target never
   arrives, so a queued spell is never cast at one (the pattern's end, 0x1C, carries 4 bytes, the
   last two gestures a byte and 4 bytes of nothing).
-- **Ours:** the same (net/player_input.cpp sizes by the table; player.cpp's switch takes the
-  exe's codes).
+- **Ours:** the same (net/player_input.cpp sizes by the table at the code sent; player.cpp's
+  switch takes the exe's codes; net::ControlCode names the codes as the client sends them).
 
 ### OB-060: A woman's hand-typed phonemes sound like a man's
 - **Where:** Plr_UpdateState's gestures (0x14-0x1B) play 0xBA-0xC1 (SpellPhonemeUp...) for
