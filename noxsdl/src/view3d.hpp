@@ -183,7 +183,7 @@ public:
         ThingArt* art = nullptr;
         const nox::things::ModifierDb* modifiers = nullptr;
         double time = 0;        ///< game frames
-        bool attacking = false; ///< Action held: the held weapon swings
+        bool attacking = false; ///< Action held: the held weapon swings as it goes down
         const Effects* effects = nullptr; ///< the particles, beams and glows, drawn in 3D (depth pass only)
         /// In a game: the 2D view's line of sight. Given, what the server sends (its drawables and
         /// the effects) is drawn only where the 2D view would show it: in the 2D view's rectangle
@@ -572,6 +572,7 @@ private:
     std::uint64_t lastNs_ = 0;
     float walkPhase_ = 0;   ///< the held weapon's bob
     double swingStart_ = -1; ///< SDL ticks (s) the current swing began
+    bool attackWasHeld_ = false; ///< Frame::attacking last frame (a swing starts on the press)
 };
 
 } // namespace noxsdl

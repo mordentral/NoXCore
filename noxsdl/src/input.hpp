@@ -3,12 +3,15 @@
 // names keys by, the mouse buttons and wheel their 0x1000n codes.
 //
 // A binding fires its controls when its last key goes down with the others already held (a
-// combination "LEFT_CTRL + A" fires on A with Ctrl held). Some controls act while held instead:
-// moving (MoveForward), Action, the map's zoom and InvertSpellTarget; held() says whether any of
-// their bindings is fully down.
+// combination "LEFT_CTRL + A" fires on A with Ctrl held). Some controls are read while held
+// instead: moving (MoveForward), Action, the map's zoom and InvertSpellTarget; held() says whether
+// any of their bindings is fully down.
 //
-// The game's own input layer (which fires which of its bindings on the press and which every
-// frame) isn't traced; the split above is how the game plays.
+// The game's own input layer fires a binding every frame its keys are down, except a held mouse
+// button's whose first control is Action (its press frame only); then it drops the one-shot
+// controls (Action, Jump, the spells and the rest) the frame before also had. So moving, the map's
+// zoom and InvertSpellTarget act every frame while held, and Action once a press, for a key, a
+// mouse button or a pad button alike (HeadlessClient::holdAction), whatever the weapon.
 //
 // (noxcpp) A game controller's buttons are bound beside nox.cfg's keys (setPadBindings: pad codes,
 // pad/pad_bindings.hpp), matched and held the same way, and never written to nox.cfg.

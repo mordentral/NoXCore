@@ -2419,13 +2419,14 @@ std::optional<SDL_AppResult> joinWaitFrame(App& app, bool shotReady)
     return std::nullopt;
 }
 
-/// This frame's input to the server: facing the cursor or moving to it, Action held, the spells' target
+/// This frame's input to the server: facing the cursor or moving to it, Action pressed, the spells' target
 /// flag turned while InvertSpellTarget is held, and where the cursor is.
 void sendGameInput(App& app)
 {
     auto& client = app.live->client();
     // Turn to the cursor (moving there while MoveForward's binding is held: the right button),
-    // Action while its binding is held (the left button: swing, or use what's there), and
+    // Action when its binding goes down (the left button: swing, or use what's there; once a
+    // press, held or not, as the game's client sends it), and
     // tell the server where the cursor is: aimed spells go there, and it runs or walks by it.
     // (The controls by their place in the game's table, looked up once.)
     static const int kAction = InputBindings::control("Action");
@@ -2454,7 +2455,7 @@ void sendGameInput(App& app)
         }
     }
     app.running = moving;
-    client.setAttack(keysFree && app.input && app.input->held(kAction));
+    client.holdAction(keysFree && app.input && app.input->held(kAction)); // (sent once a press: holdAction)
     {
         // InvertSpellTarget held: the set's spells turned on or off
         // us while it's down, and back when it's let go.

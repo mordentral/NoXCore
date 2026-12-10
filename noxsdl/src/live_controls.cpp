@@ -61,8 +61,8 @@ void talkOrTrade(App& app, bool talk, std::uint16_t netCode)
 }
 
 /// Live: what a control does when its key is pressed (Cli_ProcessControlEvents and its
-/// local actions). The held ones (MoveForward, Action, the map zoom) act every frame instead, in
-/// SDL_AppIterate. Returns whether it did anything.
+/// local actions). The held ones (MoveForward, Action, the map zoom) are read every frame instead,
+/// in SDL_AppIterate (Action sent once a press there). Returns whether it did anything.
 bool liveControl(App& app, std::string_view control)
 {
     auto& client = app.live->client();
@@ -288,7 +288,7 @@ bool liveControls(App& app, const std::vector<std::string>& controls)
         }
         app.quitMenu->toggle();
         app.running = false;
-        app.live->client().setAttack(false);
+        app.live->client().holdAction(false);
         app.live->client().move(std::nullopt);
         if (app.input) {
             app.input->releaseAll();

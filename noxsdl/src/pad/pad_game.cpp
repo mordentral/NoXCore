@@ -365,7 +365,8 @@ void padPress(App& app, const pad::PadEdge& edge)
         }
     }
     if (e.code) {
-        // The game's controls, as a key's: the held ones (Action...) act each frame while it's down.
+        // The game's controls, as a key's: the held ones (Action...) are read each frame while it's
+        // down (Action sent once a press, as a key's or the mouse's).
         liveControls(app, controls);
     }
 }

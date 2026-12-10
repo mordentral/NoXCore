@@ -3076,12 +3076,15 @@ void View3D::drawHeld(const Frame& f)
             shieldArt = a;
         }
     }
-    // The swing: half a sine over kSwing seconds, restarted while Action stays held.
+    // The swing: half a sine over kSwing seconds, begun as Action's binding goes down (Action goes
+    // once a press, held or not: HeadlessClient::holdAction).
     const double now = static_cast<double>(SDL_GetTicksNS()) / 1e9;
     constexpr double kSwing = 0.42;
-    if (f.attacking && (swingStart_ < 0 || now - swingStart_ > kSwing)) {
+    const bool pressed = f.attacking && !attackWasHeld_;
+    attackWasHeld_ = f.attacking;
+    if (pressed && (swingStart_ < 0 || now - swingStart_ > kSwing)) {
         swingStart_ = now;
-    } else if (!f.attacking && swingStart_ >= 0 && now - swingStart_ > kSwing) {
+    } else if (swingStart_ >= 0 && now - swingStart_ > kSwing) {
         swingStart_ = -1;
     }
     const float swing = swingStart_ >= 0 ? static_cast<float>(std::sin((now - swingStart_) / kSwing * std::numbers::pi)) : 0.0f;

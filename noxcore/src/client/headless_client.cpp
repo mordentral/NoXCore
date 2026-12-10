@@ -859,6 +859,11 @@ void HeadlessClient::setAttack(bool held)
     attackHeld_ = held;
 }
 
+void HeadlessClient::holdAction(bool held)
+{
+    actionHeld_ = held;
+}
+
 void HeadlessClient::jump()
 {
     jumpPending_ = true;
@@ -2529,6 +2534,11 @@ void HeadlessClient::gameFrame(std::uint32_t nowMs)
         if (moveDirection_) {
             facing_ = *moveDirection_;
         }
+        // The Action binding's press: this frame's only when it wasn't held at the last
+        // (holdAction: once a press, as the game's client sends it).
+        const bool actionPress = actionHeld_ && !actionWasHeld_;
+        actionWasHeld_ = actionHeld_;
+        attack = attack || actionPress;
         // Same order as Cli_ProcessControlEvents: key-binding events first, the facing last.
         if (spawnPending_ || attack || attackHeld_) {
             controls.push_back({ControlCode::Action, 0}); // leave observer mode, or swing
