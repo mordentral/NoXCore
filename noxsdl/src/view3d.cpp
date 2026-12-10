@@ -3,7 +3,6 @@
 // triangles go to the depth pass (view3d_gpu.cpp) when the GPU allows, else drawSorted.
 #include "view3d.hpp"
 
-#include "cursor.hpp"
 #include "effects.hpp"
 #include "effects_draw.hpp"
 #include "pad/gamepad_manager.hpp"
@@ -338,31 +337,30 @@ void View3D::drawCrosshair(SDL_Renderer* renderer, Reticle reticle) const
 {
     int w = 0, h = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &w, &h);
-    SDL_Color c{235, 235, 235, 230}; //White, slightly grey
-    
+    SDL_Color c{235, 235, 235, 230};
     switch (reticle) {
     case Reticle::Plain:
         break;
     case Reticle::Enemy:
-        c = {255, 60, 40, 255}; // Red
+        c = {255, 60, 40, 255};
         break;
     case Reticle::Friend:
-        c = {60, 170, 255, 255}; //Light blue
+        c = {60, 170, 255, 255};
         break;
     case Reticle::Pickup:
-      	c = {255, 210, 60, 255}; //orange-yellow
+        c = {255, 210, 60, 255};
         break;
     case Reticle::Use:
-        c = {80, 255, 110, 255}; //light green
+        c = {80, 255, 110, 255};
         break;
     case Reticle::Talk:
-        c = {90, 240, 240, 255}; //light blue, cyan
+        c = {90, 240, 240, 255};
         break;
     case Reticle::Caution:
-        c = {255, 140, 30, 255}; //bright orange
+        c = {255, 140, 30, 255};
         break;
     case Reticle::Target:
-        c = {230, 90, 255, 255}; //purple-pink
+        c = {230, 90, 255, 255};
         break;
     }
     if (debugLog()) {

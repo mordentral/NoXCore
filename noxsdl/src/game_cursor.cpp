@@ -4,12 +4,10 @@
 
 #include "app.hpp"
 #include "book_award.hpp"
-#include "cursor.hpp"
 #include "pad/pad_play.hpp"
 
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/things/object_class.hpp"
-#include "view3d.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -193,7 +191,8 @@ std::optional<CursorType> handCursor(App& app, std::optional<std::uint16_t> draw
     return std::nullopt;
 }
 
-/// Draws the game's cursor at the mouse (not when the mouse is outside the window).
+/// Draws the game's cursor at the mouse (not when the mouse is outside the window); in the 3D view's
+/// mouse look, its crosshair, with the cursor's picture at its centre where a click does something.
 void drawCursor(App& app, CursorType type, float scale)
 {
     // (noxcpp) The game controller's mode: no pointer at all, in the menus too (the focus's outline
@@ -212,6 +211,7 @@ void drawCursor(App& app, CursorType type, float scale)
     } else if (gameInPanel(app) && !app.playTestCaptured) {
         return; // (a play-test in the editor's Map panel, the mouse the editor's: its pointer the system's)
     }
+    SDL_FPoint m = mousePos(app);
     if (app.view3d.looking()) {
         // The 3D view's mouse look: the cursor's kind as its crosshair's colour.
         auto reticle = View3D::Reticle::Plain;
@@ -229,24 +229,16 @@ void drawCursor(App& app, CursorType type, float scale)
             reticle = hoveredEnemy(app) ? View3D::Reticle::Enemy : View3D::Reticle::Friend;
         }
         app.view3d.drawCrosshair(app.renderer, reticle);
-
-        // Do not draw cursor if there is no cursor animation  (such as 'Pick Up' or 'Talk') to draw as the reticle colour already shows enemy/friend alignment by its color 
-        if(reticle == View3D::Reticle::Plain || reticle == View3D::Reticle::Target || reticle == View3D::Reticle::Friend ||reticle == View3D::Reticle::Enemy){
-        	return;
+        // The cursor's own picture over it only where it shows what a click does (pick up, talk,
+        // use, caution); otherwise the crosshair's colour says it all. At the crosshair's centre.
+        if (reticle == View3D::Reticle::Plain || reticle == View3D::Reticle::Target ||
+            reticle == View3D::Reticle::Friend || reticle == View3D::Reticle::Enemy) {
+            return;
         }
+        int w = 0, h = 0;
+        SDL_GetCurrentRenderOutputSize(app.renderer, &w, &h);
+        m = {std::floor(static_cast<float>(w) / 2), std::floor(static_cast<float>(h) / 2)};
     }
-
-    
-    SDL_FPoint m = mousePos(app);
-
-    // In 3d view draw cursor in the middle of the reticle
-    if (app.view3d.looking()) {
-   		int w = 0, h = 0;
-     	SDL_GetCurrentRenderOutputSize(app.renderer, &w, &h);
-    	m.x = w/2;
-     	m.y = h/2;
-    }
-    
     int frame = 0;
     std::optional<SDL_Color> tint;
     if (type == CursorType::Move) {
