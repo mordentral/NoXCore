@@ -4,10 +4,12 @@
 
 #include "app.hpp"
 #include "book_award.hpp"
+#include "cursor.hpp"
 #include "pad/pad_play.hpp"
 
 #include "noxcore/lobby/extended.hpp"
 #include "noxcore/things/object_class.hpp"
+#include "view3d.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -227,9 +229,24 @@ void drawCursor(App& app, CursorType type, float scale)
             reticle = hoveredEnemy(app) ? View3D::Reticle::Enemy : View3D::Reticle::Friend;
         }
         app.view3d.drawCrosshair(app.renderer, reticle);
-        return;
+
+        // Do not draw cursor if there is no cursor animation  (such as 'Pick Up' or 'Talk') to draw as the reticle colour already shows enemy/friend alignment by its color 
+        if(reticle == View3D::Reticle::Plain || reticle == View3D::Reticle::Target || reticle == View3D::Reticle::Friend ||reticle == View3D::Reticle::Enemy){
+        	return;
+        }
     }
-    const SDL_FPoint m = mousePos(app);
+
+    
+    SDL_FPoint m = mousePos(app);
+
+    // In 3d view draw cursor in the middle of the reticle
+    if (app.view3d.looking()) {
+   		int w = 0, h = 0;
+     	SDL_GetCurrentRenderOutputSize(app.renderer, &w, &h);
+    	m.x = w/2;
+     	m.y = h/2;
+    }
+    
     int frame = 0;
     std::optional<SDL_Color> tint;
     if (type == CursorType::Move) {

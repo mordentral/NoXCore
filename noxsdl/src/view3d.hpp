@@ -44,6 +44,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "cursor.hpp"
 #include "lighting.hpp"
 #include "map_view.hpp"
 #include "sight.hpp"
