@@ -151,8 +151,10 @@ bool addJournalEntry(World& world, ServerObject& unit, std::string_view name, st
 /// its journal's entries of the `types` bits gone (the host's client told).
 void removeJournalEntries(World& world, ServerObject& unit, std::uint16_t types);
 
-/// A MSG_PLAYER_INPUT's events into its control buffer.
-void addControls(ServerObject& unit, std::span<const net::ControlEntry> entries);
+/// A MSG_PLAYER_INPUT's events into its control buffer. `between`: its client is a NoX Core one
+/// that also sends its facing and move between its input frames (GameHost: an identified peer), so
+/// a batch of those alone holds nox.control's first place only until the frame's own batch comes.
+void addControls(ServerObject& unit, std::span<const net::ControlEntry> entries, bool between = false);
 
 /// The camper alarm (server option 0x2000; updateServer runs it in a network
 /// game's update, not in a chat game nor once the match is over):. Every

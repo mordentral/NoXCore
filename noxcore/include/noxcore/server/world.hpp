@@ -423,6 +423,16 @@ struct PlayerControl {
         bool active = true;
     };
     std::vector<Event> controls;
+    /// (noxcpp, read by a mode: nox.control) The code in the control buffer's first place as the game
+    /// leaves it there: the first control of the first batch since the buffer was last emptied, kept
+    /// through the frame's emptying (only the count is reset) until another batch comes; 0 before any.
+    /// And how many batches have set it. Nothing of the game reads them.
+    std::uint8_t firstControl = 0;
+    /// (noxcpp) Set by a NoX Core client's batch of facing and move alone (one it may send between
+    /// its input frames): a later batch of the same frame that begins with another control takes
+    /// the first place (addControls' `between`). A stock client's never.
+    bool firstControlBetween = false;
+    std::uint32_t firstControlBatches = 0;
 };
 
 /// What a client is sent of an object, and how often it moves (clock.hpp).

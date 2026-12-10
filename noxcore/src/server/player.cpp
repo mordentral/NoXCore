@@ -635,7 +635,7 @@ void awardKillXP(Fight& fight, ServerObject& victim)
     }
 }
 
-void addControls(ServerObject& unit, std::span<const net::ControlEntry> entries)
+void addControls(ServerObject& unit, std::span<const net::ControlEntry> entries, bool between)
 {
     if (!unit.player) {
         return;
@@ -643,6 +643,17 @@ void addControls(ServerObject& unit, std::span<const net::ControlEntry> entries)
     auto& buffer = unit.player->controls;
     if (buffer.size() + entries.size() >= 128) {
         return; // (the whole batch, as SrvNet_OnPlayerInput)
+    }
+    // (noxcpp: the first place's code, kept for nox.control. A NoX Core client also sends its
+    // facing and move between its input frames; such a batch first in the frame gives the place to
+    // the frame's own batch when that begins with another control, as a stock client's one batch
+    // would have it. The buffer is emptied every frame, so a non-empty one is this frame's.)
+    const auto turnOrMove = [](net::ControlCode c) { return c == net::ControlCode::Orientation || c == net::ControlCode::MoveForward; };
+    PlayerControl& p = *unit.player;
+    if (!entries.empty() && (buffer.empty() || (p.firstControlBetween && !turnOrMove(entries.front().code)))) {
+        p.firstControl = static_cast<std::uint8_t>(entries.front().code);
+        p.firstControlBetween = between && buffer.empty() && std::ranges::all_of(entries, [&](const net::ControlEntry& e) { return turnOrMove(e.code); });
+        ++p.firstControlBatches;
     }
     for (const auto& e : entries) {
         buffer.push_back({static_cast<std::uint8_t>(e.code), e.data, true});

@@ -106,6 +106,20 @@ int noxCursor(lua_State* L)
     return 2;
 }
 
+int noxControl(lua_State* L)
+{
+    // nox.control(unit) -> code, batches: the game's own control first in the player's control
+    // buffer as the game leaves it (the first of the first batch its client sent since the server
+    // last emptied it, kept until another batch comes; 0 before any; a NoX Core client's facing and
+    // move sent between its frames give way to its frame's own batch): 1 Orientation, 2 MoveForward,
+    // 6 Action, 7 Jump... (net::ControlCode); and how many batches have set it (a new one since the
+    // mode last looked). Read only: the game's controls, never keys.
+    const server::ServerObject& u = toolbox::playerUnitArg(L, 1);
+    lua_pushnumber(L, u.player->firstControl);
+    lua_pushnumber(L, u.player->firstControlBatches);
+    return 2;
+}
+
 int noxSetWallDebris(lua_State* L)
 {
     // nox.setWallDebris(wallType, names): what the breakable walls of a WALL type (thing.bin's name)
@@ -143,7 +157,7 @@ void addFieldsToolbox(lua_State* L)
 {
     static constexpr std::pair<const char*, lua_CFunction> kFns[] = {
         {"flags", noxFlags},   {"setFlag", noxSetFlag},           {"monsterStatus", noxMonsterStatus},
-        {"cursor", noxCursor}, {"setWallDebris", noxSetWallDebris},
+        {"cursor", noxCursor}, {"control", noxControl},           {"setWallDebris", noxSetWallDebris},
     };
     for (const auto& [name, fn] : kFns) {
         lua_pushcfunction(L, fn, name);

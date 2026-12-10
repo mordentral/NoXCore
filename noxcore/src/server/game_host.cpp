@@ -1741,7 +1741,7 @@ void GameHost::onPlayerInput(std::uint8_t peer, std::span<const std::uint8_t> m)
     if (ServerObject* unit = server_.world().byExtent(players_[peer].extent); unit && players_[peer].ready) {
         try {
             net::decodeControls(m.subspan(2, std::min<std::size_t>(m[1], m.size() - 2)), controlEntries_);
-            addControls(*unit, controlEntries_);
+            addControls(*unit, controlEntries_, transport_.identified(peer)); // (an identified client's batches between frames)
         } catch (const std::exception&) {
             // (a malformed batch is dropped)
         }

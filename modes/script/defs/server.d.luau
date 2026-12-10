@@ -247,6 +247,8 @@ declare nox: {
     monsterStatus: (id: number, bits: number?, on: boolean?) -> number,
     --- Where a player's cursor is in the world, as its client last told the server (what aims its swings and spells).
     cursor: (unit: number) -> (number, number),
+    --- The game's own control first in a player's control buffer as the game leaves it (the first of the first batch its client sent since the server's last frame emptied the buffer, kept until another batch comes; 0 before any; a NoX Core client's facing and move sent between its frames give way to its frame's own batch): 1 Orientation (turning), 2 MoveForward, 6 Action, 7 Jump...; and how many batches have set it (a new one since you last looked). Read only: the game's controls, never keys.
+    control: (unit: number) -> (number, number),
     --- What a wall type's (thing.bin's WALL name) breakable walls throw when hit or broken, for this map alone: up to 8 thing types in place of thing.bin's ({} none); nil, thing.bin's again. Each map loads with thing.bin's.
     setWallDebris: (wallType: string, names: { string }?) -> (),
     --- A missile's hit shape: a point made a circle of 1-32, a circle's radius up to 4x its type's (its owner spared by the growth until it's clear; only nil gives the stock hit back).
