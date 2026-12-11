@@ -179,6 +179,9 @@ Putting pictures in:
 - Add / Replace HD image...: a bigger PNG (2x or 4x the original is best) for the selected
   picture; NoX Core draws it over the original's place and size.
 - Put in a folder of PNGs...: every extracted PNG in a folder goes back where it came from.
+  This also takes the Sprites panel's exports (pick a thing's folder or one animation's): a PNG
+  you left at its original size goes back into video.bag, a bigger one goes into the pack as its
+  HD picture. Keep each animation.json where it was: it says which picture each PNG is.
 - Remove HD takes pictures out of the pack; Revert undoes changes (also in the Changes panel).
 Nothing is written until you save.
 

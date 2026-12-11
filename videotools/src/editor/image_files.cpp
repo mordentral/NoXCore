@@ -13,6 +13,8 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <fstream>
+#include <map>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
@@ -42,6 +44,106 @@ fs::path beside(const fs::path& png, std::string_view suffix)
 void writeRgba(const fs::path& path, int w, int h, const std::vector<std::uint8_t>& rgba)
 {
     nox::writeFileBytes(path, encodePng(w, h, 4, rgba));
+}
+
+std::string lowerCase(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return s;
+}
+
+/// A PNG's size from its header (IHDR), without decoding it; nullopt if it isn't a PNG.
+std::optional<std::pair<int, int>> pngSize(const fs::path& png)
+{
+    std::ifstream in(png, std::ios::binary);
+    std::uint8_t h[24] = {};
+    if (!in.read(reinterpret_cast<char*>(h), sizeof h)) {
+        return std::nullopt;
+    }
+    static constexpr std::uint8_t kSig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    if (!std::equal(std::begin(kSig), std::end(kSig), h) || std::string_view(reinterpret_cast<char*>(h + 12), 4) != "IHDR") {
+        return std::nullopt;
+    }
+    const auto be = [&](int at) { return int((h[at] << 24) | (h[at + 1] << 16) | (h[at + 2] << 8) | h[at + 3]); };
+    return std::pair(be(16), be(20));
+}
+
+/// A Sprites export's frames (exporter.hpp: <dir>/animation.json), by PNG file name (lower case):
+/// each as the sidecar the Images panel's Extract would have written for the video.bag image.
+using ExportFrames = std::map<std::string, Sidecar>;
+
+ExportFrames readExportFrames(const fs::path& dir)
+{
+    ExportFrames out;
+    const fs::path json = dir / "animation.json";
+    if (!fs::exists(json)) {
+        return out;
+    }
+    const auto bytes = nox::readFileBytes(json);
+    const auto j = nlohmann::json::parse(bytes.begin(), bytes.end(), nullptr, false);
+    if (j.is_discarded() || !j.is_object() || j.value("format", std::string()) != "noxvideo-export" ||
+        !j.contains("frames") || !j["frames"].is_array()) {
+        return out;
+    }
+    for (const auto& f : j["frames"]) {
+        if (!f.is_object() || !f.contains("file") || !f["file"].is_string() || f.value("bagIndex", -1) < 0) {
+            continue;
+        }
+        Sidecar s;
+        s.target = Target::Bag;
+        s.index = f.value("bagIndex", -1);
+        s.name = f.value("bagName", std::string());
+        s.type = f.value("imageType", 0);
+        s.width = s.pixelWidth = f.value("width", 0);
+        s.height = s.pixelHeight = f.value("height", 0);
+        s.offsetX = f.value("offsetX", 0);
+        s.offsetY = f.value("offsetY", 0);
+        s.headerByte = f.value("headerByte", 0);
+        s.materialMask = f.value("materialMask", std::string());
+        s.edgeMask = f.value("edgeMask", std::string());
+        out[lowerCase(f["file"].get<std::string>())] = std::move(s);
+    }
+    return out;
+}
+
+/// The PNG's files, its sidecar from `frames` (its folder's animation.json) when there's no
+/// <stem>.json beside it. A frame's PNG at the original's size is for video.bag; any other size is
+/// an HD picture for the pack, drawn over the original's place (the export's masks are the
+/// original's size, so the pack's material comes from the original's plane, enlarged).
+ImageFile imageFileWith(const fs::path& png, const ExportFrames& frames)
+{
+    ImageFile f;
+    f.png = png;
+    const fs::path json = beside(png, ".json");
+    if (fs::exists(json)) {
+        f.sidecar = readSidecar(json);
+    } else if (const auto it = frames.find(lowerCase(utf8(png.filename()))); it != frames.end()) {
+        Sidecar s = it->second;
+        const auto size = pngSize(png);
+        if (size && (size->first != s.width || size->second != s.height)) {
+            s.target = Target::Pack;
+            s.pixelWidth = size->first;
+            s.pixelHeight = size->second;
+            s.materialMask.clear();
+            s.edgeMask.clear();
+        }
+        f.sidecar = std::move(s);
+        const auto exported = [&](const std::string& named) {
+            const fs::path p = named.empty() ? fs::path() : png.parent_path() / pathFromUtf8(named);
+            return !p.empty() && fs::exists(p) ? p : fs::path();
+        };
+        f.mask = exported(f.sidecar->materialMask);
+        f.edge = exported(f.sidecar->edgeMask);
+        return f;
+    }
+    // The sidecar names its masks; else the usual names.
+    const auto mask = [&](const std::string& named, std::string_view suffix) {
+        const fs::path p = named.empty() ? beside(png, suffix) : png.parent_path() / pathFromUtf8(named);
+        return fs::exists(p) ? p : fs::path();
+    };
+    f.mask = mask(f.sidecar ? f.sidecar->materialMask : std::string(), ".mask.png");
+    f.edge = mask(f.sidecar ? f.sidecar->edgeMask : std::string(), ".edge.png");
+    return f;
 }
 
 } // namespace
@@ -183,20 +285,7 @@ WrittenFiles extractPackImage(const nox::video::PackImage& image, std::int32_t i
 
 ImageFile findImageFile(const fs::path& png)
 {
-    ImageFile f;
-    f.png = png;
-    const fs::path json = beside(png, ".json");
-    if (fs::exists(json)) {
-        f.sidecar = readSidecar(json);
-    }
-    // The sidecar names its masks; else the usual names.
-    const auto mask = [&](const std::string& named, std::string_view suffix) {
-        const fs::path p = named.empty() ? beside(png, suffix) : png.parent_path() / pathFromUtf8(named);
-        return fs::exists(p) ? p : fs::path();
-    };
-    f.mask = mask(f.sidecar ? f.sidecar->materialMask : std::string(), ".mask.png");
-    f.edge = mask(f.sidecar ? f.sidecar->edgeMask : std::string(), ".edge.png");
-    return f;
+    return imageFileWith(png, fs::exists(beside(png, ".json")) ? ExportFrames() : readExportFrames(png.parent_path()));
 }
 
 std::vector<ImageFile> findImageFiles(const fs::path& dir)
@@ -206,18 +295,27 @@ std::vector<ImageFile> findImageFiles(const fs::path& dir)
         if (!e.is_regular_file()) {
             continue;
         }
-        const std::string name = utf8(e.path().filename());
-        std::string lower = name;
-        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        const std::string lower = lowerCase(utf8(e.path().filename()));
         if (!lower.ends_with(".png") || lower.ends_with(".mask.png") || lower.ends_with(".edge.png")) {
+            continue;
+        }
+        // A Sprites export's masks/ folder (beside its animation.json) holds masks, not pictures.
+        const fs::path parent = e.path().parent_path();
+        if (lowerCase(utf8(parent.filename())) == "masks" && fs::exists(parent.parent_path() / "animation.json")) {
             continue;
         }
         pngs.push_back(e.path());
     }
     std::sort(pngs.begin(), pngs.end());
+    // Each folder's animation.json read once.
+    std::map<fs::path, ExportFrames> exports;
     std::vector<ImageFile> out;
     for (const auto& p : pngs) {
-        out.push_back(findImageFile(p));
+        auto [it, added] = exports.try_emplace(p.parent_path());
+        if (added) {
+            it->second = readExportFrames(p.parent_path());
+        }
+        out.push_back(imageFileWith(p, it->second));
     }
     return out;
 }

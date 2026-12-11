@@ -75,10 +75,13 @@ struct ImageFile {
     std::filesystem::path edge;
 };
 
-/// The PNG with its sidecar and masks found beside it (<stem>.json etc.).
+/// The PNG with its sidecar and masks found beside it (<stem>.json etc.). Without a <stem>.json, a
+/// Sprites export's animation.json in its folder (exporter.hpp) gives it one when it lists the PNG:
+/// its frame's video.bag image, for video.bag when the PNG is the original's size, else for the pack.
 ImageFile findImageFile(const std::filesystem::path& png);
 
-/// Every extracted PNG under `dir` (not masks), with their sidecars, sorted by path.
+/// Every extracted PNG under `dir` (not masks, nor a Sprites export's masks/ folder), with their
+/// sidecars as findImageFile finds them, sorted by path.
 std::vector<ImageFile> findImageFiles(const std::filesystem::path& dir);
 
 /// The slot and target a file is for: its sidecar's, else from its name ("<index>_...png" for

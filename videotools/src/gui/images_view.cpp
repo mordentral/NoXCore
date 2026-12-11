@@ -459,7 +459,7 @@ void ImagesView::actions()
         s_.dialogs().request(kDialogInsertFolder, Dialogs::Folder, s_.window(), s_.settings().extractDir);
     }
     ImGui::EndDisabled();
-    ImGui::SetItemTooltip("%s", NOX_TRC("content.images.put_folder_tip", "Every PNG with a sidecar (or named <index>_name.png / <index>_name.hd.png) into its slot"));
+    ImGui::SetItemTooltip("%s", NOX_TRC("content.images.put_folder_tip", "Every PNG with a sidecar (or named <index>_name.png / <index>_name.hd.png, or from a Sprites export: bigger than the original goes in as HD) into its slot"));
     ImGui::SameLine();
     ImGui::BeginDisabled(!pack);
     ImGui::Checkbox(NOX_TRI("content.images.bc7", "New HD images as BC7"), &s_.encodeOptions().bc7);
