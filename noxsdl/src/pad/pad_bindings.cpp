@@ -31,7 +31,7 @@ constexpr std::pair<std::string_view, PadButton> kButtonAliases[] = {
 };
 
 constexpr std::array<std::string_view, kPadActionCount> kActionNames{
-    "Interact", "TargetNext", "TargetPrevious", "Modifier", "MenuAccept", "MenuBack", "TabPrevious", "TabNext",
+    "Interact", "TargetNext", "TargetPrevious", "Modifier", "MenuAccept", "MenuBack", "TabPrevious", "TabNext", "ModWindows",
 };
 
 /// The game's controls' names, then the pad's: made once.
@@ -328,6 +328,7 @@ PadConfig defaultPadConfig()
     bind("Chat", B::DpadRight, true); // (the on-screen keyboard opens with the line)
     bind("TeamChat", B::DpadLeft, true);
     bind("ToggleConsole", B::RightStick, true);
+    bind("ModWindows", B::RightShoulder, true); // (noxcpp: a mod's windows, pad_mod_windows.hpp)
     bind("MenuAccept", B::South);
     bind("MenuBack", B::East);
     bind("MenuBack", B::Start);
@@ -397,6 +398,22 @@ PadConfig parsePadConfig(std::string_view text)
         if (binding) {
             c.bindings.push_back(std::move(*binding));
         }
+    }
+    // (noxcpp) An action newer than a file that names none of it (ModWindows, LT + RB): its default
+    // gives way to a button the file gave something else on that layer.
+    for (const std::string_view added : {std::string_view("ModWindows")}) {
+        if (std::ranges::find(named, added) != named.end()) {
+            continue;
+        }
+        std::vector<std::pair<PadButton, bool>> taken;
+        for (const PadBinding& o : c.bindings) {
+            if (o.action != added && std::ranges::find(named, o.action) != named.end()) {
+                taken.emplace_back(o.button, o.withModifier);
+            }
+        }
+        std::erase_if(c.bindings, [&](const PadBinding& b) {
+            return b.action == added && std::ranges::find(taken, std::pair{b.button, b.withModifier}) != taken.end();
+        });
     }
     sortBindings(c);
     return c;

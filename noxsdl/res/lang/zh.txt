@@ -1065,6 +1065,7 @@ map_zoom_in = 地图放大
 map_zoom_out = 地图缩小
 menu_accept = 确认
 menu_back = 返回
+mod_windows = 模组窗口
 modifier = 第二层（按住）
 move_forward = 向前移动
 next_spell_set = 下一法术组

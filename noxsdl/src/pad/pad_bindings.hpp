@@ -87,6 +87,7 @@ enum class PadAction : std::uint8_t {
     MenuBack,       ///< the menus' B / Start: Escape
     TabPrevious,    ///< a window's tab before
     TabNext,        ///< and after
+    ModWindows,     ///< (noxcpp) onto a mod's windows and off them (pad/pad_mod_windows.hpp)
     Count,
 };
 inline constexpr std::size_t kPadActionCount = static_cast<std::size_t>(PadAction::Count);

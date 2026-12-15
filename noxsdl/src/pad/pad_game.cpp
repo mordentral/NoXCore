@@ -16,6 +16,7 @@
 #include "app.hpp"
 #include "backend_hooks.hpp"
 #include "cursor_pick.hpp"
+#include "pad/pad_mod_windows.hpp"
 #include "pad/pad_panels.hpp"
 #include "pad/pad_play.hpp"
 #include "gui_nav.hpp"
@@ -281,6 +282,9 @@ std::optional<pad::PadEdge> padEventFirst(App& app, SDL_Event& event)
     if (edge->down && padPanelsPress(app, *edge)) {
         return std::nullopt; // (the panels' snap cursor's, pad_panels.cpp: nothing else sees it)
     }
+    if (edge->down && padModWindowsPress(app, *edge)) {
+        return std::nullopt; // (a mod's window's, pad_mod_windows.cpp: likewise)
+    }
     const unsigned bit = 1u << static_cast<unsigned>(edge->button);
     // A menu, or a window that owns Escape (chat, the console), has the input: MenuBack's button is
     // Escape there (each screen's own Escape; marked as the pad's: gui::padEscape); the D-pad, the
@@ -374,7 +378,14 @@ void padPress(App& app, const pad::PadEdge& edge)
 void padAction(App& app, pad::PadAction action, bool down)
 {
     // The pad's own game actions (Interact, TargetNext / TargetPrevious: pad_play.cpp); Modifier is
-    // the router's own (held: the second layer).
+    // the router's own (held: the second layer); ModWindows onto a mod's windows and off them
+    // (pad_mod_windows.cpp).
+    if (action == PadAction::ModWindows) {
+        if (down) {
+            padModWindowsToggle(app);
+        }
+        return;
+    }
     padPlayAction(app, action, down);
 }
 
@@ -386,6 +397,7 @@ PadSteer padSteer(App& app)
             padPlayIdle(app); // (the last pad gone)
         }
         padPanelsIdle(app);
+        padModWindowsIdle(app);
         return PadSteer::None;
     }
     if (!app.pads.padInUse()) {
@@ -395,6 +407,7 @@ PadSteer padSteer(App& app)
             padPlayIdle(app);
         }
         padPanelsIdle(app);
+        padModWindowsIdle(app);
         return PadSteer::None;
     }
     app.pads.sample(SDL_GetTicksNS());
@@ -404,11 +417,18 @@ PadSteer padSteer(App& app)
     if (!padGameInput(app) || !at || (app.cinematics && app.cinematics->screenUp())) {
         padPlayIdle(app); // (a briefing's screen, chat, a menu: the facing stays as it was)
         padPanelsIdle(app);
-        return PadSteer::None;
+        // (A mod's windows with no body of ours yet, a character's choice: theirs; else their claim kept.)
+        const bool windows = padGameInput(app) && !at && !(app.cinematics && app.cinematics->screenUp());
+        return padModWindowsFrame(app, windows && padModWindowsFree(app)) ? PadSteer::Holds : PadSteer::None;
     }
     // The panels' snap cursor (pad_panels.cpp): on the inventory or the book the player stands.
     const PanelFrame panels = padPanelsFrame(app);
     if (panels == PanelFrame::Still) {
+        padModWindowsFrame(app, false); // (a mod's window's claim kept for after)
+        return PadSteer::Holds;
+    }
+    // A mod's windows (pad_mod_windows.cpp), with none of the game's panels up: the player stands.
+    if (padModWindowsFrame(app, panels == PanelFrame::None && padModWindowsFree(app))) {
         return PadSteer::Holds;
     }
     // The stick's walk (its cursor point out by its tilt), the aim and the target, the pointer

@@ -1,5 +1,5 @@
 --!strict
--- Deep Delve's UI on a NoX Core client (UI API 5: client level 6). The server sends the numbers
+-- Deep Delve's UI on a NoX Core client (UI API 7: client level 17). The server sends the numbers
 -- (server/hud.luau and the modules it names) when they change; this draws them and sends the
 -- clicks back. Its windows:
 --
@@ -73,6 +73,14 @@
 -- own list (net code, name, colour) as the named set changes, and each is a kept label like the
 -- loot's, raised by the list's offset over the creature's top. A plate is set before any loot
 -- label: if the client's 128 are taken, a loot label gives way (set again once there's room).
+--
+-- A game controller: every clickable place drawn (zone(), the tree's nodes) is a pad spot
+-- (nox.padSpot, where the client has it): the stash, the vendor, the tree and the other windows
+-- the server opens take the pad as they open; A clicks, X right clicks (a reroll, a node given
+-- back), Y drags (the tree's pan), B is Escape, the right stick the wheel (the tree's zoom, the
+-- sheet's scroll); a step toward a node out of view pans the tree just far enough to show it
+-- (ui.padStep). Its hotkeys (UI API 7, no keys of their own unless the player picks some):
+-- LT + North the Town portal, LT + West the Tree, LT + East the Sheet.
 --
 -- ui.tick (once a frame, the HUD shown or not) keeps what time alone changes: the strip sized back
 -- to its cards once a finished vote's line is over, and a label the client refused tried again.
@@ -159,10 +167,17 @@ local LOCKED_SHADE = { 4, 3, 2, 140 }
 -- Clickable places drawn this frame, by window: { x, y, w, h, fn(button) }.
 local zones: { [string]: { any } } = {}
 
+-- (Each one a game controller's spot too: its highlight steps between them and clicks there. A
+-- client before nox.padSpot hasn't it: none marked.)
+local padSpot = nox.padSpot
+
 local function zone(window: string, x: number, y: number, w: number, h: number, fn: any)
 	local list = zones[window]
 	if list then
 		table.insert(list, { x = x, y = y, w = w, h = h, fn = fn })
+		if padSpot then
+			padSpot(x, y, w, h)
+		end
 	end
 end
 
@@ -1250,7 +1265,7 @@ local function layTree()
 					z = {}
 					nodeZone[id] = z
 				end
-				z.x, z.y, z.w, z.h = bx - 2, zy, s + 4, zh
+				z.x, z.y, z.w, z.h, z.node = bx - 2, zy, s + 4, zh, n
 				z.fn = if nodeHave[id] then nodeRefund[id] else nodeTake[id]
 				table.insert(canvasZones, z)
 			end
@@ -1502,10 +1517,18 @@ local function drawTree()
 			nox.outline(bx - 3, by - 3, s + 6, s + 6, "bright")
 		end
 	end
-	-- The nodes' clicks (zones' first, before the foot's).
+	-- The nodes' clicks (zones' first, before the foot's); each a game controller's spot, the
+	-- class's root the one it starts on.
 	local list = zones[w]
 	if list then
 		table.move(canvasZones, 1, #canvasZones, #list + 1, list)
+	end
+	if padSpot then
+		local region = CLASS_REGION[state.class or ""] or 0
+		for _, z in canvasZones do
+			local n = z.node
+			padSpot(z.x, z.y, z.w, z.h, n ~= nil and n.k == "r" and n.c == region)
+		end
 	end
 	-- The foot: the node under the mouse, the points, the buttons.
 	if state ~= footOf then
@@ -2122,7 +2145,29 @@ function ui.start()
 	if nox.overMap then
 		nox.overMap(true)
 	end
+	-- (UI API 7) The Character window's buttons on a game controller's second layer (a UI run
+	-- at an older API, as the tests' older clients: none).
+	if nox.hotkey then
+		nox.hotkey("portal", "Town portal", nil, "LT + North")
+		nox.hotkey("tree", "Tree", nil, "LT + West")
+		nox.hotkey("sheet", "Sheet", nil, "LT + East")
+	end
 	placeStrip()
+end
+
+-- A hotkey's button down (UI API 7): the Character window's Town portal (while none is open),
+-- Tree and Sheet, once a character plays.
+function ui.hotkey(id: string, down: boolean)
+	if not down or not shown then
+		return
+	end
+	if id == "portal" then
+		if shown.portal ~= true then
+			nox.send({ kind = "portal" })
+		end
+	elseif id == "tree" or id == "sheet" then
+		openTreeOrSheet(id)
+	end
 end
 
 -- A ground item's tooltip: its loot label's words in the label's colour (made once a label).
@@ -2426,6 +2471,88 @@ function ui.wheel(window: string, _x: number, _y: number, steps: number): boolea
 		return true
 	end
 	return false
+end
+
+-- A game controller's step in the tree (ui.padStep, asked before each): the next node that way
+-- from the one highlighted (as the pad picks among spots: one in line first, else the nearest
+-- within the cone either side), out of view or cut by the canvas's edge, pans the tree just far
+-- enough to show it whole; the pad then steps to it. Nil: the pad's own step (that node in view,
+-- none that way: the foot's buttons below, or no step).
+local PAD_MARGIN = 6
+function ui.padStep(window: string, way: string, x: number, y: number): (number?, number?)
+	if window ~= "tree" or y >= CANVAS_H then
+		return nil, nil
+	end
+	local from: any = nil
+	for _, z in canvasZones do
+		if x >= z.x and x < z.x + z.w and y >= z.y and y < z.y + z.h then
+			from = z.node
+			break
+		end
+	end
+	if not from then
+		return nil, nil
+	end
+	local ax, ay = 0, 0
+	if way == "left" then
+		ax = -1
+	elseif way == "right" then
+		ax = 1
+	elseif way == "up" then
+		ay = -1
+	elseif way == "down" then
+		ay = 1
+	else
+		return nil, nil
+	end
+	local unit = ZOOMS[zoom]
+	local sizes = SIZES[zoom]
+	local fromSize = sizes[from.k] or sizes.s
+	local best: any = nil
+	local bestScore, bestInLine = math.huge, false
+	for _, n in nodeOrder do
+		if n ~= from then
+			local dx, dy = (n.x - from.x) * unit, (n.y - from.y) * unit
+			local along = dx * ax + dy * ay
+			if along >= 1 then
+				local across = math.abs(dx * ay + dy * ax)
+				-- (in line: the spots' boxes, each node's size and 4, overlap across)
+				if across < ((sizes[n.k] or sizes.s) + fromSize) / 2 + 4 then
+					local score = along + across / 2
+					if not bestInLine or score < bestScore then
+						best, bestScore, bestInLine = n, score, true
+					end
+				elseif not bestInLine and across <= 2 * along then
+					local score = along + 2 * across
+					if score < bestScore then
+						best, bestScore = n, score
+					end
+				end
+			end
+		end
+	end
+	if not best then
+		return nil, nil
+	end
+	local half = (sizes[best.k] or sizes.s) / 2 + PAD_MARGIN
+	local cx, cy = TW / 2 + panX + best.x * unit, CANVAS_H / 2 + panY + best.y * unit
+	local sx, sy = 0, 0
+	if cx - half < 0 then
+		sx = half - cx
+	elseif cx + half > TW then
+		sx = TW - half - cx
+	end
+	if cy - half < 0 then
+		sy = half - cy
+	elseif cy + half > CANVAS_H then
+		sy = CANVAS_H - half - cy
+	end
+	if sx == 0 and sy == 0 then
+		return nil, nil
+	end
+	panX += sx
+	panY += sy
+	return sx, sy
 end
 
 -- Dragging the tree pans it.

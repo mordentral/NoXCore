@@ -4,6 +4,7 @@
 
 #include "cursor_pick.hpp"
 #include "friend_dot.hpp"
+#include "pad/pad_mod_windows.hpp"
 #include "pad/pad_panels.hpp"
 
 #include "noxcore/strings/l10n.hpp"
@@ -717,6 +718,7 @@ std::optional<View3D::Ring> padInteractRing(App& app)
 void drawPadOverlay(App& app)
 {
     drawPadPanels(app); // (the panels' snap cursor, pad_panels.cpp)
+    drawPadModWindows(app); // (on a mod's window, pad_mod_windows.cpp)
     const auto& s = app.padPlay;
     // A's prompt over what it takes (the 2D view's: the 3D view's crosshair shows its hand).
     if (s.interact && app.font && app.renderGui && !app.view3d.active()) {

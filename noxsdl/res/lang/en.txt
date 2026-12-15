@@ -1071,6 +1071,7 @@ map_zoom_in = Map Zoom In
 map_zoom_out = Map Zoom Out
 menu_accept = Accept
 menu_back = Back
+mod_windows = Mod Windows
 modifier = Second Layer (hold)
 move_forward = Move Forward
 next_spell_set = Next Spell Set

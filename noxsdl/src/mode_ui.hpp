@@ -31,6 +31,13 @@ namespace noxsdl {
 
 struct App;
 
+namespace pad {
+enum class NavDir : std::uint8_t; // (pad/pad_panel_nav.hpp)
+}
+namespace modeui {
+enum class PadPress : std::uint8_t; // (mode_ui_pad.hpp)
+}
+
 /// Where the HUD is this frame (the windows over it: at its scale, with the mouse).
 struct HudFrame {
     int width = 0;
@@ -189,6 +196,50 @@ public:
         (void)hudScale;
         (void)out;
     }
+    /// (noxcpp) The game controller on a script UI's windows (mode_ui_pad.hpp; pad/pad_mod_windows.cpp
+    /// drives it). Once a frame the pad drives the game: whether the pad is on one of its windows
+    /// (the player stands); `free`: nothing of the game's has the pad, else a claim is only kept.
+    virtual bool padWindows(App& app, bool free)
+    {
+        (void)app;
+        (void)free;
+        return false;
+    }
+    /// A step `dir` from the spot selected.
+    virtual void padWindowsStep(App& app, pad::NavDir dir)
+    {
+        (void)app;
+        (void)dir;
+    }
+    /// The right stick's wheel at the spot selected (steps > 0 up).
+    virtual void padWindowsWheel(App& app, int steps)
+    {
+        (void)app;
+        (void)steps;
+    }
+    /// A face button's or a bumper's press there: whether the pad is still on the windows.
+    virtual bool padWindowsPress(App& app, modeui::PadPress press)
+    {
+        (void)app;
+        (void)press;
+        return false;
+    }
+    /// The player's Mod Windows button: onto its windows (true) or off them (false).
+    virtual bool padWindowsToggle(App& app)
+    {
+        (void)app;
+        return false;
+    }
+    /// The pad off its windows (not in use any more, the game gone).
+    virtual void padWindowsLeave(App& app) { (void)app; }
+    /// The selected spot's middle on the screen (output pixels), and its box; none: none selected.
+    virtual std::optional<SDL_FRect> padWindowsSpot(const App& app) const
+    {
+        (void)app;
+        return std::nullopt;
+    }
+    /// Whether a drag (Y) is under way on its windows.
+    virtual bool padWindowsHolding() const { return false; }
     /// Whether the mode's windows cover the game's own HUD pieces now (a script UI's window opened
     /// with cover = true): those aren't drawn and take no mouse (gameHudShown).
     virtual bool coversHud() const { return false; }

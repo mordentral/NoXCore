@@ -112,6 +112,7 @@ struct ScriptUiClient::Impl {
     bool hasDrag = false, hasMouseUp = false, hasWheel = false; ///< (API 3's hooks)
     bool hasTick = false;                                        ///< (API 4's)
     bool hasLabelClick = false, hasItemTip = false;              ///< (API 5's)
+    bool hasPadStep = false;                                     ///< (any API's)
     /// (API 5) The item the game would name under the mouse (setItemHover: 0 none, and where), the
     /// one the itemTip hook was last asked about, and the tooltip it gave for it (nox.tooltip in
     /// the hook; none: the game's own name stays).
@@ -122,6 +123,8 @@ struct ScriptUiClient::Impl {
     std::vector<UiTooltipLine> itemTip;
     std::vector<UiWindow> windows;
     UiWindow* drawing = nullptr; ///< (the window whose draw is running: draws go to it)
+    std::uint32_t windowsOpened = 0; ///< (the running UI's new windows so far: UiWindow::opened)
+    bool starting = false;           ///< (its script's first run and ui.start under way: UiWindow::atStart)
     std::deque<std::pair<std::uint8_t, std::vector<std::uint8_t>>> inbox; ///< data and views, oldest first
     /// (Client level 6) A big value on its way (kDataBegin, then its kDataChunks); whole, it goes
     /// into the inbox under kDataBegin, its value's bytes unpacked. `bigIn` how many such wait there.
@@ -375,6 +378,7 @@ struct ScriptUiClient::Impl {
         tooltip.clear();
         labels.clear();
         drawing = nullptr;
+        starting = false;
         inItemTip = false;
         itemTipSet = false;
         itemTipAsked = 0;
@@ -749,6 +753,8 @@ int uiWindow(lua_State* L)
         it->cover = w.cover;
     } else {
         luaL_argcheck(L, static_cast<int>(impl.windows.size()) < kMaxWindows, 1, "at most 8 windows");
+        w.opened = ++impl.windowsOpened;
+        w.atStart = impl.starting;
         impl.windows.push_back(std::move(w));
     }
     return 0;
@@ -1198,6 +1204,27 @@ int uiHitArea(lua_State* L)
     return 0;
 }
 
+// ---- Any UI API (a client feature: a UI tests for it)
+
+int uiPadSpot(lua_State* L)
+{
+    // nox.padSpot(x, y, w, h [, start]): a place in the window being drawn that a click picks, for
+    // the game controller's highlight (start: it starts there). Outside ui.draw: nothing.
+    constexpr float kFar = 100000;
+    UiPadSpot s;
+    s.box.x = clampedFloat(luaL_checknumber(L, 1), -kFar, kFar, 0);
+    s.box.y = clampedFloat(luaL_checknumber(L, 2), -kFar, kFar, 0);
+    s.box.w = clampedFloat(luaL_checknumber(L, 3), 0, kFar, 0);
+    s.box.h = clampedFloat(luaL_checknumber(L, 4), 0, kFar, 0);
+    s.start = lua_toboolean(L, 5) != 0;
+    Impl& impl = implOf(L);
+    // (Past the cap, or empty: let go.)
+    if (impl.drawing && s.box.w > 0 && s.box.h > 0 && impl.drawing->padSpots.size() < kUiMaxPadSpots) {
+        impl.drawing->padSpots.push_back(s);
+    }
+    return 0;
+}
+
 // ---- UI API 6
 
 /// A game picture's draw pushed (the caller has checked it's there), the draws' cap checked.
@@ -1592,11 +1619,20 @@ void Impl::start()
     static constexpr std::pair<const char*, lua_CFunction> kToolbox7[] = {
         {"hotkey", uiHotkey}, {"hotkeyName", uiHotkeyName},
     };
+    // (This client's, whatever the UI's API: a UI tests for them, `if nox.padSpot then`, so it needs
+    // no newer API for them; a client before them hasn't them.)
+    static constexpr std::pair<const char*, lua_CFunction> kToolboxAny[] = {
+        {"padSpot", uiPadSpot},
+    };
     lua_createtable(L, 0,
                     static_cast<int>(std::size(kToolbox) + std::size(kToolbox2) + std::size(kToolbox3) + std::size(kToolbox4) + std::size(kToolbox5) +
-                                     std::size(kToolbox6) + std::size(kToolbox7)) +
+                                     std::size(kToolbox6) + std::size(kToolbox7) + std::size(kToolboxAny)) +
                         1);
     for (const auto& [name, fn] : kToolbox) {
+        lua_pushcfunction(L, fn, name);
+        lua_setfield(L, -2, name);
+    }
+    for (const auto& [name, fn] : kToolboxAny) {
         lua_pushcfunction(L, fn, name);
         lua_setfield(L, -2, name);
     }
@@ -1642,12 +1678,15 @@ void Impl::start()
     lua_setglobal(L, "nox");
     runningApi = uiApi;
     std::string why;
+    starting = true; // (windows opened from here to ui.start's end: UiWindow::atStart)
     if (!vm->run("ui (" + modeId + ")", source, 1, why)) {
+        starting = false;
         stop(why);
         return;
     }
     if (!lua_istable(L, -1)) {
         lua_pop(L, 1);
+        starting = false;
         stop("the UI script must return its table");
         return;
     }
@@ -1670,6 +1709,7 @@ void Impl::start()
     hasLabelClick = uiApi >= 5 && has("labelClick");
     hasItemTip = uiApi >= 5 && has("itemTip");
     hasHotkey = uiApi >= 7 && has("hotkey");
+    hasPadStep = has("padStep");
     lua_pop(L, 1);
     // Ready told before start runs, so what start sends (nox.send) reaches the server's script: it
     // lets a UI's sends through only after its ready. (Start failing: its kFailed follows.)
@@ -1678,6 +1718,7 @@ void Impl::start()
     if (begin("start")) {
         finish("start", 0, 0);
     }
+    starting = false;
 }
 
 void Impl::onAssetMessage(std::uint8_t sub, uimsg::Reader& r)
@@ -2231,10 +2272,12 @@ void ScriptUiClient::frame(std::uint64_t nowMs)
             if (!impl.hasDraw || (w.hud && !impl.hudShown) || !impl.begin("draw")) {
                 w.draws.clear();
                 w.hitAreas.clear();
+                w.padSpots.clear();
                 continue;
             }
             w.draws.clear();
             w.hitAreas.clear();
+            w.padSpots.clear();
             lua_pushlstring(impl.vm->thread(), w.id.data(), w.id.size());
             impl.drawing = &w; // (windows open and shut only outside draw: it stays put)
             impl.finish("draw", 1, 0);
@@ -2456,6 +2499,42 @@ bool ScriptUiClient::wheel(std::string_view windowId, float x, float y, int step
         pushAt(L, windowId, x, y);
         lua_pushinteger(L, steps);
     });
+}
+
+std::optional<std::pair<float, float>> ScriptUiClient::padStep(std::string_view windowId, std::string_view way, float x, float y)
+{
+    Impl& impl = *impl_;
+    if (!impl.vm || !impl.hasPadStep) {
+        return std::nullopt;
+    }
+    try {
+        if (!impl.begin("padStep")) {
+            return std::nullopt;
+        }
+        lua_State* L = impl.vm->thread();
+        lua_pushlstring(L, windowId.data(), windowId.size());
+        lua_pushlstring(L, way.data(), way.size());
+        lua_pushnumber(L, x);
+        lua_pushnumber(L, y);
+        if (!impl.finish("padStep", 4, 2)) {
+            return std::nullopt;
+        }
+        std::optional<std::pair<float, float>> moved;
+        const auto shift = [L](int at) {
+            const double v = lua_tonumber(L, at);
+            return std::isfinite(v) ? static_cast<float>(std::clamp(v, -4096.0, 4096.0)) : 0.0f;
+        };
+        if (lua_isnumber(L, -2)) {
+            moved = std::pair{shift(-2), lua_isnumber(L, -1) ? shift(-1) : 0.0f};
+        } else if (lua_isboolean(L, -2) && lua_toboolean(L, -2) != 0) {
+            moved = std::pair{0.0f, 0.0f};
+        }
+        lua_pop(L, 2);
+        return moved;
+    } catch (const std::exception& e) {
+        impl.stop(std::string("the UI failed: ") + e.what());
+        return std::nullopt;
+    }
 }
 
 void ScriptUiClient::labelClick(std::uint16_t object)

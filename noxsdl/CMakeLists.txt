@@ -133,6 +133,7 @@ add_executable(noxsdl WIN32
     src/image_decoder.cpp
     src/menus.cpp
     src/mode_ui.cpp
+    src/mode_ui_pad.cpp
     src/campaign_mod.cpp
     src/campaign_line.cpp
     src/character_play.cpp
@@ -159,6 +160,7 @@ add_executable(noxsdl WIN32
     src/pad/pad_mode.cpp
     src/pad/pad_picture.cpp
     src/pad/pad_panel_nav.cpp
+    src/pad/pad_mod_windows.cpp
     src/pad/pad_panels.cpp
     src/pad/pad_play.cpp
     src/pad/pad_remap.cpp

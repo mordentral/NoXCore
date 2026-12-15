@@ -501,6 +501,7 @@ struct App {
     pad::PromptCache padPrompts;       ///< the HUD's pad prompts, made again when the config or the pad changes
     pad::RumbleWatch padRumble;        ///< our health and level as last seen (the rumble's cue)
     pad::PanelState padPanels;         ///< the pad's snap cursor on the game's panels (pad/pad_panels.hpp)
+    pad::ModWindowsState padModWindows; ///< the pad on a script mode UI's windows (pad/pad_mod_windows.hpp)
     pad::OskState osk;                 ///< the pad's on-screen keyboard (pad/osk_game.cpp)
     /// The view in a game, as the game's Options set it: how much of the world shows (one of its
     /// screen resolutions: one screen pixel was one world unit), and the game window's size in

@@ -1079,6 +1079,7 @@ map_zoom_in = Карта: приблизить
 map_zoom_out = Карта: отдалить
 menu_accept = Принять
 menu_back = Назад
+mod_windows = Окна модов
 modifier = Второй слой (удерживать)
 move_forward = Идти вперёд
 next_spell_set = След. набор заклинаний

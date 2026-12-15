@@ -44,6 +44,8 @@ declare nox: {
     spellIcon: (name: string, x: number, y: number, w: number?, h: number?) -> (),
     --- Marks a part of a frameless window that takes the mouse this frame; with any, the rest of it is click-through (inside ui.draw; 32 a window; UI API 4).
     hitArea: (x: number, y: number, w: number, h: number) -> (),
+    --- Marks a place in the window being drawn that a click picks (a button, a cell, a row), for the game controller: the pad steps a highlight between them (the mouse there for your hover and tooltips) and clicks, right clicks, drags and scrolls there; start = true: the highlight starts on it (inside ui.draw; 256 a window; any UI API, but a client before it hasn't it: `if nox.padSpot then nox.padSpot(x, y, w, h) end`).
+    padSpot: (x: number, y: number, w: number, h: number, start: boolean?) -> (),
     --- Keeps the game's own top-left icons (the enchantments' row) out of a box: they start below it ({x, y, w, h, anchor} as a window's; nil: none; UI API 5).
     hudReserve: (box: { x: number, y: number, w: number, h: number, anchor: string? }?) -> (),
     --- true keeps the HUD pieces (drawn, taking the mouse) and the labels up while the full map is open; false: hidden with it, as before (UI API 5; a client before it hasn't it: `if nox.overMap then nox.overMap(true) end`).
@@ -112,6 +114,7 @@ declare nox: {
 --- @hook wheel(window, x, y, steps) | (UI API 3) The wheel over a window: steps > 0 up, < 0 down (the UI's, taken or not).
 --- @hook labelClick(object) | (UI API 5) A left click on a label set with click = true (the topmost where labels overlap): its object's net code. The click never reaches the game.
 --- @hook itemTip(code, where) | (UI API 5) Each frame the game would name an item under the mouse: its net code and "inventory", "weapon" (the weapon panel) or "ground"; nox.tooltip in it shows those lines in the name's place, none keeps the game's name.
+--- @hook padStep(window, way, x, y) | (Any UI API) The game controller about to step its highlight "left", "right", "up" or "down" from (x, y) in a window (its units): move what the window shows (pan, scroll) so the next thing that way comes into view and return dx, dy, how far it moved (true: moved, by nothing to follow); the step is then taken among the spots drawn after. nil: the step as usual.
 --- @hook hotkey(id, down) | (UI API 7) A hotkey's key or pad button went down (true) or up (false), wherever the mouse is.
 --- @hook onMessage(value) | A value the server script sent (nox.send).
 --- @hook onView(view) | A view as data ({ kind = "say" | "choice" | "table", ... }): true draws it (else it's shown as text).

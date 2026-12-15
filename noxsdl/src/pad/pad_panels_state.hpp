@@ -9,6 +9,10 @@
 #include <optional>
 #include <vector>
 
+namespace noxsdl {
+class ModeUi;
+}
+
 namespace noxsdl::pad {
 
 /// The panel a spot is on.
@@ -77,6 +81,29 @@ struct PanelState {
         repeat.clear();
         stick.reset();
         jumpRepeat.clear();
+        right.reset();
+    }
+};
+
+/// (noxcpp) The game controller on a script mode UI's windows (pad/pad_mod_windows.hpp; where it
+/// is on them is the UI's own, mode_ui_pad.hpp).
+struct ModWindowsState {
+    bool active = false;       ///< the pad is on a mod's window this frame (the player stands)
+    ModeUi* owner = nullptr;   ///< (the UI whose window it is)
+    NavRepeat repeat;          ///< a held direction's (the D-pad's, the left stick's)
+    std::optional<NavDir> stick;
+    bool stickCentred = false; ///< (the left stick let go since the pad came: a walk's lean steps nothing)
+    NavRepeat wheelRepeat;     ///< the right stick held up or down: the wheel's
+    std::optional<NavDir> right;
+
+    void clear()
+    {
+        active = false;
+        owner = nullptr;
+        repeat.clear();
+        stick.reset();
+        stickCentred = false;
+        wheelRepeat.clear();
         right.reset();
     }
 };

@@ -1065,6 +1065,7 @@ map_zoom_in = 맵 확대
 map_zoom_out = 맵 축소
 menu_accept = 확인
 menu_back = 뒤로
+mod_windows = 모드 창
 modifier = 두 번째 레이어 (누르고 있기)
 move_forward = 앞으로 이동
 next_spell_set = 다음 주문 세트

@@ -174,6 +174,30 @@
 //                                    show
 //   ui.hotkey(id, down)              its key or button went down (true) or up (false)
 //
+// Whatever the UI API, a client from this build on also has (a UI tests for it: `if nox.padSpot then`;
+// a client before it hasn't the function, so a UI needs no newer API for it, and nothing goes on the
+// wire):
+//   nox.padSpot(x, y, w, h [, start])  (inside draw) a place in the window being drawn that a click
+//                                    picks (a button, a cell, a row...), for the game controller:
+//                                    the client's pad steps a highlight between a window's spots,
+//                                    the pointer on the one highlighted (nox.mouse, the hover and the
+//                                    tooltips see it there), and its buttons click there (ui.click,
+//                                    left and right), drag from one spot to another (ui.drag), send
+//                                    the window's escape (ui.key) and turn the wheel (ui.wheel).
+//                                    start: the highlight starts on it when the window takes the pad
+//                                    (else on the spot nearest the window's top left). At most
+//                                    kUiMaxPadSpots a window a frame; outside draw: nothing.
+//   ui.padStep(window, way, x, y)    (a hook) asked before each of the pad's steps on a window
+//                                    ("left", "right", "up" or "down"; x, y the highlight's middle
+//                                    in the window's units): a UI whose window shows a part of
+//                                    something (a panned canvas, a scrolled list) may move it there
+//                                    so what's next that way comes into view, and give back how far
+//                                    its content moved (dx, dy in its units; true: moved, by
+//                                    nothing to follow): the highlight moves with it and the step
+//                                    is taken among the spots drawn after. nil: the step as usual.
+//   UiWindow::opened and atStart     (for that highlight: which windows are new since it last looked,
+//                                    and which the UI opened as it started)
+//
 // Whatever the UI (or none), a client at client level 17 that named ModeUi also runs the script
 // mode's client-side effects (ui_proto.hpp's kFxEmitter...; fx_sim.hpp): fx().
 //
@@ -311,6 +335,15 @@ struct UiRect {
     float x = 0, y = 0, w = 0, h = 0;
 };
 
+/// A place in a window a click picks, for the game controller (nox.padSpot; any UI API): its box in
+/// the window's units, and whether the pad's highlight starts on it.
+struct UiPadSpot {
+    UiRect box;
+    bool start = false;
+};
+/// The most pad spots a window keeps a frame (more: let go).
+inline constexpr std::size_t kUiMaxPadSpots = 256;
+
 /// (Client level 8) A leaping thing's height now (ui_proto.hpp's kLeap: nox.leap).
 struct UiLift {
     std::uint16_t object = 0; ///< its net code
@@ -447,6 +480,13 @@ struct UiWindow {
     bool toView = false;
     int specW = 0, specH = 0;
     bool cover = false;
+    /// This frame's pad spots (nox.padSpot, in its own units; any UI API).
+    std::vector<UiPadSpot> padSpots;
+    /// Its number among the windows the running UI opened (1 up, each new id one more; nox.window
+    /// again on an open one keeps it), and whether it was opened as the UI started (its script's
+    /// first run and ui.start): what the pad's highlight takes as a window newly opened.
+    std::uint32_t opened = 0;
+    bool atStart = false;
 };
 
 /// Whether `w` takes the mouse at (x, y) (the 640 x 480 units): inside its rectangle, and for a
@@ -531,6 +571,10 @@ public:
     bool mouseUp(std::string_view windowId, float x, float y, int button);
     /// (API 3) The wheel over window `id` (steps > 0 up): whether the UI took it.
     bool wheel(std::string_view windowId, float x, float y, int steps);
+    /// (Any API) The pad about to step `way` ("left", "right", "up", "down") from (x, y) in window
+    /// `id`'s units: told to ui.padStep. How far the window's content moved (its units; true from
+    /// the hook: none), nullopt: nothing moved (or no hook), the step as usual.
+    std::optional<std::pair<float, float>> padStep(std::string_view windowId, std::string_view way, float x, float y);
     /// (API 5) A left click on the label over `object` (one set with click = true): told to
     /// ui.labelClick. The click is the UI's whatever the hook does.
     void labelClick(std::uint16_t object);

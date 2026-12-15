@@ -45,6 +45,7 @@
 #include "inventory.hpp"
 #include "minimap.hpp"
 #include "mode_ui.hpp"
+#include "mode_ui_pad.hpp"
 #include "mode_ui_pointer.hpp"
 #include "spellbook.hpp"
 #include "sprite_cache.hpp"
@@ -174,6 +175,7 @@ public:
         ui_ = dynamic_cast<ScriptUiClient*>(side);
         freeTextures(); // (the last game's pictures: gone with it)
         pointer_.reset();
+        pad_.reset(); // (the pad on the last game's windows)
         held_.reset(); // (the last game's strip)
         stripPressed_ = false;
         // (Client level 18) The last game's mod abilities: their bar numbers and the book's tab.
@@ -228,6 +230,45 @@ public:
     }
 
     bool coversHud() const override { return ui_ && ui_->coversHud(); }
+
+    // (noxcpp) The game controller on the windows (mode_ui_pad.hpp).
+    bool padWindows(App&, bool free) override
+    {
+        if (!ui_) {
+            pad_.reset();
+            return false;
+        }
+        return pad_.frame(*ui_, free);
+    }
+    void padWindowsStep(App&, pad::NavDir dir) override
+    {
+        if (ui_) {
+            pad_.step(*ui_, dir);
+        }
+    }
+    void padWindowsWheel(App&, int steps) override
+    {
+        if (ui_) {
+            pad_.wheel(*ui_, steps);
+        }
+    }
+    bool padWindowsPress(App&, modeui::PadPress press) override { return ui_ && pad_.press(*ui_, press); }
+    bool padWindowsToggle(App&) override { return ui_ && pad_.toggle(*ui_); }
+    void padWindowsLeave(App&) override
+    {
+        if (ui_ && pad_.on()) {
+            pad_.leave(*ui_);
+        }
+    }
+    std::optional<SDL_FRect> padWindowsSpot(const App&) const override
+    {
+        const auto b = ui_ && pad_.on() ? pad_.selected() : std::nullopt;
+        if (!b || scale_ <= 0) {
+            return std::nullopt;
+        }
+        return toScreen(b->x, b->y, b->w, b->h);
+    }
+    bool padWindowsHolding() const override { return pad_.dragging(); }
 
     bool release(App& app, const SDL_Event& event) override
     {
@@ -577,6 +618,8 @@ private:
         ui_->setHudShown(!gameHudHidden(app, ui_->overMap()));
         ui_->setItemHover(app.tipItem, app.tipWhere); // (API 5: last frame's, for its itemTip hook)
         ui_->frame(hud.nowMs);
+        // (The pad on the windows: the spots they marked as they were drawn, a new window noted.)
+        pad_.gather(*ui_, app.pads.padInUse());
         if (ui_->assets() != texturesOf_) {
             freeTextures(); // (a new set: its pictures made as they're drawn)
             texturesOf_ = ui_->assets();
@@ -993,6 +1036,7 @@ private:
     bool stepped_ = false;     ///< (the UI's frame run this frame, in drawUnderWindows)
     long stepFrame_ = -1;      ///< (App::frames when it last ran)
     modeui::Pointer pointer_;  ///< (API 3: a press in a window and its drag)
+    modeui::PadWindows pad_;   ///< (the game controller on the windows: nox.padSpot's spots)
     float wheelLeft_ = 0;      ///< (a fine wheel's part of a step)
     std::vector<LabelBox> placed_; ///< (kept: no allocation a frame)
     long placedFrame_ = -1;        ///< (App::frames when placed_ was laid out: stale ones take no click)
