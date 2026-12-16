@@ -110,12 +110,12 @@ const std::vector<FlagBit>& waypointFlagBits()
     // "registered in the map grid" mark (the waypoint grid register sets it at load and skips a
     // waypoint that has it), so a file must never store it. No other bit is read.
     static const std::vector<FlagBit> bits = {
-        {kWaypointEnabled, NOX_TRC("editor.markers.waypoint_flag.enabled", "Enabled"),
-         NOX_TRC("editor.markers.waypoint_flag.enabled.help", "Creatures, movers and scripts' waypoint searches use it (scripts turn it on and off).")},
-        {kWaypointRegistered, NOX_TRC("editor.markers.waypoint_flag.registered", "Registered (run time only)"),
-         NOX_TRC("editor.markers.waypoint_flag.registered.help",
-                 "The game's own mark for a waypoint put in its map grid at load. A map storing it keeps the waypoint out of the grid, "
-                 "so the nearest-waypoint search never finds it: clear it.")},
+        flagBit(kWaypointEnabled, NOX_TRK("editor.markers.waypoint_flag.enabled", "Enabled"),
+                NOX_TRK("editor.markers.waypoint_flag.enabled.help", "Creatures, movers and scripts' waypoint searches use it (scripts turn it on and off).")),
+        flagBit(kWaypointRegistered, NOX_TRK("editor.markers.waypoint_flag.registered", "Registered (run time only)"),
+                NOX_TRK("editor.markers.waypoint_flag.registered.help",
+                        "The game's own mark for a waypoint put in its map grid at load. A map storing it keeps the waypoint out of the grid, "
+                        "so the nearest-waypoint search never finds it: clear it.")),
     };
     return bits;
 }
@@ -127,15 +127,15 @@ const std::vector<FlagBit>& waypointLinkFlagBits()
     // != 0. Roaming monsters and Blink's random destination want 0x80; a monster's roam flags
     // (the script's SetRoamFlag) are the mask its Roam wants, so any bit can be a class.
     static const std::vector<FlagBit> bits = {
-        {0x01, NOX_TRC("editor.markers.link_class.c1", "Route class 1"), NOX_TRC("editor.markers.link_class.c1.help", "A creature whose roam flags include class 1 may walk this link.")},
-        {0x02, NOX_TRC("editor.markers.link_class.c2", "Route class 2"), NOX_TRC("editor.markers.link_class.c2.help", "A creature whose roam flags include class 2 may walk this link.")},
-        {0x04, NOX_TRC("editor.markers.link_class.c3", "Route class 3"), NOX_TRC("editor.markers.link_class.c3.help", "A creature whose roam flags include class 3 may walk this link.")},
-        {0x08, NOX_TRC("editor.markers.link_class.c4", "Route class 4"), NOX_TRC("editor.markers.link_class.c4.help", "A creature whose roam flags include class 4 may walk this link.")},
-        {0x10, NOX_TRC("editor.markers.link_class.c5", "Route class 5"), NOX_TRC("editor.markers.link_class.c5.help", "A creature whose roam flags include class 5 may walk this link.")},
-        {0x20, NOX_TRC("editor.markers.link_class.c6", "Route class 6"), NOX_TRC("editor.markers.link_class.c6.help", "A creature whose roam flags include class 6 may walk this link.")},
-        {0x40, NOX_TRC("editor.markers.link_class.c7", "Route class 7"), NOX_TRC("editor.markers.link_class.c7.help", "A creature whose roam flags include class 7 may walk this link.")},
-        {0x80, NOX_TRC("editor.markers.link_class.default", "Default (roaming, Blink)"),
-         NOX_TRC("editor.markers.link_class.default.help", "The default class: roaming monsters and Blink's random destination use it (every stock link has it).")},
+        flagBit(0x01, NOX_TRK("editor.markers.link_class.c1", "Route class 1"), NOX_TRK("editor.markers.link_class.c1.help", "A creature whose roam flags include class 1 may walk this link.")),
+        flagBit(0x02, NOX_TRK("editor.markers.link_class.c2", "Route class 2"), NOX_TRK("editor.markers.link_class.c2.help", "A creature whose roam flags include class 2 may walk this link.")),
+        flagBit(0x04, NOX_TRK("editor.markers.link_class.c3", "Route class 3"), NOX_TRK("editor.markers.link_class.c3.help", "A creature whose roam flags include class 3 may walk this link.")),
+        flagBit(0x08, NOX_TRK("editor.markers.link_class.c4", "Route class 4"), NOX_TRK("editor.markers.link_class.c4.help", "A creature whose roam flags include class 4 may walk this link.")),
+        flagBit(0x10, NOX_TRK("editor.markers.link_class.c5", "Route class 5"), NOX_TRK("editor.markers.link_class.c5.help", "A creature whose roam flags include class 5 may walk this link.")),
+        flagBit(0x20, NOX_TRK("editor.markers.link_class.c6", "Route class 6"), NOX_TRK("editor.markers.link_class.c6.help", "A creature whose roam flags include class 6 may walk this link.")),
+        flagBit(0x40, NOX_TRK("editor.markers.link_class.c7", "Route class 7"), NOX_TRK("editor.markers.link_class.c7.help", "A creature whose roam flags include class 7 may walk this link.")),
+        flagBit(0x80, NOX_TRK("editor.markers.link_class.default", "Default (roaming, Blink)"),
+                NOX_TRK("editor.markers.link_class.default.help", "The default class: roaming monsters and Blink's random destination use it (every stock link has it).")),
     };
     return bits;
 }
@@ -348,8 +348,8 @@ const std::vector<FlagBit>& polygonFlagBits()
     // visit in quest mode clears it and counts a secret found). Other bits are written back as
     // read and never used.
     static const std::vector<FlagBit> bits = {
-        {0x1, NOX_TRC("editor.markers.polygon_flag.secret", "Secret area"),
-         NOX_TRC("editor.markers.polygon_flag.secret.help", "A quest's secret area: counted in the quest's secret total, and found the first time a player enters it.")},
+        flagBit(0x1, NOX_TRK("editor.markers.polygon_flag.secret", "Secret area"),
+                NOX_TRK("editor.markers.polygon_flag.secret.help", "A quest's secret area: counted in the quest's secret total, and found the first time a player enters it.")),
     };
     return bits;
 }
@@ -972,14 +972,14 @@ const std::vector<FlagBit>& gameTypeBits()
     // MapInfo's game flags as the map list reads them (mapRWMapInfo; the game-type filter tests
     // each bit): a bitfield, a map may offer several.
     static const std::vector<FlagBit> bits = {
-        {0x1, NOX_TRC("editor.markers.game_type.solo", "Solo / co-op"), NOX_TRC("editor.markers.game_type.solo.help", "A solo (or co-operative) game's map.")},
-        {0x2, NOX_TRC("editor.markers.game_type.quest", "Quest"), NOX_TRC("editor.markers.game_type.quest.help", "Quest mode.")},
-        {0x4, NOX_TRC("editor.markers.game_type.arena", "Arena"), NOX_TRC("editor.markers.game_type.arena.help", "Arena (deathmatch).")},
-        {0x8, NOX_TRC("editor.markers.game_type.ctf", "Capture the Flag"), NOX_TRC("editor.markers.game_type.ctf.help", "Capture the Flag.")},
-        {0x10, NOX_TRC("editor.markers.game_type.kotr", "King of the Realm"), NOX_TRC("editor.markers.game_type.kotr.help", "King of the Realm.")},
-        {0x20, NOX_TRC("editor.markers.game_type.elimination", "Elimination"), NOX_TRC("editor.markers.game_type.elimination.help", "Elimination.")},
-        {0x40, NOX_TRC("editor.markers.game_type.flagball", "Flag Ball"), NOX_TRC("editor.markers.game_type.flagball.help", "Flag Ball.")},
-        {0x80000000u, NOX_TRC("editor.markers.game_type.chat", "Chat"), NOX_TRC("editor.markers.game_type.chat.help", "Social / chat.")},
+        flagBit(0x1, NOX_TRK("editor.markers.game_type.solo", "Solo / co-op"), NOX_TRK("editor.markers.game_type.solo.help", "A solo (or co-operative) game's map.")),
+        flagBit(0x2, NOX_TRK("editor.markers.game_type.quest", "Quest"), NOX_TRK("editor.markers.game_type.quest.help", "Quest mode.")),
+        flagBit(0x4, NOX_TRK("editor.markers.game_type.arena", "Arena"), NOX_TRK("editor.markers.game_type.arena.help", "Arena (deathmatch).")),
+        flagBit(0x8, NOX_TRK("editor.markers.game_type.ctf", "Capture the Flag"), NOX_TRK("editor.markers.game_type.ctf.help", "Capture the Flag.")),
+        flagBit(0x10, NOX_TRK("editor.markers.game_type.kotr", "King of the Realm"), NOX_TRK("editor.markers.game_type.kotr.help", "King of the Realm.")),
+        flagBit(0x20, NOX_TRK("editor.markers.game_type.elimination", "Elimination"), NOX_TRK("editor.markers.game_type.elimination.help", "Elimination.")),
+        flagBit(0x40, NOX_TRK("editor.markers.game_type.flagball", "Flag Ball"), NOX_TRK("editor.markers.game_type.flagball.help", "Flag Ball.")),
+        flagBit(0x80000000u, NOX_TRK("editor.markers.game_type.chat", "Chat"), NOX_TRK("editor.markers.game_type.chat.help", "Social / chat.")),
     };
     return bits;
 }

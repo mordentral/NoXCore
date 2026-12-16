@@ -23,12 +23,24 @@
 
 namespace nox::mapedit {
 
-/// A named bit of a flags field, with what the game does with it.
+/// A named bit of a flags field, with what the game does with it. A translated text is its slot
+/// (which lives as long as the program), read when drawn: a language set after the table was made
+/// shows, and nothing points into a text a language change replaced. Without a slot the text is
+/// the fixed one (a game name, or a table kept in English).
 struct FlagBit {
     std::uint32_t bit = 0;
-    const char* name = "";
-    const char* help = "";
+    const nox::l10n::Slot* nameSlot = nullptr;
+    const nox::l10n::Slot* helpSlot = nullptr;
+    const char* nameFixed = "";
+    const char* helpFixed = "";
+    const char* name() const { return nameSlot ? nameSlot->text.c_str() : nameFixed; }
+    const char* help() const { return helpSlot ? helpSlot->text.c_str() : helpFixed; }
 };
+/// A table's entry from its keys (each key's slot looked up once, here).
+inline FlagBit flagBit(std::uint32_t bit, const nox::l10n::Key& name, const nox::l10n::Key& help)
+{
+    return {bit, &nox::l10n::slotOf(name), &nox::l10n::slotOf(help)};
+}
 
 // --- Waypoints -----------------------------------------------------------------------------------
 

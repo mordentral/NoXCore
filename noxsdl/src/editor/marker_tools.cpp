@@ -1076,14 +1076,14 @@ bool MarkerTools::bitsField(const char* id, const std::vector<me::FlagBit>& bits
         const bool mix = (mixed & b.bit) != 0;
         if (mix) ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, true);
         char label[96];
-        std::snprintf(label, sizeof label, "%s (%s)", b.name, hexText(b.bit).c_str());
+        std::snprintf(label, sizeof label, "%s (%s)", b.name(), hexText(b.bit).c_str());
         if (ImGui::Checkbox(label, &v)) {
             clicked = true;
             bit = b.bit;
             on = mix ? true : v;
         }
         if (mix) ImGui::PopItemFlag();
-        help(b.help);
+        help(b.help());
     }
     if (const std::uint32_t other = value & ~known) {
         ImGui::TextDisabled("%s", format(NOX_TR("editor.markers.other_bits", "Other bits: {bits} (the game doesn't read them; kept as stored)"), {{"bits", hexText(other)}}).c_str());
@@ -1103,11 +1103,11 @@ bool MarkerTools::linkFlagsButton(const char* id, std::uint8_t value, std::uint8
         ImGui::TextDisabled("%s", NOX_TRC("editor.waypoints.link_classes", "Route classes of this link"));
         for (const auto& b : me::waypointLinkFlagBits()) {
             bool v = (value & b.bit) != 0;
-            if (ImGui::Checkbox(b.name, &v)) {
+            if (ImGui::Checkbox(b.name(), &v)) {
                 out = static_cast<std::uint8_t>(v ? (value | b.bit) : (value & ~b.bit));
                 changed = true;
             }
-            help(b.help);
+            help(b.help());
         }
         ImGui::EndPopup();
     }

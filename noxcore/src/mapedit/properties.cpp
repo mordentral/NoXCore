@@ -212,7 +212,7 @@ std::vector<FlagBit> english(std::span<const Bit> bits)
 {
     std::vector<FlagBit> out;
     out.reserve(bits.size());
-    for (const auto& b : bits) out.push_back({b.bit, b.name.en, b.help.en});
+    for (const auto& b : bits) out.push_back({.bit = b.bit, .nameFixed = b.name.en, .helpFixed = b.help.en});
     return out;
 }
 
