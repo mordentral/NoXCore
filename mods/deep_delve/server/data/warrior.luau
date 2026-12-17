@@ -245,7 +245,7 @@ function w.words(key: string, rank: number): string
 		return string.format("Your blows on monsters below %d%% health deal %d times as much", e.below, e.times)
 	elseif key == "secondWind" then
 		local sw = s.secondWind
-		return string.format("Falling below %d%% health heals %d%% of your most health over %d seconds, once a minute", sw.below, sw.pct, sw.seconds)
+		return string.format("Falling below %d%% health heals %d%% of your max health over %d seconds, once a minute", sw.below, sw.pct, sw.seconds)
 	elseif key == "rend" then
 		local r = s.rend
 		return string.format("Your blows make the target bleed %d%% of the blow over %d seconds", r.pct, r.seconds)

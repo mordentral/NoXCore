@@ -239,7 +239,7 @@ u.powerText = {
 	chain = { "Your weapon's hits: a %d%% chance to call Chain Lightning on the foe", "chance" },
 	trail = { "The ground burns where you walk (the game's Burn)" },
 	explode = { "A monster you kill bursts for %d%% of its health round it", "pct" },
-	bulwark = { "No single hit takes more than %d%% of your most health", "pct" },
+	bulwark = { "No single hit takes more than %d%% of your max health", "pct" },
 	lastWind = { "Below %d%% health you are hasted", "below" },
 	split = { "Your Fireballs split: %d more fly beside each one", "extra" },
 	manaShield = { "%d%% of the damage you take is paid from your mana", "share" },
@@ -253,7 +253,7 @@ u.powerText = {
 	freeze = { "Your weapon's hits: a %d%% chance to freeze a monster where it stands", "chance" },
 	crit = { "Your weapon's hits: a %d%% chance to deal double damage", "chance" },
 	frenzy = { "Each kill within %d s of the last: +%d%% damage (to %d%%)", "seconds", "step", "most" },
-	healOnKill = { "Each kill heals you %d%% of your most health", "pct" },
+	healOnKill = { "Each kill heals you %d%% of your max health", "pct" },
 }
 
 -- Stats a unique's or a set's affix or bonus may carry beyond the loot's own affixes (never rolled

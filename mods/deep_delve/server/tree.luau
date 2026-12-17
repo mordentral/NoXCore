@@ -444,8 +444,8 @@ local STAT_WORDS: { { string } } = {
 	{ "health", "+%d health" },
 	{ "mana", "+%d mana" },
 	{ "strength", "+%d strength" },
-	{ "healthPct", "%+d%% most health" },
-	{ "manaPct", "%+d%% most mana" },
+	{ "healthPct", "%+d%% max health" },
+	{ "manaPct", "%+d%% max mana" },
 	{ "damage", "%+d%% damage dealt" },
 	{ "resist", "%+d%% resistance" },
 	{ "healthRegen", "+%.1f health a second" },
@@ -454,7 +454,7 @@ local STAT_WORDS: { { string } } = {
 	-- (a third word for a value below 0, said as its size)
 	{ "spellCost", "spells cost %d%% more mana", "spells cost %d%% less mana" },
 	{ "summonCost", "summonings cost %d%% more mana", "summonings cost %d%% less mana" },
-	{ "summonHealth", "%+d%% most health for your summoned creatures" },
+	{ "summonHealth", "%+d%% max health for your summoned creatures" },
 	{ "poison", "%+d%% poison damage (your poison's bites and poison hits)" },
 }
 
