@@ -218,6 +218,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
                 e.modHotkeys[name] = key;
             }
+        } else if (spellsetkeys::readSetting(name, std::string_view(line).substr(eq + 1), e.spellSetKeys)) {
+            // ((noxcpp) Select Spell Set 1-5's keys: nox.cfg's name of one, or None)
         } else if (name == modkeys::kReplayKeepSetting) {
             // ((noxcpp) the replay keep key: nox.cfg's name of one, or None)
             std::string key = line.substr(eq + 1);
@@ -266,6 +268,7 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     if (e.replayKeepKey == modkeys::kNoKey || nox::config::findKey(e.replayKeepKey)) {
         out << modkeys::kReplayKeepSetting << " = " << e.replayKeepKey << "\n";
     }
+    out << spellsetkeys::settingLines(e.spellSetKeys);
     for (const auto& [name, key] : e.modHotkeys) {
         if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
             out << name << " = " << key << "\n"; // (only a setting's name and a key's: a line each)
@@ -315,6 +318,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.modAbilityKeys = app.modAbilityKeyNames;
     e.modHotkeys = app.modHotkeys;
     e.replayKeepKey = app.replayKeepKey;
+    e.spellSetKeys = app.spellSetKeys;
     const auto modeOnly = [&app](std::string_view screen) {
         const auto it = app.charactersModeOnly.find(screen);
         return it != app.charactersModeOnly.end() && it->second;
@@ -518,6 +522,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.modAbilityKeyNames = e.modAbilityKeys;
     app.modHotkeys = e.modHotkeys;
     app.replayKeepKey = e.replayKeepKey;
+    app.spellSetKeys = e.spellSetKeys;
     app.charactersModeOnly = {{"host", e.charactersModeOnlyHost}, {"join", e.charactersModeOnlyJoin}, {"local", e.charactersModeOnlyLocal}};
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         const auto* key = nox::config::findKey(e.modAbilityKeys[i]);

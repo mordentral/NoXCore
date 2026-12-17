@@ -3,6 +3,7 @@
 // what's under the cursor unless there's no room for it (tryPickup). Moved out of main.cpp as they
 // were; main.cpp routes the input to them.
 #include "app.hpp"
+#include "spell_set_keys.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -91,6 +92,13 @@ bool liveControl(App& app, std::string_view control)
         }
         last = now;
         selectSpellSet(app, chosen);
+        return true;
+    }
+    if (const auto set = spellsetkeys::setOf(control)) {
+        // (noxcpp) Select Spell Set 1-5: that set at once (spell_set_keys.hpp).
+        if (spellsetkeys::directPick(isWarrior(app), app.barsExpanded, app.spellSetTapMs, app.spellSetTapped)) {
+            selectSpellSet(app, *set);
+        }
         return true;
     }
     if (control == "PlaceTrapBomber") {
@@ -231,6 +239,21 @@ bool liveControl(App& app, std::string_view control)
     // Every control is handled (ToggleServerMenu, AutoSave and AutoLoad do nothing for a network
     // client). Held, in SDL_AppIterate: MoveForward, Action, MapZoomIn / Out, InvertSpellTarget.
     return false;
+}
+
+/// (noxcpp) A key, mouse button or wheel step no binding has: Select Spell Set N's when it's that
+/// set's key (noxcore.cfg's, spell_set_keys.hpp), run as its binding would be. False: not one.
+bool spellSetKey(App& app, std::uint32_t code)
+{
+    if (!app.input) {
+        return false;
+    }
+    const auto set = spellsetkeys::setForKey(code, app.spellSetKeys, app.input->config(), app.macros);
+    if (!set) {
+        return false;
+    }
+    liveControls(app, {std::string(spellsetkeys::kControls[static_cast<std::size_t>(*set)])});
+    return true;
 }
 
 /// The controls a key or button press fired; whether there were any (a bound key does nothing

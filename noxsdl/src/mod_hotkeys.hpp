@@ -67,6 +67,9 @@ struct Row {
     std::string title;    ///< the hotkey's
     std::optional<std::uint32_t> key; ///< its key now (game code; none: no key)
     std::string pad;      ///< its pad button now ("": none)
+    /// (noxcpp) The game control whose row this one follows, with no heading of its own (NoX Core's
+    /// Select Spell Set 1-5 under Select Spell Set); empty: in its section, after the game's.
+    std::string after;
 };
 
 /// (noxcpp) The key that keeps this game's replay (replay_file.hpp): noxcore.cfg's setting (a key's

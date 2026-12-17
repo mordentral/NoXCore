@@ -342,5 +342,8 @@ noxsdl/src/view3d_app.cpp: "Action"
 # (script_mode_ui.cpp words them for the player with NOX_TR)
 file noxsdl/src/mod_hotkeys.cpp
 file noxsdl/src/mod_hotkeys.hpp
+# (noxcpp) noxsdl/src/spell_set_keys.*: Select Spell Set 1-5's control and noxcore.cfg setting names and values
+file noxsdl/src/spell_set_keys.cpp
+file noxsdl/src/spell_set_keys.hpp
 # (noxcpp) a replay header's build name when no release package names it (replay_file.hpp; never shown)
 noxsdl/src/game_session.cpp: "source build"

@@ -87,6 +87,7 @@
 #include "spell_chant.hpp"
 #include "subtitles.hpp"
 #include "spell_limits.hpp"
+#include "spell_set_keys.hpp"
 #include "spellbook.hpp"
 #include "sprite_cache.hpp"
 #include "summon_window.hpp"
@@ -823,6 +824,9 @@ struct App {
     /// (noxcpp) The key that keeps this game's replay (noxcore.cfg's ReplayKeepKey, mod_hotkeys.hpp:
     /// nox.cfg's key name, None: no key; Input Config's NoX Core row).
     std::string replayKeepKey = "F8";
+    /// (noxcpp) Select Spell Set 1-5's keys (noxcore.cfg's SelectSpellSet1Key..5Key, spell_set_keys.hpp:
+    /// nox.cfg's key names, None: no key, the default; Input Config's rows under Select Spell Set).
+    spellsetkeys::KeyNames spellSetKeys = spellsetkeys::noKeys();
     /// The game text's faces (text.hpp's GameFonts: before the Fonts, so it outlives them), and the
     /// Fonts that stand for default.fnt (`font`, most text) and large.fnt (`largeFont`, the menus'
     /// large text). Their faces are switched in place by Original Style Fonts and Use HD Images
@@ -1138,6 +1142,9 @@ void talkOrTrade(App& app, bool talk, std::uint16_t netCode);
 bool liveControl(App& app, std::string_view control);
 /// The controls a key or button press fired; whether there were any.
 bool liveControls(App& app, const std::vector<std::string>& controls);
+/// (noxcpp) A key, mouse button or wheel step no binding has: Select Spell Set N run when it's that
+/// set's key (App::spellSetKeys); false when it isn't.
+bool spellSetKey(App& app, std::uint32_t code);
 
 // pad/pad_game.cpp (noxcpp: the game controller in the program)
 /// The pads started (SDL's gamepad subsystem; gamecontrollerdb.txt beside the program),

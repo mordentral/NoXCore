@@ -1004,6 +1004,22 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 - **Why:** the owner's call on a Hardcore Warrior player's report (a warrior on a controller).
 - **Revert:** drop the mapping in `padPress` and the `TitleFor` / `actionButtonsFor` calls.
 
+### VD-87: Select Spell Set 1-5 pick a spell set directly (owner request 2026-12-17)
+
+- **Vanilla:** a spell set is chosen with Previous / Next Spell Set, or Select Spell Set's taps (one
+  tap the first set, each further tap within half a second the next).
+- **Ours (`noxsdl/src/spell_set_keys.hpp`, `live_controls.cpp`):** five more controls, Select Spell
+  Set 1 to 5, each choosing its set at once, with the same limits as Select Spell Set (nothing for a
+  warrior, nor while all five sets are shown); Select Spell Set's next tap starts again from the
+  first set. None has a key by default (1-5 stay the spell slots). Options' Input Config lists them
+  under Select Spell Set; their keys are kept in noxcore.cfg (`SelectSpellSet1Key = K` ... `None`
+  for no key), never in nox.cfg, which the original game also reads and would refuse with a control
+  it doesn't know. A key works only while no binding, chat macro or mod hotkey has it. On a
+  controller they are actions on the Controller screen (noxcore_controller.cfg), no button by
+  default. Local only: nothing new is sent.
+- **Why:** the owner asked for a key per spell set.
+- **Revert:** drop the five controls (`spellsetkeys`) and their Input Config rows.
+
 ### VD-86: A solo save whose host inventory window doesn't match the server's writes the server's order (owner approved 2026-11-28)
 
 - **Vanilla:** a solo save's Inventory section (plr_rwInventory) takes its things in the host's

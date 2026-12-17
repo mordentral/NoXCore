@@ -167,14 +167,10 @@ void InputConfigWindow::fill(const nox::config::Config& config)
         }
         rows_.push_back(std::move(r));
     }
-    // (noxcpp) The running mod's hotkeys, under a heading of its name (each mod's in turn).
+    // (noxcpp) The running mod's hotkeys, under a heading of its name (each mod's in turn); a row
+    // that follows a game control (NoX Core's Select Spell Set 1-5) goes straight after it instead.
+    std::optional<std::size_t> lastSection;
     for (std::size_t i = 0; i < modRows_.size(); ++i) {
-        if (i == 0 || modRows_[i].section != modRows_[i - 1].section) {
-            Row h;
-            h.heading = true;
-            h.mod = static_cast<int>(i);
-            rows_.push_back(std::move(h));
-        }
         Row r;
         r.mod = static_cast<int>(i);
         r.keys[0] = modRows_[i].key;
@@ -184,6 +180,25 @@ void InputConfigWindow::fill(const nox::config::Config& config)
                 r.keys[0].reset();
             }
         }
+        if (const std::string& after = modRows_[i].after; !after.empty()) {
+            // After the control's row and any rows put after it already.
+            auto at = std::ranges::find_if(rows_, [&](const Row& x) { return x.mod < 0 && !x.heading && x.control == after; });
+            if (at != rows_.end()) {
+                ++at;
+                while (at != rows_.end() && at->mod >= 0 && !at->heading && !modRows_[static_cast<std::size_t>(at->mod)].after.empty()) {
+                    ++at;
+                }
+                rows_.insert(at, std::move(r));
+                continue;
+            }
+        }
+        if (!lastSection || modRows_[i].section != modRows_[*lastSection].section) {
+            Row h;
+            h.heading = true;
+            h.mod = static_cast<int>(i);
+            rows_.push_back(std::move(h));
+        }
+        lastSection = i;
         rows_.push_back(std::move(r));
     }
     config_.mousePickup = config.mousePickup;

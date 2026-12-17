@@ -44,6 +44,7 @@
 #include "accessibility.hpp"
 #include "gui.hpp"
 #include "options_trip.hpp"
+#include "spell_set_keys.hpp"
 
 #include "noxcore/config/nox_config.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -158,6 +159,9 @@ public:
         /// Not shown here (Input Config's NoX Core row): the key that keeps this game's replay
         /// (noxcore.cfg's ReplayKeepKey: nox.cfg's key name, None: no key).
         std::string replayKeepKey = "F8";
+        /// Not shown here (Input Config's rows under Select Spell Set): Select Spell Set 1-5's keys
+        /// (noxcore.cfg's SelectSpellSet1Key..5Key: nox.cfg's key name, None: no key, the default).
+        spellsetkeys::KeyNames spellSetKeys = spellsetkeys::noKeys();
         /// Not shown here: the character screen's switch (character_labels.hpp), each screen's:
         /// its characters for the game's mode alone, not every one (noxcore.cfg's
         /// CharactersModeOnlyHost, ...Join, ...Local).

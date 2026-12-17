@@ -16,6 +16,8 @@
 // after the game's controls: its name, then each hotkey with its key (a cell like the others: a key
 // put there leaves every other cell, and one put elsewhere leaves it) and its pad button (shown, not
 // set here). Back gives the hotkeys whose key changed to onSaveModKeys (noxcore.cfg's, never nox.cfg).
+// NoX Core's own controls are rows of that kind too: the replay keep key in a "NoX Core" section, and
+// Select Spell Set 1-5 straight after the game's Select Spell Set (modkeys::Row::after).
 #pragma once
 
 #include "gui.hpp"

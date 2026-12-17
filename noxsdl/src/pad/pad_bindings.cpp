@@ -2,6 +2,8 @@
 // file's reading and writing, and the router.
 #include "pad/pad_bindings.hpp"
 
+#include "spell_set_keys.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -34,13 +36,17 @@ constexpr std::array<std::string_view, kPadActionCount> kActionNames{
     "Interact", "TargetNext", "TargetPrevious", "Modifier", "MenuAccept", "MenuBack", "TabPrevious", "TabNext", "ModWindows",
 };
 
-/// The game's controls' names, then the pad's: made once.
+/// The game's controls' names (NoX Core's Select Spell Set 1-5 after its Select Spell Set), then
+/// the pad's: made once.
 const std::vector<std::string_view>& allActionNames()
 {
     static const std::vector<std::string_view> names = [] {
         std::vector<std::string_view> v;
         for (const auto& c : cfg::controlNames()) {
             v.push_back(c.name);
+            if (c.name == "SelectSpellSet") {
+                v.insert(v.end(), spellsetkeys::kControls.begin(), spellsetkeys::kControls.end());
+            }
         }
         v.insert(v.end(), kActionNames.begin(), kActionNames.end());
         return v;
@@ -482,8 +488,8 @@ void PadRouter::configure(const PadConfig& config)
             }
             continue;
         }
-        if (!cfg::findControl(b.action) || (modifier_ && b.button == *modifier_ && !b.withModifier)) {
-            continue; // (not a control; or on the modifier, which does nothing else)
+        if ((!cfg::findControl(b.action) && !spellsetkeys::setOf(b.action)) || (modifier_ && b.button == *modifier_ && !b.withModifier)) {
+            continue; // (not a control, the game's or NoX Core's; or on the modifier, which does nothing else)
         }
         layers_[i][b.withModifier ? 1 : 0].game = true;
         gameBindings_.push_back(cfg::Binding{{padCode(b.button, b.withModifier)}, {b.action}});

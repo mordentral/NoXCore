@@ -3,6 +3,7 @@
 // scoreboard, the map vote, the modes' own UIs (mode_ui.hpp), the map download.
 #include "app.hpp"
 #include "mode_ui.hpp"
+#include "pad/pad_remap.hpp"
 
 #include <string>
 #include <vector>
@@ -223,6 +224,24 @@ void makeGameWindows(App* app, const gui::Resources& res)
                 keep.key = k->code; // (one the game's rows hold shows empty: theirs)
             }
             modRows.push_back(std::move(keep));
+            // (noxcpp) Select Spell Set 1-5 (noxcore.cfg's keys, spell_set_keys.hpp), straight after the
+            // game's Select Spell Set, with the pad button each has (set on the Controller screen).
+            for (std::size_t i = 0; i < spellsetkeys::kCount; ++i) {
+                const std::string_view control = spellsetkeys::kControls[i];
+                modkeys::Row set;
+                set.setting = std::string(spellsetkeys::kSettings[i]);
+                set.title = pad::actionTitle(control);
+                set.after = "SelectSpellSet";
+                if (app->spellSetKeys[i] != spellsetkeys::kNoKey) {
+                    if (const nox::config::KeyName* k = nox::config::findKey(app->spellSetKeys[i])) {
+                        set.key = k->code;
+                    }
+                }
+                if (const auto b = app->padConfig.bindingsFor(control); !b.empty()) {
+                    set.pad = modkeys::padName(b.front()->button, b.front()->withModifier, app->padConfig);
+                }
+                modRows.push_back(std::move(set));
+            }
             if (app->live) {
                 for (const auto& [id, ui] : app->modeUis) {
                     ui->hotkeyRows(*app, modRows);
@@ -256,6 +275,11 @@ void makeGameWindows(App* app, const gui::Resources& res)
             const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
             if (setting == modkeys::kReplayKeepSetting) {
                 app->replayKeepKey = k ? std::string(k->name) : std::string(modkeys::kNoKey); // ((noxcpp) noxcore.cfg's)
+                continue;
+            }
+            if (const auto set = spellsetkeys::setOfSetting(setting)) {
+                // ((noxcpp) Select Spell Set N's key: noxcore.cfg's)
+                app->spellSetKeys[static_cast<std::size_t>(*set)] = k ? std::string(k->name) : std::string(spellsetkeys::kNoKey);
                 continue;
             }
             if (!modkeys::fromSettingName(setting)) {
