@@ -1,9 +1,12 @@
 --!strict
 -- Expeditions: the endgame's map runs (data/expeditions.luau), chosen at the map table in town.
 --
---   * The map table: a scholar's desk in every act's town, a gold ring on the floor round it; touching it opens the Expeditions window on the toucher's UI (ui/main.luau): every
---     biome offered, the rank ladder, the ranks it has cleared in each. Walking away closes it
---     (windows.luau's station).
+--   * The map table: a scholar's desk in every act's town, a gold ring on the floor round it;
+--     touching it opens its window on the toucher's UI (ui/main.luau), two pages: Acts (every act's
+--     road of areas as the character knows it, and where the game is: actmap.luau), open to
+--     everyone; and Expeditions: every biome offered, the rank ladder, the ranks it has cleared in
+--     each. Walking away closes it (windows.luau's station). The Character window's Map button
+--     opens it anywhere too (and walking about keeps it): setting out still waits for the table.
 --   * Open to a character once it has cleared the last act (atlas.luau keeps it so). Rank 1 is
 --     open at once; rank N + 1 once rank N is cleared in any biome. `dd atlas free on` opens every
 --     rank to everyone in the game, for testing (never kept).
@@ -28,6 +31,7 @@
 local data = require("data/expeditions")
 local acts = require("data/acts")
 local monsterData = require("data/monsters")
+local actmap = require("actmap")
 local atlas = require("atlas")
 local decals = require("decals")
 local hero = require("hero")
@@ -129,7 +133,7 @@ function expeditions.info(place: number): any
 	}
 end
 
--- Whether the map table is open to a hero (or to everyone: `dd atlas free`).
+-- Whether the expeditions are open to a hero (or to everyone: `dd atlas free`).
 local function tableOpen(h: any): boolean
 	return free or atlas.isOpen(h.record)
 end
@@ -149,7 +153,7 @@ function expeditions.start(h: any, biome: string, rank: number): (boolean, strin
 		return false, "not now"
 	end
 	if not tableOpen(h) then
-		return false, "the map table isn't open to you"
+		return false, "the expeditions aren't open to you"
 	end
 	if not data.biome(biome) then
 		return false, "no such biome"
@@ -168,8 +172,11 @@ end
 
 -- The window's value for a hero: { kind = "maps", open, why (when shut), free, top (the highest
 -- rank open), best, runs, biomes = { { n = name, c = { ranks cleared } } }, ranks = { { r, l } },
--- here = { b, r, c } (the run being played, if one is) }. (About 600 bytes.)
+-- here = { b, r, c } (the run being played, if one is), and the Acts page's acts and at
+-- (actmap.luau) }. (About 2 KB.)
 local function valueFor(h: any): any
+	local cur = if areas then areas.current() else { act = 1, index = 0 }
+	local actList, at = actmap.value(h.record, tonumber(cur.act) or 1, tonumber(cur.index) or 0)
 	local a = atlas.of(h.record)
 	local list = {}
 	for _, b in data.biomes do
@@ -185,7 +192,7 @@ local function valueFor(h: any): any
 	return {
 		kind = "maps",
 		open = open,
-		why = if open then nil else string.format("Clear Act %d, %s, to use the map table.", #acts, tostring(last.name)),
+		why = if open then nil else string.format("Clear Act %d, %s, to open the expeditions.", #acts, tostring(last.name)),
 		free = free or nil,
 		top = if free then atlas.ranks() else atlas.top(h.record),
 		best = a.best,
@@ -193,6 +200,8 @@ local function valueFor(h: any): any
 		biomes = list,
 		ranks = ranks,
 		here = if current then { b = current.biome, r = current.rank, c = current.cleared } else nil,
+		acts = actList,
+		at = at,
 	}
 end
 
@@ -234,7 +243,9 @@ local function padTouched(unit: number)
 	windows.open(h, "maps")
 end
 
-windows.register("maps", { station = "maps", view = expeditions.view })
+-- (from the Character window's Map button too, anywhere: its Acts page to look at; setting out
+-- waits for the table, expeditions.message)
+windows.register("maps", { station = "maps", anywhere = true, view = expeditions.view })
 
 -- A map's town entered (`spots`: the generator's): the map table set to work (the desk of the type
 -- its spot names: the one facing out of its wall), its ring on the floor round it.

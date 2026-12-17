@@ -13,7 +13,7 @@
 --           player alone in the game has none: it opens when a second player joins and closes
 --           when they leave;
 --   hero    (the Character window) the character's name, level and experience, the area, the Town
---           portal, Tree and Sheet buttons, the loot names option (shown while Alt is held, or
+--           portal, Tree, Sheet and Map buttons, the loot names option (shown while Alt is held, or
 --           always; kept with the character), the act (cleared or not), or on an expedition its
 --           rank (cleared or not);
 --   boss    while an act boss lives: a bar with its health under its name;
@@ -38,10 +38,16 @@
 --           the character) and area, the ones found to click (this area's: a step, no vote;
 --           another's, in any act listed: the party's vote, or at once when alone), the area being
 --           played marked;
---   maps    (stepping on the pad at the town's map table: "Expeditions") the biomes offered, the
---           rank ladder (each rank's area level, open, locked, or cleared in the biome picked), a
---           biome and a rank picked by a click, and the way out (alone at once; in a party, the
---           party's vote); while the table is shut to the character, why;
+--   maps    (stepping on the pad at the town's map table; or anywhere by the Character window's
+--           Map button, on its Acts page, kept open as the hero walks) a frameless window in the
+--           game's own look (its bordered panel, its buttons, its map picture), two pages by its
+--           tabs: Acts, each act's road from its town to its boss's lair, an area a stone along it
+--           (gold where the character has been, a found waypoint's ring, a faint square for one
+--           not found, the area the game is in ringed and pointed at, a tooltip each); and
+--           Expeditions, the biomes offered, the rank ladder (each rank's area level, open,
+--           locked, or cleared in the biome picked), a biome and a rank picked by a click, and the
+--           way out (alone at once; in a party, the party's vote; only at the table); while
+--           they're shut to the character, why;
 --   chars   (a server that keeps the characters: character select) the account's characters, one
 --           of the class joined as to play, a new one, "Link another PC" (a code shown here alone),
 --           a code from another PC typed on its keys (or the number keys) at character select,
@@ -696,7 +702,8 @@ local function openTreeOrSheet(name: string)
 		nox.send({ kind = "close", window = name })
 		return
 	end
-	nox.send({ kind = "open", window = name, fresh = name == "tree" and whole.treeData == nil })
+	-- (the map table's window: anywhere, its Acts page)
+	nox.send({ kind = "open", window = name, fresh = name == "tree" and whole.treeData == nil, anywhere = name == "maps" or nil })
 end
 
 local function drawHero()
@@ -728,11 +735,15 @@ local function drawHero()
 		end)
 	end
 	local points = shown.points or 0
-	button("hero", 4, 58, 78, 13, if points > 0 then "Tree (" .. points .. ")" else "Tree", true, function()
+	button("hero", 4, 58, 52, 13, if points > 0 then "Tree (" .. points .. ")" else "Tree", true, function()
 		openTreeOrSheet("tree")
 	end)
-	button("hero", 86, 58, 78, 13, "Sheet", true, function()
+	button("hero", 58, 58, 52, 13, "Sheet", true, function()
 		openTreeOrSheet("sheet")
+	end)
+	-- (the map table's Acts page, wherever the hero is)
+	button("hero", 112, 58, 52, 13, "Map", true, function()
+		openTreeOrSheet("maps")
 	end)
 	-- The loot names option: a click changes it (the server keeps it with the character and sends
 	-- it back).
@@ -1821,140 +1832,430 @@ local function drawWaypoints()
 	end
 end
 
--- ---- The map table (expeditions)
+-- ---- The map table: two pages, Acts and Expeditions
+--
+-- A frameless window in the game's own look: the game's bordered panel (nox.panel) over the whole
+-- of it, the game's buttons for its page tabs, the game's map (the inventory's map square) in its
+-- heading. Acts: a band an act, its road from its town to its boss's lair (the boss's portrait),
+-- an area a stone along it: gold where the character has been, the waypoint's ring round one
+-- whose waypoint it has found (a faint square while it hasn't), the area the game is in ringed and
+-- pointed at; a tooltip for each. Expeditions: the biomes and the rank ladder, and the way out.
+--
+-- (Its own names inside the do block below: the chunk's locals are near Luau's 200. Out of it come
+-- the window's width, the server's value, its spec and its draw.)
 
-local MW = 300
-local MAP_TOP = 24
-local MAP_ROW = 16
-local MAP_FOOT = 58
-local MAP_LEFT = 132
+local MAP_W = 460
 -- The server's value ({ open, why, free, top, best, runs, biomes = { { n, c } }, ranks = { { r, l } },
--- here }), nil until it comes; the biome and rank picked in the window (kept while it's closed).
+-- here, acts, at }), nil until it comes.
 local mapsShown: any = nil
-local mapBiome: string? = nil
-local mapRank: number? = nil
+local mapsSpec: () -> any
+local drawMaps: () -> ()
+local mapsOpened: (boolean) -> ()
+do
+	-- The layout. MAP_INSET: the panel's border; MAP_CT: where the pages start, under the heading
+	-- and the tabs. The Acts page: a band an act (ACT_H), the road along it (from ROAD_TOWN, its
+	-- areas ROAD_X0 to ROAD_X1), the foot (ACT_FOOT: where the game is, the legend). The Expeditions
+	-- page, as it was laid out before the Acts page came: its own coordinates moved by (EXP_X,
+	-- EXP_Y) into the panel, EW wide.
+	local K = {
+		MAP_INSET = 10,
+		MAP_FILL = { 14, 12, 9, 245 },
+		MAP_CT = 62,
+		ACT_H = 62,
+		ACT_FOOT = 44,
+		ROAD_X0 = 76,
+		ROAD_X1 = MAP_W - 56,
+		ROAD_TOWN = 40,
+		ROAD_GOLD = { 196, 150, 64 },
+		ROAD_DIM = { 74, 60, 42 },
+		ROAD_SHUT = { 46, 40, 32 },
+		LAIR_EDGE = { 170, 60, 40 },
+		WAY_UNFOUND = { 84, 96, 116 },
+		LAIR = 24,
+		EXP_X = 16,
+		EW = MAP_W - 2 * 16,
+		MAP_TOP = 24,
+		EXP_Y = 62 - 24 + 4,
+		MAP_ROW = 16,
+		MAP_FOOT = 58,
+		MAP_LEFT = 170,
+	}
+	-- The biome and rank picked on the Expeditions page (kept while it's closed); the page picked
+	-- (nil until one is: Expeditions once they're open to the character, else Acts).
+	local mapBiome: string? = nil
+	local mapRank: number? = nil
+	local mapPage: string? = nil
+	-- Whether it was opened away from the table (the Character window's Map button): setting out
+	-- waits for the table.
+	local mapAway = false
 
--- The window's height: the heading and the reason alone while the table is shut; else the ladder's
--- rows (or the biomes', the longer) and the foot.
-local function mapsHeight(): number
-	local v = mapsShown
-	if not v or not v.open then
-		return MAP_TOP + 40
+	-- The window opened (the server's word): away from the table, on its Acts page.
+	function mapsOpened(away: boolean)
+		mapAway = away
+		if away then
+			mapPage = "acts"
+		end
 	end
-	return MAP_TOP + 14 + math.max(#(v.biomes or {}), #(v.ranks or {})) * MAP_ROW + MAP_FOOT
-end
 
--- The picks kept within what the value allows: a biome it lists (the run being played's, else the
--- first), a rank at most the highest open (else the highest open).
-local function mapPicks(v: any)
-	local names: { [string]: boolean } = {}
-	for _, b in v.biomes or {} do
-		names[b.n] = true
+	local function mapsPage(): string
+		if mapPage then
+			return mapPage
+		end
+		return if mapsShown and mapsShown.open then "expeditions" else "acts"
 	end
-	if not mapBiome or not names[mapBiome] then
-		mapBiome = if v.here and names[v.here.b] then v.here.b elseif v.biomes and v.biomes[1] then v.biomes[1].n else nil
-	end
-	local top = tonumber(v.top) or 0
-	if not mapRank or mapRank > top or mapRank < 1 then
-		mapRank = if top >= 1 then top else nil
-	end
-end
 
-local function drawMaps()
-	local w = "maps"
-	closeBox(w, MW)
-	nox.image("tree/ui_waypoint", 4, 2, 18, 18)
-	nox.text("The map table", 26, 6, "gold")
-	local v = mapsShown
-	if not v then
-		nox.text("...", 4, MAP_TOP, "dim")
-		return
+	-- The window's height for the page shown: Acts, a band an act and the foot; Expeditions, the
+	-- reason alone while they're shut, else the ladder's rows (or the biomes', the longer) and the foot.
+	local function mapsHeight(): number
+		local v = mapsShown
+		if mapsPage() == "acts" then
+			return K.MAP_CT + math.max(1, #(v and v.acts or {})) * K.ACT_H + K.ACT_FOOT + K.MAP_INSET
+		end
+		if not v or not v.open then
+			return K.EXP_Y + K.MAP_TOP + 48 + K.MAP_INSET
+		end
+		return K.EXP_Y + K.MAP_TOP + 14 + math.max(#(v.biomes or {}), #(v.ranks or {})) * K.MAP_ROW + K.MAP_FOOT + K.MAP_INSET
 	end
-	if not v.open then
-		drawWords(tostring(v.why or "The map table isn't open to you yet."), 6, MAP_TOP + 4, MW - 12, 2, "dim")
-		drawNote(w, 6, MAP_TOP + 26)
-		return
+
+	function mapsSpec(): any
+		return { frame = false, x = (640 - MAP_W) // 2, y = 40, w = MAP_W, h = mapsHeight() }
 	end
-	mapPicks(v)
-	local mx, my = mouseIn(w)
-	local hot: any = nil
-	local y0 = MAP_TOP + 14
-	nox.text("Biome", 8, MAP_TOP, "dim")
-	nox.text("Rank", MAP_LEFT + 12, MAP_TOP, "dim")
-	-- The biomes: each one's best rank cleared at its right.
-	local cleared: { number } = {}
-	for i, b in v.biomes or {} do
-		local y = y0 + (i - 1) * MAP_ROW
-		local picked = b.n == mapBiome
-		local isHot = over(mx, my, 4, y, MAP_LEFT - 8, MAP_ROW - 2)
-		nox.box(4, y, MAP_LEFT - 8, MAP_ROW - 2, if picked then { 60, 44, 24 } elseif isHot then { 40, 32, 22 } else { 26, 22, 17 })
-		nox.outline(4, y, MAP_LEFT - 8, MAP_ROW - 2, if picked then "gold" else { 90, 70, 40 })
-		nox.text(tostring(b.n), 10, y + 2, if picked then "bright" else "grey")
-		local best = 0
-		for _, r in b.c or {} do
-			best = math.max(best, tonumber(r) or 0)
+
+	-- A button in the game's look (UIButtonMed, lit under the mouse or when `lit`, dimmed when it
+	-- can't be pressed), its label in gold; the mod's plain one where the client hasn't the picture.
+	local function gameButton(window: string, x: number, y: number, w: number, h: number, label: string, on: boolean, lit: boolean, fn: any)
+		local mx, my = mouseIn(window)
+		local hot = on and over(mx, my, x, y, w, h)
+		local name = if not on then "UIButtonMedDis" elseif hot or lit then "UIButtonMedLit" else "UIButtonMed"
+		if not nox.gameImage(name, x, y, w, h) then
+			button(window, x, y, w, h, label, on, fn)
+			if lit then
+				nox.outline(x, y, w, h, "gold")
+			end
+			return
 		end
-		if best > 0 then
-			local s = "best " .. best
-			nox.text(s, MAP_LEFT - 8 - nox.textWidth(s), y + 2, "dim")
+		nox.text(label, x + (w - nox.textWidth(label)) // 2, y + (h - 10) // 2, if not on then "grey" elseif hot or lit then "bright" else "gold")
+		if on then
+			zone(window, x, y, w, h, fn)
 		end
-		if picked then
-			cleared = b.c or {}
-		end
-		local name = b.n
-		zone(w, 4, y, MAP_LEFT - 8, MAP_ROW - 2, function()
-			mapBiome = name
-		end)
 	end
-	-- The ladder: each rank's area level, open or locked, and cleared in the biome picked.
-	local top = tonumber(v.top) or 0
-	local rx, rw = MAP_LEFT + 4, MW - MAP_LEFT - 8
-	for i, e in v.ranks or {} do
-		local y = y0 + (i - 1) * MAP_ROW
-		local r = tonumber(e.r) or i
-		local open = r <= top
-		local picked = open and r == mapRank
-		local done = table.find(cleared, r) ~= nil
-		local isHot = open and over(mx, my, rx, y, rw, MAP_ROW - 2)
-		if isHot then
-			hot = { r = r, l = e.l }
+
+	-- A creature's portrait fitted into a size x size box centred on (cx, cy): its summoning cage's
+	-- picture where the game has one, else its own picture fitted. (fitted: one of the game's
+	-- pictures fitted into the box, its shape kept; each one's size asked once; false: the client
+	-- hasn't it.)
+	local gameSize: { [string]: any } = {}
+	local function fitted(name: string, cx: number, cy: number, size: number): boolean
+		local s = gameSize[name]
+		if s == nil then
+			local pw, ph = nox.gameImageSize(name)
+			s = if pw and ph and pw > 0 and ph > 0 then { pw, ph } else false
+			gameSize[name] = s
 		end
-		nox.box(rx, y, rw, MAP_ROW - 2, if picked then { 60, 44, 24 } elseif isHot then { 40, 32, 22 } elseif open then { 26, 22, 17 } else { 16, 13, 10 })
-		nox.outline(rx, y, rw, MAP_ROW - 2, if picked then "gold" elseif open then { 90, 70, 40 } else { 50, 44, 34 })
-		nox.text("Rank " .. r, rx + 6, y + 2, if picked then "bright" elseif open then "grey" else { 90, 80, 66 })
-		local right = if not open then "locked" elseif done then "cleared, L" .. tostring(e.l) else "level " .. tostring(e.l)
-		nox.text(right, rx + rw - 6 - nox.textWidth(right), y + 2, if done then "gold" elseif open then "dim" else { 90, 80, 66 })
-		if open then
-			zone(w, rx, y, rw, MAP_ROW - 2, function()
-				mapRank = r
+		if not s then
+			return false
+		end
+		local k = math.min(size / s[1], size / s[2])
+		local dw, dh = math.floor(s[1] * k), math.floor(s[2] * k)
+		return nox.gameImage(name, cx - dw // 2, cy - dh // 2, dw, dh)
+	end
+	local function portrait(typeName: string, cx: number, cy: number, size: number)
+		if not fitted("CreatureCage" .. typeName, cx, cy, size) then
+			pcall(nox.thing, typeName, cx, cy, size, size)
+		end
+	end
+
+	local function setMapPage(page: string)
+		mapPage = page
+		if opened.maps then
+			nox.window("maps", mapsSpec())
+		end
+	end
+
+	-- The Acts page: each act's band and road; the tooltip of what's under the mouse.
+	local function drawActs(w: string, v: any)
+		local mx, my = mouseIn(w)
+		local hot: any = nil
+		local at = v.at
+		local list = v.acts or {}
+		for k, a in list do
+			local y = K.MAP_CT + (k - 1) * K.ACT_H
+			local open, cleared = a.o == true, a.c == true
+			local here = at ~= nil and at.a == k
+			local n = #(a.a or {})
+			local deepest = if cleared then n elseif open then tonumber(a.d) or 0 else 0
+			nox.box(18, y + 2, MAP_W - 36, K.ACT_H - 6, if here then { 34, 27, 17, 225 } else { 22, 18, 13, 205 })
+			nox.outline(18, y + 2, MAP_W - 36, K.ACT_H - 6, if here then { 150, 115, 55 } elseif open then K.ROAD_DIM else K.ROAD_SHUT)
+			-- (its name, then its levels and how far the character is)
+			local title = string.format("Act %d: %s", k, tostring(a.n))
+			nox.text(title, 26, y + 7, if not open then "grey" elseif here then "bright" else "gold")
+			local first, last = a.a and a.a[1], a.a and a.a[n]
+			local state = if cleared then "cleared" elseif not open then "locked" elseif deepest > 0 then string.format("%d of %d areas reached", deepest, n) else "not started"
+			local words = if first and last then string.format("levels %d-%d, %s", tonumber(first.l) or 0, tonumber(last.l) or 0, state) else state
+			nox.text(words, 34 + nox.textWidth(title), y + 7, if cleared then "gold" elseif open then "dim" else "grey")
+			local ry = y + 40
+			local step = (K.ROAD_X1 - K.ROAD_X0) / math.max(1, n - 1)
+			local function xOf(i: number): number
+				return math.floor(K.ROAD_X0 + (i - 1) * step + 0.5)
+			end
+			-- The road: from the town on, gold as far as the character has been.
+			local px = K.ROAD_TOWN
+			for i = 1, n do
+				local x = xOf(i)
+				nox.line(px, ry, x, ry, if not open then K.ROAD_SHUT elseif i <= deepest then K.ROAD_GOLD else K.ROAD_DIM, 2)
+				px = x
+			end
+			-- The town (the town portal's picture).
+			nox.image("tree/ui_portal", K.ROAD_TOWN - 9, ry - 9, 18, 18)
+			if not open then
+				nox.box(K.ROAD_TOWN - 9, ry - 9, 18, 18, LOCKED_SHADE)
+			end
+			if over(mx, my, K.ROAD_TOWN - 10, ry - 10, 20, 20) then
+				hot = { k = k, a = a, town = true }
+			end
+			zone(w, K.ROAD_TOWN - 10, ry - 10, 20, 20, function()
+				return false
+			end)
+			-- The areas: a stone each (the waypoint's ring round one that has it), the lair the boss's
+			-- portrait.
+			for i, e in a.a or {} do
+				local x = xOf(i)
+				local lair = i == n
+				local reached = i <= deepest
+				local isHere = here and at.i == i
+				if lair then
+					local h2 = K.LAIR // 2
+					nox.box(x - h2 - 1, ry - h2 - 1, K.LAIR + 2, K.LAIR + 2, { 10, 8, 6, 235 })
+					if a.bt then
+						portrait(tostring(a.bt), x, ry, K.LAIR)
+					end
+					if not (reached or cleared) then
+						nox.box(x - h2, ry - h2, K.LAIR, K.LAIR, LOCKED_SHADE)
+					end
+					nox.outline(x - h2 - 1, ry - h2 - 1, K.LAIR + 2, K.LAIR + 2, if cleared then "gold" elseif open then K.LAIR_EDGE else K.ROAD_SHUT)
+				else
+					-- (a waypoint found: its ring; one not found yet: a faint square where it waits)
+					if e.f then
+						nox.image("fx/waypoint", x - 10, ry - 10, 20, 20)
+					elseif e.w then
+						nox.outline(x - 8, ry - 8, 16, 16, K.WAY_UNFOUND)
+					end
+					nox.box(x - 4, ry - 4, 8, 8, if reached then K.ROAD_GOLD elseif open then { 30, 26, 20 } else { 16, 13, 10 })
+					nox.outline(x - 4, ry - 4, 8, 8, if reached then TAKEN_EDGE elseif open then { 110, 88, 52 } else K.ROAD_SHUT)
+					local num = tostring(i)
+					nox.text(num, x - nox.textWidth(num) // 2, ry + 10, if reached then "dim" else "grey")
+				end
+				if isHere then
+					-- (ringed, the ring breathing, and pointed at from above)
+					local pulse = (math.sin(nox.time() / 180) + 1) / 2
+					local r = if lair then K.LAIR // 2 + 4 else 9
+					nox.outline(x - r, ry - r, 2 * r, 2 * r, { 255, 214, 96, math.floor(120 + 135 * pulse) })
+					local tip = ry - r - 2
+					nox.line(x - 5, tip - 6, x, tip, TAKEN_EDGE, 2)
+					nox.line(x + 5, tip - 6, x, tip, TAKEN_EDGE, 2)
+				end
+				local hs = if lair then K.LAIR + 4 else 18
+				if over(mx, my, x - hs // 2, ry - hs // 2, hs, hs) then
+					hot = { k = k, a = a, e = e, i = i, lair = lair, here = isHere, reached = reached }
+				end
+				zone(w, x - hs // 2, ry - hs // 2, hs, hs, function()
+					return false
+				end)
+			end
+		end
+		-- The foot: where the game is, and what the marks mean.
+		local fy = K.MAP_CT + #list * K.ACT_H + 2
+		nox.box(18, fy, MAP_W - 36, 1, { 90, 70, 40 })
+		local where = "You are in town."
+		local cur = at and list[at.a]
+		local area = cur and cur.a and cur.a[at.i]
+		if area then
+			where = string.format("You are in Act %d, %s (area level %d).", at.a, tostring(area.t), tonumber(area.l) or 0)
+		elseif v.here then
+			where = string.format("You are on an expedition: %s, rank %d.", tostring(v.here.b), tonumber(v.here.r) or 0)
+		end
+		nox.text(where, 24, fy + 6, "bright")
+		local lx, ly = 24, fy + 24
+		nox.box(lx, ly + 1, 8, 8, K.ROAD_GOLD)
+		nox.outline(lx, ly + 1, 8, 8, TAKEN_EDGE)
+		nox.text("reached", lx + 13, ly, "dim")
+		lx += 74
+		nox.image("fx/waypoint", lx - 4, ly - 4, 16, 16)
+		nox.text("waypoint found", lx + 15, ly, "dim")
+		lx += 116
+		nox.outline(lx - 2, ly - 2, 13, 13, K.WAY_UNFOUND)
+		nox.text("waypoint not found", lx + 15, ly, "dim")
+		lx += 132
+		nox.outline(lx, ly - 1, 11, 11, K.LAIR_EDGE)
+		nox.text("the lair", lx + 16, ly, "dim")
+		if hot then
+			local a = hot.a
+			local lines: { any } = {}
+			if not a.o then
+				table.insert(lines, { string.format("Act %d: %s", hot.k, tostring(a.n)), "grey" })
+				table.insert(lines, { if hot.k > 1 then string.format("Clear Act %d to open it.", hot.k - 1) else "Not open yet.", "dim" })
+			elseif hot.town then
+				table.insert(lines, { tostring(a.tn or "Town"), "bright" })
+				table.insert(lines, { "The act's town: the waypoints lead back here.", "dim" })
+			else
+				local e = hot.e
+				table.insert(lines, { tostring(e.t), "bright" })
+				table.insert(lines, { string.format("Area level %d", tonumber(e.l) or 0), "dim" })
+				if hot.lair then
+					table.insert(lines, { tostring(a.b or "The act's boss") .. (if a.c then ": slain" else " waits here"), if a.c then "gold" else { 230, 120, 90 } })
+				elseif e.w then
+					table.insert(lines, if e.f then { "Waypoint: found", { 120, 200, 230 } } else { "Waypoint: not found yet", "grey" })
+				end
+				table.insert(lines, if hot.here then { "You are here", "gold" } elseif hot.reached then { "Reached", "dim" } else { "Not reached yet", "grey" })
+			end
+			nox.tooltip(lines)
+		end
+	end
+
+	-- The picks kept within what the value allows: a biome it lists (the run being played's, else the
+	-- first), a rank at most the highest open (else the highest open).
+	local function mapPicks(v: any)
+		local names: { [string]: boolean } = {}
+		for _, b in v.biomes or {} do
+			names[b.n] = true
+		end
+		if not mapBiome or not names[mapBiome] then
+			mapBiome = if v.here and names[v.here.b] then v.here.b elseif v.biomes and v.biomes[1] then v.biomes[1].n else nil
+		end
+		local top = tonumber(v.top) or 0
+		if not mapRank or mapRank > top or mapRank < 1 then
+			mapRank = if top >= 1 then top else nil
+		end
+	end
+
+	-- The Expeditions page (its coordinates as the window's were before the Acts page, moved by
+	-- ox, oy): the biomes, the ladder, the way out; while they're shut, why.
+	local function drawExpeditions(w: string, v: any)
+		local ox, oy = K.EXP_X, K.EXP_Y
+		if not v.open then
+			drawWords(tostring(v.why or "The expeditions aren't open to you yet."), ox + 6, oy + K.MAP_TOP + 4, K.EW - 12, 2, "dim")
+			nox.text("The Acts page shows how far you have come.", ox + 6, oy + K.MAP_TOP + 30, "dim")
+			drawNote(w, ox + 6, oy + K.MAP_TOP + 44)
+			return
+		end
+		mapPicks(v)
+		local mx, my = mouseIn(w)
+		local hot: any = nil
+		local y0 = oy + K.MAP_TOP + 14
+		nox.text("Biome", ox + 8, oy + K.MAP_TOP, "dim")
+		nox.text("Rank", ox + K.MAP_LEFT + 12, oy + K.MAP_TOP, "dim")
+		-- The biomes: each one's best rank cleared at its right.
+		local cleared: { number } = {}
+		for i, b in v.biomes or {} do
+			local y = y0 + (i - 1) * K.MAP_ROW
+			local picked = b.n == mapBiome
+			local isHot = over(mx, my, ox + 4, y, K.MAP_LEFT - 8, K.MAP_ROW - 2)
+			nox.box(ox + 4, y, K.MAP_LEFT - 8, K.MAP_ROW - 2, if picked then { 60, 44, 24 } elseif isHot then { 40, 32, 22 } else { 26, 22, 17 })
+			nox.outline(ox + 4, y, K.MAP_LEFT - 8, K.MAP_ROW - 2, if picked then "gold" else { 90, 70, 40 })
+			nox.text(tostring(b.n), ox + 10, y + 2, if picked then "bright" else "grey")
+			local best = 0
+			for _, r in b.c or {} do
+				best = math.max(best, tonumber(r) or 0)
+			end
+			if best > 0 then
+				local s = "best " .. best
+				nox.text(s, ox + K.MAP_LEFT - 8 - nox.textWidth(s), y + 2, "dim")
+			end
+			if picked then
+				cleared = b.c or {}
+			end
+			local name = b.n
+			zone(w, ox + 4, y, K.MAP_LEFT - 8, K.MAP_ROW - 2, function()
+				mapBiome = name
 			end)
 		end
-	end
-	-- The foot: what was picked, and the way out.
-	local rows = math.max(#(v.biomes or {}), #(v.ranks or {}))
-	local footY = y0 + rows * MAP_ROW + 2
-	nox.box(0, footY, MW, 1, { 90, 70, 40 })
-	local level = 0
-	for _, e in v.ranks or {} do
-		if e.r == mapRank then
-			level = tonumber(e.l) or 0
+		-- The ladder: each rank's area level, open or locked, and cleared in the biome picked.
+		local top = tonumber(v.top) or 0
+		local rx, rw = ox + K.MAP_LEFT + 4, K.EW - K.MAP_LEFT - 8
+		for i, e in v.ranks or {} do
+			local y = y0 + (i - 1) * K.MAP_ROW
+			local r = tonumber(e.r) or i
+			local open = r <= top
+			local picked = open and r == mapRank
+			local done = table.find(cleared, r) ~= nil
+			local isHot = open and over(mx, my, rx, y, rw, K.MAP_ROW - 2)
+			if isHot then
+				hot = { r = r, l = e.l }
+			end
+			nox.box(rx, y, rw, K.MAP_ROW - 2, if picked then { 60, 44, 24 } elseif isHot then { 40, 32, 22 } elseif open then { 26, 22, 17 } else { 16, 13, 10 })
+			nox.outline(rx, y, rw, K.MAP_ROW - 2, if picked then "gold" elseif open then { 90, 70, 40 } else { 50, 44, 34 })
+			nox.text("Rank " .. r, rx + 6, y + 2, if picked then "bright" elseif open then "grey" else { 90, 80, 66 })
+			local right = if not open then "locked" elseif done then "cleared, L" .. tostring(e.l) else "level " .. tostring(e.l)
+			nox.text(right, rx + rw - 6 - nox.textWidth(right), y + 2, if done then "gold" elseif open then "dim" else { 90, 80, 66 })
+			if open then
+				zone(w, rx, y, rw, K.MAP_ROW - 2, function()
+					mapRank = r
+				end)
+			end
+		end
+		-- The foot: what was picked, and the way out.
+		local rows = math.max(#(v.biomes or {}), #(v.ranks or {}))
+		local footY = y0 + rows * K.MAP_ROW + 2
+		nox.box(ox + 2, footY, K.EW - 4, 1, { 90, 70, 40 })
+		local level = 0
+		for _, e in v.ranks or {} do
+			if e.r == mapRank then
+				level = tonumber(e.l) or 0
+			end
+		end
+		local can = mapBiome ~= nil and mapRank ~= nil
+		local what = if can then string.format("%s, rank %d: area level %d", tostring(mapBiome), mapRank or 0, level) else "Pick a biome and a rank."
+		nox.text(what, ox + 6, footY + 5, if can then "bright" else "dim")
+		nox.text("A champion waits at its end; its fall opens the next rank.", ox + 6, footY + 18, "dim")
+		local label = if #party >= 2 then "Ask the party" else "Set out"
+		local biome, rank = mapBiome, mapRank
+		-- (away from the table, the Map button's: looking only)
+		gameButton(w, ox + K.EW - 104, footY + 31, 100, 18, label, can and not mapAway, false, function()
+			nox.send({ kind = "maps", op = "go", biome = biome, rank = rank })
+		end)
+		if mapAway then
+			nox.text("Set out from the map table in town.", ox + 6, footY + 36, "dim")
+		end
+		drawNote(w, ox + 6, footY + 34)
+		if hot then
+			nox.tooltip({
+				{ string.format("Rank %d: area level %d", tonumber(hot.r) or 0, tonumber(hot.l) or 0), "bright" },
+				{ if #party >= 2 then "Setting out moves the whole party: everyone votes." else "You set out at once.", { 230, 190, 80 } },
+			})
 		end
 	end
-	local can = mapBiome ~= nil and mapRank ~= nil
-	local what = if can then string.format("%s, rank %d: area level %d", tostring(mapBiome), mapRank or 0, level) else "Pick a biome and a rank."
-	nox.text(what, 6, footY + 5, if can then "bright" else "dim")
-	nox.text("A champion waits at its end; its fall opens the next rank.", 6, footY + 18, "dim")
-	local label = if #party >= 2 then "Ask the party" else "Set out"
-	local biome, rank = mapBiome, mapRank
-	button(w, MW - 100, footY + 31, 94, 15, label, can, function()
-		nox.send({ kind = "maps", op = "go", biome = biome, rank = rank })
-	end)
-	drawNote(w, 6, footY + 34)
-	if hot then
-		nox.tooltip({
-			{ string.format("Rank %d: area level %d", tonumber(hot.r) or 0, tonumber(hot.l) or 0), "bright" },
-			{ if #party >= 2 then "Setting out moves the whole party: everyone votes." else "You set out at once.", { 230, 190, 80 } },
-		})
+
+	function drawMaps()
+		local w = "maps"
+		nox.panel(K.MAP_INSET, K.MAP_INSET, MAP_W - 2 * K.MAP_INSET, mapsHeight() - 2 * K.MAP_INSET, K.MAP_FILL)
+		-- (the heading: the game's map under the table's name)
+		-- (the inventory's map square, lit; else the waypoints' picture)
+		if not fitted("InventoryTrayMapLit", 30, 25, 26) then
+			nox.image("tree/ui_waypoint", 21, 16, 18, 18)
+		end
+		nox.text("The map table", 46, 20, "gold")
+		button(w, MAP_W - 34, 15, 16, 14, "x", true, function()
+			opened[w] = nil
+			nox.closeWindow(w)
+			nox.send({ kind = "close", window = w })
+		end)
+		local page = mapsPage()
+		gameButton(w, 20, 37, 96, 20, "Acts", true, page == "acts", function()
+			setMapPage("acts")
+		end)
+		gameButton(w, 120, 37, 110, 20, "Expeditions", true, page == "expeditions", function()
+			setMapPage("expeditions")
+		end)
+		local v = mapsShown
+		if not v then
+			nox.text("...", 24, K.MAP_CT + 6, "dim")
+			return
+		end
+		if page == "acts" then
+			drawActs(w, v)
+		else
+			drawExpeditions(w, v)
+		end
 	end
 end
 
@@ -2151,12 +2452,14 @@ function ui.start()
 		nox.hotkey("portal", "Town portal", nil, "LT + North")
 		nox.hotkey("tree", "Tree", nil, "LT + West")
 		nox.hotkey("sheet", "Sheet", nil, "LT + East")
+		-- (the Map button's: no key or button of its own, the player's to give it)
+		nox.hotkey("map", "Map", nil)
 	end
 	placeStrip()
 end
 
 -- A hotkey's button down (UI API 7): the Character window's Town portal (while none is open),
--- Tree and Sheet, once a character plays.
+-- Tree, Sheet and Map, once a character plays.
 function ui.hotkey(id: string, down: boolean)
 	if not down or not shown then
 		return
@@ -2167,6 +2470,8 @@ function ui.hotkey(id: string, down: boolean)
 		end
 	elseif id == "tree" or id == "sheet" then
 		openTreeOrSheet(id)
+	elseif id == "map" then
+		openTreeOrSheet("maps")
 	end
 end
 
@@ -2209,7 +2514,8 @@ local SPEC: { [string]: any } = {
 	tree = { title = "Passive tree", x = 20, y = 34, w = TW, h = TH },
 	sheet = { title = OWN_SHEET, x = 190, y = 60, w = HW, h = HH },
 	waypoints = { title = "Waypoints", x = 195, y = 60, w = WPW, h = 0 },
-	maps = { title = "Expeditions", x = 170, y = 60, w = MW, h = 0 },
+	-- (frameless: the game's panel, drawMaps; mapsSpec places and sizes it)
+	maps = { frame = false, x = 0, y = 0, w = MAP_W, h = 0 },
 }
 
 -- A window's spec as it opens now: the sheet's title whoever's it shows, the waypoints' height
@@ -2223,8 +2529,7 @@ local function specOf(window: string): any
 		spec = table.clone(spec)
 		spec.h = waypointsHeight()
 	elseif window == "maps" then
-		spec = table.clone(spec)
-		spec.h = mapsHeight()
+		spec = mapsSpec()
 	end
 	return spec
 end
@@ -2267,6 +2572,10 @@ function ui.onMessage(value: any)
 		end
 	elseif kind == "open" and SPEC[value.window] then
 		opened[value.window] = true
+		if value.window == "maps" then
+			-- (from the Character window's Map button: away from the table)
+			mapsOpened(value.away == true)
+		end
 		nox.window(value.window, specOf(value.window))
 	elseif kind == "close" and SPEC[value.window] then
 		opened[value.window] = nil

@@ -24,7 +24,8 @@ local vendorData = require("data/vendor")
 
 local windows = {}
 
--- A window's module: { station = the town spot it needs (nil: none), view = fn(h) sends it,
+-- A window's module: { station = the town spot it needs (nil: none), anywhere = true when it may
+-- open away from its station too (windows.open's `anywhere`), view = fn(h) sends it,
 -- beat = fn(h) (optional) keeps it current, price and reroll = fn(rec), repairCost = fn(id),
 -- withRepair = fn(lines, cost) and repairs = fn(h) (the vendor's) }.
 local kinds: { [string]: any } = {}
@@ -222,7 +223,8 @@ local function tick()
 		if open and next(open) ~= nil then
 			for name: string in table.clone(open) do
 				local def = kinds[name]
-				if def and def.station and not windows.near(h, def.station) then
+				-- (one opened away from its station stays: windows.open's `anywhere`)
+				if def and def.station and not (h.away and h.away[name]) and not windows.near(h, def.station) then
 					windows.close(h, name, true)
 				end
 			end
@@ -243,22 +245,30 @@ local function tick()
 	end
 end
 
--- A window opened on the hero's UI and shown (a station's only within reach of it).
-function windows.open(h: any, name: string): boolean
+-- A window opened on the hero's UI and shown (a station's only within reach of it; or, `anywhere`,
+-- one whose module allows it away from its station (def.anywhere: the map table's, from the
+-- Character window), kept open as its hero walks about: `away`, told to the UI, which knows its
+-- station's actions wait for the station).
+function windows.open(h: any, name: string, anywhere: boolean?): boolean
 	local def = kinds[name]
 	if not def or not h.ready then
 		return false
 	end
-	if def.station and not windows.near(h, def.station) then
+	local near = not def.station or windows.near(h, def.station)
+	if not near and not (anywhere and def.anywhere) then
 		return false
 	end
 	h.open = h.open or {}
+	h.away = h.away or {}
 	local was = h.open[name] == true
+	local away: boolean? = if near then nil else true
+	local changed = h.away[name] ~= away
 	h.open[name] = true
-	if not was then
-		hud.send(h.peer, "win:" .. name, { kind = "open", window = name })
+	h.away[name] = away
+	if not was or changed then
+		hud.send(h.peer, "win:" .. name, { kind = "open", window = name, away = away })
 	end
-	if def.station then
+	if def.station and near then
 		windows.sendCarried(h)
 	end
 	def.view(h)
@@ -272,6 +282,9 @@ end
 function windows.close(h: any, name: string, tell: boolean?)
 	if h.open then
 		h.open[name] = nil
+	end
+	if h.away then
+		h.away[name] = nil
 	end
 	if tell then
 		hud.send(h.peer, "win:" .. name, { kind = "close", window = name })

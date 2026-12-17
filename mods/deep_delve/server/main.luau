@@ -299,7 +299,8 @@ function mode.onUiMessage(player: any, value: any)
 		if value.fresh then
 			h.treeSent = nil -- (a UI without the tree's nodes: sent again)
 		end
-		windows.open(h, value.window)
+		-- (`anywhere`: the Character window's Map button, the map table's window away from it)
+		windows.open(h, value.window, value.anywhere == true)
 	elseif kind == "close" and type(value.window) == "string" then
 		windows.close(h, value.window)
 	elseif kind == "stash" then
