@@ -192,8 +192,11 @@ void ObjectTools::pickType(const std::string& type)
         ed_.lastTool_ = ed_.tool_;
         ed_.tool_ = MapEditor::Tool::Object;
     }
-    // (A type that turns starts facing as it was last turned; a door hangs on a quarter.)
-    if (const auto* e = catalog_.find(type); e && e->xfer == "DoorXfer") facing_ = std::round(facing_ / 90.0f) * 90.0f;
+    // (A type that turns starts facing as it was last turned; a door's leaf points along a
+    // diagonal: 45, 135, 225 or 315.)
+    if (const auto* e = catalog_.find(type); e && e->xfer == "DoorXfer") {
+        facing_ = std::fmod(std::round((facing_ - 45.0f) / 90.0f) * 90.0f + 45.0f + 360.0f, 360.0f);
+    }
 }
 
 void ObjectTools::pickPaint(const std::string& folder, int index)

@@ -1246,9 +1246,13 @@ std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::
             const char* section = slot == 0 ? "EFFECTIVENESS" : slot == 1 ? "MATERIAL" : "ENCHANTMENT";
             for (const auto& m : ctx.modifiers->modifiers) {
                 if (m.section != section) continue;
-                if (slot >= 2 && m.allowedPosition != 0 && m.allowedPosition != (slot == 2 ? 1 : 2)) continue;
-                const bool fits = (wb && (m.allowedWeapons == 0 || (m.allowedWeapons & wb))) || (ab && (m.allowedArmor == 0 || (m.allowedArmor & ab))) ||
-                                  (!wb && !ab);
+                // ALLOWED_POSITION is a mask (PRIMARY 1, SECONDARY 2; most are both).
+                if (slot >= 2 && m.allowedPosition != 0 && !(m.allowedPosition & (slot == 2 ? 1 : 2))) continue;
+                // The item's class bit in ALLOWED_WEAPONS / ALLOWED_ARMOR (NO_WEAPONS, NO_ARMOR: none),
+                // the game's own test of an item's modifiers. An enchantment naming neither list
+                // (Frost, Grip, Resilience...) goes on anything, as the stock maps put them.
+                const bool unlisted = m.allowedWeapons == 0 && m.allowedArmor == 0;
+                const bool fits = unlisted || (wb && (m.allowedWeapons & wb)) || (ab && (m.allowedArmor & ab)) || (!wb && !ab);
                 if (fits) out.push_back(m.name);
             }
         }

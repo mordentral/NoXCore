@@ -71,12 +71,14 @@ enum class FacingKind {
 };
 FacingKind facingKind(const DocObject& o);
 /// The facing as a compass angle in degrees (0 east, 90 south: the world's y grows downwards),
-/// or nothing for a type that doesn't turn.
+/// or nothing for a type that doesn't turn. A door's is the way its leaf points from the hinge
+/// (direction 0 north-west, 225; each of the 32 directions 11.25 further clockwise).
 std::optional<float> facingDegrees(const DocObject& o);
 /// Turns by `steps` of the type's step (a door 8 directions = a quarter turn... see FacingKind);
 /// false for a type that doesn't turn.
 bool rotateFacing(DocObject& o, int steps);
-/// Sets the facing nearest `degrees` the type allows; false for a type that doesn't turn.
+/// Sets the facing nearest `degrees` the type allows (a door: the quarter its leaf points nearest,
+/// 45, 135, 225 or 315); false for a type that doesn't turn.
 bool setFacingDegrees(DocObject& o, float degrees);
 
 // --- Snapping ----------------------------------------------------------------------------------

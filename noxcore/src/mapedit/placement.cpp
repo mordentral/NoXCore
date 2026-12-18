@@ -29,6 +29,10 @@ namespace xf = map::xfer;
 
 constexpr float kPi = std::numbers::pi_v<float>;
 
+/// The way a door's leaf points from its hinge at direction 0 (north-west: the leaf's (-23, -23)
+/// in the server's leaf table), in compass degrees; each direction turns it 11.25 clockwise.
+constexpr float kDoorLeafDegrees = 225.0f;
+
 /// The creatures' 8 grid steps in compass order from east (0 degrees) turning clockwise on screen
 /// (the world's y grows downwards): the loader's direction table (xferDirectionToAngle) read in
 /// order of its angles 0, 0x20 ... 0xE0.
@@ -151,7 +155,7 @@ FacingKind facingKind(const DocObject& o)
 
 std::optional<float> facingDegrees(const DocObject& o)
 {
-    if (const auto* d = std::get_if<xf::Door>(&o.data)) return static_cast<float>(d->direction & 31) * (360.0f / 32);
+    if (const auto* d = std::get_if<xf::Door>(&o.data)) return wrapDegrees(kDoorLeafDegrees + static_cast<float>(d->direction & 31) * (360.0f / 32));
     if (const auto* m = std::get_if<xf::Monster>(&o.data)) return static_cast<float>(stepIndex(m->direction)) * 45.0f;
     if (const auto* n = std::get_if<xf::Npc>(&o.data)) return static_cast<float>(stepIndex(n->direction)) * 45.0f;
     if (const auto* s = std::get_if<xf::Sentry>(&o.data)) return wrapDegrees(s->basePosition * 180.0f / kPi);
@@ -162,8 +166,9 @@ bool setFacingDegrees(DocObject& o, float degrees)
 {
     degrees = wrapDegrees(degrees);
     if (auto* d = std::get_if<xf::Door>(&o.data)) {
-        // The four ways a door hangs (every stock door: 0, 8, 16, 24, both copies alike).
-        const auto q = static_cast<std::uint32_t>(std::lround(degrees / 90.0f)) % 4;
+        // The four ways a door hangs (every stock door: 0, 8, 16, 24, both copies alike), by the
+        // way its leaf points.
+        const auto q = static_cast<std::uint32_t>(std::lround(wrapDegrees(degrees - kDoorLeafDegrees) / 90.0f)) % 4;
         d->direction = d->currentDirection = q * 8;
         return true;
     }

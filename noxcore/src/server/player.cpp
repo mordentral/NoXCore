@@ -1183,7 +1183,14 @@ bool stateWork(ServerObject& unit, std::uint32_t frame, const PlayerAnimations& 
     p.running = false;
     switch (p.state) {
     case 1: { // attacking
-        // (playerAttack) A warrior's shout or charge first.
+        // (playerAttack) The weapon in hand is put where its wielder stands, each frame of the
+        // attack (a weapon without its definition is not): its blows' sounds are heard from there.
+        if (ServerObject* weapon = fight.world.byExtent(p.currentWeapon);
+            weapon && (!fight.modifiers || fight.modifiers->findWeapon(weapon->typeName))) {
+            weapon->x = weapon->lastX = unit.x;
+            weapon->y = weapon->lastY = unit.y;
+        }
+        // A warrior's shout or charge first.
         if (fight.things) {
             const int which = abilityActive(fight.world, unit, 2) && abilityFlag(fight.world, unit, 2) != 0 ? 0x2E
                               : abilityActive(fight.world, unit, 1)                                          ? 0x2D

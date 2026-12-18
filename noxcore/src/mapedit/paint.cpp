@@ -429,8 +429,44 @@ std::vector<map::FloorEdge> autoEdges(const MapDocument& doc, const things::Thin
     return out;
 }
 
+int edgeNeighbours(const things::ThingDb& things, const map::FloorEdge& e)
+{
+    // Sides NE 1, SE 2, SW 4, NW 8; corners N 0x10, E 0x20, S 0x40, W 0x80 (kTileNeighbours' order).
+    static constexpr int kByShape[12] = {0x40, 4, 0x80, 2, 8, 0x20, 1, 0x10, 2 | 4, 4 | 8, 1 | 8, 1 | 2};
+    if (e.edge >= things.edges.size()) return 0xFF;
+    const auto& set = things.edges[e.edge];
+    const int shape = edgeShapeOf(set.rows, set.cols, e.direction);
+    return shape < 0 || shape >= 12 ? 0xFF : kByShape[shape];
+}
+
+std::vector<map::FloorEdge> mergeEdges(const things::ThingDb& things, const std::vector<map::FloorEdge>& had,
+                                       const std::vector<map::FloorEdge>& computed, int painted)
+{
+    // The neighbours whose edges are redone: the painted ones, grown by every edge (had or
+    // computed) that reaches one of them, until none adds more (a NE+SE corner piece from a
+    // painted NE neighbour takes the SE side with it, and whatever edge had that side).
+    int redo = painted;
+    for (int grown = -1; grown != redo;) {
+        grown = redo;
+        for (const auto* list : {&had, &computed}) {
+            for (const auto& e : *list) {
+                if (const int n = edgeNeighbours(things, e); n & redo) redo |= n;
+            }
+        }
+    }
+    std::vector<map::FloorEdge> out;
+    for (const auto& e : had) {
+        if (!(edgeNeighbours(things, e) & redo)) out.push_back(e);
+    }
+    for (const auto& e : computed) {
+        if (edgeNeighbours(things, e) & redo) out.push_back(e);
+    }
+    return out;
+}
+
 std::vector<TileCell> recomputeEdges(MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const AutoEdgeOptions& o,
-                                     const VariantAnchors& anchors, const std::set<TileCell>& cells, const std::set<TileCell>& custom)
+                                     const VariantAnchors& anchors, const std::set<TileCell>& cells, const std::set<TileCell>& custom,
+                                     const std::set<TileCell>* painted)
 {
     // Every tile's new edges from the floors as they are (edges never shape edges), then set.
     std::vector<std::pair<TileCell, std::vector<map::FloorEdge>>> next;
@@ -440,6 +476,14 @@ std::vector<TileCell> recomputeEdges(MapDocument& doc, const things::ThingDb& th
         if (!tile) continue;
         if (o.excludeFloor && tile->image == *o.excludeFloor) continue;
         auto edges = autoEdges(doc, things, rules, o, anchors, t);
+        if (painted && !painted->contains(t)) {
+            // A tile the stroke didn't paint: only its edges from painted neighbours are redone.
+            int mask = 0;
+            for (int n = 0; n < 8; ++n) {
+                if (painted->contains(offset(t, n))) mask |= 1 << n;
+            }
+            edges = mergeEdges(things, tile->edges, edges, mask);
+        }
         if (edges != tile->edges) next.emplace_back(t, std::move(edges));
     }
     std::vector<TileCell> changed;
@@ -677,9 +721,12 @@ std::vector<TileCell> FloorStroke::dab(WorldPoint at)
         }
     }
     if (brush_.autoEdge && !floorChanged.empty()) {
+        // The painted tiles' edges, and their neighbours' edges toward them; edges between two
+        // tiles the stroke hasn't painted stay as they were (placed by hand, or the stock map's).
+        painted_.insert(floorChanged.begin(), floorChanged.end());
         const std::set<TileCell> dirty = withNeighbours(floorChanged);
         for (const TileCell t : dirty) remember(t);
-        for (const TileCell t : recomputeEdges(doc_, things_, rules_, brush_.edges, anchors_, dirty, custom_)) changed.insert(t);
+        for (const TileCell t : recomputeEdges(doc_, things_, rules_, brush_.edges, anchors_, dirty, custom_, &painted_)) changed.insert(t);
     }
     return {changed.begin(), changed.end()};
 }
@@ -696,6 +743,7 @@ std::vector<TileCell> FloorStroke::cancel()
         }
     }
     original_.clear();
+    painted_.clear();
     return changed;
 }
 

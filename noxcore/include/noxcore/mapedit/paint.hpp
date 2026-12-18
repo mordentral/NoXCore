@@ -169,11 +169,20 @@ std::set<TileCell> withNeighbours(const std::set<TileCell>& cells);
 /// Kept: the tile's edges `options` says to keep (onlyFloor's others).
 std::vector<map::FloorEdge> autoEdges(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules,
                                       const AutoEdgeOptions& options, const VariantAnchors& anchors, TileCell t);
+/// The neighbours an edge on a tile laps from, by its shape (bit n: kTileNeighbours[n]; a side
+/// pair two bits); all 8 for one whose shape isn't known.
+int edgeNeighbours(const things::ThingDb& things, const map::FloorEdge& edge);
+/// A tile's edges with those toward the neighbours in `painted` (bit n: kTileNeighbours[n]) redone:
+/// `had`'s that reach none of them (nor share a piece with one that does) kept, `computed`'s for
+/// the rest.
+std::vector<map::FloorEdge> mergeEdges(const things::ThingDb& things, const std::vector<map::FloorEdge>& had,
+                                       const std::vector<map::FloorEdge>& computed, int painted);
 /// Recomputes the edges of `cells` in the document (custom cells and excluded floors skipped).
-/// Returns the tiles that changed.
+/// With `painted`, a cell not in it only has its edges toward painted neighbours redone. Returns
+/// the tiles that changed.
 std::vector<TileCell> recomputeEdges(MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules,
                                      const AutoEdgeOptions& options, const VariantAnchors& anchors, const std::set<TileCell>& cells,
-                                     const std::set<TileCell>& custom = {});
+                                     const std::set<TileCell>& custom = {}, const std::set<TileCell>* painted = nullptr);
 
 // --- The brush -----------------------------------------------------------------------------------
 
@@ -237,6 +246,7 @@ private:
     std::set<TileCell> custom_;
     VariantAnchors anchors_;
     std::map<TileCell, std::optional<map::FloorTile>> original_;
+    std::set<TileCell> painted_; ///< the tiles whose floor the stroke changed
     bool filled_ = false;
 };
 

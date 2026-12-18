@@ -458,12 +458,12 @@ void ObjectTools::drawOverlay(ImDrawList* dl, const ImVec2& origin)
                 }
             }
             if (L.facing) {
-                // Doors (the way they hang) and sentries (their beam, 80 units); creatures: the view's arrows.
+                // Doors (their leaf, 32 from the hinge) and sentries (their beam, 80 units); creatures: the view's arrows.
                 const auto deg = me::facingDegrees(o);
                 const auto kind = me::facingKind(o);
                 if (deg && (kind == me::FacingKind::Door || kind == me::FacingKind::Sentry)) {
                     const float r = *deg * kPi / 180.0f;
-                    const float len = kind == me::FacingKind::Sentry ? 80.0f : 20.0f;
+                    const float len = kind == me::FacingKind::Sentry ? 80.0f : 32.0f;
                     const ImU32 col = kind == me::FacingKind::Sentry ? IM_COL32(190, 120, 255, 220) : IM_COL32(205, 140, 70, 230);
                     const ImVec2 tip = S(x + std::cos(r) * len, y + std::sin(r) * len);
                     dl->AddLine(p, tip, col, 2);

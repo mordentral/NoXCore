@@ -542,11 +542,11 @@ void MapEditor::floorInput(const me::WorldPoint& w, bool hovered)
 {
     const ImGuiIO& io = ImGui::GetIO();
     if (toolRightClick_) {
-        // Right click: the tile under the mouse removed (its neighbours' edges recomputed).
+        // Right click: the tiles under the brush removed, its size and shape as the brush has them
+        // (their neighbours' edges recomputed).
         toolRightClick_ = false;
         me::FloorBrush erase = floorBrush();
         erase.mode = me::FloorBrush::Mode::Erase;
-        erase.size = 1;
         me::FloorStroke s(doc_, things_, rules_, erase, paint_.customEdges);
         s.dab(w);
         std::vector<me::TileCell> restored;
@@ -1083,7 +1083,7 @@ void MapEditor::floorToolPanel()
         if (ImGui::RadioButton(modes[i].label, brush_.mode == modes[i].mode)) brush_.mode = modes[i].mode;
         help(modes[i].tip);
     }
-    ImGui::TextDisabled("%s", NOX_TRC("editor.tools.floor.mouse_hint", "Right click removes a tile; Alt+click picks the floor (Shift: its variant). [ and ] size the brush."));
+    ImGui::TextDisabled("%s", NOX_TRC("editor.tools.floor.mouse_hint", "Right click erases under the brush; Alt+click picks the floor (Shift: its variant). [ and ] size the brush."));
     int floor = brush_.floor;
     if (floorPicker("brushfloor", floor)) brush_.floor = static_cast<std::uint8_t>(floor);
     if (brush_.mode == Mode::Replace) {
