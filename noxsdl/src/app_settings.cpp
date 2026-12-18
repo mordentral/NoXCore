@@ -219,7 +219,7 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
                 e.modHotkeys[name] = key;
             }
         } else if (name == wasdmove::kSetting) {
-            e.wasdMovement = on; // ((noxcpp) WASD Movement)
+            e.wasdMovement = on && wasdmove::kOffered; // ((noxcpp) WASD Movement: off while it isn't offered)
         } else if (wasdmove::readSetting(name, std::string_view(line).substr(eq + 1), e.wasdKeys)) {
             // ((noxcpp) its keys for Cast Spell 1-5 and the map's zoom: nox.cfg's names, or None)
         } else if (spellsetkeys::readSetting(name, std::string_view(line).substr(eq + 1), e.spellSetKeys)) {

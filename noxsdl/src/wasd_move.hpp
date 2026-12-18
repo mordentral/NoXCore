@@ -33,6 +33,11 @@
 
 namespace noxsdl::wasdmove {
 
+/// Offered in Input Config, and its noxcore.cfg setting heeded? Not for now (hidden 2026-12-18): the
+/// game turns a player to the way it moves, so running on the keys turns us from the mouse. To look at
+/// again once the player characters have models with animations of their own (VD-88).
+inline constexpr bool kOffered = false;
+
 /// noxcore.cfg's setting: 1 on; 0 or no line, off (the default).
 inline constexpr std::string_view kSetting = "WasdMovement";
 

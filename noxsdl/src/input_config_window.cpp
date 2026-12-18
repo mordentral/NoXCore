@@ -162,8 +162,11 @@ void InputConfigWindow::fill(const nox::config::Config& config)
     // every control but ToggleQuitMenu, in the table's order, with the first keys of
     // its first two bindings (a second the same as the first shows empty).
     rows_.clear();
-    // (noxcpp) WASD Movement's switch, and the line under it, first.
+    // (noxcpp) WASD Movement's switch, and the line under it, first (while it's offered).
     for (const Row::Wasd w : {Row::Wasd::Switch, Row::Wasd::Note}) {
+        if (!wasdmove::kOffered) {
+            break;
+        }
         Row r;
         r.wasd = w;
         rows_.push_back(std::move(r));

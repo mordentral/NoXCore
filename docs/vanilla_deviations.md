@@ -1006,6 +1006,12 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 
 ### VD-88: WASD Movement, an option, off by default (owner request 2026-12-17)
 
+**Hidden since 2026-12-18 (the owner's call: not usable as it is):** `wasdmove::kOffered` is false, so Input
+Config has no WASD Movement row and noxcore.cfg's `WasdMovement = 1` is not heeded; everything below is as built
+and kept for later. The reason: the game turns a player to the way it moves, so running on the keys turns the
+player away from the mouse. To look at again once the player characters have models with animations of their
+own (run and strafe animations, a NoX Core server's own move).
+
 - **Vanilla:** the player moves only toward the cursor (MoveForward held: the right button); W is
   Previous Spell Set, A S D F G cast slots 1-5, 1 and 2 zoom the map out and in.
 - **Ours (`noxsdl/src/wasd_move.hpp`, `wasd_play.cpp`):** Options' Input Config has a WASD Movement
