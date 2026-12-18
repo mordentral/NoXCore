@@ -71,8 +71,9 @@ bool insideBox(const ServerObject& box, float bx, float by, float px, float py);
 bool substepPressesBody(World& world, const ServerObject& o);
 /// The same for walls (noxcpp's substeps): further into a wall, as the motion's wall test measures
 /// it, than at the frame's start. The frame would push it back out: a substep held against a
-/// wall showed it going in and back out each frame.
-bool substepPressesWall(World& world, ServerObject& o);
+/// wall showed it going in and back out each frame. Pressing, `nx`, `ny` (when given) get the
+/// deepest wall's way out there (a unit vector from the wall to its centre).
+bool substepPressesWall(World& world, ServerObject& o, float* nx = nullptr, float* ny = nullptr);
 
 /// The distance between two objects' edges (calcDistance): their centres'
 /// less each one's radius (a box's: half its larger side), at least 0.01.

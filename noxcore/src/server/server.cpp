@@ -1545,18 +1545,8 @@ void Server::substep(int k, int m)
     // the missiles' list: no walk of every object.
     std::vector<Carried>& carried = substepCarried_; // (each with where the last substep had it)
     carried.clear();
-    const auto carry = [&](ServerObject& o) {
-        if (o.priority != Priority::High || o.gone() || o.holder != 0) {
-            return;
-        }
-        float wayX = o.vx;
-        float wayY = o.vy;
-        if (const auto move = predictedFrameMove(world_, o)) {
-            wayX = move->first;
-            wayY = move->second;
-        }
-        const float x = substepPosition(o.frameStartX, wayX, k, m);
-        const float y = substepPosition(o.frameStartY, wayY, k, m);
+    // Whether no wall stands in its body's way from its frame's place to (x, y).
+    const auto wayClear = [&](const ServerObject& o, float x, float y) {
         const float dx = x - o.frameStartX;
         const float dy = y - o.frameStartY;
         const float along = std::sqrt(dx * dx + dy * dy);
@@ -1575,8 +1565,25 @@ void Server::substep(int k, int m)
                 flags |= Trace::SightOnly;
             }
             if (!world_.traceRay(o.frameStartX, o.frameStartY, reachX, reachY, flags)) {
-                return;
+                return false;
             }
+        }
+        return true;
+    };
+    const auto carry = [&](ServerObject& o) {
+        if (o.priority != Priority::High || o.gone() || o.holder != 0) {
+            return;
+        }
+        float wayX = o.vx;
+        float wayY = o.vy;
+        if (const auto move = predictedFrameMove(world_, o)) {
+            wayX = move->first;
+            wayY = move->second;
+        }
+        const float x = substepPosition(o.frameStartX, wayX, k, m);
+        const float y = substepPosition(o.frameStartY, wayY, k, m);
+        if (!wayClear(o, x, y)) {
+            return;
         }
         carried.push_back({&o, o.x, o.y});
         o.x = x;
@@ -1588,9 +1595,25 @@ void Server::substep(int k, int m)
     // going: one this substep would push further into another body than the frame started it
     // stays where its last substep had it (the frame's motion would push it back: shown going
     // on, it would be pulled back at the frame). Likewise one pressing further into a wall
-    // (held against it: the ray past its edge is clear, but the motion's wall test pushes it out).
+    // (held against it: the ray past its edge is clear, but the motion's wall test pushes it out),
+    // unless it slides: its way less the part into the wall, as the frame's wall test takes it
+    // off, then pressing neither further in nor into a body, its way clear. (Held instead, one
+    // running along a wall stood still each substep and caught up at each frame: it stuttered.)
+    const auto slides = [&](ServerObject& o, float nx, float ny) {
+        const float dx = o.x - o.frameStartX;
+        const float dy = o.y - o.frameStartY;
+        const float into = dx * nx + dy * ny;
+        if (!(into < 0)) {
+            return false;
+        }
+        o.x = o.frameStartX + dx - into * nx;
+        o.y = o.frameStartY + dy - into * ny;
+        return wayClear(o, o.x, o.y) && !substepPressesWall(world_, o) && !substepPressesBody(world_, o);
+    };
     for (const Carried& c : carried) {
-        if (substepPressesBody(world_, *c.o) || substepPressesWall(world_, *c.o)) {
+        float nx = 0;
+        float ny = 0;
+        if (substepPressesBody(world_, *c.o) || (substepPressesWall(world_, *c.o, &nx, &ny) && !slides(*c.o, nx, ny))) {
             c.o->x = c.x;
             c.o->y = c.y;
         }

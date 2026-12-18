@@ -1297,6 +1297,13 @@ bool leftMouse(App& app, bool down, float x, float y)
 {
     const int w = app.camera.viewWidth;
     const int h = app.camera.viewHeight;
+    if (!down && app.inventory && app.inventory->dragging() && inventoryMouse(app, false, x, y)) {
+        // An item held from the inventory is let go there first, wherever the release is (the
+        // inventory window holds the mouse while it drags: wndSetCaptureMain). Taken by the book,
+        // the cage or a target cursor instead, the item stayed held, and the next press on a cell
+        // took another, leaving the first out of the grid: the bottle slots kept its count.
+        return true;
+    }
     if (app.armed) {
         // The target cursor's click (quickBarWnd, bookWndFn): let go on a slot or the book it's put
         // down; anywhere else the spell (or aimed ability) goes there.
