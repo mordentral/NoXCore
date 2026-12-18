@@ -131,20 +131,33 @@ std::optional<bool> SightMap::reached(std::uint32_t key) const
 }
 
 bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
-                            const nox::client::DrawnImage& image) const
+                            const nox::client::DrawnImage& image, const SDL_FRect* bounds) const
 {
     constexpr std::uint32_t kGate = 4; // the DOOR subclass GATE
     const bool door = (art.classes & nox::things::ObjectClass::Door) != 0;
     const bool gate = door && (art.subclasses & kGate);
-    if (art.shadow || (door && !gate)) {
-        // Its mark from the sweep, cleared every frame for every sight blocker and set when its
-        // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen.
-        return reached(key).value_or(false);
-    }
     // (The client's positions are whole units.)
     nox::client::SightRegion::Target t;
     t.x = static_cast<int>(std::floor(x));
     t.y = static_cast<int>(std::floor(y));
+    if (bounds) {
+        t.bounds = std::array<int, 4>{static_cast<int>(std::floor(bounds->x)), static_cast<int>(std::floor(bounds->y)),
+                                      static_cast<int>(std::ceil(bounds->x + bounds->w)),
+                                      static_cast<int>(std::ceil(bounds->y + bounds->h))};
+    }
+    if (art.shadow || (door && !gate)) {
+        // Its mark from the sweep, cleared every frame for every sight blocker and set when its
+        // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen,
+        // but for one whose position is off the screen while part of it is on (its bounds).
+        if (reached(key).value_or(false)) {
+            return true;
+        }
+        const auto& v = region_.view();
+        const int sx = t.x - v.left;
+        const int sy = t.y - v.top;
+        const bool off = sx < 0 || sx > v.width - 1 || sy < 0 || sy > v.height - 1;
+        return off && t.bounds && region_.offScreenSeen(t, sx, sy);
+    }
     if (gate) {
         const SDL_Point leaf = doorLeaf(doorAngle);
         t.x += leaf.x / 2;

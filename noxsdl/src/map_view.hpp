@@ -556,8 +556,8 @@ private:
         std::uint8_t look = 0; ///< a session's pending look (setPending's things)
     };
     /// The drawable sight test for the map's object `index` (SightMap::drawableSeen); seen
-    /// without `sight`.
-    bool objectSeen(std::size_t index, const SightMap* sight) const;
+    /// without `sight`. `bounds`: where it's drawn (world), for one whose position is off the screen.
+    bool objectSeen(std::size_t index, const SightMap* sight, const SDL_FRect* bounds = nullptr) const;
     void drawPlate(SDL_Renderer* renderer, const Camera& camera, const Object& o) const;
 
     /// `hd`: the pack's upscaled tiles where it has them (drawFloor: not below sdFloorBelow_).
@@ -728,6 +728,9 @@ private:
     mutable std::vector<const Tile*> missedTiles_;
     mutable std::vector<const Tile*> soonTiles_;
     mutable std::vector<std::uint32_t> drawnMarkers_; ///< drawScene's obelisks drawn (drawnMarkers)
+    /// How far the map's objects' images drawn so far reach from their positions, at most (world
+    /// units): drawScene looks that far (and a margin) past the view for them.
+    mutable float objectReach_ = 0;
     SDL_Texture* floorTarget_ = nullptr;
     int floorTargetWidth_ = 0;
     int floorTargetHeight_ = 0;

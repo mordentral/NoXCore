@@ -39,6 +39,10 @@
 //              wholly off it: not seen. Partly: two points inside the box on its side towards the
 //              screen (3 in from the sides past 6 wide, 11 from the top and bottom past 21 tall,
 //              when it's sized by an image) must both be clear from the eye
+//   (noxcpp)   one the game leaves unseen whose position is off the screen, with its drawn
+//              bounds given: seen while those bounds are partly on the screen and in sight
+//              (offScreenSeen), so a big image (a bridge) at the screen's edge isn't dropped
+//              while part of it shows. Anything the game's test sees is seen as before.
 #pragma once
 
 #include <array>
@@ -207,7 +211,16 @@ public:
         float zSizeMin = 0;             ///< ZSIZE
         float zSizeMax = 0;
         DrawnImage image; ///< the generic draw's last image of it
+        /// (noxcpp) Where it's drawn this frame, world units (left, top, right, bottom): its
+        /// image's own rectangle as the draw places it. Given, a drawable whose position is off
+        /// the screen and which the box test leaves unseen is seen all the same while any of
+        /// these bounds (with its shape's, grown by kBoundsMargin) is on the screen and in
+        /// sight (offScreenSeen): one partly on the screen never vanishes before it's off.
+        std::optional<std::array<int, 4>> bounds;
     };
+    /// (noxcpp) How far past a drawable's drawn bounds offScreenSeen still counts it on the
+    /// screen: drawn a little early rather than popping in late.
+    static constexpr int kBoundsMargin = 16;
     /// A box on the screen, view-relative (the polygon's units), its sides inclusive.
     struct ScreenBox {
         int x0 = 0;
@@ -219,6 +232,11 @@ public:
     static ScreenBox screenBox(const Target& t, int sx, int sy);
     /// The drawable sight test (see the top of this file).
     bool drawableSeen(const Target& t) const;
+    /// (noxcpp) The test for a drawable whose position is off the screen, by its drawn bounds
+    /// (Target::bounds): its box, its shape's and its bounds together, grown by kBoundsMargin,
+    /// cut to the screen; seen when any of that piece's corners or its middle is clear from the
+    /// eye. False when the piece is empty or there are no bounds.
+    bool offScreenSeen(const Target& t, int sx, int sy) const;
     /// Whether the segment between the screen points crosses none of the polygon's edges. (One
     /// from the eye looks only at the edges its angle can meet: the same answer.)
     bool lineClear(int ax, int ay, int bx, int by) const;

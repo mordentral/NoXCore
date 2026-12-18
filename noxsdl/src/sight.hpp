@@ -83,8 +83,11 @@ public:
     /// one that isn't in this frame's blockers never is); a gate is tested at its leaf's middle
     /// (`doorAngle`); anything else by its line from the eye and, failing that, by its box on the
     /// screen (from `image`, the generic draw's last image of it). Our own unit is the caller's.
+    /// `bounds` (world: left, top, right, bottom), where it's drawn this frame: one whose position
+    /// is off the screen is seen while part of those is on it and in sight, whatever the rest of
+    /// the test says (SightRegion::offScreenSeen).
     bool drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
-                      const nox::client::DrawnImage& image) const;
+                      const nox::client::DrawnImage& image, const SDL_FRect* bounds = nullptr) const;
 
     /// Whether the eye sees the point (one on the region's edge counts). A point off the view is
     /// seen when the place its line from the eye leaves the view is. (The floor's and effects'

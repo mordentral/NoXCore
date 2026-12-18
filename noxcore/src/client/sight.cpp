@@ -1379,8 +1379,11 @@ bool SightRegion::drawableSeen(const Target& t) const
     const bool bottomOff = b.y1 < 0 || b.y1 > bottom;
     const bool anyOn = !leftOff || !topOff || !rightOff || !bottomOff;
     const bool anyOff = leftOff || topOff || rightOff || bottomOff;
+    // (noxcpp) Its position off the screen: what the game leaves unseen goes by its drawn bounds.
+    const bool positionOff = sx < 0 || sx > right || sy < 0 || sy > bottom;
     if (!anyOn || !anyOff) {
-        return false; // wholly off the screen, or wholly on it (its middle hidden)
+        // wholly off the screen, or wholly on it (its middle hidden)
+        return positionOff && offScreenSeen(t, sx, sy);
     }
     // Partly on: two points inside it on its side towards the screen; a box over the top or bottom
     // goes by that over the left or right.
@@ -1422,7 +1425,42 @@ bool SightRegion::drawableSeen(const Target& t) const
         p1x = ix1;
         p0y = p1y = iy0;
     }
-    return lineClear(ex, ey, p0x, p0y) && lineClear(ex, ey, p1x, p1y);
+    return (lineClear(ex, ey, p0x, p0y) && lineClear(ex, ey, p1x, p1y)) || (positionOff && offScreenSeen(t, sx, sy));
+}
+
+bool SightRegion::offScreenSeen(const Target& t, int sx, int sy) const
+{
+    if (!t.bounds) {
+        return false;
+    }
+    // Its box, its shape's box and its drawn bounds together (view-relative), grown.
+    ScreenBox u = screenBox(t, sx, sy);
+    Target shape = t;
+    shape.image = {};
+    const ScreenBox s = screenBox(shape, sx, sy);
+    const auto& b = *t.bounds;
+    const int x0 = std::min({u.x0, u.x1, s.x0, s.x1, b[0] - view_.left}) - kBoundsMargin;
+    const int y0 = std::min({u.y0, u.y1, s.y0, s.y1, b[1] - view_.top}) - kBoundsMargin;
+    const int x1 = std::max({u.x0, u.x1, s.x0, s.x1, b[2] - view_.left}) + kBoundsMargin;
+    const int y1 = std::max({u.y0, u.y1, s.y0, s.y1, b[3] - view_.top}) + kBoundsMargin;
+    // Cut to the screen, a little in from its sides (the polygon's edges run along them).
+    constexpr int kIn = 2;
+    const int cx0 = std::max(x0, kIn);
+    const int cy0 = std::max(y0, kIn);
+    const int cx1 = std::min(x1, view_.width - 1 - kIn);
+    const int cy1 = std::min(y1, view_.height - 1 - kIn);
+    if (cx0 > cx1 || cy0 > cy1) {
+        return false; // nothing of it on the screen
+    }
+    const int ex = view_.width / 2;
+    const int ey = view_.height / 2 + view_.eyeShiftY;
+    const std::array<std::array<int, 2>, 5> points{{{(cx0 + cx1) / 2, (cy0 + cy1) / 2}, {cx0, cy0}, {cx1, cy0}, {cx0, cy1}, {cx1, cy1}}};
+    for (const auto& [px, py] : points) {
+        if (lineClear(ex, ey, px, py)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::vector<SightRegion::Point> SightRegion::polygon() const
