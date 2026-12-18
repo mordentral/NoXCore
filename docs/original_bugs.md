@@ -1643,6 +1643,25 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   endsSecondary).
 - **Fixed** 2026-11-04 by the owner's decision (VD-64).
 
+### OB-444: An item held while the inventory closes up drops out of it
+- **Where:** the inventory's mouse handler puts a dragged item back at the cell it was taken from
+  when the drag ends anywhere but another cell (on the panel, a quick click, the doll, the
+  secondary weapon's box, or dropped outside before the server's answer). The put-back refuses a
+  cell that now holds another type, and nothing files the item anywhere else. A cell emptied by
+  the drag gets another type when the grid closes up while the item is held (something else used
+  up, dropped or broken: the cells after it move up) or when a pickup files into it. When the
+  item is later dropped or used up, Gui_Inv_OnItemDropped finds it in no cell and not on the
+  cursor: it says DroppedNotFound, and the bottle slots aren't re-picked.
+- **Effect:** the item is still carried but shows in no cell, so it can't be used, moved or
+  dropped from the inventory (a load brings it back). Food or a potion leaves its bottle slot
+  showing it: the slot's key does nothing, and the health slot doesn't fall back to other food
+  until some other food is picked up or used. For example, taking the last cure poison potion
+  out of its cell and drinking a red potion with the slot's key before letting go.
+- **Ours:** fixed (the owner, 2026-12-18): a put-back its cell refuses files the item anew as a
+  pickup is (the first stack of its type with room, else the first empty cell), and food re-picks
+  the bottle slots (noxsdl `Inventory::putBack`, `InventoryGrid::putBack`; VD-88). The original's
+  own drag cancel already filed it anew.
+
 ### OB-157: SAVE_SERVER of a .plr it can't read sends 4 bytes never written
 - **Where:** CliNet_SendSaveServerXfer: computeServerPlayerDataBufferSize returns 0 for a file
   it can't open, the buffer is malloc(0 + 4), the buffer's fill fails at its own open without

@@ -129,6 +129,14 @@ bool InventoryGrid::drop(int from, std::optional<int> to, std::uint16_t netCode,
     return false;
 }
 
+std::optional<int> InventoryGrid::putBack(int from, std::uint16_t netCode, std::uint16_t typeId)
+{
+    if (put(from, netCode, typeId)) {
+        return from;
+    }
+    return add(netCode, typeId);
+}
+
 void InventoryGrid::compact()
 {
     // The close-up: each empty cell of rows 0-19, row by row.

@@ -1004,6 +1004,19 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 - **Why:** the owner's call on a Hardcore Warrior player's report (a warrior on a controller).
 - **Revert:** drop the mapping in `padPress` and the `TitleFor` / `actionButtonsFor` calls.
 
+### VD-88: An item held while the inventory closes up is filed anew when let go (owner approved 2026-12-18)
+
+- **Vanilla:** a dragged item let go anywhere but another cell goes back to the cell it was taken
+  from; a cell that has meanwhile taken another type (the grid closed up as something else went,
+  or a pickup filed into it) refuses it, and the item stays out of the grid: carried but unseen,
+  and food or a potion leaves its bottle slot showing it with nothing to use (OB-444).
+- **Ours (`noxsdl/src/inventory.cpp` `Inventory::putBack`, `InventoryGrid::putBack`):** refused
+  there, it's filed anew as a pickup is (the first stack of its type with room, else the first
+  empty cell), and food re-picks the bottle slots. Local only: nothing new is sent.
+- **Why:** the owner's call on a player report of a potion slot stuck on a potion no longer shown.
+- **Revert:** in `Inventory::putBack`, put it back at its cell only (`InventoryGrid::put`), for the
+  mouse's drags.
+
 ### VD-87: Select Spell Set 1-5 pick a spell set directly (owner request 2026-12-17)
 
 - **Vanilla:** a spell set is chosen with Previous / Next Spell Set, or Select Spell Set's taps (one

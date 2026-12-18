@@ -295,14 +295,10 @@ private:
         SDL_FPoint pressed{};         ///< in game pixels, relative to the panel
         std::uint32_t atMs = 0;
         bool secondary = false;       ///< (noxcpp) it was the secondary weapon as it was taken (OB-156)
-        /// (noxcpp) Taken by the game controller (Y, carried while the cursor moves): a put-back its
-        /// cell refuses (another type's by then) files it anew, never leaving it out of the grid.
-        bool pad = false;
     };
-    /// The dragged thing back at the end of its cell's stack (at the click cell);
-    /// the cell holding another type by then, filed as a new pickup with `fileAnew`
-    /// (the drag cancel's), else left out of the grid (the mouse handler's).
-    void putBack(const Drag& d, bool fileAnew);
+    /// The dragged thing back at the end of its cell's stack (at the click cell); the cell
+    /// holding another type by then, filed as a new pickup (never left out of the grid: OB-444).
+    void putBack(const Drag& d);
     /// A drag's end, the mouse's release or the pad's actions: what `end` asks for `d` (dragAsk),
     /// the item put back or moved; `toCell` the cell for DragEnd::Cell, `at` the output point (the
     /// amount box's), `ground` the world point (a drop's). The item must still be ours.

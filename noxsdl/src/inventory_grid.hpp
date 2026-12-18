@@ -68,6 +68,11 @@ public:
     /// up; else back at the end of `from`'s stack (refused there too: out of the
     /// grid). Whether it moved.
     bool drop(int from, std::optional<int> to, std::uint16_t netCode, std::uint16_t typeId);
+    /// A drag's put-back: at the end of `from`'s stack, else (the grid closed up while it was
+    /// held, the cell another type's by then) filed as a pickup is (add). The cell it went into;
+    /// nullopt only with no room anywhere. (The original's put-back alone left it out of the
+    /// grid: OB-444, fixed.)
+    std::optional<int> putBack(int from, std::uint16_t netCode, std::uint16_t typeId);
     /// The grid closed up.
     void compact();
     /// The net codes in the save's order (rows 0-19, each row's columns, each stack in order).
