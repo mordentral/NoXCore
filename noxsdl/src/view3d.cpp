@@ -2937,6 +2937,7 @@ void View3D::addThings(const Frame& f)
             pose.animStart = f.animStart ? f.animStart(netCode) : 0.0;
             pose.enabled = d.enabled;
             pose.xStatus = d.xStatus;
+            pose.serverState = true;
             const auto image = pickImage(*a, pose);
             const Sprite* s = image ? f.sprites.get(*image) : nullptr;
             if (!s) {

@@ -2363,7 +2363,7 @@ std::optional<MapView::Useable> MapView::useableAt(float cx, float cy, const Sig
         }
         const float depth = hoverDepth(*o.art, o.y, 0);
         if (!best || depth > best->depth) {
-            best = Useable{o.extent, o.x, o.y, depth, o.art};
+            best = Useable{o.extent, o.x, o.y, depth, o.art, o.xStatus};
         }
     }
     return best;

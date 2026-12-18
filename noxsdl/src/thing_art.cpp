@@ -83,6 +83,7 @@ DrawFn drawFnOf(std::string_view name)
         {"BoulderDraw", DrawFn::Boulder},
         {"MonsterGeneratorDraw", DrawFn::MonsterGenerator},
         {"GlyphDraw", DrawFn::Glyph},
+        {"StaticRandomDraw", DrawFn::StaticRandom},
     };
     for (const auto& [n, fn] : kNames) {
         if (n == name) {
@@ -240,10 +241,14 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
         }
         break;
     case DrawKind::Monster: {
-        // The pose's state, else the first state the type has art for.
+        // The pose's state; a live drawable's without art for it nothing (Pose::serverState), anything
+        // else the first state the type has art for.
         const auto* state = pose.animState < d.monsterStates.size() && d.monsterStates[pose.animState]
                                 ? &*d.monsterStates[pose.animState]
                                 : nullptr;
+        if (!state && pose.serverState) {
+            return nullptr;
+        }
         for (std::size_t i = 0; !state && i < d.monsterStates.size(); ++i) {
             if (d.monsterStates[i]) {
                 state = &*d.monsterStates[i];
@@ -307,6 +312,10 @@ const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t ex
     if (frame && art.drawFn == DrawFn::Slave && !images.empty()) {
         return &images[*frame % images.size()]; // image[AnimFrameSlave]
     }
+    if (art.drawFn == DrawFn::StaticRandom && !images.empty()) {
+        // (The server's frame, should it send one, else the object's own pick.)
+        return &images[frame ? *frame % images.size() : staticRandomPick(extent, images.size())];
+    }
     const DrawKind kind = art.draw.kind;
     if (kind == DrawKind::Animate || kind == DrawKind::Conditional || kind == DrawKind::AnimateState) {
         // (Conditional: Dun Mir's flame basins, lit or not. AnimateState: a pit shut or open.)
@@ -323,6 +332,22 @@ const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t ex
         return picked ? picked : stillOf(art);
     }
     return stillOf(art);
+}
+
+std::size_t staticRandomPick(std::uint32_t extent, std::size_t images)
+{
+    if (images == 0) {
+        return 0;
+    }
+    // (The extent mixed, MurmurHash3's finaliser: a map's runs of extents, placed one after
+    // another, don't step through the images in turn.)
+    std::uint32_t h = extent;
+    h ^= h >> 16;
+    h *= 0x85EBCA6Bu;
+    h ^= h >> 13;
+    h *= 0xC2B2AE35u;
+    h ^= h >> 16;
+    return static_cast<std::size_t>(h % images);
 }
 
 std::optional<std::uint8_t> fadeAlpha(const TypeArt& art, const Pose& pose)

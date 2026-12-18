@@ -31,7 +31,7 @@ enum class ItemColours { None, Weapon, Armor };
 enum class DrawFn : std::uint8_t {
     Other, Door, NPC, Maiden, Monster, Flag, Slave, PressurePlate, Harpoon,
     Magic, MagicMissile, Pixie, SpiderSpit, PlayerWaypoint, Arrow, WeakArrow, LevelUp, OblivionUp, BlueRain,
-    Boulder, MonsterGenerator, Glyph,
+    Boulder, MonsterGenerator, Glyph, StaticRandom,
 };
 
 /// The CLIENTUPDATE functions the effects run, named once like DrawFn (from TypeArt::clientUpdate:
@@ -137,6 +137,10 @@ struct Pose {
     double animStart = 0;       ///< game frame the current state began (one-shot animations)
     bool enabled = true;        ///< ConditionalAnimateDraw: on, its first animation; off, its second
     std::uint32_t xStatus = 0;  ///< AnimateStateDraw: which state's animation (MSG_REPORT_X_STATUS)
+    /// MonsterDraw, a live drawable's state (the server's): one its type has no art for draws
+    /// nothing, as the game's MonsterDraw (a frog or a wasp lying dead: no DEAD art, gone once its
+    /// DIE has played). Off (the previews', which have no state): the first state with art.
+    bool serverState = false;
     /// A script mode's animation's share gone (nox.playAnim: 0-1): the frame at that share of the
     /// animation's frames, whatever its playback. Negative: none (by its playback).
     float share = -1;
@@ -168,11 +172,18 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose);
 const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose);
 
 /// The image the scene draws a map object with (MapView::drawScene and the 3D view alike): its
-/// door angle, slave frame or animation, else its still (which `art` must have); null for
-/// nothing this frame (an AnimateStateDraw state without frames).
+/// door angle, slave frame or animation, a StaticRandomDraw's pick (staticRandomPick), else its
+/// still (which `art` must have); null for nothing this frame (an AnimateStateDraw state without
+/// frames).
 const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t extent, std::optional<std::uint8_t> doorAngle,
                                             std::optional<std::uint8_t> frame, bool enabled, std::uint32_t xStatus,
                                             double xStatusSince, double time);
+
+/// Which of its `images` images a map object drawn by StaticRandomDraw (mushrooms, plants,
+/// bushes, shells and the like) shows. The game picks one at random for each drawable it makes
+/// (the map's ones too) and keeps it; ours is scattered by the object's extent instead, so it
+/// stays the same from frame to frame, in the 2D and 3D views alike.
+std::size_t staticRandomPick(std::uint32_t extent, std::size_t images);
 
 class ThingArt {
 public:

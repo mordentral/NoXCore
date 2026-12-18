@@ -137,13 +137,15 @@ std::optional<CursorType> handCursor(App& app, std::optional<std::uint16_t> draw
     situation.dragging = app.inventory && app.inventory->dragging();
     pick::Target target;
     if (useable) {
-        // A useable map object (enabled: useableAt takes no other).
+        // A useable map object (enabled: useableAt takes no other), with its xStatus: a chest or
+        // sack opened (4, then 8) gets no Use hand.
         const TypeArt* a = useable->art;
         if (!a) {
             return std::nullopt;
         }
         target.classes = a->classes;
         target.subclasses = a->subclasses;
+        target.xStatus = useable->xStatus;
         target.dist2 = dist2(useable->x, useable->y);
     } else {
         const auto* d = client.world().drawable(*drawable);

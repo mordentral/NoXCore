@@ -1176,7 +1176,11 @@ void Items::use(ServerObject& player, ServerObject& item)
         }
         usedUp();
     } else if (item.useFn == "ConsumeUse" || item.useFn == "ConsumeConfuseUse") {
-        if (item.useFn == "ConsumeConfuseUse") {
+        // useConsume: food (not a potion, subclass 8) heals only one short of health, and only
+        // then is it eaten; at full health it's kept. useCiderConfuse: confused 5 s, then
+        // useConsume's, and the cider is drunk whatever that did: at full health too.
+        const bool cider = item.useFn == "ConsumeConfuseUse";
+        if (cider) {
             if (player.maxHealth == 0) {
                 return;
             }
@@ -1184,6 +1188,9 @@ void Items::use(ServerObject& player, ServerObject& item)
             tellString(player, "Use.c:CiderConfuse");
         }
         if (!(item.classes & oc::Food) || (item.subclasses & 8u) || player.maxHealth == 0 || player.maxHealth <= player.health) {
+            if (cider) {
+                usedUp();
+            }
             return;
         }
         adjustHealth(world, player, item.useArg);

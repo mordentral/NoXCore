@@ -428,6 +428,7 @@ public:
         float y = 0;
         float depth = 0;          ///< hoverDepth: bigger is further forward
         const TypeArt* art = nullptr;
+        std::uint32_t xStatus = 0; ///< the map's, then the server's (MSG_REPORT_X_STATUS): 4 or 8 an opened chest
     };
     /// With `sight`, only those its drawable sight test sees (as the hover tests each).
     std::optional<Useable> useableAt(float cx, float cy, const SightMap* sight = nullptr) const;
@@ -443,7 +444,7 @@ public:
             if (!o.enabled || dx * dx + dy * dy > reach * reach || !objectSeen(index, sight)) {
                 continue;
             }
-            fn(Useable{o.extent, o.x, o.y, 0, o.art});
+            fn(Useable{o.extent, o.x, o.y, 0, o.art, o.xStatus});
         }
     }
     /// The whole view's ambient light with its centre at (x, y), called once a frame, as the game's

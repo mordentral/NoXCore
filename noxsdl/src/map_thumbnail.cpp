@@ -386,6 +386,9 @@ MapThumbnails::Pixels MapThumbnails::draw(const std::filesystem::path& path, con
                 continue; // (an unlit flame)
             }
             nox::things::ImageRef ref = *a->still;
+            if (a->drawFn == DrawFn::StaticRandom && !a->draw.images.empty()) {
+                ref = a->draw.images[staticRandomPick(x.header.extent, a->draw.images.size())]; // (as MapView picks it)
+            }
             if (a->xfer == "DoorXfer" && !a->draw.images.empty()) {
                 try {
                     const auto data = nox::map::xfer::decode(a->xfer, x.xferVersion, x.extra, {a->classes, a->subclasses},

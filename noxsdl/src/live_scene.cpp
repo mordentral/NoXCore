@@ -493,6 +493,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         pose.animStart = track.start;
         pose.enabled = d.enabled;
         pose.xStatus = d.xStatus;
+        pose.serverState = true;
         auto p = app.interpolator.position(netCode, d);
         // A script mode's draw scale on it (App::modeDrawScales: nox.setDrawScale), for its body's
         // images; looked up only while a mode has given any.
