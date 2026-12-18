@@ -2,10 +2,11 @@
 // scene builder puts each drawable in view on one of four lists: the floor's decals (a BELOW
 // thing drawn by StaticDraw or StaticRandomDraw, not PICKUP or VISIBLE_ENABLE, ALLOW_OVERLAP,
 // NO_COLLIDE or IMMOBILE, not OWNER_VISIBLE), drawn with the floor tiles; the other BELOW things,
-// drawn next, before the walls; the wall hangings; and the rest, sorted by y. So a decal is under
-// every other BELOW thing wherever the two stand: a cave lift's stone ring (CaveElevatorBase)
-// under its pit (CaveElevatorPit), whichever comes first in the map and whatever their y (a
-// saved game writes the ring after the pit, half a unit lower: the drawables' places as saved).
+// drawn next, before the walls; the wall hangings; and the rest, sorted by y plus height (a door
+// by doorSortKey). So a decal is under every other BELOW thing wherever the two stand: a cave
+// lift's stone ring (CaveElevatorBase) under its pit (CaveElevatorPit), whichever comes first in
+// the map and whatever their y (a saved game writes the ring after the pit, half a unit lower:
+// the drawables' places as saved).
 #pragma once
 
 #include "noxcore/things/object_class.hpp"
@@ -45,6 +46,26 @@ constexpr float sortKey(bool hanging, bool decal, bool below, bool plate, float 
         return y - kFloorDecal;
     }
     return below || plate ? y - kBelow : y;
+}
+
+/// A door's place in the scene's sort (the rest's list): with our player in the world, the y of
+/// its hinge or of its leaf's end (the hinge plus `leafY`), the lower of the two on screen when we
+/// stand on the leaf line's one side and the higher on the other (the leaf drawn as late or as
+/// early as it can be, by our side of it); with no player of ours, halfway down the leaf.
+constexpr float doorSortKey(float x, float y, int leafX, int leafY, bool self, float selfX, float selfY)
+{
+    if (!self) {
+        return y + static_cast<float>(leafY / 2);
+    }
+    float side = static_cast<float>(leafX) * (selfY - y) - static_cast<float>(leafY) * (selfX - x);
+    if (leafX < 0) {
+        side = -side;
+    }
+    const float end = y + static_cast<float>(leafY);
+    if (side < 0) {
+        return y < end ? end : y;
+    }
+    return end <= y ? end : y;
 }
 
 } // namespace noxsdl::scene

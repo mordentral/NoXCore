@@ -321,6 +321,12 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     if (const auto it = client.world().drawables().find(client.netCode()); it != client.world().drawables().end()) {
         own = &it->second;
     }
+    // Where it stands (the doors' places in the scene's sort).
+    std::optional<SDL_FPoint> ownAt;
+    if (own) {
+        const auto at = app.interpolator.position(client.netCode(), *own);
+        ownAt = SDL_FPoint{at.x, at.y};
+    }
     // The hover tests each drawable with the drawable sight test (clientOnCursorHover), so nothing
     // out of sight, lingering ones included: last frame's region (this one's is built after the
     // drawables).
@@ -515,6 +521,30 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 p.z += lf->lift;
             }
         }
+        // The scene's sort takes it, and all that's drawn with it, at its y plus its height (one
+        // on a lift goes after the lift, one flying after what it flies over); a door by our side
+        // of its leaf (scene::doorSortKey). BELOW things keep their own order.
+        struct SortLift {
+            std::vector<MapView::SceneSprite>& out;
+            std::size_t from;
+            float lift;
+            ~SortLift()
+            {
+                for (std::size_t i = from; i < out.size(); ++i) {
+                    out[i].sortY += lift;
+                }
+            }
+        };
+        float lift = 0;
+        if (!a->below && !a->hanging) {
+            if (a->classes & nox::things::ObjectClass::Door) {
+                const SDL_Point leaf = doorLeaf(d.special.value_or(0));
+                lift = scene::doorSortKey(p.x, p.y, leaf.x, leaf.y, ownAt.has_value(), ownAt ? ownAt->x : 0, ownAt ? ownAt->y : 0) - p.y;
+            } else {
+                lift = p.z;
+            }
+        }
+        const SortLift sortLift{out, out.size(), lift};
         // A script mode's spin on it (App::modeSpins: nox.setSpin): that many eighths round its
         // facings, clockwise on screen (the AnimDir grid's ring: up, upper right, right...).
         if (!app.modeSpins.empty()) {

@@ -312,9 +312,8 @@ const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t ex
     if (frame && art.drawFn == DrawFn::Slave && !images.empty()) {
         return &images[*frame % images.size()]; // image[AnimFrameSlave]
     }
-    if (art.drawFn == DrawFn::StaticRandom && !images.empty()) {
-        // (The server's frame, should it send one, else the object's own pick.)
-        return &images[frame ? *frame % images.size() : staticRandomPick(extent, images.size())];
+    if (frame && art.drawFn == DrawFn::StaticRandom && !images.empty()) {
+        return &images[*frame % images.size()]; // image[AnimFrameSlave]: its pick at load, or the server's
     }
     const DrawKind kind = art.draw.kind;
     if (kind == DrawKind::Animate || kind == DrawKind::Conditional || kind == DrawKind::AnimateState) {
@@ -332,22 +331,6 @@ const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t ex
         return picked ? picked : stillOf(art);
     }
     return stillOf(art);
-}
-
-std::size_t staticRandomPick(std::uint32_t extent, std::size_t images)
-{
-    if (images == 0) {
-        return 0;
-    }
-    // (The extent mixed, MurmurHash3's finaliser: a map's runs of extents, placed one after
-    // another, don't step through the images in turn.)
-    std::uint32_t h = extent;
-    h ^= h >> 16;
-    h *= 0x85EBCA6Bu;
-    h ^= h >> 13;
-    h *= 0xC2B2AE35u;
-    h ^= h >> 16;
-    return static_cast<std::size_t>(h % images);
 }
 
 std::optional<std::uint8_t> fadeAlpha(const TypeArt& art, const Pose& pose)

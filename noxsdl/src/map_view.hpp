@@ -52,6 +52,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <random>
 #include <set>
 #include <span>
 #include <string>
@@ -202,6 +203,9 @@ public:
     /// Fade Objects (nox.cfg FadeObjects): the live drawables seen that leave sight linger a game
     /// second, fading out (SceneSprite::fade).
     void setFadeObjects(bool on) { fadeObjects_ = on; }
+    /// Where our player stands (none: no player of ours in the world), for the doors' places in
+    /// the scene's sort (scene::doorSortKey).
+    void setSortSelf(std::optional<SDL_FPoint> at) { sortSelf_ = at; }
     /// Front walls (those facing the eye from below, frontWall) drawn last with their front image
     /// at half alpha (TranslucentFrontWalls; on, the game's look). Off (the map editor's default),
     /// no wall is a front wall: every solid wall is drawn whole and opaque, under the objects.
@@ -441,7 +445,7 @@ public:
             const Object& o = objects_[index];
             const float dx = o.x - x;
             const float dy = o.y - y;
-            if (!o.enabled || dx * dx + dy * dy > reach * reach || !objectSeen(index, sight)) {
+            if (!o.enabled || o.dead || dx * dx + dy * dy > reach * reach || !objectSeen(index, sight)) {
                 continue;
             }
             fn(Useable{o.extent, o.x, o.y, 0, o.art, o.xStatus});
@@ -535,7 +539,12 @@ private:
         std::uint8_t lock = 0;                         ///< doors: DoorXfer's lock (1 silver key)
         bool lockMark = false;                         ///< doors: locked at load till MSG_GAUNTLET 0x0F
         bool enabled = true;                           ///< hidden while off if its type is VISIBLE_ENABLE
-        std::optional<std::uint8_t> frame;             ///< SlaveDraw's image, as the server set it
+        /// Its record's DEAD flag (0x8000: a saved game's opened chest or sack): the hover passes it
+        /// by (clientOnCursorHover), no ring, no Use hand.
+        bool dead = false;
+        /// SlaveDraw's image, as the server set it; a StaticRandomDraw's, its pick at load (the
+        /// game's random image for each drawable it makes) till the server sets one.
+        std::optional<std::uint8_t> frame;
         std::uint32_t xStatus = 0;                     ///< AnimateStateDraw's state, as the server set it
         double xStatusSince = 0;                       ///< game frame it last changed (its animation's start)
         std::optional<PlateOutline> plate;             ///< a pressure plate, drawn as an outline
@@ -604,6 +613,12 @@ private:
     ThingArt* art_ = nullptr;
     const nox::things::ModifierDb* modifiers_ = nullptr;
     ObjectSet objectSet_ = ObjectSet::All;
+    /// The client's random picks for its own map objects (Math_RandIntVisual's: a StaticRandomDraw
+    /// object's image), seeded anew for each map loaded.
+    std::mt19937 visualRng_{std::random_device{}()};
+    /// Each StaticRandomDraw object's pick by extent, made once: setObjects (the map editor's
+    /// object changes) keeps the ones it has rather than rolling them all again.
+    std::unordered_map<std::uint32_t, std::uint8_t> randomPicks_;
     std::vector<Tile> tiles_;
     /// tiles_ by full-grid position ((gy + 1) << 9 | gx), made on the first setTile.
     std::unordered_map<std::int32_t, std::size_t> tileIndex_;
@@ -691,6 +706,7 @@ private:
     std::array<const nox::things::ImageRef*, 4> lockImages_{};
     double time_ = 0;
     bool fadeObjects_ = false;
+    std::optional<SDL_FPoint> sortSelf_;
     bool translucentFrontWalls_ = true;
     mutable std::vector<BloomSprite> bloom_; ///< drawScene's light-source sprites this frame
     /// drawScene's sorted list: a see-through wall, an object or a scene sprite (with a lingering

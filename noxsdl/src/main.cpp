@@ -2583,6 +2583,14 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
             app.effects->setSceneDraw(sight, app.renderGlow, app.fadeObjects);
         }
         app.view->setFadeObjects(app.fadeObjects);
+        std::optional<SDL_FPoint> self; // (the doors' places in the sort go by our side of them)
+        if (app.live) {
+            if (const auto* own = app.live->client().world().drawable(app.live->client().netCode())) {
+                const auto at = app.interpolator.position(app.live->client().netCode(), *own);
+                self = SDL_FPoint{at.x, at.y};
+            }
+        }
+        app.view->setSortSelf(self);
         app.view->drawScene(app.renderer, app.camera, *app.sprites, extra, app.live ? &liveCodes : nullptr,
                              light, sight);
         if (app.frameStats) {

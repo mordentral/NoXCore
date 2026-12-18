@@ -172,18 +172,12 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose);
 const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose);
 
 /// The image the scene draws a map object with (MapView::drawScene and the 3D view alike): its
-/// door angle, slave frame or animation, a StaticRandomDraw's pick (staticRandomPick), else its
-/// still (which `art` must have); null for nothing this frame (an AnimateStateDraw state without
-/// frames).
+/// door angle, slave frame or animation, a StaticRandomDraw's image by `frame` (MapView's pick at
+/// load, or the server's), else its still (which `art` must have); null for nothing this frame
+/// (an AnimateStateDraw state without frames).
 const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t extent, std::optional<std::uint8_t> doorAngle,
                                             std::optional<std::uint8_t> frame, bool enabled, std::uint32_t xStatus,
                                             double xStatusSince, double time);
-
-/// Which of its `images` images a map object drawn by StaticRandomDraw (mushrooms, plants,
-/// bushes, shells and the like) shows. The game picks one at random for each drawable it makes
-/// (the map's ones too) and keeps it; ours is scattered by the object's extent instead, so it
-/// stays the same from frame to frame, in the 2D and 3D views alike.
-std::size_t staticRandomPick(std::uint32_t extent, std::size_t images);
 
 class ThingArt {
 public:

@@ -15,6 +15,7 @@
 #include "noxcore/map/objects.hpp"
 #include "noxcore/map/xfer.hpp"
 #include "noxcore/things/object_class.hpp"
+#include "noxcore/util/random.hpp"
 #include "noxcore/video/tile_edges.hpp"
 
 #include <algorithm>
@@ -332,6 +333,17 @@ void MapView::loadObjects(const nox::map::MapFile& map)
         }
         Object object{header.x, header.y, header.extent, a, std::nullopt};
         object.enabled = (flags & kObjectEnabled) != 0; // the server may turn it on later
+        object.dead = (flags & 0x8000u) != 0;
+        if (a->drawFn == DrawFn::StaticRandom && !a->draw.images.empty()) {
+            // StaticRandomDraw: one of its images at random, picked as the game makes the drawable
+            // (Math_RandIntVisual(0, images - 1)) and kept; a frame the server sends replaces it.
+            const auto [pick, fresh] = randomPicks_.try_emplace(header.extent, std::uint8_t{0});
+            if (fresh) {
+                const int last = static_cast<int>(std::min<std::size_t>(a->draw.images.size(), 256)) - 1;
+                pick->second = static_cast<std::uint8_t>(nox::util::uniform_int_distribution<int>(0, last)(visualRng_));
+            }
+            object.frame = pick->second;
+        }
         // Its state as the map has it (spriteLoadFromMap: the drawable's flags & 0xFFFFFFA1 |
         // the record's, all of it; those flags start as its type's, taken as 0): a saved game's
         // opened chest, a broken crate, as they were.
@@ -1307,8 +1319,14 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         // drawn with the floor: a cave lift's stone ring) before the other BELOW things (its
         // pit, drawn over it). Wall hangings (AIRBORNE + NO_COLLIDE: shields, banners) aren't
         // sorted at all: the exe draws them after the back walls, before everything else (the
-        // hangings' own list), in the order they come.
-        items.push_back({sortKey(*o.art, o.y, o.plate.has_value()), nullptr, &o, nullptr, alpha});
+        // hangings' own list), in the order they come. A door goes by our side of its leaf.
+        float key = sortKey(*o.art, o.y, o.plate.has_value());
+        if ((o.art->classes & nox::things::ObjectClass::Door) && o.doorAngle) {
+            const SDL_Point leaf = doorLeaf(*o.doorAngle);
+            key = scene::doorSortKey(o.x, o.y, leaf.x, leaf.y, sortSelf_.has_value(), sortSelf_ ? sortSelf_->x : 0,
+                                     sortSelf_ ? sortSelf_->y : 0);
+        }
+        items.push_back({key, nullptr, &o, nullptr, alpha});
     }
     // A session's pending client-only things, where their point is in sight.
     for (const Object& o : pendingObjects_) {
@@ -2355,7 +2373,7 @@ std::optional<MapView::Useable> MapView::useableAt(float cx, float cy, const Sig
     std::optional<Useable> best;
     for (const std::size_t index : useableObjects_) {
         const Object& o = objects_[index];
-        if (!o.enabled) {
+        if (!o.enabled || o.dead) {
             continue;
         }
         if (!underCursor(*o.art, o.x, o.y, 0, cx, cy) || !objectSeen(index, sight)) {

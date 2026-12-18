@@ -227,7 +227,7 @@ void drawCursor(App& app, CursorType type, float scale)
             reticle = View3D::Reticle::Talk;
         } else if (type == CursorType::Target) {
             reticle = View3D::Reticle::Target;
-        } else if (app.live && app.hovered) {
+        } else if (app.live && (app.hovered || app.hoveredUseable)) {
             reticle = hoveredEnemy(app) ? View3D::Reticle::Enemy : View3D::Reticle::Friend;
         }
         app.view3d.drawCrosshair(app.renderer, reticle);
@@ -252,8 +252,9 @@ void drawCursor(App& app, CursorType type, float scale)
         frame = Cursor::moveFrame(m.x / scale, m.y / scale, static_cast<float>(app.camera.viewWidth) / scale,
                                   static_cast<float>(app.camera.viewHeight) / scale, running);
         // Over something, the arrow's colours are multiplied by red for an enemy, else by blue
-        // (video_cursorDrawImpl case 14).
-        if (app.live && app.hovered) {
+        // (video_cursorDrawImpl case 14): whatever the hover found, a useable map object (a lever,
+        // a chest, a trigger without its ring) as much as a drawable the server sent.
+        if (app.live && (app.hovered || app.hoveredUseable)) {
             tint = hoveredEnemy(app) ? SDL_Color{255, 0, 0, 255} : SDL_Color{0, 160, 255, 255};
         }
     }
