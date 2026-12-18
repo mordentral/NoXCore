@@ -4,10 +4,8 @@
 
 #include "input.hpp"
 #include "backend_hooks.hpp"
-#include "wasd_move.hpp"
 
 #include "noxcore/io/file.hpp"
-#include "noxcore/strings/l10n.hpp"
 
 #include <algorithm>
 #include <array>
@@ -23,8 +21,6 @@ constexpr std::int32_t kReset = 931, kBack = 932, kDefaults = 933;
 constexpr std::int32_t kPickupLeft = 971; ///< 971-973: Left, Right, Middle ('s order)
 constexpr std::int32_t kPopup = 980, kPopupText = 981;
 constexpr std::array<const char*, 3> kPickupNames{"Left", "Right", "Middle"};
-/// (noxcpp) WASD Movement's line under its switch: dimmer than the rows.
-constexpr nox::gui::Color kWasdDim{150, 150, 150};
 
 } // namespace
 
@@ -50,8 +46,7 @@ std::optional<nox::config::Config> InputConfigWindow::readFile(const char* name)
     }
 }
 
-void InputConfigWindow::open(const nox::config::Config& config, std::vector<modkeys::Row> modRows, bool wasd,
-                             const wasdmove::Keys& wasdKeys)
+void InputConfigWindow::open(const nox::config::Config& config, std::vector<modkeys::Row> modRows)
 {
     if (open_) {
         return;
@@ -59,8 +54,6 @@ void InputConfigWindow::open(const nox::config::Config& config, std::vector<modk
     open_ = true;
     config_ = config;
     modRows_ = std::move(modRows);
-    wasd_ = wasdAtOpen_ = wasd;
-    wasdKeys_ = wasdKeysAtOpen_ = wasdKeys;
     capture_.reset();
     const auto proc = [this](gui::Window&, int message, gui::Window& from) { return onMessage(message, from); };
     window_ = gui_.load(gameDir_ / "window" / "InputCfg.wnd", proc);
@@ -99,7 +92,7 @@ void InputConfigWindow::close(bool save)
         out.bindings.clear();
         std::vector<std::pair<std::string, std::optional<std::uint32_t>>> modKeys;
         for (const Row& r : rows_) {
-            if (r.heading || r.wasd != Row::Wasd::None) {
+            if (r.heading) {
                 continue;
             }
             if (r.mod >= 0) {
@@ -123,9 +116,6 @@ void InputConfigWindow::close(bool save)
         // none is refused for a key this save took from it or gave it.)
         if (!modKeys.empty() && callbacks_.onSaveModKeys) {
             callbacks_.onSaveModKeys(modKeys);
-        }
-        if ((wasd_ != wasdAtOpen_ || wasdKeys_ != wasdKeysAtOpen_) && callbacks_.onSaveWasd) {
-            callbacks_.onSaveWasd(wasd_, wasdKeys_); // ((noxcpp) before the bindings: they're the player's own either way)
         }
         if (callbacks_.onSave) {
             callbacks_.onSave(out);
@@ -162,15 +152,6 @@ void InputConfigWindow::fill(const nox::config::Config& config)
     // every control but ToggleQuitMenu, in the table's order, with the first keys of
     // its first two bindings (a second the same as the first shows empty).
     rows_.clear();
-    // (noxcpp) WASD Movement's switch, and the line under it, first (while it's offered).
-    for (const Row::Wasd w : {Row::Wasd::Switch, Row::Wasd::Note}) {
-        if (!wasdmove::kOffered) {
-            break;
-        }
-        Row r;
-        r.wasd = w;
-        rows_.push_back(std::move(r));
-    }
     for (const auto& c : nox::config::controlNames()) {
         if (c.name == "ToggleQuitMenu") {
             continue;
@@ -230,16 +211,6 @@ void InputConfigWindow::fill(const nox::config::Config& config)
     showRows();
 }
 
-std::optional<std::size_t> InputConfigWindow::laid(const Row& r)
-{
-    return r.mod < 0 && !r.heading && r.wasd == Row::Wasd::None ? wasdmove::laidIndex(r.control) : std::nullopt;
-}
-
-std::optional<std::uint32_t> InputConfigWindow::shownKey(const Row& r, int column) const
-{
-    return wasdmove::shownKey(wasd_, r.keys, laid(r), column, wasdKeys_);
-}
-
 void InputConfigWindow::showRows()
 {
     gui::Window* titles = window_->find(kTitles);
@@ -255,21 +226,7 @@ void InputConfigWindow::showRows()
         }
     }
     for (const Row& r : rows_) {
-        if (r.wasd == Row::Wasd::Switch) {
-            // (noxcpp) WASD Movement: its name, and On or Off in the first key's column.
-            titles->lines.push_back({NOX_TR("input.wasd_movement", "WASD Movement"), titles->textColor});
-            first->lines.push_back({wasd_ ? NOX_TR("input.wasd_on", "On") : NOX_TR("input.wasd_off", "Off"), first->textColor});
-            second->lines.push_back({"", second->textColor});
-        } else if (r.wasd == Row::Wasd::Note) {
-            // (What it does, on this keyboard's keys: drawn on across the empty key cells, a tab
-            // after it keeping it one row high.)
-            const std::string move = keyTitle(wasdmove::kKeyW) + keyTitle(wasdmove::kKeyA) + keyTitle(wasdmove::kKeyS) + keyTitle(wasdmove::kKeyD);
-            const std::string note =
-                nox::l10n::format(NOX_TR("input.wasd_note", "{move} move; Cast Spell and Map Zoom get keys of their own"), {{"move", move}});
-            titles->lines.push_back({note + "\t", kWasdDim});
-            first->lines.push_back({"", first->textColor});
-            second->lines.push_back({"", second->textColor});
-        } else if (r.heading) {
+        if (r.heading) {
             // (noxcpp) A mod's section: its name, in the game's highlight colour.
             titles->lines.push_back({modRows_[static_cast<std::size_t>(r.mod)].section, nox::gui::Color{240, 180, 42}});
             first->lines.push_back({"", first->textColor});
@@ -281,8 +238,8 @@ void InputConfigWindow::showRows()
             second->lines.push_back({m.pad, second->textColor});
         } else {
             titles->lines.push_back({gui_.text("bindevent:" + r.control), titles->textColor});
-            first->lines.push_back({keyTitle(shownKey(r, 0)), first->textColor});
-            second->lines.push_back({keyTitle(shownKey(r, 1)), second->textColor});
+            first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
+            second->lines.push_back({keyTitle(r.keys[1]), second->textColor});
         }
         if (list) {
             list->lines.push_back({" ", list->textColor});
@@ -312,21 +269,15 @@ void InputConfigWindow::assign(std::uint32_t code)
     if (!capture_) {
         return;
     }
-    // The key leaves every other cell, then goes in this one ((noxcpp) with WASD Movement on, a laid
-    // control's WASD key; W A S D refused, the box waiting for another: wasdmove::assignCell).
-    Row& row = rows_[static_cast<std::size_t>(capture_->second)]; // capture_ is (column, row)
-    std::vector<wasdmove::KeyPair*> own;
-    own.reserve(rows_.size());
+    // The key leaves every other cell, then goes in this one.
     for (Row& r : rows_) {
-        own.push_back(&r.keys);
-    }
-    if (!wasdmove::assignCell(wasd_, code, own, row.keys, laid(row), capture_->first, wasdKeys_)) {
-        if (gui::Window* text = popup_ ? popup_->find(kPopupText) : nullptr) {
-            text->text = nox::l10n::format(NOX_TR("input.wasd_move_key", "{key} moves you while WASD Movement is on: press another key"),
-                                           {{"key", keyTitle(code)}});
+        for (auto& k : r.keys) {
+            if (k == code) {
+                k.reset();
+            }
         }
-        return;
     }
+    rows_[static_cast<std::size_t>(capture_->second)].keys[capture_->first] = code;  // capture_ is (column, row)
     showRows();
     cancelCapture();
 }
@@ -353,17 +304,13 @@ bool InputConfigWindow::onMessage(int message, gui::Window& from)
     gui_.resources().sound(0x399); // ShellClick
     switch (from.id) {
     case kReset:
-        // nox.cfg's bindings again ((noxcpp) and WASD Movement's keys as they were).
+        // nox.cfg's bindings again.
         if (const auto c = readFile("nox.cfg")) {
-            wasdKeys_ = wasdKeysAtOpen_;
             fill(*c);
         }
         return true;
     case kDefaults:
         if (const auto c = readFile("default.cfg")) {
-            if (wasd_) {
-                wasdKeys_ = wasdmove::defaultKeys(); // ((noxcpp) shown: theirs too)
-            }
             fill(*c);
         }
         return true;
@@ -372,14 +319,6 @@ bool InputConfigWindow::onMessage(int message, gui::Window& from)
         return true;
     case kFirst:
     case kSecond:
-        if (from.selectedLine >= 0 && from.selectedLine < static_cast<int>(rows_.size()) &&
-            rows_[static_cast<std::size_t>(from.selectedLine)].wasd == Row::Wasd::Switch) {
-            // (noxcpp) WASD Movement switched (kept at Back).
-            wasd_ = !wasd_;
-            from.selectedLine = -1;
-            showRows();
-            return true;
-        }
         if (from.selectedLine >= 0 && from.selectedLine < static_cast<int>(rows_.size()) &&
             cellTakes(rows_[static_cast<std::size_t>(from.selectedLine)], from.id == kFirst ? 0 : 1)) {
             // "Press a key" with the control's title, over everything until it comes.

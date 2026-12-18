@@ -88,7 +88,6 @@
 #include "subtitles.hpp"
 #include "spell_limits.hpp"
 #include "spell_set_keys.hpp"
-#include "wasd_move.hpp"
 #include "spellbook.hpp"
 #include "sprite_cache.hpp"
 #include "summon_window.hpp"
@@ -828,21 +827,6 @@ struct App {
     /// (noxcpp) Select Spell Set 1-5's keys (noxcore.cfg's SelectSpellSet1Key..5Key, spell_set_keys.hpp:
     /// nox.cfg's key names, None: no key, the default; Input Config's rows under Select Spell Set).
     spellsetkeys::KeyNames spellSetKeys = spellsetkeys::noKeys();
-    /// (noxcpp) WASD Movement (noxcore.cfg's WasdMovement, wasd_move.hpp; Input Config's first row):
-    /// off by default. The bindings' overlay is InputBindings::setWasd's.
-    bool wasdMovement = false;
-    /// (noxcpp) Its keys for Cast Spell 1-5 and the map's zoom (noxcore.cfg's WasdInvokeSlot1...:
-    /// 1-5, - and = unless the player gave others; Input Config's rows while it's on).
-    wasdmove::Keys wasdKeys = wasdmove::defaultKeys();
-    /// (noxcpp) SDL ticks: WASD Movement's keys pause till then (a cast from a key aiming: wasdAim).
-    std::uint64_t wasdAimUntilMs = 0;
-    /// (noxcpp) The keys ran us this frame (wasdRun's).
-    bool wasdRunning = false;
-    /// (noxcpp) A Berserker Charge or harpoon from a key or click while WASD Movement had us facing
-    /// elsewhere: sent once the server shows us facing the mouse, or at wasdHeldUntilMs
-    /// (wasdHoldAbility, wasdRun).
-    std::uint8_t wasdHeldAbility = 0;
-    std::uint64_t wasdHeldUntilMs = 0;
     /// The game text's faces (text.hpp's GameFonts: before the Fonts, so it outlives them), and the
     /// Fonts that stand for default.fnt (`font`, most text) and large.fnt (`largeFont`, the menus'
     /// large text). Their faces are switched in place by Original Style Fonts and Use HD Images
@@ -970,10 +954,6 @@ inline bool playing(const nox::client::HeadlessClient& client)
     const auto* self = ownPlayer(client);
     return self && !(self->status & 1) && !self->dead;
 }
-
-// main.cpp
-/// Nox facing units (0 east, 64 south) from us to the mouse (the 3D view's facing while it's up).
-std::uint8_t facingToMouse(const App& app);
 
 // app.cpp
 /// Whether the game's own HUD pieces are drawn and take the mouse this frame (hud_shown.hpp's
@@ -1214,23 +1194,6 @@ void padMenuFrame(App& app);
 /// it last leaned (Holds: the facing and cursor point sent); None: the mouse's as ever.
 enum class PadSteer : std::uint8_t { None, Holds, Moves };
 PadSteer padSteer(App& app);
-
-// wasd_play.cpp (noxcpp: WASD Movement in a game, wasd_move.hpp)
-/// The facing W A S D run us at this frame (sendGameInput, after padSteer: `steer` its answer) and
-/// the cursor point a run's distance out that way (`cursor`, world units); none: the frame goes as
-/// it would without the option (the mouse's facing and cursor point, the right button's move).
-std::optional<std::uint8_t> wasdRun(App& app, PadSteer steer, bool keysFree, std::pair<int, int>& cursor);
-/// A cast or trap from a key (liveControl), or the target cursor's click, with WASD Movement on:
-/// the keys' move paused for its chant (`spell`'s, 0 none), facing the mouse, and the mouse's
-/// cursor point sent ahead of the cast. Nothing in the pad's mode or the 3D view.
-void wasdAim(App& app, std::uint32_t spell);
-/// Berserker Charge and the harpoon go the way the server has us facing when they arrive: with
-/// WASD Movement's run having us face elsewhere, `ability` is held (true) till the server shows us
-/// facing the mouse (wasdRun sends it then, or after a short wait). False: send it now, as always.
-bool wasdHoldAbility(App& app, std::uint8_t ability);
-/// A key WASD Movement has while it's on (W A S D, and its keys for Cast Spell 1-5 and the zoom): no
-/// chat macro or other key of the client's goes on it.
-bool wasdKey(const App& app, std::uint32_t code);
 // (pad/osk_game.cpp: the pad's on-screen keyboard)
 /// Whether the on-screen keyboard is up (it has the pad then).
 bool oskOpen(const App& app);

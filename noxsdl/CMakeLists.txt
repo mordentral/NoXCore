@@ -117,8 +117,6 @@ add_executable(noxsdl WIN32
     src/mod_hotkeys.cpp
     src/mod_images.cpp
     src/spell_set_keys.cpp
-    src/wasd_move.cpp
-    src/wasd_play.cpp
     src/summon_window.cpp
     src/trade_screens.cpp
     src/light_cone.cpp

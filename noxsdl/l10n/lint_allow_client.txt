@@ -337,10 +337,6 @@ noxsdl/src/character_play.cpp: "Save"
 
 # noxsdl/src/view3d_app.cpp: control names
 noxsdl/src/view3d_app.cpp: "Action"
-# (noxcpp) noxsdl/src/wasd_play.cpp, wasd_move.*: WASD Movement's control names and noxcore.cfg values
-noxsdl/src/wasd_play.cpp: "Action"
-file noxsdl/src/wasd_move.cpp
-file noxsdl/src/wasd_move.hpp
 
 # noxsdl/src/mod_hotkeys.*: noxcore.cfg's setting names and values, and the tokens for what holds a key
 # (script_mode_ui.cpp words them for the player with NOX_TR)

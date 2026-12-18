@@ -69,12 +69,7 @@ bool liveControl(App& app, std::string_view control)
     auto& client = app.live->client();
     const auto& world = client.world();
     if (control.starts_with("InvokeSlot") && control.size() == 11 && control[10] >= '1' && control[10] <= '5') {  // InvokeSlot1-5: the digit is at index 10
-        const auto i = static_cast<std::size_t>(control[10] - '1');
-        const std::uint32_t id = app.bars.current()[i].id;
-        // ((noxcpp) WASD Movement: at the mouse, the keys' run paused for a spell's chant)
-        const bool ability = isWarrior(app) || nox::client::isTaggedAbility(id) || nox::client::isModAbility(id);
-        wasdAim(app, ability ? 0 : id);
-        castSlot(app, i);
+        castSlot(app, static_cast<std::size_t>(control[10] - '1'));
         return true;
     }
     if (control == "SelectSpellSet") {
@@ -107,7 +102,6 @@ bool liveControl(App& app, std::string_view control)
         return true;
     }
     if (control == "PlaceTrapBomber") {
-        wasdAim(app, 0); // ((noxcpp) WASD Movement: where the mouse is, the keys' run paused)
         buildTrap(app); // T (Cli_ProcessControlEvents' 0x2D)
         return true;
     }
@@ -254,7 +248,7 @@ bool spellSetKey(App& app, std::uint32_t code)
     if (!app.input) {
         return false;
     }
-    const auto set = spellsetkeys::setForKey(code, app.spellSetKeys, app.input->inUse(), app.macros);
+    const auto set = spellsetkeys::setForKey(code, app.spellSetKeys, app.input->config(), app.macros);
     if (!set) {
         return false;
     }

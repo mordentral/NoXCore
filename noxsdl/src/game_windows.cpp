@@ -247,7 +247,7 @@ void makeGameWindows(App* app, const gui::Resources& res)
                     ui->hotkeyRows(*app, modRows);
                 }
             }
-            app->inputConfig->open(app->input->config(), std::move(modRows), app->wasdMovement, app->wasdKeys);
+            app->inputConfig->open(app->input->config(), std::move(modRows));
         }
     };
     optionCallbacks.onController = [app] {
@@ -286,17 +286,6 @@ void makeGameWindows(App* app, const gui::Resources& res)
                 continue; // (a server's mode id that names no setting: not kept)
             }
             app->modHotkeys[setting] = k ? std::string(k->name) : std::string(modkeys::kNoKey);
-        }
-        saveExtras(*app, currentExtras(*app));
-    };
-    // (noxcpp) WASD Movement switched there, or its keys changed: noxcore.cfg's, its overlay on the
-    // bindings at once
-    // (onSave comes next, with the player's own bindings).
-    inputCallbacks.onSaveWasd = [app](bool on, const wasdmove::Keys& keys) {
-        app->wasdMovement = on;
-        app->wasdKeys = keys;
-        if (app->input) {
-            app->input->setWasd(on, keys);
         }
         saveExtras(*app, currentExtras(*app));
     };

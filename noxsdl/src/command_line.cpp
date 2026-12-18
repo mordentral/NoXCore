@@ -380,11 +380,9 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
                 App::ScriptedMouse m;
                 std::string what;
                 if (in >> m.atMs >> what >> m.x >> m.y) {
-                    // Actions: 0 move, 1 down, 2 up, 3 / 4 the right button down / up, 5 Escape, 7 goto, 8 a key,
-                    // 9 / 10 a key down / up (held between: in a game).
+                    // Actions: 0 move, 1 down, 2 up, 3 / 4 the right button down / up, 5 Escape, 7 goto, 8 a key.
                     m.action = what == "down" ? 1 : what == "up" ? 2 : what == "rdown" ? 3 : what == "rup" ? 4 : what == "esc" ? 5 : what == "goto" ? 7
                              : what == "key" ? 8 // (x: an SDL keycode, pressed and let go)
-                             : what == "kdown" ? 9 : what == "kup" ? 10
                                              : 0;
                     app.mouseScript.push_back(m);
                 }

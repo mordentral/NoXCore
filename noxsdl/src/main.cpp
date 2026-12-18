@@ -118,14 +118,12 @@ void zoomBy(Camera& cam, float factor)
     cam.zoom = std::clamp(cam.zoom * factor, 0.125f, 16.0f);
 }
 
-} // namespace
-
 /// Nox facing units (0 east, 64 south, clockwise on screen) from us to the mouse: from where the
 /// server last put us, not the view centre, which smooth scrolling keeps a little behind us (so
 /// the facing sent, a swing's direction, isn't off by it). While the mouse is on a drawable (the
 /// front pick), to the mouse's x at that drawable's own y, the y MSG_MOUSE carries for it
 /// (Cli_ProcessControlEvents): a fireball sent up a creature's body flies at its feet.
-std::uint8_t noxsdl::facingToMouse(const App& app)
+std::uint8_t facingToMouse(const App& app)
 {
     if (const auto f = app.view3d.facing()) {
         return *f; // the 3D view's facing
@@ -151,9 +149,6 @@ std::uint8_t noxsdl::facingToMouse(const App& app)
     }
     return pick::facing(fromX, fromY, toX, toY, frontY);
 }
-
-namespace {
-
 /// gameChangeMap after a map it had (not one just downloaded) is read: on a chat
 /// map (MapInfo's 0x80000000) cdecode.c:EnterChat and cdecode.c:KeyToChat with the first key
 /// bound to Chat (the keybind title lookup (8, 1); none, empty), centred.
@@ -169,7 +164,7 @@ void chatMapNotice(App& app)
     centredMessage(app, gameString(app, "cdecode.c:EnterChat"));
     std::string key;
     if (app.input) {
-        if (const auto bound = app.input->inUse().bindingsFor("Chat"); !bound.empty() && !bound.front()->keys.empty()) {
+        if (const auto bound = app.input->config().bindingsFor("Chat"); !bound.empty() && !bound.front()->keys.empty()) {
             key = InputBindings::layoutName(bound.front()->keys.front()); // (as this keyboard prints it: VD-66)
             if (const auto* k = nox::config::findKey(bound.front()->keys.front()); key.empty() && k) {
                 key = gameString(app, k->title.empty() ? k->name : k->title);
@@ -1672,8 +1667,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                 app->controlKey = event->key.scancode; // (a mod ability's slot held with it: quickbar.cpp)
                 const bool did = liveControls(*app, app->input->press(*code));
                 app->controlKey.reset();
-                if (did || wasdKey(*app, *code)) {
-                    break; // ((noxcpp) WASD Movement's keys: no macro or other key of ours)
+                if (did) {
+                    break;
                 }
                 // A chat macro the console bound to the key (bind KEY "line").
                 if (const auto* key = nox::config::findKey(*code)) {
@@ -1696,7 +1691,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         // or a mod's hotkey took it before here).
         if (live && app->input) {
             const auto code = InputBindings::keyCode(event->key.scancode);
-            if (code && code == modkeys::replayKeepKey(app->replayKeepKey, app->input->inUse(), app->macros, app->modAbilityKeys)) {
+            if (code && code == modkeys::replayKeepKey(app->replayKeepKey, app->input->config(), app->macros, app->modAbilityKeys)) {
                 if (keepReplay(*app)) {
                     centredMessage(*app, NOX_TR("replay.kept", "This game's replay will be kept."));
                 }
@@ -2456,16 +2451,10 @@ void sendGameInput(App& app)
     // pad isn't steering (chat, a menu up): the facing stays the pad's last.
     const bool mouseAims = !app.pads.padInUse() || app.view3d.active();
     const bool attacking3d = keysFree && app.input && app.input->held(kAction); // (the 3D view faces the crosshair while attacking)
-    // (noxcpp) WASD Movement's keys (wasd_play.cpp): their way faced and run, the cursor point out
-    // ahead (none while it's off, or aiming).
-    std::pair<int, int> keysCursor;
-    const std::optional<std::uint8_t> keysRun = wasdRun(app, steer, keysFree, keysCursor);
-    const bool moving = steer == PadSteer::Moves || keysRun ||
+    const bool moving = steer == PadSteer::Moves ||
                         (keysFree && ((app.input && app.input->held(kMoveForward)) || app.view3d.walking(attacking3d)));
     if (steer == PadSteer::Moves) {
         // (sent by padSteer)
-    } else if (keysRun) {
-        client.move(*keysRun);
     } else if (moving) {
         client.move(app.view3d.walkFacing(facingToMouse(app), attacking3d)); // (the 3D view's keys)
     } else {
@@ -2493,10 +2482,7 @@ void sendGameInput(App& app)
             uiSound(app, 0x399);
         }
     }
-    if (keysRun) {
-        client.setCursor(keysCursor.first, keysCursor.second);
-        client.setCursorSprite(std::nullopt);
-    } else if (steer == PadSteer::None && mouseAims) { // (the pad's cursor point is padSteer's)
+    if (steer == PadSteer::None && mouseAims) { // (the pad's cursor point is padSteer's)
         const SDL_FPoint m = mousePos(app);
         client.setCursor(static_cast<int>(app.camera.left() + m.x / app.camera.zoom),
                          static_cast<int>(app.camera.top() + m.y / app.camera.zoom));

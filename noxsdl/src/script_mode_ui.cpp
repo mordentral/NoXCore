@@ -1386,7 +1386,7 @@ private:
         };
         if (!key.empty()) {
             const nox::config::KeyName* k = nox::config::findKey(std::string_view(key));
-            std::string user = k && app_.input ? hotkeyUser(modkeys::keyUser(k->code, app_.input->inUse(), app_.macros, app_.modAbilityKeys))
+            std::string user = k && app_.input ? hotkeyUser(modkeys::keyUser(k->code, app_.input->config(), app_.macros, app_.modAbilityKeys))
                                                : std::string();
             if (user.empty()) {
                 if (const auto* o = earlier([&](const auto& x) { return x.boundKey == key; })) {
@@ -1533,7 +1533,7 @@ private:
         }
         for (const auto& h : ui_->hotkeys()) {
             if (!h.boundKey.empty() && h.boundKey == k->name) {
-                if (app.input && !modkeys::keyUser(*code, app.input->inUse(), app.macros, app.modAbilityKeys).empty()) {
+                if (app.input && !modkeys::keyUser(*code, app.input->config(), app.macros, app.modAbilityKeys).empty()) {
                     return false; // (the player's since it was given: a console bind's macro, the strip's key; theirs)
                 }
                 heldKeys_.push_back({*code, h.id});

@@ -5408,11 +5408,6 @@ trap_set = 陷阱组 {n}
 [input]
 noxcore_section = NoX Core
 replay_keep = 保留本局录像
-wasd_move_key = WASD 移动开启时 {key} 用于移动：请按其他键
-wasd_movement = WASD 移动
-wasd_note = {move} 移动；施法和地图缩放使用各自的按键
-wasd_off = 关
-wasd_on = 开
 
 [input_mode]
 controller = 手柄
