@@ -9,9 +9,10 @@
 //   group     the minimap group of the map polygon the view's centre is in (the last one it was
 //             in; 1 before any): walls, markers and players of other groups are left out,
 //             which keeps a map's floors apart
-//   walls     those seen so far (drawn on screen once; all of them under game flag 0x10000), in
-//             grey (115, 115, 115), each as its shape's lines in a 23-unit cell, a dot
-//             past zoom 2000; not the invisible wall sets, nor broken or open secret walls
+//   walls     those seen so far (reached by the sight or drawn on screen once; all of them under
+//             game flag 0x10000), in grey (115, 115, 115), each as its shape's lines in a
+//             23-unit cell, a dot past zoom 2000; not the invisible wall sets, nor broken or open
+//             secret walls
 //   doors     a red line from the door along its facing (the table), once a wall
 //             beside it (a diagonal neighbour cell) has been seen
 //   markers   the client's "interesting" objects: crowns, game balls, flags, obelisks once seen

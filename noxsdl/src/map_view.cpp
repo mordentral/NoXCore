@@ -1209,6 +1209,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         if (!pendingHideWalls_.empty() && pendingHideWalls_.contains(wallKey(w.x, w.y))) {
             continue; // (a session's pending edit has the cell)
         }
+        if (sight) {
+            // Seen for the minimap once the game's sight reaches it, drawn or not (drawBlack).
+            seenWalls_.sightReached(sight->region(), w.x, w.y);
+        }
         if (w.material < things_.walls.size() && (things_.walls[w.material].flags & 4)) {
             items.push_back({seeThroughKey(w), &w, nullptr, nullptr});
         } else if (isFront(w)) {
@@ -1401,6 +1405,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
             front = !pending && frontWall(w, camera.x, camera.y);
         }
         front = front && translucentFrontWalls_;
+        if (!pending && !prepare) {
+            // For the minimap (drawWalls sets wall byte 0xC), even when it has no image to draw.
+            seenWalls_.drawn(wallKey(w.x, w.y));
+        }
         // (A variant the direction drawn doesn't have: its image is empty, nothing drawn.)
         const auto* images = wallImages(things_.walls[w.material], dir, w.variant);
         if (!images) {
@@ -1416,9 +1424,6 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         if (prepare) {
             sprites.get(image.image);
             return;
-        }
-        if (!pending) {
-            seenWalls_.drawn(wallKey(w.x, w.y)); // for the minimap (drawWalls sets wall byte 0xC)
         }
         if (const Sprite* s = sprites.get(image.image)) {
             // Lit from the cell's centre (drawWalls: 23x + 11, 23y + 11).

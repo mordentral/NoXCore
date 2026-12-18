@@ -322,14 +322,14 @@ public:
     /// the sight, so never drawn while it's on (the game marks them as the map loads).
     const DoorWalls& doorWalls() const { return doorWalls_; }
 
-    /// Whether the wall has been seen, for the minimap: drawn on screen at some point
-    /// (drawWalls sets its byte 0xC), or saved as seen in the map (a solo map).
+    /// Whether the wall has been seen, for the minimap: reached by the sight or drawn on screen at
+    /// some point (drawBlack and drawWalls set its byte 0xC), or saved as seen in the map (a solo map).
     bool wallSeen(const nox::map::Wall& w) const
     {
         return w.unknown != 0 || seenWalls_.test(wallKey(w.x, w.y));
     }
-    /// Whether the wall at grid (x, y) has been drawn on screen since this map loaded (the 1
-    /// drawWalls stores for it; HostClient::wallDrawn).
+    /// Whether the wall at grid (x, y) has been reached by the sight or drawn on screen since this
+    /// map loaded (the 1 drawBlack and drawWalls store for it; HostClient::wallDrawn).
     bool wallDrawn(int x, int y) const
     {
         return x >= 0 && x < 256 && y >= 0 && y < 256 &&
@@ -676,7 +676,7 @@ private:
     void indexObjects();
     /// The view's ambient from the map's AmbientData and polygons (polygonDrawColor; polygon_ambient.hpp).
     mutable PolygonAmbient ambient_;
-    mutable SeenWalls seenWalls_; ///< walls drawn on screen so far (by wallKey)
+    mutable SeenWalls seenWalls_; ///< walls reached by the sight or drawn on screen so far (by wallKey)
     bool collectBloom_ = false;
     bool batchImages_ = false; ///< setBatchImages
     float sdFloorBelow_ = 0;   ///< setSdFloorBelow
