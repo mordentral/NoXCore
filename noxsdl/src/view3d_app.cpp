@@ -51,6 +51,10 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
             }
             frame3d.self = self;
         }
+        frame3d.animStart = [&app](std::uint16_t netCode) {
+            const auto track = app.animTracks.find(netCode);
+            return track != app.animTracks.end() ? track->second.start : 0.0;
+        };
     }
     if (light) {
         // (A ride's old place lit as the light map above, over its own area; our own light, a glow,

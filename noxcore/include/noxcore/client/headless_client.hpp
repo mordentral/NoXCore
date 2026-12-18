@@ -575,6 +575,8 @@ public:
     const SentInput& lastInput() const noexcept { return lastInput_; }
     /// World::dropPredicted: a renderer drops the client-predicted drawables out of sight.
     void dropPredicted(const std::function<bool(const Drawable&)>& gone) { world_.dropPredicted(gone); }
+    /// World::dropEnded: a renderer drops a drawable whose self-removing animation has ended.
+    void dropEnded(std::uint16_t netCode) { world_.dropEnded(netCode); }
     /// World::setFadeObjects: a renderer's Fade Objects option.
     void setFadeObjects(bool on) noexcept { world_.setFadeObjects(on); }
 

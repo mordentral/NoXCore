@@ -44,7 +44,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <span>
 #include <utility>
@@ -168,8 +167,8 @@ public:
 
     /// noxsdl's improved wall culling, a deliberate deviation, off by
     /// default (the game's). With it, wallDraw's column test doesn't cut a wall where its base is
-    /// hidden only by the wall's own arms (a corner turning away behind its front arm), nor a
-    /// see-over wall where its base is hidden only by a sight-blocking object (a door's leaf).
+    /// hidden only by the wall's own arms (a corner turning away behind its front arm). Sight-
+    /// blocking objects (doors, pillars) cut the walls past them as the game's do.
     /// Build the region for the walls over wallView(view) to also draw whole the walls whose base
     /// is just past the view's edges but whose image reaches into it.
     void setImprovedWalls(bool on) { improved_ = on; }
@@ -272,7 +271,6 @@ private:
     struct ColumnsFor {
         int cellX = -1;
         int cellY = -1;
-        bool seeOver = false;
     };
     bool columns(int ax, int ay, int bx, int by, int& left, int& right, const ColumnsFor& self) const;
     /// (For no wall in particular. An overload, not a default argument: GCC won't take a nested
@@ -282,7 +280,7 @@ private:
         return columns(ax, ay, bx, by, left, right, ColumnsFor{});
     }
     /// Improved culling: whether the screen point, outside the spans, is hidden only by the wall's
-    /// own arms or (a see-over wall) only by sight-blocking objects (inside the bare region's spans).
+    /// own arms.
     bool excused(float sx, int row, const ColumnsFor& self) const;
     /// The interval of the sweep's list that holds the angle (the nearest occluder there).
     const Interval* occluderAt(int angle) const;
@@ -312,12 +310,6 @@ private:
     mutable std::vector<std::uint32_t> sectorEdges_;
     mutable std::vector<std::array<int, 2>> edgeSectors_; ///< each edge's first and last sector (scratch)
     std::vector<std::vector<int>> rows_; ///< per screen row, the polygon's crossings in x, sorted
-    /// Improved culling: the same sight without the sight-blocking objects, built when there are
-    /// some and a see-over wall in view (else null or stale: bareBuilt_). A see-over wall's base
-    /// hidden by an object counts as seen only where this region's spans hold it, so walls
-    /// behind other walls stay hidden whatever object stands in front of them.
-    std::unique_ptr<SightRegion> bare_;
-    bool bareBuilt_ = false;
 };
 
 /// A door's shut direction (0-31) from its map record's DoorXfer fields (`extra`): the third u32

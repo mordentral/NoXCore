@@ -2934,6 +2934,7 @@ void View3D::addThings(const Frame& f)
             pose.variant = d.frame.value_or(static_cast<std::uint8_t>(netCode));
             pose.netCode = netCode;
             pose.time = f.time;
+            pose.animStart = f.animStart ? f.animStart(netCode) : 0.0;
             pose.enabled = d.enabled;
             pose.xStatus = d.xStatus;
             const auto image = pickImage(*a, pose);

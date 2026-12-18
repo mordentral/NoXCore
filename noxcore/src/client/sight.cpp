@@ -371,19 +371,15 @@ const SightRegion::Interval* SightRegion::occluderAt(int a) const
 bool SightRegion::excused(float sx, int row, const ColumnsFor& self) const
 {
     // The nearest occluder in the point's direction from the eye: the wall's own arm (its base
-    // there lies behind its own front), or, for a see-over wall, a sight-blocking object.
+    // there lies behind its own front). A sight-blocking object (a door's leaf, a pillar) excuses
+    // nothing: it cuts the walls past it as the game's does.
     const int px = static_cast<int>(sx) + view_.left;
     const int py = row + view_.top;
     const Interval* o = occluderAt(normalized(angle(py - eyeY(), px - eyeX())));
     if (!o) {
         return false;
     }
-    if (o->kind == kWall) {
-        return o->cellX == self.cellX && o->cellY == self.cellY;
-    }
-    // An object nearest: only when the sight without the objects reaches the point, so a wall
-    // behind it hides the see-over wall still.
-    return self.seeOver && o->blocker >= 0 && bareBuilt_ && bare_->spanContains(px, py);
+    return o->kind == kWall && o->cellX == self.cellX && o->cellY == self.cellY;
 }
 
 std::array<float, 8> SightRegion::boxCorners(float width, float height)
@@ -698,7 +694,6 @@ void SightRegion::build(const View& view, std::span<const Wall> walls, std::span
     }
 
     // The walls, row by row over the even cells of the grid.
-    bool seeOverInView = false;
     for (int y = cellY0_; y < cellY0_ + cellsH_; ++y) {
         for (int x = cellX0_ + ((cellX0_ + y) & 1); x < cellX0_ + cellsW_; x += 2) {
             if (x < 0 || y < 0 || x >= 256 || y >= 256) {
@@ -719,7 +714,6 @@ void SightRegion::build(const View& view, std::span<const Wall> walls, std::span
                 state.seen = true;
                 state.front = ey < y * kCell;
                 state.seeOver = true;
-                seeOverInView = true;
                 continue;
             }
             if (w.window) {
@@ -752,16 +746,6 @@ void SightRegion::build(const View& view, std::span<const Wall> walls, std::span
     markShadowEdges();
     mergePoints();
     scanConvert();
-
-    // Improved culling: the same sight without the objects, which the see-over walls' excuse
-    // asks (excused). Only when an object could hide one of them.
-    bareBuilt_ = improved_ && seeOverInView && !blockers.empty();
-    if (bareBuilt_) {
-        if (!bare_) {
-            bare_ = std::make_unique<SightRegion>();
-        }
-        bare_->build(view, walls, {});
-    }
 }
 
 void SightRegion::sweep()
@@ -1677,7 +1661,7 @@ std::optional<SightRegion::WallDraw> SightRegion::wallDraw(int x, int y, std::ui
     }
     d.front = s->front;
     // Only the columns where the drawn direction's base line is in sight.
-    const ColumnsFor self{x, y, s->seeOver};
+    const ColumnsFor self{x, y};
     const int sx = x * kCell - view_.left;
     const int sy = y * kCell - view_.top;
     int left = 0;

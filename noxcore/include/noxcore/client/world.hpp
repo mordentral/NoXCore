@@ -557,6 +557,12 @@ public:
     /// outside the eye's sight polygon, which only a renderer knows. The server
     /// never sends them updates or a DESTROY_OBJECT, so nothing else removes them.
     void dropPredicted(const std::function<bool(const Drawable&)>& gone);
+    /// Whether the drawable removes itself: an AnimateDraw whose animation kind is OneShotRemove.
+    /// A DESTROY_OBJECT or a word of sight leaves it; it goes when its animation ends.
+    bool removesItself(const Drawable& d) const;
+    /// Drops a drawable that removes itself, its animation ended: the game deletes it as it draws
+    /// it past its last frame, which only a renderer knows. Anything else is left.
+    void dropEnded(std::uint16_t netCode);
     /// Class bits the client would use to parse an update-stream entry: the existing drawable's
     /// type, else `typeId`'s. nullopt if neither is a known thing.
     std::optional<std::uint32_t> drawableClass(std::uint16_t netCode, std::uint16_t typeId) const;
@@ -658,7 +664,6 @@ private:
     void setAnim(Drawable& d, std::uint8_t anim);
     /// A stream object's anim byte, frame and state onto its drawable.
     void animate(Drawable& d, const net::StreamObject& o);
-    bool removesItself(const Drawable& d) const;
     std::optional<std::uint32_t> classOf(std::uint16_t typeId) const;
     void team(std::span<const std::uint8_t> m);
     void tradeMessage(std::span<const std::uint8_t> m);

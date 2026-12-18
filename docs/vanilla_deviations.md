@@ -365,21 +365,21 @@ Options switch unless noted.
   - the column test doesn't cut a wall where its base is hidden only by the wall's own arms (the
     nearest occluder in that direction is the same cell): a corner turning away behind its front
     arm is drawn whole, not cut through its pillar at its hidden half;
-  - nor a see-over wall (WALL flag 1 off) where only a sight-blocking object hides its base: the
-    see-over walls behind a door's leaf are drawn whole over the door's dark wedge (the floor and
-    the things behind the door stay hidden). "Only" is checked against the same sight worked out
-    without the objects (2026-11-22): a base that a wall hides as well stays hidden. Before, the
-    object being the nearest occluder was enough, so every fence or cage anywhere in an object's
-    wedge was drawn, floating in the dark past the room's walls (a Hardcore Warrior player's cages,
-    seen past a wall from beside a pillar);
+  - (withdrawn) a see-over wall (WALL flag 1 off) whose base only a sight-blocking object hid was
+    once drawn whole over the object's dark wedge: doors' leaves from 2026-10-14, pillars and
+    other objects too, checked from 2026-11-22 against the same sight worked
+    out without the objects. Fences and cages were then drawn floating in the dark past a closed
+    double door (wiz02b), and earlier past a room's wall beside a pillar (a Hardcore Warrior
+    player's cages). On 2026-12-18 the owner had walls behind objects go back to the original's
+    rule: no object excuses a wall, so a door's leaf, a pillar or any other sight blocker cuts or
+    hides the walls past it exactly as the classic culling does (and the sight without the
+    objects is no longer worked out);
   - a flat base (direction 2) is walked column by column like the sloped ones, so the game's quirk
     of drawing one wholly before a span from that span on is gone.
   Still the game's: which walls are reached at all (walls behind other walls stay hidden, and so do
   their cuts at other occluders' shadow edges), a junction drawn as the direction its seen arms
   make, the half images of directions 8 / 10. Walls drawn just off the screen are marked seen for
-  the map as drawn walls are. Cost: a second sweep a frame, some 0.04 ms at 240 walls, and a third
-  (the grown view's walls without the objects) in a frame with sight-blocking objects and a see-over
-  wall in view.
+  the map as drawn walls are. Cost: a second sweep a frame, some 0.04 ms at 240 walls.
 - **Fade Objects** (nox.cfg FadeObjects, on by default as the game's fast-machine default;
   2026-10-14): the rule is the exe's (noxcore client/fade.hpp: the scene sort for the general
   list, CliNet_OnPacket's MSG_OBJECT_IN_SHADOWS keeping the drawable gameFPS frames, the generic

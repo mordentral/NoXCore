@@ -395,6 +395,16 @@ bool World::removesItself(const Drawable& d) const
     return std::string_view(reinterpret_cast<const char*>(draw->data.data() + 3), len) == "OneShotRemove"; // (no copy)
 }
 
+void World::dropEnded(std::uint16_t netCode)
+{
+    // The animation step's OneShotRemove case deletes the drawable once its frame count is past
+    // the last frame.
+    const auto it = drawables_.find(netCode);
+    if (it != drawables_.end() && removesItself(it->second) && !(self_.netCode != 0 && netCode == self_.netCode)) {
+        drawables_.erase(it);
+    }
+}
+
 // Drops a drawable unless it removes itself (OneShotRemove). With `keepSelf` our own player
 // stays: out of sight or in shadows doesn't drop us.
 void World::remove(std::uint16_t netCode, bool keepSelf)

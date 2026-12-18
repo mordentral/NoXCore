@@ -203,6 +203,9 @@ public:
         /// With `light`: builds a light map over another area as noxsdl builds the frame's (a
         /// ride's old place, Ride), its lights the same.
         std::function<void(LightMap&, const Camera&)> lightAt;
+        /// Live: a drawable's animation start as the 2D scene tracks it (AnimTrack; 0 if it has
+        /// none), for the solid things' one-shot animations (a workstation breaking).
+        std::function<double(std::uint16_t netCode)> animStart;
     };
     /// The world, in the frame's target (camera.viewWidth x viewHeight).
     void draw(const Frame& f);

@@ -1,6 +1,7 @@
 // A game's world as the scene draws it (app.hpp): the drawables as scene sprites (who's seen,
 // their poses, name plates and the things over them, what's under the mouse), the sight
 // blockers, the lights, the looping sounds, the walls' state, and the viewer's effects demo.
+#include "anim_track_rules.hpp"
 #include "app.hpp"
 #include "draw_scale.hpp"
 #include "friend_dot.hpp"
@@ -283,6 +284,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     std::unordered_map<std::uint16_t, AnimTrack> tracks;
     std::unordered_map<std::uint16_t, App::NpcPick> picks;
     std::unordered_map<std::uint16_t, App::BoulderPick> rolls;
+    std::vector<std::uint16_t> ended; // self-removing animations past their last frame
     app.anchors.clear();
     app.minionDots.clear();
     app.flagLabels.clear();
@@ -449,6 +451,16 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 track = was;
                 track.landed = was.landed < 0 ? time : was.landed;
             }
+        }
+        if (a->draw.kind == nox::things::DrawKind::AnimateState) {
+            track.start = stateDrawStart(d.xStatus, track.start, time);
+        } else if (a->draw.kind == nox::things::DrawKind::Animate && !a->draw.animations.empty() &&
+                   a->draw.animations.front().playback == nox::things::AnimPlayback::OneShotRemove &&
+                   oneShotRemoveEnded(a->draw.animations.front().frames.size(), a->draw.animations.front().frameDelay,
+                                      track.start, time) &&
+                   client.world().removesItself(d)) {
+            ended.push_back(netCode); // (not drawn, and dropped once the walk is done)
+            continue;
         }
         tracks[netCode] = track;
 
@@ -966,6 +978,10 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         enchantments(anchor, netCode, d, *a, true);
     }
     app.animTracks = std::move(tracks);
+    // The self-removing animations past their last frame go (no item of the scene points into them).
+    for (const std::uint16_t netCode : ended) {
+        app.live->client().dropEnded(netCode);
+    }
     app.npcPicks = std::move(picks);
     app.boulderRolls = std::move(rolls);
     // The map's useable objects (levers, switches, buttons) are under the mouse too; the one
