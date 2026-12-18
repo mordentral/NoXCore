@@ -233,12 +233,12 @@ inline void fillRect(SDL_Renderer* renderer, const Camera& camera, float x, floa
 }
 
 /// A line one world unit thick, stepped like the game's one-pixel lines: thick across the
-/// minor axis. Uses the renderer's draw blend mode (alpha < 255 needs BLEND). Smooth drawing: the
-/// same band, anti-aliased at any angle.
-inline void line(SDL_Renderer* renderer, const Camera& camera, SDL_FPoint a, SDL_FPoint b, SDL_Color color)
+/// minor axis (`flat`: x is the major one, the band below the line; else the band right of it).
+/// Uses the renderer's draw blend mode (alpha < 255 needs BLEND). Smooth drawing: the same band,
+/// anti-aliased at any angle.
+inline void line(SDL_Renderer* renderer, const Camera& camera, SDL_FPoint a, SDL_FPoint b, SDL_Color color, bool flat)
 {
     if (smoothOn()) {
-        const bool flat = std::abs(b.x - a.x) >= std::abs(b.y - a.y);
         const float ox = flat ? 0.0f : 0.5f;
         const float oy = flat ? 0.5f : 0.0f;
         const SDL_FPoint p = detail::toScreen(camera, a.x + ox, a.y + oy);
@@ -252,7 +252,6 @@ inline void line(SDL_Renderer* renderer, const Camera& camera, SDL_FPoint a, SDL
         return;
     }
     // Stock: a one-unit band as a quad, one unit down (flat lines) or right (steep ones).
-    const bool flat = std::abs(b.x - a.x) >= std::abs(b.y - a.y);
     const auto screen = [&](float x, float y) { return detail::toScreen(camera, x, y); };
     const float ox = flat ? 0.0f : 1.0f;
     const float oy = flat ? 1.0f : 0.0f;
@@ -261,6 +260,12 @@ inline void line(SDL_Renderer* renderer, const Camera& camera, SDL_FPoint a, SDL
     const SDL_Vertex v[4] = {{p[0], c, {}}, {p[1], c, {}}, {p[2], c, {}}, {p[3], c, {}}};
     const int index[6] = {0, 1, 2, 0, 2, 3};
     SDL_RenderGeometry(renderer, nullptr, v, 4, index, 6);
+}
+
+/// The line above, its major axis the longer one (x when they're equal).
+inline void line(SDL_Renderer* renderer, const Camera& camera, SDL_FPoint a, SDL_FPoint b, SDL_Color color)
+{
+    line(renderer, camera, a, b, color, std::abs(b.x - a.x) >= std::abs(b.y - a.y));
 }
 
 /// One glow disc: `color` x intensity / 256 at the centre, fading to

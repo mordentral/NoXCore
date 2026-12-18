@@ -2,6 +2,7 @@
 #include "minimap.hpp"
 
 #include "effects_draw.hpp"
+#include "minimap_walls.hpp"
 #include "team_colors.hpp"
 
 #include "noxcore/map/objects.hpp"
@@ -98,12 +99,14 @@ struct Pen {
 
     void line(float x1, float y1, float x2, float y2) const
     {
+        // (Stepped the same way along its length and as the lines it meets: minimap_walls.hpp.)
+        const bool flat = minimapLineFlat(x2 - x1, y2 - y1);
         if (thick > 0) {
-            fxdraw::line(renderer, cam, {x1 + thick, y1}, {x2 + thick, y2}, color);
-            fxdraw::line(renderer, cam, {x1, y1 + thick}, {x2, y2 + thick}, color);
+            fxdraw::line(renderer, cam, {x1 + thick, y1}, {x2 + thick, y2}, color, flat);
+            fxdraw::line(renderer, cam, {x1, y1 + thick}, {x2, y2 + thick}, color, flat);
         }
         if (dash <= 0) {
-            fxdraw::line(renderer, cam, {x1, y1}, {x2, y2}, color);
+            fxdraw::line(renderer, cam, {x1, y1}, {x2, y2}, color, flat);
             return;
         }
         const float dx = x2 - x1, dy = y2 - y1;
@@ -113,7 +116,7 @@ struct Pen {
         }
         for (float from = 0; from < length; from += 2 * dash) {
             const float to = std::min(length, from + dash);
-            fxdraw::line(renderer, cam, {x1 + dx * from / length, y1 + dy * from / length}, {x1 + dx * to / length, y1 + dy * to / length}, color);
+            fxdraw::line(renderer, cam, {x1 + dx * from / length, y1 + dy * from / length}, {x1 + dx * to / length, y1 + dy * to / length}, color, flat);
         }
     }
     /// drawPointMB's shapes.
@@ -151,57 +154,17 @@ struct Pen {
         line(x + 2, y - 4, x + 2, y);
         line(x + 2, y, x - 2, y);
     }
-    /// A wall's shape in its cell of side `a` from (x, y).
-    // Shapes by wall direction: 0 and 1 the two diagonals, 2 both (a cross), 3-6 a diagonal with half of
-    // the other (T joins), 7-10 two halves meeting at the centre (corners).
+    /// A wall's shape in its cell of side `a` from (x, y) (kMinimapWallShapes).
     void wall(float x, float y, int shape, float a) const
     {
+        if (shape < 0 || shape >= static_cast<int>(kMinimapWallShapes.size())) {
+            return;
+        }
         const float h = a / 2;
-        switch (shape) {
-        case 0:
-            line(x, y + a, x + a, y);
-            break;
-        case 1:
-            line(x, y, x + a, y + a);
-            break;
-        case 2:
-            line(x, y + a, x + a, y);
-            line(x, y, x + a, y + a);
-            break;
-        case 3:
-            line(x, y, x + h, y + h);
-            line(x, y + a, x + a, y);
-            break;
-        case 4:
-            line(x, y, x + a, y + a);
-            line(x + h, y + h, x + a, y);
-            break;
-        case 5:
-            line(x, y + a, x + a, y);
-            line(x + h, y + h, x + a, y + a);
-            break;
-        case 6:
-            line(x, y, x + a, y + a);
-            line(x, y + a, x + h, y + h);
-            break;
-        case 7:
-            line(x, y, x + h, y + h);
-            line(x + h, y + h, x + a, y);
-            break;
-        case 8:
-            line(x + h, y + h, x + a, y + a);
-            line(x + h, y + h, x + a, y);
-            break;
-        case 9:
-            line(x + h, y + h, x + a, y + a);
-            line(x + h, y + h, x, y + a);
-            break;
-        case 10:
-            line(x, y, x + h, y + h);
-            line(x, y + a, x + h, y + h);
-            break;
-        default:
-            break;
+        const auto& s = kMinimapWallShapes[static_cast<std::size_t>(shape)];
+        for (std::size_t i = 0; i < s.count; ++i) {
+            const MinimapWallLine& l = s.lines[i];
+            line(x + h * l.x1, y + h * l.y1, x + h * l.x2, y + h * l.y2);
         }
     }
 };
