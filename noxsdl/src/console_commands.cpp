@@ -717,7 +717,7 @@ std::vector<Console::Command> consoleCommands(App& app)
     };
     c.push_back(noxsdl);
     // The world in first person (view3d.hpp); not listed by help.
-    c.push_back({"view3d", Console::kNoxsdl, "[on|off] | tilt [DEGREES] | walls [PERCENT]: the world in first person",
+    c.push_back({"view3d", Console::kNoxsdl, "[on|off] | tilt [DEGREES] | walls [PERCENT] | models [on|off]: the world in first person",
                  [&app, &con, onOff, says](const Args& a) {
                      if (!a.empty() && (a[0] == "tilt" || a[0] == "walls")) {
                          // Its look: how far pictures lean back, how much taller walls stand.
@@ -729,6 +729,15 @@ std::vector<Console::Command> consoleCommands(App& app)
                          con.print(tilt ? "view3d tilt " + std::to_string(std::lround(app.view3d.tilt()))
                                         : "view3d walls " + std::to_string(std::lround(app.view3d.wallRaise() * 100)),
                                    Yellow);
+                         return;
+                     }
+                     if (!a.empty() && a[0] == "models") {
+                         // The model pack's models (view3d_models.hpp) in place of pictures, when there's a pack.
+                         app.view3d.setModels(onOff(Args(a.begin() + 1, a.end()), app.view3d.models()));
+                         says("view3d models", app.view3d.models());
+                         if (!app.view3d.hasModelPack()) {
+                             con.print("no model pack (models3d.nxm beside noxcore.exe or in the game folder)", Grey);
+                         }
                          return;
                      }
 #ifndef NOX_NO_TEST_COMMANDS

@@ -9,6 +9,16 @@ namespace noxsdl {
 void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite> extra,
                  const std::set<std::uint32_t>& liveCodes, const SightMap* sight)
 {
+    // The 3D model pack (models3d.nxm), looked for once: beside noxcore.exe, else in the game folder.
+    static bool modelPackLooked = false;
+    if (!modelPackLooked) {
+        modelPackLooked = true;
+        const char* base = SDL_GetBasePath();
+        const std::filesystem::path candidates[2] = {
+            base ? std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "models3d.nxm" : std::filesystem::path(),
+            app.gameDir / "models3d.nxm"};
+        app.view3d.findModelPack(candidates);
+    }
     // The ring under what the crosshair is on, on its floor (only while it aims).
     app.view3d.setRing(app.view3d.looking() ? hoverRing(app) : std::nullopt);
     static const int kActionControl = InputBindings::control("Action"); // (its place in the control table)

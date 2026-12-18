@@ -59,6 +59,10 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             return *opts.hostSettings;
         };
         // (outside the chain below, which is at the compiler's nesting limit)
+        if (a == "--model-pack") {
+            app.view3d.setModelPack(next()); // the 3D model pack to use instead of the one found
+            continue;
+        }
         if (a == "--pad-script") {
             app.padScript = parsePadScript(next()); // (noxcpp) a made-up pad's steps (App::ScriptedPad)
             continue;

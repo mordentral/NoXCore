@@ -19,3 +19,6 @@ noxsdl/src/updater.cpp: "no newer package"
 noxsdl/src/updater.cpp: "the package doesn't hold "
 noxsdl/src/updater.cpp: "no newer HD images"
 noxsdl/src/updater.cpp: "can't write "
+# the 3D view's model pack: an entry name it looks up, and the game's own flame thing name
+noxsdl/src/view3d.cpp: "Wall_%s_%02u_v%u"
+noxsdl/src/view3d.cpp: "Flame"

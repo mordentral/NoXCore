@@ -122,6 +122,9 @@ void View3D::releaseGpu()
 {
     endRide(); // (its target and light map's textures)
     depth_.reset(); // (its pipelines, shaders, buffers and textures, on the renderer's GPU device)
+    if (models_) {
+        models_->releaseTextures(); // (made again on the next renderer)
+    }
     if (floorTexture_) {
         SDL_DestroyTexture(floorTexture_);
         floorTexture_ = nullptr;
@@ -1153,12 +1156,22 @@ void View3D::addWalls(const Frame& f)
         if (!inRange(w) || w.material >= things.walls.size()) {
             continue;
         }
-        wallLayers(f, w, cells, wallLayers_);
-        if (wallLayers_.empty()) {
-            continue;
+        // The pack's model of it when there's one (drawn whole, below), else its pictures on boxes.
+        const ModelPack::Entry* model = wallModel(f, w);
+        if (model) {
+            wallLayers_.clear();
+        } else {
+            wallLayers(f, w, cells, wallLayers_);
+            if (wallLayers_.empty()) {
+                continue;
+            }
         }
         const float pictured = wallHeight(f, w.material);
-        const float height = pictured * (1 + wallRaise_);
+        const float height = model ? model->mesh->hi[1] : pictured * (1 + wallRaise_);
+        if (model) {
+            addModel(f, *model->mesh, static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f,
+                     model->yaw, 0, f.light, false, false, 0);
+        }
         // Its centre in front of (or just behind) the eye counts as seen.
         if (toCam(static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f, 0).depth > -30) {
             f.view.seenWalls_.drawn(MapView::wallKey(w.x, w.y)); // (the minimap's seen walls)
@@ -2143,6 +2156,220 @@ bool View3D::addColumn(const Frame& f, const Sprite& s, std::int32_t image, cons
     return true;
 }
 
+void View3D::findModelPack(std::span<const std::filesystem::path> candidates)
+{
+    if (!modelPath_.empty() || modelSearched_) {
+        return;
+    }
+    modelSearched_ = true;
+    for (const auto& p : candidates) {
+        std::error_code ec;
+        if (!p.empty() && std::filesystem::is_regular_file(p, ec)) {
+            modelPath_ = p;
+            return;
+        }
+    }
+}
+
+const ModelPack::Entry* View3D::modelFor(const TypeArt& art)
+{
+    if (!models_ || !modelsOn_) {
+        return nullptr;
+    }
+    const auto it = modelOf_.find(&art);
+    if (it != modelOf_.end()) {
+        return it->second;
+    }
+    return modelOf_.emplace(&art, models_->find(art.name)).first->second;
+}
+
+const ModelPack::Entry* View3D::wallModel(const Frame& f, const nox::map::Wall& w)
+{
+    const auto& walls = f.view.things_.walls;
+    if (!models_ || !modelsOn_ || w.material >= walls.size()) {
+        return nullptr;
+    }
+    if (wallModelSets_ != &walls) {
+        wallModelOf_.clear();
+        wallModelSets_ = &walls;
+    }
+    // As wallImage picks the picture: the windowed piece (11, 12) for a window in 0 or 1.
+    const unsigned dir = w.direction & 0x7F;
+    const bool window = dir <= 1 && f.view.windows_.contains(MapView::wallKey(w.x, w.y));
+    const std::uint32_t key = (std::uint32_t{w.material} << 16) | ((dir + (window ? 11 : 0)) << 8) | w.variant;
+    if (const auto it = wallModelOf_.find(key); it != wallModelOf_.end()) {
+        return it->second;
+    }
+    // Its own variant, else the set's first; the plain piece where there's no windowed one.
+    const auto find = [&](unsigned d) -> const ModelPack::Entry* {
+        char name[96];
+        for (const unsigned variant : {static_cast<unsigned>(w.variant), 0u}) {
+            std::snprintf(name, sizeof name, "Wall_%s_%02u_v%u", walls[w.material].name.c_str(), d, variant);
+            if (const auto* model = models_->find(name)) {
+                return model;
+            }
+        }
+        return nullptr;
+    };
+    const ModelPack::Entry* model = window ? find(dir + 11) : nullptr;
+    if (!model) {
+        model = find(dir);
+    }
+    return wallModelOf_.emplace(key, model).first->second;
+}
+
+void View3D::addModel(const Frame& f, const ModelPack::Mesh& mesh, float ox, float oy, float yaw, float mountZ,
+                      const LightMap* light, bool thing, bool lit, std::uint32_t seed)
+{
+    const float distance = std::hypot(ox - eyeX_, oy - eyeY_);
+    const float reach = std::max({-mesh.lo[0], mesh.hi[0], -mesh.lo[2], mesh.hi[2], 0.0f});
+    if (distance - reach > kDrawDistance) {
+        return;
+    }
+    // Not when it's wholly outside the view across (behind us, or off to a side), with room for
+    // its shadow on the floor at the edge.
+    const Cam centre = toCam(ox, oy, 0);
+    const float spread = static_cast<float>(viewW_) / 2 / focal_; // (the view's half width at depth 1)
+    const float margin = (reach + 40) * std::sqrt(1 + spread * spread);
+    if (centre.depth < -margin || std::abs(centre.x) - margin > std::max(centre.depth, 0.0f) * spread) {
+        return;
+    }
+    const std::uint64_t startNs = debugLog() ? SDL_GetTicksNS() : 0;
+    // The model's space (Y up, front +Z) to the world's: turned `yaw` clockwise on the map
+    // (Nox's y is down, so clockwise is toward +y), X across, Z out, Y up from mountZ.
+    const float a = yaw * kPi / 180;
+    const float ca = std::cos(a);
+    const float sa = std::sin(a);
+    const auto worldX = [&](float x, float z) { return ox + x * ca - z * sa; };
+    const auto worldY = [&](float x, float z) { return oy + x * sa + z * ca; };
+    // A face's shade by its turn (the light from above and the upper left, as the art's): never
+    // under kFloor, so its own texture's shading still shows.
+    constexpr float kFloor = 0.62f;
+    constexpr float kLx = -0.33f, kLy = -0.45f, kLz = 0.83f;
+    // The light and fog at its footprint's corners (sampled once a model, not a vertex: a sample
+    // can walk the lights near it), each vertex's between them.
+    const float x0 = mesh.lo[0], x1 = mesh.hi[0], z0 = mesh.lo[2], z1 = mesh.hi[2];
+    const auto cornerColour = [&](float x, float z) {
+        const float wx = worldX(x, z);
+        const float wy = worldY(x, z);
+        return shade(light ? light->sample(wx, wy) : Rgb{255, 255, 255}, std::hypot(wx - eyeX_, wy - eyeY_));
+    };
+    const SDL_FColor c00 = cornerColour(x0, z0), c10 = cornerColour(x1, z0), c01 = cornerColour(x0, z1), c11 = cornerColour(x1, z1);
+    const float invX = x1 > x0 ? 1 / (x1 - x0) : 0.0f;
+    const float invZ = z1 > z0 ? 1 / (z1 - z0) : 0.0f;
+    for (const ModelPack::Part& part : mesh.parts) {
+        SDL_Texture* texture = models_->texture(f.renderer, part.texture);
+        if (!texture) {
+            continue;
+        }
+        modelVerts_.resize(part.vertices.size());
+        for (std::size_t i = 0; i < part.vertices.size(); ++i) {
+            const ModelPack::Vertex& v = part.vertices[i];
+            const float x = worldX(v.x, v.z);
+            const float y = worldY(v.x, v.z);
+            const float nx = v.nx * ca - v.nz * sa;
+            const float ny = v.nx * sa + v.nz * ca;
+            const float turn = kFloor + (1 - kFloor) * std::max(0.0f, nx * kLx + ny * kLy + v.ny * kLz);
+            const float tx = std::clamp((v.x - x0) * invX, 0.0f, 1.0f);
+            const float tz = std::clamp((v.z - z0) * invZ, 0.0f, 1.0f);
+            const auto mix = [&](float a, float b, float c, float d) {
+                const float near = a + (b - a) * tx;
+                return (near + (c + (d - c) * tx - near) * tz) * turn;
+            };
+            const SDL_FColor c{mix(c00.r, c10.r, c01.r, c11.r), mix(c00.g, c10.g, c01.g, c11.g), mix(c00.b, c10.b, c01.b, c11.b), 1};
+            ClipVertex& cv = modelVerts_[i];
+            cv.p = toCam(x, y, mountZ + v.y);
+            cv.u = v.u;
+            cv.v = v.v;
+            cv.c = c;
+        }
+        Batch batch{texture, nullptr, static_cast<int>(tris_.size()), 0, 255, part.linear};
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            const ClipVertex tri[3] = {modelVerts_[part.indices[t]], modelVerts_[part.indices[t + 1]], modelVerts_[part.indices[t + 2]]};
+            emit(batch, tri, 3);
+        }
+        if (batch.count > 0) {
+            items_.push_back({distance, false, static_cast<int>(batches_.size())});
+            batches_.push_back(batch);
+        }
+    }
+    if (startNs) {
+        modelMs_ += static_cast<double>(SDL_GetTicksNS() - startNs) / 1e6;
+        ++modelsDrawn_;
+    }
+    // A lit fire: the game's own flame standing in it (a billboard, animated), sized to it.
+    if (lit && f.art) {
+        static constexpr const char* kFlames[4] = {"SmallFlame", "MediumFlame", "Flame", "LargeFlame"};
+        for (const ModelPack::Fire& fire : mesh.fires) {
+            const std::size_t size = fire.width < 12 ? 0 : fire.width < 20 ? 1 : fire.width < 28 ? 2 : 3;
+            const TypeArt* flame = f.art->get(flameArt_[size], kFlames[size]);
+            if (!flame) {
+                continue;
+            }
+            Pose pose;
+            pose.time = f.time;
+            pose.netCode = static_cast<std::uint16_t>(seed);
+            pose.variant = seed;
+            const auto image = pickImage(*flame, pose);
+            const Sprite* s = image ? f.sprites.get(*image) : nullptr;
+            if (!s) {
+                continue;
+            }
+            const float fx = worldX(fire.x, fire.z);
+            const float fy = worldY(fire.x, fire.z);
+            // As the 2D view stands it at (fx, fy), lifted to the fire's floor.
+            const float sx = fx - flame->halfWidth + s->offsetX;
+            const float sy = fy - flame->halfHeight - flame->z + s->offsetY - (mountZ + fire.y);
+            addBoard(*s, sx, sy, fx, fy, Rgb{255, 255, 255}, 255, 0);
+        }
+    }
+    if (!thing) {
+        return;
+    }
+    // Its footprint (its bounds turned): the crosshair's prism (its foot), and on the floor its
+    // shadow (not a hanging's).
+    const SDL_FPoint c[4] = {{worldX(mesh.lo[0], mesh.lo[2]), worldY(mesh.lo[0], mesh.lo[2])},
+                             {worldX(mesh.hi[0], mesh.lo[2]), worldY(mesh.hi[0], mesh.lo[2])},
+                             {worldX(mesh.hi[0], mesh.hi[2]), worldY(mesh.hi[0], mesh.hi[2])},
+                             {worldX(mesh.lo[0], mesh.hi[2]), worldY(mesh.lo[0], mesh.hi[2])}};
+    if (mountZ <= 0 && distance < kFloorRadius) {
+        Caster caster;
+        std::copy(std::begin(c), std::end(c), caster.corners);
+        caster.height = mesh.hi[1];
+        casters_.push_back(caster);
+    }
+    if (const auto t = rayPrism(c, 4, mountZ + mesh.lo[1], mountZ + mesh.hi[1]); t && *t < pickDepth_) {
+        pickDepth_ = *t;
+        pick_ = SDL_FPoint{ox, oy};
+        pickThing_ = true;
+    }
+}
+
+void View3D::addPlacements(const Frame& f)
+{
+    if (!models_ || !modelsOn_ || models_->placements().empty()) {
+        return;
+    }
+    if (placedMap_ != f.view.serial()) {
+        // Once a map: the placements all of whose pieces it has, where the pack has them.
+        placedMap_ = f.view.serial();
+        placed_.clear();
+        for (const auto& p : models_->placements()) {
+            const bool all = std::ranges::all_of(p.pieces, [&](const ModelPack::Placement::Piece& piece) {
+                return std::ranges::any_of(f.view.objects_, [&](const MapView::Object& o) {
+                    return o.art && std::abs(o.x - piece.x) < 1 && std::abs(o.y - piece.y) < 1 && o.art->name == piece.name;
+                });
+            });
+            if (all) {
+                placed_.push_back(&p);
+            }
+        }
+    }
+    for (const auto* p : placed_) {
+        addModel(f, *p->mesh, p->x, p->y, p->yaw, 0, f.light, false, false, 0);
+    }
+}
+
 void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, const TypeArt& art,
                       float ox, float oy, const LightMap* light)
 {
@@ -2789,6 +3016,7 @@ void View3D::addThings(const Frame& f)
             }
         }
     }
+    addPlacements(f);
     // (The map's objects within the draw distance from the object grid, in their order.)
     f.view.objectGrid_.find(eyeX_ - kDrawDistance - 1, eyeY_ - kDrawDistance - 1, eyeX_ + kDrawDistance + 1, eyeY_ + kDrawDistance + 1,
                             objectsNear_);
@@ -2814,6 +3042,14 @@ void View3D::addThings(const Frame& f)
             continue; // the server's copy is in `extra`
         }
         if (std::hypot(o.x - eyeX_, o.y - eyeY_) > kDrawDistance) {
+            continue;
+        }
+        // What the model pack has a model for: that, from the map's copy (its live copy not
+        // drawn); lit (a fireplace), its fire's flames.
+        if (const ModelPack::Entry* model = still ? modelFor(*o.art) : nullptr) {
+            const bool lit = (o.art->classes & oc::Light) && o.enabled;
+            addModel(f, *model->mesh, o.x, o.y, model->yaw, model->mountZ, f.light, true, lit, o.extent);
+            solidSpots_.push_back({o.x, o.y});
             continue;
         }
         const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, f.time);
@@ -2915,7 +3151,11 @@ void View3D::addThings(const Frame& f)
     if (f.client && f.art) {
         for (const auto& [netCode, d] : f.client->world().drawables()) {
             const TypeArt* a = f.art->get(d.typeId);
-            if (!a || !d.enabled || a->editorOnly || !solidType(*a)) {
+            if (!a || !d.enabled || a->editorOnly) {
+                continue;
+            }
+            const ModelPack::Entry* model = modelFor(*a);
+            if (!model && !solidType(*a)) {
                 continue;
             }
             const auto x = static_cast<float>(d.x);
@@ -2926,6 +3166,11 @@ void View3D::addThings(const Frame& f)
             }
             if (sight_ && (offView(x, y) || // (Frame::sight: where the 2D view doesn't show it)
                            !sight_->drawableSeen(*a, SightMap::liveKey(netCode), x, y, static_cast<float>(d.z), 0, {}))) {
+                continue;
+            }
+            if (model) {
+                addModel(f, *model->mesh, x, y, model->yaw, model->mountZ, f.light, true, (a->classes & oc::Light) != 0, netCode);
+                solidSpots_.push_back({x, y}); // (its scene sprite not drawn too)
                 continue;
             }
             Pose pose;
@@ -3145,14 +3390,110 @@ void View3D::drawHeld(const Frame& f)
         SDL_SetTextureScaleMode(heldTarget_, SDL_SCALEMODE_LINEAR);
         SDL_RenderTextureRotated(f.renderer, heldTarget_, nullptr, &dst, angle, nullptr, SDL_FLIP_NONE);
     };
-    if (shield) {
+    // The pack's model when it has one (its grip low in the corner), else the picture.
+    if (shield && !drawHeldModel(f, *shieldArt, true, w * 0.17f - bobX, h * 0.97f + bobY, 0, light)) {
         draw(*shield, *shieldArt, 0.14f, 0.88f, 0.30f, -bobX, bobY, 0);
     }
-    if (weapon) {
+    if (weapon && !drawHeldModel(f, *weaponArt, false, w * 0.80f + bobX - swing * w * 0.16f, h * 1.0f + bobY - swing * h * 0.06f,
+                                 swing, light)) {
         // Turned upright (the ground picture lies blade down-right); a swing sweeps it across.
         draw(*weapon, *weaponArt, 0.80f, 0.80f, 0.55f, bobX - swing * w * 0.16f, bobY - swing * h * 0.06f,
              kHeldAngle - swing * 70.0);
     }
+}
+
+bool View3D::drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float gripX, float gripY, float swing, const Rgb& light)
+{
+    if (!models_ || !modelsOn_) {
+        return false;
+    }
+    auto it = heldOf_.find(&a);
+    if (it == heldOf_.end()) {
+        it = heldOf_.emplace(&a, models_->find("Held:" + a.name)).first;
+    }
+    if (!it->second) {
+        return false;
+    }
+    const ModelPack::Mesh& mesh = *it->second->mesh;
+    // The view's space: x right, y up, z ahead. The grip kDepth ahead, under (gripX, gripY).
+    constexpr float kDepth = 40;
+    const float cx = static_cast<float>(viewW_) / 2;
+    const float cy = static_cast<float>(viewH_) / 2;
+    const float gx = (gripX - cx) * kDepth / focal_;
+    const float gy = -(gripY - cy) * kDepth / focal_;
+    // Its turn from its grip frame (Equipment's: +Y the tip, +Z the blade's broad face; a shield +Z
+    // outward; a bow +X its shot, a crossbow +Y its shot and +Z up), row-major, v' = M v.
+    using M = std::array<float, 9>;
+    const auto mul = [](const M& p, const M& q) {
+        M r{};
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                r[i * 3 + j] = p[i * 3] * q[j] + p[i * 3 + 1] * q[3 + j] + p[i * 3 + 2] * q[6 + j];
+            }
+        }
+        return r;
+    };
+    const auto rad = [](float d) { return d * kPi / 180; };
+    const auto rx = [&](float d) { const float c = std::cos(rad(d)), s = std::sin(rad(d)); return M{1, 0, 0, 0, c, -s, 0, s, c}; };
+    const auto ry = [&](float d) { const float c = std::cos(rad(d)), s = std::sin(rad(d)); return M{c, 0, s, 0, 1, 0, -s, 0, c}; };
+    const auto rz = [&](float d) { const float c = std::cos(rad(d)), s = std::sin(rad(d)); return M{c, -s, 0, s, c, 0, 0, 0, 1}; };
+    M r;
+    if (shield) {
+        r = mul(rz(-8), ry(150)); // (its face turned to us and the middle, as its picture shows it)
+    } else if (a.name == "Bow") {
+        r = mul(rz(12), ry(-90));
+    } else if (a.name == "CrossBow") {
+        r = mul(ry(180 - 8), rx(-90));
+    } else {
+        // The tip up, leaning ahead and to the middle; a swing chops it down and across.
+        r = mul(rz(20 + 35 * swing), mul(rx(35 + 60 * swing), ry(-25)));
+    }
+    const auto turn = [&](float x, float y, float z) {
+        return std::array<float, 3>{r[0] * x + r[1] * y + r[2] * z, r[3] * x + r[4] * y + r[5] * z, r[6] * x + r[7] * y + r[8] * z};
+    };
+    // Shaded by its faces' turn to a light from above, behind and the left (both sides alike).
+    constexpr float kLx = -0.35f, kLy = 0.6f, kLz = -0.72f;
+    heldVerts_.clear();
+    heldTris_.clear();
+    for (std::size_t p = 0; p < mesh.parts.size(); ++p) {
+        const ModelPack::Part& part = mesh.parts[p];
+        const int first = static_cast<int>(heldVerts_.size());
+        for (const ModelPack::Vertex& v : part.vertices) {
+            const auto [x, y, z] = turn(v.x, v.y, v.z);
+            const float vz = std::max(z + kDepth, 1.0f);
+            const auto [nx, ny, nz] = turn(v.nx, v.ny, v.nz);
+            const float shade = (0.55f + 0.45f * std::abs(nx * kLx + ny * kLy + nz * kLz)) / 255;
+            heldVerts_.push_back({{cx + focal_ * (x + gx) / vz, cy - focal_ * (y + gy) / vz},
+                                  {light[0] * shade, light[1] * shade, light[2] * shade, 1},
+                                  {v.u, v.v}});
+        }
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            HeldTri tri{0, static_cast<int>(p), {}};
+            for (int k = 0; k < 3; ++k) {
+                const ModelPack::Vertex& v = part.vertices[part.indices[t + static_cast<std::size_t>(k)]];
+                tri.index[k] = first + static_cast<int>(part.indices[t + static_cast<std::size_t>(k)]);
+                tri.depth += turn(v.x, v.y, v.z)[2];
+            }
+            heldTris_.push_back(tri);
+        }
+    }
+    // Far to near (no depth buffer here: it's drawn over the scene), each run of one part's
+    // triangles in one call with its texture.
+    std::ranges::sort(heldTris_, [](const HeldTri& p, const HeldTri& q) { return p.depth > q.depth; });
+    for (std::size_t i = 0; i < heldTris_.size();) {
+        const int part = heldTris_[i].part;
+        heldIndices_.clear();
+        for (; i < heldTris_.size() && heldTris_[i].part == part; ++i) {
+            heldIndices_.insert(heldIndices_.end(), std::begin(heldTris_[i].index), std::end(heldTris_[i].index));
+        }
+        const ModelPack::Part& p = mesh.parts[static_cast<std::size_t>(part)];
+        if (SDL_Texture* texture = models_->texture(f.renderer, p.texture)) {
+            SDL_SetTextureScaleMode(texture, p.linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+            SDL_RenderGeometry(f.renderer, texture, heldVerts_.data(), static_cast<int>(heldVerts_.size()), heldIndices_.data(),
+                               static_cast<int>(heldIndices_.size()));
+        }
+    }
+    return true;
 }
 
 namespace {
@@ -3607,6 +3948,11 @@ void View3D::draw(const Frame& f)
             depth_ = DepthPass::create(f.renderer);
         }
     }
+    // The model pack once, with the depth pass (models drawn only with it).
+    if (depth_ && !modelsTried_ && !modelPath_.empty()) {
+        modelsTried_ = true;
+        models_ = ModelPack::open(modelPath_);
+    }
 
     // The old place during a ride, then ours, then the old laid over ours by the band.
     if (ride_) {
@@ -3639,8 +3985,11 @@ void View3D::draw(const Frame& f)
             lastLog = SDL_GetTicks();
             SDL_Log("view3d: pick %s at %.0f,%.0f", targetThing_ ? "thing" : "ground", pick_->x, pick_->y);
             if (drawFrames_ > 0) {
-                SDL_Log("view3d: draw %.2f ms a frame (%d frames)", drawMs_ / drawFrames_, drawFrames_);
+                SDL_Log("view3d: draw %.2f ms a frame (%d frames); models %.3f ms a frame (%.1f a frame)", drawMs_ / drawFrames_,
+                        drawFrames_, modelMs_ / drawFrames_, static_cast<double>(modelsDrawn_) / drawFrames_);
             }
+            modelMs_ = 0;
+            modelsDrawn_ = 0;
             drawMs_ = 0;
             drawFrames_ = 0;
         }

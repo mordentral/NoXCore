@@ -50,6 +50,7 @@
 #include "sprite_cache.hpp"
 #include "thing_art.hpp"
 #include "view3d_gpu.hpp"
+#include "view3d_models.hpp"
 
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/things/modifier.hpp"
@@ -60,6 +61,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -97,6 +99,18 @@ public:
     float wallRaise() const { return wallRaise_; }
     /// Degrees: yaw 0 east, 90 south (Nox's facing); pitch up positive.
     void setLook(float yawDegrees, float pitchDegrees);
+
+    /// The 3D model pack (view3d_models.hpp), an optional download: this file (--model-pack),
+    /// else the first of findModelPack's `candidates` there (beside noxcore.exe, the game folder;
+    /// looked for once). Read the first time the view draws with the depth pass: models are drawn
+    /// only with it (the fallback's back-to-front order can't sort a model's own faces).
+    void setModelPack(std::filesystem::path path) { modelPath_ = std::move(path); }
+    void findModelPack(std::span<const std::filesystem::path> candidates);
+    /// Things the pack has a model for drawn as their models (the console's view3d models; on).
+    void setModels(bool on) { modelsOn_ = on; }
+    bool models() const { return modelsOn_; }
+    /// The pack is read and in use.
+    bool hasModelPack() const { return models_ != nullptr; }
 
     /// Each frame before anything else: whether the world is up (a game, or the map viewer), and
     /// whether a window or menu wants the mouse (the cursor is back while one is).
@@ -371,6 +385,19 @@ private:
     const ShadowInfo& columnFit(const Frame& f, std::int32_t image);
     std::unordered_map<std::int32_t, ShadowInfo> shadows_;
     const void* shadowMods_ = nullptr; ///< (noxcpp) the mod pictures shadows_' from kModImageBase are of
+    /// A model (the pack's) stood at (ox, oy) turned `yaw` degrees clockwise and `mountZ` up: its
+    /// parts lit per vertex by the map's light (`light`, null: full) and shaded by their faces'
+    /// turn, fogged. `thing`: the crosshair finds it (its foot) and it casts its shadow (a bridge
+    /// does neither). `lit`: its fires' flames stand in it, the game's own animated flame
+    /// (`seed` staggers their frames).
+    void addModel(const Frame& f, const ModelPack::Mesh& mesh, float ox, float oy, float yaw, float mountZ,
+                  const LightMap* light, bool thing, bool lit, std::uint32_t seed);
+    /// The pack's model for a type while models are on, else null (looked up once a type).
+    const ModelPack::Entry* modelFor(const TypeArt& art);
+    /// The pack's model of a wall (Wall_<set>_<direction>_v<variant>), or null: kept a kind.
+    const ModelPack::Entry* wallModel(const Frame& f, const nox::map::Wall& w);
+    /// The pack's placements whose pieces this map has (worked out once a map), drawn.
+    void addPlacements(const Frame& f);
     /// Whether a type is drawn as a solid (IMMOBILE with a box extent, not hung on a wall, not
     /// animated, not a floor thing).
     static bool solidType(const TypeArt& art);
@@ -419,6 +446,9 @@ private:
     std::int32_t castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base);
     void drawFloorTexture(const Frame& f);
     void drawHeld(const Frame& f);
+    /// A held item as the pack's model (Held:<name>), its grip at (gripX, gripY) on the screen;
+    /// false when the pack has none (then drawHeld draws its picture).
+    bool drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float gripX, float gripY, float swing, const Rgb& light);
     /// How far a jump lifts our eye now (world units, negative: the crouches), from jumpCurve_.
     float jumpLift(const Frame& f);
     /// jumpCurve_ worked out for a player type's art (once a type).
@@ -504,6 +534,31 @@ private:
     std::vector<std::uint32_t> wallsNear_; ///< addWalls' walls near the eye (MapView::wallGrid), reused
     std::vector<std::uint32_t> objectsNear_; ///< the floor's and addThings' map objects near the eye (MapView's object grid), reused
     std::vector<SDL_Vertex> runVerts_; ///< drawSorted's merged batches
+
+    // The model pack (setModelPack).
+    std::filesystem::path modelPath_;
+    bool modelSearched_ = false; ///< findModelPack has looked
+    bool modelsTried_ = false;   ///< the pack read (or not there)
+    bool modelsOn_ = true;
+    std::unique_ptr<ModelPack> models_;
+    std::unordered_map<const TypeArt*, const ModelPack::Entry*> modelOf_; ///< modelFor's
+    std::unordered_map<std::uint32_t, const ModelPack::Entry*> wallModelOf_; ///< wallModel's, by set, direction, variant
+    std::unordered_map<const TypeArt*, const ModelPack::Entry*> heldOf_;       ///< drawHeldModel's
+    std::vector<SDL_Vertex> heldVerts_;                                        ///< drawHeldModel's, reused
+    struct HeldTri {
+        float depth;
+        int part;
+        int index[3];
+    };
+    std::vector<HeldTri> heldTris_; ///< drawHeldModel's, reused
+    std::vector<int> heldIndices_;  ///< drawHeldModel's, reused
+    const void* wallModelSets_ = nullptr; ///< the wall sets wallModelOf_ was found for
+    std::optional<std::uint64_t> placedMap_; ///< the map (MapView::serial) placed_ was worked out for
+    std::vector<const ModelPack::Placement*> placed_;
+    ThingArt::Named flameArt_[4]; ///< SmallFlame, MediumFlame, Flame, LargeFlame
+    std::vector<ClipVertex> modelVerts_; ///< addModel's vertices of a part, camera space
+    double modelMs_ = 0; ///< NOXSDL_VIEW3D_DEBUG: addModel's time since the last log line
+    int modelsDrawn_ = 0;
 
     std::unique_ptr<DepthPass> depth_; ///< the depth-buffered drawing, when the renderer's GPU allows it
     bool depthTried_ = false;
