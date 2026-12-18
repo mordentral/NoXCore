@@ -5500,6 +5500,11 @@ trap_set = Ловушки {n}
 [input]
 noxcore_section = NoX Core
 replay_keep = Сохранить повтор этой игры
+wasd_move_key = {key} отвечает за движение, пока включено движение WASD: нажмите другую клавишу
+wasd_movement = Движение WASD
+wasd_note = {move} — движение; у заклинаний и масштаба карты свои клавиши
+wasd_off = Выкл.
+wasd_on = Вкл.
 
 [input_mode]
 controller = Контроллер

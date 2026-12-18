@@ -337,6 +337,7 @@ void runGameTests(App& app, bool inGame)
            SDL_GetTicks() - app.inGameSinceMs >= app.mouseScript.front().atMs) {
         const auto m = app.mouseScript.front();
         app.mouseScript.erase(app.mouseScript.begin());
+        const auto mouseBefore = app.testMouse;
         app.testMouse = SDL_FPoint{m.x, m.y};
         if (m.action == 7) {
             if (app.console) {
@@ -347,6 +348,13 @@ void runGameTests(App& app, bool inGame)
             const SDL_Event e = scriptedKey(m);
             pushKeyTap(e.key.key, e.key.scancode); // a key pressed and let go
             app.testMouse.reset();
+        } else if (m.action == 9 || m.action == 10) {
+            SDL_Event e = scriptedKey(m); // (a key pressed, or let go: held between)
+            if (m.action == 10) {
+                e = keyEvent(e.key.key, e.key.scancode, false);
+            }
+            SDL_PushEvent(&e);
+            app.testMouse = mouseBefore; // (the mouse stays where it was)
         } else if (m.action == 5) {
             pushKeyTap(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE); // Escape pressed and let go
         } else {

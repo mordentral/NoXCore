@@ -80,7 +80,7 @@ std::vector<std::string> InputBindings::press(std::uint32_t code)
 {
     down_.insert(code);
     std::vector<std::string> out;
-    for (const auto* list : {&config_.bindings, &padBindings_}) {
+    for (const std::vector<cfg::Binding>* list : {&inUse().bindings, &std::as_const(padBindings_)}) {
         for (const auto& b : *list) {
             if (std::ranges::find(b.keys, code) == b.keys.end()) {
                 continue;
@@ -105,7 +105,7 @@ bool InputBindings::held(std::string_view control) const
     if (const int index = InputBindings::control(control); index >= 0) {
         return held(index);
     }
-    for (const auto* b : config_.bindingsFor(control)) {
+    for (const auto* b : inUse().bindingsFor(control)) {
         if (std::ranges::all_of(b->keys, [&](std::uint32_t k) { return down_.contains(k); })) {
             return true;
         }
@@ -125,7 +125,7 @@ bool InputBindings::held(int control) const
         return false;
     }
     for (const std::size_t b : bindingsByControl_[static_cast<std::size_t>(control)]) {
-        if (std::ranges::all_of(config_.bindings[b].keys, [&](std::uint32_t k) { return down_.contains(k); })) {
+        if (std::ranges::all_of(inUse().bindings[b].keys, [&](std::uint32_t k) { return down_.contains(k); })) {
             return true;
         }
     }
@@ -139,12 +139,20 @@ bool InputBindings::held(int control) const
 
 void InputBindings::configChanged()
 {
+    // ((noxcpp) WASD Movement's overlay on the player's bindings, while it's on.)
+    if (wasd_) {
+        inUse_ = config_;
+        inUse_.bindings = wasdmove::overlay(config_.bindings, wasdKeys_);
+    } else {
+        inUse_ = {};
+    }
     // (Each control's bindings in file order, as Config::bindingsFor finds them.)
+    const auto& bindings = inUse();
     const auto controls = cfg::controlNames();
     bindingsByControl_.assign(controls.size(), {});
     for (std::size_t i = 0; i < controls.size(); ++i) {
-        for (const auto* b : config_.bindingsFor(controls[i].name)) {
-            bindingsByControl_[i].push_back(static_cast<std::size_t>(b - config_.bindings.data()));
+        for (const auto* b : bindings.bindingsFor(controls[i].name)) {
+            bindingsByControl_[i].push_back(static_cast<std::size_t>(b - bindings.bindings.data()));
         }
     }
     padByControl_.assign(controls.size(), {});
@@ -182,7 +190,7 @@ std::string InputBindings::layoutName(std::uint32_t code)
 
 std::string InputBindings::labelFor(std::string_view control) const
 {
-    for (const auto* b : config_.bindingsFor(control)) {
+    for (const auto* b : inUse().bindingsFor(control)) {
         if (b->keys.size() != 1) {
             continue; // (a combination doesn't fit a slot's label)
         }

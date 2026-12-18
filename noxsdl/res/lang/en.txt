@@ -5453,6 +5453,11 @@ trap_set = Trap Set {n}
 [input]
 noxcore_section = NoX Core
 replay_keep = Keep This Game's Replay
+wasd_move_key = {key} moves you while WASD Movement is on: press another key
+wasd_movement = WASD Movement
+wasd_note = {move} move; Cast Spell and Map Zoom get keys of their own
+wasd_off = Off
+wasd_on = On
 
 [input_mode]
 controller = Controller

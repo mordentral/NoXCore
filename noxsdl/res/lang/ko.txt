@@ -5408,6 +5408,11 @@ trap_set = 함정 세트 {n}
 [input]
 noxcore_section = NoX Core
 replay_keep = 이 게임의 리플레이 보관
+wasd_move_key = WASD 이동이 켜져 있는 동안 {key}는 이동 키입니다: 다른 키를 누르세요
+wasd_movement = WASD 이동
+wasd_note = {move} 이동, 주문과 지도 확대/축소는 별도 키 사용
+wasd_off = 끔
+wasd_on = 켬
 
 [input_mode]
 controller = 컨트롤러

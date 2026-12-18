@@ -18,10 +18,19 @@
 // set here). Back gives the hotkeys whose key changed to onSaveModKeys (noxcore.cfg's, never nox.cfg).
 // NoX Core's own controls are rows of that kind too: the replay keep key in a "NoX Core" section, and
 // Select Spell Set 1-5 straight after the game's Select Spell Set (modkeys::Row::after).
+// (noxcpp) WASD Movement (wasd_move.hpp) is the list's first row, On or Off (a click on it switches
+// it), with a line under it saying what it does; Back gives a change to it or its keys to
+// onSaveWasd (noxcore.cfg's). While it's on the rows show the keys as they work: Cast Spell 1-5 and
+// the map's zoom their WASD keys (wasdmove::Keys), set here like any other and kept in noxcore.cfg
+// (their own, nox.cfg's, stay as they were for when it's off); a key the overlay has shows in no
+// other row. Another control's key is set as ever (nox.cfg's), and leaves every cell it was in, the
+// WASD keys' too. W A S D can't be given to anything while it's on (the box says so and waits for
+// another key). Off, the window is as it always was (the WASD keys kept as they are).
 #pragma once
 
 #include "gui.hpp"
 #include "mod_hotkeys.hpp"
+#include "wasd_move.hpp"
 
 #include "noxcore/config/nox_config.hpp"
 
@@ -46,13 +55,17 @@ public:
         /// (noxcpp) Back: the mod hotkeys whose key changed, by setting name (none: no key); told
         /// before onSave, which follows it.
         std::function<void(const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>&)> onSaveModKeys;
+        /// (noxcpp) Back: WASD Movement switched on or off, or its keys changed; told before onSave.
+        std::function<void(bool, const wasdmove::Keys&)> onSaveWasd;
     };
 
     InputConfigWindow(gui::Resources res, std::filesystem::path gameDir, Callbacks callbacks);
 
     bool isOpen() const { return open_; }
-    /// Opens it on `config`'s bindings, and (noxcpp) the running mod's hotkeys `modRows`.
-    void open(const nox::config::Config& config, std::vector<modkeys::Row> modRows = {});
+    /// Opens it on `config`'s bindings, and (noxcpp) the running mod's hotkeys `modRows` and WASD
+    /// Movement (`wasd`: on) and its keys.
+    void open(const nox::config::Config& config, std::vector<modkeys::Row> modRows = {}, bool wasd = false,
+              const wasdmove::Keys& wasdKeys = wasdmove::defaultKeys());
     /// Shuts it; with `save`, the bindings go to onSave first.
     void close(bool save);
 
@@ -64,13 +77,22 @@ public:
 private:
     struct Row {
         std::string control;
-        std::optional<std::uint32_t> keys[2];
+        wasdmove::KeyPair keys; ///< its own (nox.cfg's; a hotkey's: the first)
         // (noxcpp) A mod's hotkey's row (`mod` its index in modRows_), or its section's heading.
         int mod = -1;
         bool heading = false;
+        /// (noxcpp) WASD Movement's row (its switch) or the line under it.
+        enum class Wasd : std::uint8_t { None, Switch, Note } wasd = Wasd::None;
     };
     /// Whether a row's cell takes a key (not a heading's, nor a hotkey's second: its pad button).
-    bool cellTakes(const Row& r, int column) const { return !r.heading && (r.mod < 0 || column == 0); }
+    bool cellTakes(const Row& r, int column) const
+    {
+        return !r.heading && r.wasd == Row::Wasd::None && (r.mod < 0 || column == 0);
+    }
+    /// (noxcpp) A game control's row's place in WASD Movement's keys (Cast Spell 1-5, the zoom).
+    static std::optional<std::size_t> laid(const Row& r);
+    /// (noxcpp) The key a game control's cell shows (wasdmove::shownKey).
+    std::optional<std::uint32_t> shownKey(const Row& r, int column) const;
 
     bool onMessage(int message, gui::Window& from);
     /// The rows from a configuration's bindings.
@@ -92,6 +114,10 @@ private:
     nox::config::Config config_;
     std::vector<Row> rows_;
     std::vector<modkeys::Row> modRows_; ///< (noxcpp: as they were when it opened)
+    bool wasd_ = false;       ///< (noxcpp) WASD Movement as the window has it
+    bool wasdAtOpen_ = false; ///< (and as it was when it opened)
+    wasdmove::Keys wasdKeys_{};       ///< (noxcpp) its keys as the window has them
+    wasdmove::Keys wasdKeysAtOpen_{}; ///< (and as they were when it opened)
     gui::Window* window_ = nullptr;
     gui::Window* popup_ = nullptr;
     /// The cell waiting for a key: its column (0 first key, 1 second) and row.

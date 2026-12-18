@@ -15,7 +15,13 @@
 //
 // (noxcpp) A game controller's buttons are bound beside nox.cfg's keys (setPadBindings: pad codes,
 // pad/pad_bindings.hpp), matched and held the same way, and never written to nox.cfg.
+//
+// (noxcpp) WASD Movement (setWasd, wasd_move.hpp): while it's on, the bindings matched are the
+// config's with its keys laid over them (inUse()); config() stays the player's own, what nox.cfg
+// keeps. Off, inUse() is config().
 #pragma once
+
+#include "wasd_move.hpp"
 
 #include "noxcore/config/nox_config.hpp"
 
@@ -35,7 +41,22 @@ class InputBindings {
 public:
     explicit InputBindings(nox::config::Config config) : config_(std::move(config)) { configChanged(); }
 
+    /// The player's own settings and bindings (what nox.cfg keeps).
     const nox::config::Config& config() const { return config_; }
+    /// (noxcpp) The bindings matched: config()'s, or with WASD Movement on its overlay
+    /// (wasdmove::overlay). For who has a key; never written to a file.
+    const nox::config::Config& inUse() const { return wasd_ ? inUse_ : config_; }
+    /// (noxcpp) WASD Movement on or off, with the laid controls' keys (wasdmove::Keys): its overlay
+    /// in use or not, what's held kept.
+    void setWasd(bool on, const wasdmove::Keys& keys)
+    {
+        if (on != wasd_ || keys != wasdKeys_) {
+            wasd_ = on;
+            wasdKeys_ = keys;
+            configChanged();
+        }
+    }
+    bool wasd() const { return wasd_; }
     void setConfig(nox::config::Config config)
     {
         config_ = std::move(config);
@@ -103,15 +124,18 @@ public:
     void layoutChanged() { labelsChanged(); }
 
 private:
-    /// What's worked out from the config again whenever it changes: each control's bindings (by its
-    /// place in the control table), TranslucentConsole and the labels.
+    /// What's worked out from the config again whenever it changes: the bindings in use (inUse),
+    /// each control's (by its place in the control table), TranslucentConsole and the labels.
     void configChanged();
     void labelsChanged();
     std::string labelFor(std::string_view control) const;
 
     nox::config::Config config_;
+    bool wasd_ = false;          ///< (noxcpp) WASD Movement's overlay in use
+    wasdmove::Keys wasdKeys_ = wasdmove::defaultKeys(); ///< (noxcpp) its laid controls' keys
+    nox::config::Config inUse_;  ///< (noxcpp) config_ with it (only while wasd_)
     std::set<std::uint32_t> down_;
-    std::vector<std::vector<std::size_t>> bindingsByControl_; ///< indexes in config_.bindings
+    std::vector<std::vector<std::size_t>> bindingsByControl_; ///< indexes in inUse().bindings
     std::vector<nox::config::Binding> padBindings_;           ///< (noxcpp) the game controller's
     std::vector<std::vector<std::size_t>> padByControl_;      ///< indexes in padBindings_
     std::uint32_t releases_ = 0;

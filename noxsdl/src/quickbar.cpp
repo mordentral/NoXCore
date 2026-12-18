@@ -175,9 +175,14 @@ void castSlot(App& app, std::size_t i)
     if (nox::client::isModAbility(slot.id)) {
         useModSlot(app, slot.id, app.controlKey, false); // (noxcpp: a mod's ability, client level 18)
     } else if (isWarrior(app)) {
-        client.useAbility(static_cast<std::uint8_t>(slot.id));
+        if (!wasdHoldAbility(app, static_cast<std::uint8_t>(slot.id))) { // ((noxcpp) WASD Movement)
+            client.useAbility(static_cast<std::uint8_t>(slot.id));
+        }
     } else if (nox::client::isTaggedAbility(slot.id)) {
-        client.useAbility(static_cast<std::uint8_t>(nox::client::untagged(slot.id))); // (multiclass)
+        const auto ability = static_cast<std::uint8_t>(nox::client::untagged(slot.id)); // (multiclass)
+        if (!wasdHoldAbility(app, ability)) {
+            client.useAbility(ability);
+        }
     } else if (slot.id != 0) {
         const std::array<std::uint32_t, 1> spells{slot.id};
         client.castSpells(spells, slot.target);
@@ -1310,6 +1315,7 @@ bool leftMouse(App& app, bool down, float x, float y)
                                (app.book && app.book->contains(x, y, w, h)) ||
                                (a.trap && hit && hit->kind == HudHit::Kind::TrapBuild);
             if (!onGui) {
+                wasdAim(app, a.ability || a.trap ? 0 : a.id); // ((noxcpp) WASD Movement: the keys' run paused for it)
                 if (const auto v = app.view3d.cursorMouse(app.camera)) {
                     x = v->x; // (the 3D view: the crosshair's point)
                     y = v->y;
@@ -1322,7 +1328,9 @@ bool leftMouse(App& app, bool down, float x, float y)
                 } else if (nox::client::isModAbility(a.id)) {
                     useModBarAbility(app, a.id); // (noxcpp: a mod's, at the click)
                 } else if (a.ability) {
-                    client.useAbility(static_cast<std::uint8_t>(a.id));
+                    if (!wasdHoldAbility(app, static_cast<std::uint8_t>(a.id))) { // ((noxcpp) WASD Movement)
+                        client.useAbility(static_cast<std::uint8_t>(a.id));
+                    }
                 } else {
                     const std::array<std::uint32_t, 1> spells{a.id};
                     client.castSpells(spells, false);

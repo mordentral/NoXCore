@@ -218,6 +218,10 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
                 e.modHotkeys[name] = key;
             }
+        } else if (name == wasdmove::kSetting) {
+            e.wasdMovement = on; // ((noxcpp) WASD Movement)
+        } else if (wasdmove::readSetting(name, std::string_view(line).substr(eq + 1), e.wasdKeys)) {
+            // ((noxcpp) its keys for Cast Spell 1-5 and the map's zoom: nox.cfg's names, or None)
         } else if (spellsetkeys::readSetting(name, std::string_view(line).substr(eq + 1), e.spellSetKeys)) {
             // ((noxcpp) Select Spell Set 1-5's keys: nox.cfg's name of one, or None)
         } else if (name == modkeys::kReplayKeepSetting) {
@@ -269,6 +273,10 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
         out << modkeys::kReplayKeepSetting << " = " << e.replayKeepKey << "\n";
     }
     out << spellsetkeys::settingLines(e.spellSetKeys);
+    if (e.wasdMovement) {
+        out << wasdmove::kSetting << " = 1\n"; // ((noxcpp) only while it's on: no line, off)
+    }
+    out << wasdmove::settingLines(e.wasdKeys); // ((noxcpp) only those not the default's)
     for (const auto& [name, key] : e.modHotkeys) {
         if (modkeys::fromSettingName(name) && (key == modkeys::kNoKey || nox::config::findKey(key))) {
             out << name << " = " << key << "\n"; // (only a setting's name and a key's: a line each)
@@ -319,6 +327,8 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.modHotkeys = app.modHotkeys;
     e.replayKeepKey = app.replayKeepKey;
     e.spellSetKeys = app.spellSetKeys;
+    e.wasdMovement = app.wasdMovement;
+    e.wasdKeys = app.wasdKeys;
     const auto modeOnly = [&app](std::string_view screen) {
         const auto it = app.charactersModeOnly.find(screen);
         return it != app.charactersModeOnly.end() && it->second;
@@ -523,6 +533,11 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.modHotkeys = e.modHotkeys;
     app.replayKeepKey = e.replayKeepKey;
     app.spellSetKeys = e.spellSetKeys;
+    app.wasdMovement = e.wasdMovement;
+    app.wasdKeys = e.wasdKeys;
+    if (app.input) {
+        app.input->setWasd(e.wasdMovement, e.wasdKeys); // ((noxcpp) its overlay on the bindings in use)
+    }
     app.charactersModeOnly = {{"host", e.charactersModeOnlyHost}, {"join", e.charactersModeOnlyJoin}, {"local", e.charactersModeOnlyLocal}};
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         const auto* key = nox::config::findKey(e.modAbilityKeys[i]);
