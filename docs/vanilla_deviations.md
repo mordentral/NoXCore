@@ -357,10 +357,10 @@ Options switch unless noted.
     likewise) is drawn while part of where it's drawn this frame (its image's own rectangle, its
     box and its shape's box, grown 16 units) is on the screen and in sight from the eye (any of
     that piece's corners or its middle clear): one whose position is off the screen (2026-12-18),
-    and anything but a creature or player whose position is within 2 units of the screen's sides
-    (2026-12-19; original_bugs.md, OB-445). Elsewhere on the screen, and for a creature or player
-    in that band, the game's test decides, so who sees whom is unchanged; the cursor's hover and
-    the pickups keep the game's test for everything.
+    and one whose position is within 2 units of the screen's sides, creatures and players
+    included (2026-12-19; original_bugs.md, OB-445). Elsewhere on the screen the game's test
+    decides, so who sees whom past walls and pillars is unchanged; the cursor's hover and the
+    pickups keep the game's test for everything.
 - **Improved wall culling** (2026-10-14; the console's `noxsdl walls classic on` brings back the game's for comparison). The floor's region,
   the drawables' sight test and the blockers reached stay the game's; only which walls are drawn
   and where they're cut differ (noxcore client::SightRegion::setImprovedWalls / wallView, noxsdl

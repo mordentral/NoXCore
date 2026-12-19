@@ -22,7 +22,6 @@
 
 #include "noxcore/client/sight.hpp"
 #include "noxcore/map/sections.hpp"
-#include "noxcore/things/object_class.hpp"
 #include "noxcore/things/thing_db.hpp"
 
 #include <SDL3/SDL.h>
@@ -86,18 +85,11 @@ public:
     /// (`doorAngle`); anything else by its line from the eye and, failing that, by its box on the
     /// screen (from `image`, the generic draw's last image of it). Our own unit is the caller's.
     /// `bounds` (world: left, top, right, bottom), where it's drawn this frame: one whose position
-    /// is off the screen, or (but for a creature) in the screen's edge band, is seen while part of
-    /// those is on the screen and in sight, whatever the rest of the test says
-    /// (SightRegion::boundsTaken, boundsSeen).
+    /// is off the screen or in the screen's edge band (creatures too) is seen while part of those
+    /// is on the screen and in sight, whatever the rest of the test says (SightRegion::boundsTaken,
+    /// boundsSeen).
     bool drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
                       const nox::client::DrawnImage& image, const SDL_FRect* bounds = nullptr) const;
-    /// (noxcpp) A creature or player (MONSTER or PLAYER class): drawableSeen takes its bounds only
-    /// while its position is off the screen, not in the screen's edge band (on the screen the
-    /// game's test alone decides who sees it).
-    static bool creature(const TypeArt& art)
-    {
-        return (art.classes & (nox::things::ObjectClass::Monster | nox::things::ObjectClass::Player)) != 0;
-    }
 
     /// Whether the eye sees the point (one on the region's edge counts). A point off the view is
     /// seen when the place its line from the eye leaves the view is. (The floor's and effects'

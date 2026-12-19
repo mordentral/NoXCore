@@ -40,10 +40,10 @@
 //              screen (3 in from the sides past 6 wide, 11 from the top and bottom past 21 tall,
 //              when it's sized by an image) must both be clear from the eye
 //   (noxcpp)   one the game leaves unseen, with its drawn bounds given, whose position is off
-//              the screen, or, for anything but a creature, in the screen's edge band
-//              (boundsTaken): seen while those bounds are partly on the screen and in sight
-//              (boundsSeen), so a big image (a bridge) at the screen's edge isn't dropped while
-//              part of it shows. Anything the game's test sees is seen as before.
+//              the screen or in the screen's edge band (boundsTaken; creatures too): seen while
+//              those bounds are partly on the screen and in sight (boundsSeen), so a big image
+//              (a bridge) at the screen's edge isn't dropped while part of it shows. Anything the
+//              game's test sees is seen as before; away from the edge band it alone decides.
 #pragma once
 
 #include <array>
@@ -218,17 +218,13 @@ public:
         /// (with its shape's, grown by kBoundsMargin) is on the screen and in sight (boundsSeen):
         /// one partly on the screen never vanishes before it's off.
         std::optional<std::array<int, 4>> bounds;
-        /// (noxcpp) A creature's or player's (MONSTER or PLAYER class): its bounds count only
-        /// while its position is off the screen, not in the edge band (on the screen the game's
-        /// test alone decides who sees it).
-        bool creature = false;
     };
     /// (noxcpp) How far past a drawable's drawn bounds boundsSeen still counts it on the
     /// screen: drawn a little early rather than popping in late.
     static constexpr int kBoundsMargin = 16;
     /// (noxcpp) The screen's edge band, in units from each side: a position there is taken by its
-    /// drawn bounds as one off the screen is (but for a creature's), since the line to one on
-    /// the first or last row or column ends on the polygon's edge.
+    /// drawn bounds as one off the screen is (a creature's too), since the line to one on the
+    /// first or last row or column ends on the polygon's edge.
     static constexpr int kEdgeBand = 2;
     /// A box on the screen, view-relative (the polygon's units), its sides inclusive.
     struct ScreenBox {
@@ -246,9 +242,9 @@ public:
     /// to the screen; seen when any of that piece's corners or its middle is clear from the eye.
     /// False when the piece is empty or there are no bounds.
     bool boundsSeen(const Target& t, int sx, int sy) const;
-    /// (noxcpp) Whether the drawable sight test takes `t`'s drawn bounds, its position at (sx, sy)
-    /// on the screen: off the screen, or within kEdgeBand of a side for anything but a creature.
-    bool boundsTaken(const Target& t, int sx, int sy) const;
+    /// (noxcpp) Whether the drawable sight test takes a drawable's drawn bounds, its position at
+    /// (sx, sy) on the screen: off the screen, or within kEdgeBand of a side.
+    bool boundsTaken(int sx, int sy) const;
     /// Whether the segment between the screen points crosses none of the polygon's edges. (One
     /// from the eye looks only at the edges its angle can meet: the same answer.)
     bool lineClear(int ax, int ay, int bx, int by) const;

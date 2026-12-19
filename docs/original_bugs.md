@@ -2064,9 +2064,11 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   test, it's seen while part of where it's drawn this frame (its drawn bounds, with its box and
   its shape's, grown 16 units) is on the screen and in sight from the eye (boundsSeen; noxsdl's
   MapView gives the bounds there, and SightMap::drawableSeen takes sight blockers and doors the
-  sweep didn't reach the same way). A creature or player in that band keeps the game's test; away
-  from the screen's sides the game's test decides for everything (vanilla_deviations.md, VD-05).
-- **Fixed** 2026-12-19 by the owner's OK.
+  sweep didn't reach the same way). Creatures and players in that band likewise (a monster whose
+  feet are on the top row, its legs on the screen, was dropped the same way); away from the
+  screen's sides the game's test decides for everything, so a monster behind a wall stays hidden
+  (vanilla_deviations.md, VD-05).
+- **Fixed** 2026-12-19 by the owner's OK (creatures included at the owner's request).
 
 ### OB-436: A door standing on a wall cell turns into the wall on a joining client
 - **Where:** as the server reads each door's map record it marks the wall cell half the door's
