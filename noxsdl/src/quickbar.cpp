@@ -1297,11 +1297,13 @@ bool leftMouse(App& app, bool down, float x, float y)
 {
     const int w = app.camera.viewWidth;
     const int h = app.camera.viewHeight;
-    if (!down && app.inventory && app.inventory->dragging() && inventoryMouse(app, false, x, y)) {
+    if (!down && app.inventory && (app.inventory->dragging() || app.inventory->sliderHeld()) &&
+        inventoryMouse(app, false, x, y)) {
         // An item held from the inventory is let go there first, wherever the release is (the
         // inventory window holds the mouse while it drags: wndSetCaptureMain). Taken by the book,
         // the cage or a target cursor instead, the item stayed held, and the next press on a cell
         // took another, leaving the first out of the grid: the bottle slots kept its count.
+        // The scroll bar's knob or track, pressed, is let go there the same way.
         return true;
     }
     if (app.armed) {

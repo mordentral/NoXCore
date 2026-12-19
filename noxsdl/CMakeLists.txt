@@ -113,6 +113,7 @@ add_executable(noxsdl WIN32
     src/controller_window.cpp
     src/inventory.cpp
     src/inventory_grid.cpp
+    src/inventory_slider.cpp
     src/item_names.cpp
     src/mod_hotkeys.cpp
     src/mod_images.cpp

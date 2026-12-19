@@ -511,7 +511,8 @@ void Inventory::update(const nox::client::World& world, std::uint32_t frame)
                 // Shut, it opens on the tray and the doll again (inventoryDrawAllMB).
                 if (journal_) {
                     journalScroll_ = scroll_;
-                    scroll_ = trayScroll_;
+                    journal_ = false;
+                    setScroll(trayScroll_);
                 }
                 journal_ = false;
                 stats_ = false;
@@ -872,12 +873,14 @@ void Inventory::draw(SDL_Renderer* r, const nox::client::World& world, std::uint
     const auto lit = [&](float x, float y, float bw, float bh) {
         return mx >= x && my >= y && mx < x + bw && my < y + bh;
     };
+    // The scroll bar's knob first: the arrows are drawn over it (at the bottom its picture runs down
+    // behind the down arrow). The journal's range follows its text as that grows.
+    if (slider_.most() != std::max(1, scrollMax())) {
+        slider_.set(scroll_, scrollMax());
+    }
+    drawNamed(r, "InventorySliderButton", px + InventorySlider::kX, py + slider_.imageTop(), s);
     drawNamed(r, lit(522, 2, 20, 25) ? "InventoryUpButtonLit" : "InventoryUpButton", px + 522, py + 2, s);
     drawNamed(r, lit(522, 148, 20, 25) ? "InventoryDownButtonLit" : "InventoryDownButton", px + 522, py + 148, s);
-    // The slider's knob travels 75 pixels (its 91-pixel track less the knob's 16) over the scroll range.
-    const int most = std::max(1, scrollMax());
-    drawNamed(r, "InventorySliderButton", px + 524,
-              py + 42 + static_cast<float>(std::min(scroll_, most)) * (91 - 16) / static_cast<float>(most), s);
     // The page buttons show the page they go to.
     if (stats_) {
         if (lit(5, 186, 34, 34)) {
@@ -1136,9 +1139,14 @@ bool Inventory::mouseDown(float x, float y, int w, int h, const nox::client::Wor
         toggle();
         return true;
     }
-    // The slider's track: jump to the point pressed.
-    if (button(524, 42, 16, 91)) {
-        scroll_ = std::clamp(static_cast<int>((py - 42) * static_cast<float>(scrollMax()) / 91), 0, scrollMax());
+    // The scroll bar: a press on the knob holds it (the scroll follows the mouse); one elsewhere on
+    // the track acts when it's let go there.
+    if (!drag_ && InventorySlider::onTrack(px, py)) {
+        if (slider_.onKnob(px, py)) {
+            scroll_ = slider_.grab(py);
+        } else {
+            trackPressed_ = true;
+        }
         return true;
     }
     // The page buttons (not while identifying): the journal for the tray, keeping
@@ -1205,6 +1213,20 @@ bool Inventory::mouseDown(float x, float y, int w, int h, const nox::client::Wor
 bool Inventory::mouseUp(float x, float y, int w, int h, const nox::client::World& world, std::uint32_t nowMs,
                         const std::function<SDL_Point(float, float)>& toWorld, const Actions& actions)
 {
+    // The scroll bar's: the knob let go (it stays where it was left), or the track's press let go on
+    // the track (the knob to the mouse, the scroll with it).
+    if (sliderHeld()) {
+        const bool track = trackPressed_;
+        slider_.release();
+        trackPressed_ = false;
+        const float s = Hud::scale(w, h);
+        const float px = x / s;
+        const float py = y / s - static_cast<float>(slide_);
+        if (track && state_ == 2 && InventorySlider::onTrack(px, py)) {
+            scroll_ = slider_.click(py);
+        }
+        return true;
+    }
     if (!drag_) {
         // The magnifier (the special column's second square, the inventory window's case 7): identify mode
         // on, or off again.
@@ -1376,12 +1398,13 @@ void Inventory::toggleJournal()
     // The journal for the tray and back, each keeping its scroll.
     if (journal_) {
         journalScroll_ = scroll_;
-        scroll_ = trayScroll_;
+        journal_ = false;
+        setScroll(trayScroll_);
     } else {
         trayScroll_ = scroll_;
-        scroll_ = std::min(journalScroll_, std::max(0, journalHeight_ - 150));
+        journal_ = true;
+        setScroll(std::min(journalScroll_, std::max(0, journalHeight_ - 150)));
     }
-    journal_ = !journal_;
 }
 
 void Inventory::toggleIdentify()
@@ -1646,16 +1669,29 @@ bool Inventory::wheel(float x, float y, int w, int h, int dir)
     return true;
 }
 
+void Inventory::mouseMove(float /*x*/, float y, int w, int h)
+{
+    if (!slider_.held()) {
+        return;
+    }
+    if (state_ != 2) {
+        slider_.release(); // (the panel went away under it)
+        return;
+    }
+    const float s = Hud::scale(w, h);
+    scroll_ = slider_.drag(y / s - static_cast<float>(slide_));
+}
+
 void Inventory::scrollUp()
 {
     const int to = scroll_ - 25;
-    scroll_ = to < 0 ? 0 : to - to % kCell;
+    setScroll(to < 0 ? 0 : to - to % kCell);
 }
 
 void Inventory::scrollDown()
 {
     const int to = scroll_ + kCell;
-    scroll_ = std::min(scrollMax(), to - to % kCell);
+    setScroll(std::min(scrollMax(), to - to % kCell));
 }
 
 // ---------------------------------------------------------------------------------- pages

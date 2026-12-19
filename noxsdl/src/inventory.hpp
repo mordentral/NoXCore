@@ -44,6 +44,7 @@
 #include "bottle_slots.hpp"
 #include "inventory_grid.hpp"
 #include "inventory_room.hpp"
+#include "inventory_slider.hpp"
 #include "sprite_cache.hpp"
 #include "text.hpp"
 #include "item_names.hpp"
@@ -206,6 +207,11 @@ public:
     bool mouseUp(float x, float y, int w, int h, const nox::client::World& world, std::uint32_t nowMs,
                  const std::function<SDL_Point(float, float)>& toWorld, const Actions& actions);
     bool wheel(float x, float y, int w, int h, int dir);
+    /// The mouse moved (output pixels): the scroll bar's knob follows it while held.
+    void mouseMove(float x, float y, int w, int h);
+    /// Whether the scroll bar has the mouse (its knob held, or its track pressed): the release
+    /// comes here wherever it is.
+    bool sliderHeld() const { return slider_.held() || trackPressed_; }
     /// Whether (x, y) is on the panel or the weapon panel.
     bool contains(float x, float y, int w, int h) const;
     /// What's at output pixel (x, y), for its tooltip: an item in a cell or worn on the doll
@@ -252,7 +258,7 @@ public:
     /// view (true off the tray: the journal's page, the panel not fully open).
     bool trayFilledInView() const;
     /// (noxcpp, the pad's) The tray scrolled to show `row` first (pad_panel_nav's trayRefocusRow).
-    void padScrollToRow(int row) { scroll_ = std::clamp(row * kCellSize, 0, kScrollMax); }
+    void padScrollToRow(int row) { setScroll(std::clamp(row * kCellSize, 0, kScrollMax)); }
     /// The tray (or the journal) scrolled a row up (by < 0) or down, as its arrows do.
     void padScroll(int by)
     {
@@ -341,6 +347,14 @@ private:
     int state_ = 0;       ///< 0 closed, 1 opening, 2 open, 3 closing
     int slide_ = -225;    ///< the panel's top
     int scroll_ = 0;      ///< tray scroll in pixels, 0-850
+    InventorySlider slider_;     ///< the scroll bar's knob
+    bool trackPressed_ = false;  ///< pressed on the scroll bar's track off the knob (it acts on release)
+    /// The scroll set (by the arrows, the wheel, the pad, a page change), the knob put to match.
+    void setScroll(int scroll)
+    {
+        scroll_ = scroll;
+        slider_.set(scroll_, scrollMax());
+    }
     std::uint32_t lastFrame_ = 0;
     std::function<void(std::uint32_t)> playSound_;
     void sound(std::uint32_t id) const

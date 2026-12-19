@@ -1858,6 +1858,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         if (live && app->book) {
             app->book->mouseMove(event->motion.x, event->motion.y, cam.viewWidth, cam.viewHeight); // (held: dragged)
         }
+        if (live && app->inventory) {
+            app->inventory->mouseMove(event->motion.x, event->motion.y, cam.viewWidth, cam.viewHeight); // (its knob held)
+        }
         if (app->dragging) {
             cam.x -= event->motion.xrel / cam.zoom;
             cam.y -= event->motion.yrel / cam.zoom;
