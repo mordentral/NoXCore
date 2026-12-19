@@ -1379,11 +1379,12 @@ bool SightRegion::drawableSeen(const Target& t) const
     const bool bottomOff = b.y1 < 0 || b.y1 > bottom;
     const bool anyOn = !leftOff || !topOff || !rightOff || !bottomOff;
     const bool anyOff = leftOff || topOff || rightOff || bottomOff;
-    // (noxcpp) Its position off the screen: what the game leaves unseen goes by its drawn bounds.
-    const bool positionOff = sx < 0 || sx > right || sy < 0 || sy > bottom;
+    // (noxcpp) What the game leaves unseen goes by its drawn bounds when its position is off the
+    // screen or, for anything but a creature, in the screen's edge band (boundsTaken).
+    const bool byBounds = boundsTaken(t, sx, sy);
     if (!anyOn || !anyOff) {
         // wholly off the screen, or wholly on it (its middle hidden)
-        return positionOff && offScreenSeen(t, sx, sy);
+        return byBounds && boundsSeen(t, sx, sy);
     }
     // Partly on: two points inside it on its side towards the screen; a box over the top or bottom
     // goes by that over the left or right.
@@ -1425,10 +1426,26 @@ bool SightRegion::drawableSeen(const Target& t) const
         p1x = ix1;
         p0y = p1y = iy0;
     }
-    return (lineClear(ex, ey, p0x, p0y) && lineClear(ex, ey, p1x, p1y)) || (positionOff && offScreenSeen(t, sx, sy));
+    return (lineClear(ex, ey, p0x, p0y) && lineClear(ex, ey, p1x, p1y)) || (byBounds && boundsSeen(t, sx, sy));
 }
 
-bool SightRegion::offScreenSeen(const Target& t, int sx, int sy) const
+bool SightRegion::boundsTaken(const Target& t, int sx, int sy) const
+{
+    const int right = view_.width - 1;
+    const int bottom = view_.height - 1;
+    if (sx < 0 || sx > right || sy < 0 || sy > bottom) {
+        return true;
+    }
+    // (noxcpp) On purpose unlike the original: a position on the screen's first or last row or
+    // column lies on the polygon's edge (they run along the screen's sides), so its line from the
+    // eye counts as crossing it, and an image drawn mostly below its position has its box's two
+    // points off the screen too: a bridge piece reaching well onto the screen vanished at that
+    // one camera position (OB-445, fixed). The band is kEdgeBand wide; a creature in it keeps the
+    // game's test.
+    return !t.creature && (sx < kEdgeBand || sx > right - kEdgeBand || sy < kEdgeBand || sy > bottom - kEdgeBand);
+}
+
+bool SightRegion::boundsSeen(const Target& t, int sx, int sy) const
 {
     if (!t.bounds) {
         return false;

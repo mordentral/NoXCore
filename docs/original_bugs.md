@@ -2046,6 +2046,28 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   them (wall and side: a shadow edge) gets the ten lines along the side, a small dark patch at
   the screen's edge where the wall leaves it.
 
+### OB-445: A big image whose position is on the screen's top row isn't drawn
+- **Where:** the drawable sight test (the scene's sort and list draws): a drawable is seen when the
+  line from the eye to its position crosses none of the sight polygon's edges, else, its box
+  partly on the screen, when two points inside the box on its side towards the screen (11 in from
+  the box's top and bottom for an image over 21 tall) are both clear. The polygon's edges run
+  along the screen's sides, so the line to a position on the screen's first row ends on an edge,
+  which counts as crossing it; and for an image drawn mostly below its position (the box stands
+  up from the shape's bottom, a few rows onto the screen), both points lie off the screen and
+  fail too.
+- **Effect:** as the view scrolls, a stone bridge over lava loses a piece (Hardcore Warrior's
+  HW01A, the LavaBridge1 pieces: the deck and a parapet) at one exact camera position, the piece's
+  position on the screen's top row while much of its image is on the screen; a unit
+  either way it's back. GAME.EXE shows it at the same spot.
+- **Ours:** client::SightRegion::drawableSeen takes a position within 2 units of the screen's
+  sides (SightRegion::kEdgeBand, boundsTaken) as it takes one off the screen: unseen by the game's
+  test, it's seen while part of where it's drawn this frame (its drawn bounds, with its box and
+  its shape's, grown 16 units) is on the screen and in sight from the eye (boundsSeen; noxsdl's
+  MapView gives the bounds there, and SightMap::drawableSeen takes sight blockers and doors the
+  sweep didn't reach the same way). A creature or player in that band keeps the game's test; away
+  from the screen's sides the game's test decides for everything (vanilla_deviations.md, VD-05).
+- **Fixed** 2026-12-19 by the owner's OK.
+
 ### OB-436: A door standing on a wall cell turns into the wall on a joining client
 - **Where:** as the server reads each door's map record it marks the wall cell half the door's
   shut leaf reaches as the door's (doorAttachWall, the wall's flag 0x10), and the client's wall

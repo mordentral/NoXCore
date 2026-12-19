@@ -1173,10 +1173,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         return x + objectMargin >= camera.left() && x - objectMargin <= camera.right() && y + objectMargin >= camera.top() &&
                y - objectMargin <= camera.bottom();
     };
-    // A position off the view, or within a couple of units of its edge (the sight test's whole
-    // units): the drawable sight test then takes where it's drawn too.
+    // A position off the view, or within a few units of its edge (the sight test's whole units and
+    // its edge band, SightRegion::kEdgeBand): the drawable sight test then takes where it's drawn too.
     const auto offView = [&](float x, float y) {
-        constexpr float kEdge = 2;
+        constexpr float kEdge = nox::client::SightRegion::kEdgeBand + 1;
         return x < camera.left() + kEdge || x > camera.right() - kEdge || y < camera.top() + kEdge || y > camera.bottom() - kEdge;
     };
     // Where a sprite's drawn: its image's own rectangle from its origin (x, y).

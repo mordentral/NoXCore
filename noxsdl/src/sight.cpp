@@ -145,18 +145,19 @@ bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, floa
                                       static_cast<int>(std::ceil(bounds->x + bounds->w)),
                                       static_cast<int>(std::ceil(bounds->y + bounds->h))};
     }
+    t.creature = creature(art);
     if (art.shadow || (door && !gate)) {
         // Its mark from the sweep, cleared every frame for every sight blocker and set when its
         // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen,
-        // but for one whose position is off the screen while part of it is on (its bounds).
+        // but (noxcpp) for one whose position is off the screen or in its edge band while part of
+        // it is on (its bounds, as the drawable sight test takes them: SightRegion::boundsTaken).
         if (reached(key).value_or(false)) {
             return true;
         }
         const auto& v = region_.view();
         const int sx = t.x - v.left;
         const int sy = t.y - v.top;
-        const bool off = sx < 0 || sx > v.width - 1 || sy < 0 || sy > v.height - 1;
-        return off && t.bounds && region_.offScreenSeen(t, sx, sy);
+        return t.bounds && region_.boundsTaken(t, sx, sy) && region_.boundsSeen(t, sx, sy);
     }
     if (gate) {
         const SDL_Point leaf = doorLeaf(doorAngle);
