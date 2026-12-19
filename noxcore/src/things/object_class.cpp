@@ -163,13 +163,13 @@ namespace {
 
 std::uint32_t readClasses(const ThingDef& thing)
 {
-    const auto v = thing.attribute("CLASS");
+    const auto v = thing.lastAttribute("CLASS");
     return v ? parseClassSet(*v) : 0;
 }
 
 std::uint32_t readSubclasses(const ThingDef& thing)
 {
-    const auto v = thing.attribute("SUBCLASS");
+    const auto v = thing.lastAttribute("SUBCLASS");
     return v ? parseSubclassSet(*v) : 0;
 }
 

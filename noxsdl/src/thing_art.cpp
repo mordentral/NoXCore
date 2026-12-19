@@ -407,7 +407,7 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 bool noCollide = false;
                 bool allowOverlap = false;
                 bool ownerVisible = false;
-                if (const auto flags = def->attribute("FLAGS")) {
+                if (const auto flags = def->lastAttribute("FLAGS")) {
                     a.editorOnly = flags->find("EDIT_VISIBLE") != std::string_view::npos;
                     a.flicker = flags->find("FLICKER") != std::string_view::npos;
                     a.shadow = flags->find("SHADOW") != std::string_view::npos;
@@ -472,10 +472,10 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                     }
                     a.lightCone = cone;
                 }
-                const auto xfer = def->attribute("XFER");
+                const auto xfer = def->lastAttribute("XFER");
                 a.xfer = xfer ? std::string(*xfer) : "DefaultXfer";
                 a.drawName = def->draw->type;
-                if (const auto update = def->attribute("CLIENTUPDATE")) {
+                if (const auto update = def->lastAttribute("CLIENTUPDATE")) {
                     a.clientUpdate = std::string(*update);
                 }
                 a.drawFn = drawFnOf(a.drawName);
@@ -489,7 +489,7 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 }
                 a.subclasses = nox::things::thingSubclasses(*def);
                 a.classes = nox::things::thingClasses(*def);
-                if (def->attribute("WEIGHT")) {
+                if (def->lastAttribute("WEIGHT")) {
                     a.classes |= nox::things::ObjectClass::Pickup; // the client's WEIGHT reader
                 }
                 a.visibleEnable = (a.classes & nox::things::ObjectClass::VisibleEnable) != 0;

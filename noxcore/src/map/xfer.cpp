@@ -649,7 +649,7 @@ void write(ByteWriter& w, const Data& data, std::uint16_t xferVersion, const Typ
 
 TypeXfer typeXferOf(const things::ThingDef& type)
 {
-    const auto x = type.attribute("XFER");
+    const auto x = type.lastAttribute("XFER");
     return {x ? std::string(*x) : "DefaultXfer", {things::thingClasses(type), things::thingSubclasses(type)}};
 }
 

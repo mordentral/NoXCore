@@ -276,7 +276,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
         // any other name (BoulderUpdate, SignUpdate, ImpEggUpdate, DefaultUpdate,
         // AnimateUpdate...), NoUpdate and WeaponArmorUpdate leave the thing without (so off the
         // updatable list at rest, and in the motion only when something moves it).
-        if (const auto u = t->attribute("UPDATE")) {
+        if (const auto u = t->lastAttribute("UPDATE")) {
             o.updateFn = std::string(u->substr(0, u->find(' ')));
             static constexpr std::string_view kUpdates[] = {
                 "PlayerUpdate", "ProjectileUpdate", "HomingProjectileUpdate", "SpellProjectileUpdate", "AntiSpellProjectileUpdate",
@@ -338,7 +338,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
             o.trap.emplace();
         }
         o.goldInit = init == "GoldInit";
-        if (t->attribute("CREATE").value_or("").starts_with("RewardMarkerCreate")) {
+        if (t->lastAttribute("CREATE").value_or("").starts_with("RewardMarkerCreate")) {
             o.rewardMarker.emplace(); // (createRewardMarker: every kind, always)
         }
         if (o.updateFn == "FlagUpdate") {
@@ -394,7 +394,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
                 }
             }
         }
-        if (const auto u = t->attribute("USE"); u && u->starts_with("WandUse")) {
+        if (const auto u = t->lastAttribute("USE"); u && u->starts_with("WandUse")) {
             // WandUse <charges> <missile> <shots a second> <SINGLE_SHOT | MULTI_SHOT> <sound> ...
             char missile[64] = {};
             char shot[32] = {};
@@ -431,7 +431,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
         // multiplier.)
         namespace oc = things::ObjectClass;
         const bool quest = w.quest();
-        const auto create = t->attribute("CREATE").value_or("");
+        const auto create = t->lastAttribute("CREATE").value_or("");
         const things::EquipDef* equip = nullptr;
         if (w.modifierDb && t->lastAttribute("HEALTH")) {
             if (create.starts_with("WeaponCreate")) {
@@ -463,12 +463,12 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
             o.charges = static_cast<std::uint8_t>(static_cast<float>(o.charges) * m);
             o.maxCharges = static_cast<std::uint8_t>(static_cast<float>(o.maxCharges) * m);
         }
-        if (const auto c = t->attribute("CREATE"); c && c->starts_with("ObeliskCreate")) {
+        if (const auto c = t->lastAttribute("CREATE"); c && c->starts_with("ObeliskCreate")) {
             o.value = 50; // (createFnObelisk: full, its mana 0-50)
         } else if (c && c->starts_with("AnimCreate")) {
             o.xStatus |= 2; // (createFnAnim: shut, whole)
         }
-        if (const auto d = t->attribute("DIE")) { // ("%s %s", the type and a sound)
+        if (const auto d = t->lastAttribute("DIE")) { // ("%s %s", the type and a sound)
             const std::string s(*d);
             char fn[64] = {};
             char arg[128] = {};
@@ -478,23 +478,23 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
             o.dieType = arg;
             o.dieSound = static_cast<std::uint16_t>(soundNumber(w, sound)); // (noxcpp: or a mod's own)
         }
-        if (const auto d = t->attribute("DAMAGE")) {
+        if (const auto d = t->lastAttribute("DAMAGE")) {
             o.damageFn = std::string(d->substr(0, d->find(' ')));
         }
-        if (const auto d = t->attribute("DAMAGESOUND")) {
+        if (const auto d = t->lastAttribute("DAMAGESOUND")) {
             o.damageSoundFn = std::string(d->substr(0, d->find(' ')));
         }
         if (o.updateFn == "LifetimeUpdate") { // ("%d", the frames it lasts)
-            o.value = std::atoi(std::string(t->attribute("UPDATE")->substr(14)).c_str());
+            o.value = std::atoi(std::string(t->lastAttribute("UPDATE")->substr(14)).c_str());
         } else if (o.updateFn == "SkullUpdate") { // (its missile's name)
-            const std::string u(*t->attribute("UPDATE"));
+            const std::string u(*t->lastAttribute("UPDATE"));
             o.shooter.emplace();
             if (const auto space = u.find(' '); space != std::string::npos) {
                 o.shooter->missile = u.substr(space + 1, u.find(' ', space + 1) - space - 1);
             }
         }
         // Its CREATE, after the type's fields (MonsterCreate: monsters.hpp).
-        if (t->attribute("CREATE").value_or("") == "MonsterCreate") {
+        if (t->lastAttribute("CREATE").value_or("") == "MonsterCreate") {
             createMonster(o, w.monsterDb ? w.monsterDb->find(o.typeName) : nullptr, w.gameFlags, t);
         }
     }

@@ -1375,7 +1375,7 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
             const bool first = self_.summonCount() == 0;
             std::uint8_t size = 4;
             if (things_ && typeId >= 1 && typeId <= things_->things.size()) {
-                const auto sub = things_->things[typeId - 1u].attribute("SUBCLASS");
+                const auto sub = things_->things[typeId - 1u].lastAttribute("SUBCLASS");
                 const std::string_view sv = sub ? *sub : std::string_view{};
                 size = sv.find("SMALL_MONSTER") != std::string_view::npos    ? 1
                        : sv.find("MEDIUM_MONSTER") != std::string_view::npos ? 2

@@ -2100,7 +2100,7 @@ std::vector<NavGrid::Link> HeadlessClient::ridesOf(const std::vector<MapObject>&
         }
         std::uint8_t& ride = rides[o.typeId];
         if (ride == 0) {
-            const std::string_view xfer = things.things[o.typeId - 1u].attribute("XFER").value_or("");
+            const std::string_view xfer = things.things[o.typeId - 1u].lastAttribute("XFER").value_or("");
             ride = xfer == "TransporterXfer" ? 1 : xfer == "ElevatorXfer" ? 2 : 3;
         }
         if (ride == 3) {

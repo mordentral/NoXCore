@@ -415,7 +415,7 @@ void Effects::addAnimation(std::string_view name, int x, int y, int z, std::uint
         }
     }
     if (const auto* def = things_.findThing(name); def && length == 30) {
-        if (const auto life = def->attribute("LIFETIME")) {
+        if (const auto life = def->lastAttribute("LIFETIME")) {
             length = static_cast<std::uint32_t>(std::max(1, std::atoi(std::string(*life).c_str())));
         }
     }

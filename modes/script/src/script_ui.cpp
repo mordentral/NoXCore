@@ -53,7 +53,7 @@ constexpr std::array<std::string_view, 30> kKeys = {
 /// message's one byte); 0: it makes no spark burst.
 int sparkBurstSize(const ::nox::things::ThingDef& def)
 {
-    const auto c = def.attribute("COLLIDE");
+    const auto c = def.lastAttribute("COLLIDE");
     constexpr std::string_view kSpark = "SparkExplosionCollide";
     if (!c || !c->starts_with(kSpark) || c->size() <= kSpark.size() || (*c)[kSpark.size()] != ' ') {
         return 0;

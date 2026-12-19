@@ -727,7 +727,7 @@ void ObjectTools::detailsCard(bool tall)
     }
     ImGui::TextDisabled("%s", me::folderText(e->folder).c_str());
     ImGui::Text("%s%s", e->xfer.c_str(), e->placeable ? "" : NOX_TRC("editor.browser.card_not_placeable", "  (not placeable: the game's object save drops it)"));
-    ImGui::TextWrapped("CLASS %s", std::string(def.attribute("CLASS").value_or("-")).c_str());
+    ImGui::TextWrapped("CLASS %s", std::string(def.lastAttribute("CLASS").value_or("-")).c_str());
     if (!e->subclasses.empty()) {
         std::string s;
         for (const auto& n : e->subclasses) s += (s.empty() ? "" : " ") + n;

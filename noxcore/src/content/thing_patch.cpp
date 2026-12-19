@@ -225,6 +225,11 @@ std::string checkValue(std::string_view key, std::string& value, std::string_vie
                                            (words[0] == "CENTER" && words.size() == 1));
         return ok ? std::string() : std::string("CIRCLE r, BOX w h or CENTER");
     }
+    // A function key's name the game's tables haven't: COLLIDE, DIE, DAMAGE, DAMAGESOUND and XFER
+    // fail the server's read of the whole thing.bin on one (the others pass over the line, a warning).
+    if (things::unknownFunctionName(key) == things::UnknownFunctionName::failsTheRead && !things::knownFunctionName(key, value)) {
+        return std::format("\"{}\" isn't one of the game's {} functions (GAME.EXE refuses a thing.bin with it)", words.empty() ? std::string_view{} : words[0], key);
+    }
     if (key == "DAMAGE") {
         const bool ok = !words.empty() && std::ranges::all_of(words[0], [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
         return ok ? std::string() : std::string("a damage function's name (and its numbers)");
@@ -525,6 +530,10 @@ bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResu
             result.problems.push_back(label + ": " + error);
             return false;
         }
+    }
+    if (!l.remove && things::unknownFunctionName(l.key) == things::UnknownFunctionName::keepsEarlierLine &&
+        !things::knownFunctionName(l.key, l.value)) {
+        result.warnings.push_back(label + ": not one of the game's " + l.key + " functions (the stock game passes over the line)");
     }
     if (imageKey(l.key)) {
         auto& ref = l.key == "MENUICON" ? t.menuIcon : t.prettyImage;

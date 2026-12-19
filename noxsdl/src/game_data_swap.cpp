@@ -51,7 +51,7 @@ void remakeFromTables(App& app)
         // 19: a mod's own sound, mod:<name>, too).
         app.loopSounds.assign(app.things.things.size() + 1, 0);
         for (std::size_t i = 0; i < app.things.things.size(); ++i) {
-            if (const auto loop = app.things.things[i].attribute("AUDIOLOOP")) {
+            if (const auto loop = app.things.things[i].lastAttribute("AUDIOLOOP")) {
                 app.loopSounds[i + 1] = nox::things::isModSoundName(*loop) ? (app.modSounds ? app.modSounds->number(*loop).value_or(0) : 0u)
                                                                            : nox::audio::soundId(*loop).value_or(0);
             }

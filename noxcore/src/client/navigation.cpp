@@ -168,8 +168,8 @@ void NavGrid::addObstacles(const map::MapFile& map, const things::ThingDb& thing
             continue;
         }
         const std::uint32_t classes = things::thingClasses(*t);
-        const std::string_view flags = t->attribute("FLAGS").value_or("");
-        const std::string_view collide = t->attribute("COLLIDE").value_or("");
+        const std::string_view flags = t->lastAttribute("FLAGS").value_or("");
+        const std::string_view collide = t->lastAttribute("COLLIDE").value_or("");
         const auto flagged = [&](std::string_view f) { return flags.find(f) != std::string_view::npos; };
         if (collide.starts_with("NoCollide") || flagged("NO_COLLIDE") || (classes & oc::Door)) {
             continue; // nothing to bump into or be hurt by (doors open)

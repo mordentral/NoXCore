@@ -10,8 +10,10 @@
 #include "thing_io.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
+#include <span>
 #include <string>
 
 namespace nox::things {
@@ -342,26 +344,148 @@ ThingDef readThing(ByteReader& r)
     return t;
 }
 
+// The function keys' names, as the game's tables hold them (sorted, for the binary search; matched
+// case and all, as the game compares them).
+constexpr std::array<std::string_view, 58> kUpdateNames = {
+    "AntiSpellProjectileUpdate", "ArachnaphobiaUpdate", "BallUpdate", "BlackPowderBarrelUpdate",
+    "BlackPowderBurnUpdate", "BlowUpdate", "BreakAndRemoveUpdate", "BreakUpdate",
+    "ChakramInMotionUpdate", "CrownUpdate", "DeathBallFragmentUpdate", "DeathBallUpdate",
+    "DoorUpdate", "ElevatorShaftUpdate", "ElevatorUpdate", "ExpireUpdate", "FistUpdate",
+    "FlagUpdate", "HarpoonUpdate", "HomingProjectileUpdate", "InvisiblePentagramUpdate",
+    "LifetimeUpdate", "LoopAndDamageUpdate", "MagicMissileUpdate", "MeteorShowerUpdate",
+    "MeteorUpdate", "MonsterGeneratorUpdate", "MonsterUpdate", "MoonglowUpdate", "MoverUpdate",
+    "NoUpdate", "ObeliskUpdate", "OneSecondDieUpdate", "OpenUpdate", "PentagramUpdate",
+    "PhantomPlayerUpdate", "PixieUpdate", "PlayerUpdate", "ProjectileTrailUpdate",
+    "ProjectileUpdate", "PushUpdate", "SelfDestructUpdate", "SentryGlobeUpdate", "SkullUpdate",
+    "SmallToxicCloudUpdate", "SparkUpdate", "SpellProjectileUpdate", "SpikeBlockUpdate",
+    "SwitchUpdate", "TelekinesisUpdate", "ToggleUpdate", "TowerUpdate", "ToxicCloudUpdate",
+    "TrapDoorUpdate", "TriggerUpdate", "UndeadKillerUpdate", "WaterBarrelUpdate",
+    "WeaponArmorUpdate"};
+constexpr std::array<std::string_view, 21> kInitNames = {
+    "AnkhInit", "BoulderInit", "BreakInit", "ChestInit", "DirectionInit", "FrogInit", "GlyphInit",
+    "GoldInit", "GruntInit", "ModifierInit", "MonsterGeneratorInit", "MonsterInit", "NoInit",
+    "PlayerInit", "ProjectileInit", "RewardMarkerInit", "ShopkeeperInit", "SkeletonInit",
+    "SkullInit", "SparkInit", "TowerInit"};
+constexpr std::array<std::string_view, 10> kCreateNames = {
+    "AnimCreate", "ArmorCreate", "MonsterCreate", "MonsterGeneratorCreate", "NoCreate",
+    "ObeliskCreate", "PlayerCreate", "RewardMarkerCreate", "TriggerCreate", "WeaponCreate"};
+constexpr std::array<std::string_view, 11> kDropNames = {
+    "AnkhTradableDrop", "ArmorDrop", "AudEventDrop", "CrownDrop", "DefaultDrop", "FoodDrop",
+    "GlyphDrop", "PotionDrop", "TrapDrop", "TreasureDrop", "WeaponDrop"};
+constexpr std::array<std::string_view, 16> kUseNames = {
+    "AbilityRewardUse", "AmmoUse", "BowUse", "CastUse", "ConsumeConfuseUse", "ConsumeUse",
+    "EnchantUse", "FieldGuideUse", "FireWandUse", "MushroomUse", "PotionUse", "ReadUse",
+    "SpellRewardUse", "WandCastUse", "WandUse", "WarpReadUse"};
+constexpr std::array<std::string_view, 16> kPickupNames = {
+    "AbilityBookPickup", "AmmoPickup", "AnkhTradablePickup", "ArmorPickup", "AudEventPickup",
+    "CrownPickup", "DefaultPickup", "FoodPickup", "GoldPickup", "OblivionPickup", "PotionPickup",
+    "SpellBookPickup", "TrapPickup", "TreasurePickup", "UsePickup", "WeaponPickup"};
+constexpr std::array<std::string_view, 25> kClientUpdateNames = {
+    "CharmUpdateDraw", "CloudUpdateDraw", "ColorLightUpdateDraw", "DeathBallChargeUpdateDraw",
+    "DeathBallFragmentUpdateDraw", "DeathBallUpdateDraw", "DrainManaUpdateDraw",
+    "FireballUpdateDraw", "FistUpdateDraw", "HealUpdateDraw", "LinearOrbUpdateDraw",
+    "MagicMissileUpdateDraw", "MagicUpdateDraw", "ManaBombChargeClientUpdate", "MeteorUpdateDraw",
+    "MonsterGeneratorUpdateDraw", "PitifulFireballUpdateDraw", "SmallCloudUpdateDraw",
+    "SparkleTrailUpdateDraw", "StrongFireballUpdateDraw", "TeleportWakeUpdateDraw",
+    "TitanFireballUpdateDraw", "UndeadKillerClientUpdate", "VortexSourceClientUpdate",
+    "WeakFireballUpdateDraw"};
+constexpr std::array<std::string_view, 54> kCollideNames = {
+    "AnkhCollide", "ArrowCollide", "AudioEventCollide", "AwardSpellCollide", "BallCollide",
+    "BarrelCollide", "BearTrapCollide", "BombCollide", "BoomCollide", "ChakramInMotionCollide",
+    "ChestCollide", "CrownCollide", "DamageCollide", "DeathBallCollide",
+    "DeathBallFragmentCollide", "DefaultCollide", "DieCollide", "DoorCollide", "ElevatorCollide",
+    "ExitCollide", "FistCollide", "FlagCollide", "GlyphCollide", "HarpoonCollide",
+    "HomeBaseCollide", "ManaDrainCollide", "MimicCollide", "MonsterArrowCollide", "MonsterCollide",
+    "MonsterGeneratorCollide", "NoCollide", "OwnCollide", "PentagramCollide", "PickupCollide",
+    "PixieCollide", "PlayerCollide", "PoisonGasTrapCollide", "ProjectileCollide",
+    "ProjectileSparkCollide", "SignCollide", "SoulGateCollide", "SparkCollide",
+    "SparkExplosionCollide", "SpellProjectileCollide", "SpiderSpitCollide", "TelekinesisCollide",
+    "TeleportCollide", "TeleportWakeCollide", "TrapDoorCollide", "TriggerCollide",
+    "UndeadKillerCollide", "WallReflectCollide", "WallReflectSparkCollide",
+    "YellowStarShotCollide"};
+constexpr std::array<std::string_view, 14> kDieNames = {
+    "ArmorDie", "BarrelDie", "BoulderDie", "CreateObjectDie", "GameBallDie", "GlyphDie",
+    "ImpEggDie", "MarkerDie", "MonsterGeneratorDie", "PlayerDie", "PolypDie", "PotionDie",
+    "SpawnObjectDie", "WeaponDie"};
+constexpr std::array<std::string_view, 11> kDamageNames = {
+    "ArmorDamage", "BallDamage", "BlackPowderDamage", "DefaultDamage", "FlammableDamage",
+    "MechGolemDamage", "MonsterGeneratorDamage", "PlayerDamage", "SkeletonDamage", "StoneDamage",
+    "WeaponDamage"};
+constexpr std::array<std::string_view, 2> kDamageSoundNames = {
+    "DefaultDamageSound", "PlayerDamageSound"};
+constexpr std::array<std::string_view, 28> kXferNames = {
+    "AbilityRewardXfer", "AmmoXfer", "ArmorXfer", "DefaultXfer", "DoorXfer", "ElevatorShaftXfer",
+    "ElevatorXfer", "ExitXfer", "FieldGuideXfer", "GlyphXfer", "GoldXfer", "HoleXfer",
+    "InvisibleLightXfer", "MonsterGeneratorXfer", "MonsterXfer", "MoverXfer", "NPCXfer",
+    "ObeliskXfer", "ReadableXfer", "RewardMarkerXfer", "SentryXfer", "SpellPagePedestalXfer",
+    "SpellRewardXfer", "TeamXfer", "ToxicCloudXfer", "TransporterXfer", "TriggerXfer",
+    "WeaponXfer"};
+
+struct FunctionKeyNames {
+    std::string_view key;
+    UnknownFunctionName unknown;
+    std::span<const std::string_view> names;
+};
+const std::array<FunctionKeyNames, 12> kFunctionKeys = {{
+    {"UPDATE", UnknownFunctionName::keepsEarlierLine, kUpdateNames},
+    {"INIT", UnknownFunctionName::keepsEarlierLine, kInitNames},
+    {"CREATE", UnknownFunctionName::keepsEarlierLine, kCreateNames},
+    {"DROP", UnknownFunctionName::keepsEarlierLine, kDropNames},
+    {"USE", UnknownFunctionName::keepsEarlierLine, kUseNames},
+    {"PICKUP", UnknownFunctionName::keepsEarlierLine, kPickupNames},
+    {"CLIENTUPDATE", UnknownFunctionName::keepsEarlierLine, kClientUpdateNames},
+    {"COLLIDE", UnknownFunctionName::failsTheRead, kCollideNames},
+    {"DIE", UnknownFunctionName::failsTheRead, kDieNames},
+    {"DAMAGE", UnknownFunctionName::failsTheRead, kDamageNames},
+    {"DAMAGESOUND", UnknownFunctionName::failsTheRead, kDamageSoundNames},
+    {"XFER", UnknownFunctionName::failsTheRead, kXferNames},
+}};
+
+const FunctionKeyNames* functionKey(std::string_view key)
+{
+    for (const auto& f : kFunctionKeys) {
+        if (equalsNoCase(f.key, key)) {
+            return &f;
+        }
+    }
+    return nullptr;
+}
+
+/// A function line's name: its value's first word.
+std::string_view functionName(std::string_view value)
+{
+    const auto end = value.find_first_of(" \t\r\n");
+    return value.substr(0, end);
+}
+
 } // namespace
 
-std::optional<std::string_view> ThingDef::attribute(std::string_view key) const
+std::optional<std::string_view> ThingDef::lastAttribute(std::string_view key) const
 {
-    for (const auto& attr : attributes) {
-        if (equalsNoCase(attributeKey(attr), key)) {
-            return attributeValue(attr);
+    const FunctionKeyNames* f = functionKey(key);
+    const bool skipUnknown = f && f->unknown == UnknownFunctionName::keepsEarlierLine;
+    for (auto it = attributes.rbegin(); it != attributes.rend(); ++it) {
+        if (equalsNoCase(attributeKey(*it), key)) {
+            const std::string_view value = attributeValue(*it);
+            if (skipUnknown && !std::ranges::binary_search(f->names, functionName(value))) {
+                continue; // (the game's lookup finds nothing and leaves the line before it standing)
+            }
+            return value;
         }
     }
     return std::nullopt;
 }
 
-std::optional<std::string_view> ThingDef::lastAttribute(std::string_view key) const
+UnknownFunctionName unknownFunctionName(std::string_view key)
 {
-    for (auto it = attributes.rbegin(); it != attributes.rend(); ++it) {
-        if (equalsNoCase(attributeKey(*it), key)) {
-            return attributeValue(*it);
-        }
-    }
-    return std::nullopt;
+    const FunctionKeyNames* f = functionKey(key);
+    return f ? f->unknown : UnknownFunctionName::notAFunctionKey;
+}
+
+bool knownFunctionName(std::string_view key, std::string_view value)
+{
+    const FunctionKeyNames* f = functionKey(key);
+    return f && std::ranges::binary_search(f->names, functionName(value));
 }
 
 void ThingDb::reindex()
@@ -496,6 +620,15 @@ ThingDb parseThingDb(std::span<const std::uint8_t> plain)
 ThingDb loadThingDb(const std::filesystem::path& path)
 {
     return thingDbFromFile(readFileBytes(path), true);
+}
+
+std::optional<std::uint8_t> thingWeight(const ThingDef& thing)
+{
+    const auto w = thing.lastAttribute("WEIGHT");
+    if (!w) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint8_t>(std::strtol(std::string(*w).c_str(), nullptr, 10));
 }
 
 ZSize thingZSize(const ThingDef& thing)

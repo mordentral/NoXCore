@@ -862,11 +862,11 @@ std::vector<Reference> references(const GameFiles& files, const ContentIndex& in
             const auto& t = db->things[std::size_t(ref.index)];
             // Its texts (PRETTYNAME and DESCRIPTION name string ids) and sounds.
             for (const char* key : {"PRETTYNAME", "DESCRIPTION"}) {
-                if (const auto v = t.attribute(key)) {
+                if (const auto v = t.lastAttribute(key)) {
                     link(nox::l10n::format(NOX_TR("content.ref.string_key", "string ({key}): {name}"), {{"key", key}, {"name", *v}}), RecordList::String, *v);
                 }
             }
-            if (const auto v = t.attribute("AUDIOLOOP")) {
+            if (const auto v = t.lastAttribute("AUDIOLOOP")) {
                 link(nox::l10n::format(NOX_TR("content.ref.audioloop", "sound event (AUDIOLOOP): {name}"), {{"name", *v}}), RecordList::SoundEvent, *v);
             }
         }
@@ -943,7 +943,7 @@ std::vector<Reference> references(const GameFiles& files, const ContentIndex& in
             if (const auto* db = files.things()) {
                 for (const auto& t : db->things) {
                     for (const char* key : {"PRETTYNAME", "DESCRIPTION"}) {
-                        if (const auto v = t.attribute(key); v && nox::util::equalsNoCase(*v, e.label)) {
+                        if (const auto v = t.lastAttribute(key); v && nox::util::equalsNoCase(*v, e.label)) {
                             link(nox::l10n::format(NOX_TR("content.ref.thing_key", "thing ({key}): {name}"), {{"key", key}, {"name", t.name}}), RecordList::Thing, t.name);
                         }
                     }

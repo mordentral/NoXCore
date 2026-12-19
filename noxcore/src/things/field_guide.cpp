@@ -27,7 +27,7 @@ int guideSize(const ThingDb& things, int creature)
     if (!t) {
         return 4;
     }
-    const auto sub = t->attribute("SUBCLASS");
+    const auto sub = t->lastAttribute("SUBCLASS");
     const std::string_view s = sub ? *sub : std::string_view{};
     // SUBCLASS bit 1 is SMALL_MONSTER, bit 2 MEDIUM_MONSTER.
     if (s.find("SMALL_MONSTER") != std::string_view::npos) {

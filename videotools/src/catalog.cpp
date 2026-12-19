@@ -260,7 +260,7 @@ Cat thingCategory(const nox::things::ThingDef& t, nox::things::DrawKind kind)
     }
     if ((c & (ObjectClass::Food | ObjectClass::Key | ObjectClass::InfoBook | ObjectClass::Treasure |
               ObjectClass::Wand | ObjectClass::Readable | ObjectClass::Flag | ObjectClass::Pickup)) ||
-        t.attribute("WEIGHT")) {
+        t.lastAttribute("WEIGHT")) {
         return kItems;
     }
     if (c & (ObjectClass::Immobile | ObjectClass::Obstacle | ObjectClass::Light | ObjectClass::Hole |

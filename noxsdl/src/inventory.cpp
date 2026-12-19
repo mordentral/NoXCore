@@ -1712,8 +1712,9 @@ int Inventory::weightOf(std::uint16_t typeId) const
     if (typeId == 0 || typeId > things_.things.size()) {
         return 0;
     }
-    const auto w = things_.things[typeId - 1u].attribute("WEIGHT");
-    return w ? std::atoi(std::string(*w).c_str()) : 0;
+    // The type's WEIGHT as the game's client reads it, the last of a repeated one (as the server's);
+    // none: 0.
+    return nox::things::thingWeight(things_.things[typeId - 1u]).value_or(0);
 }
 
 std::array<float, 4> Inventory::classMax(const nox::client::World& world, int cls) const
@@ -2088,7 +2089,7 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
         }
     }
     if (t) {
-        const auto d = t->attribute("DESCRIPTION");
+        const auto d = t->lastAttribute("DESCRIPTION");
         // No DESCRIPTION attribute: the string table's thing.db:<name>Description, only for things with a weight.
         const std::string id = d ? std::string(*d) : weightOf(item.typeId) ? "thing.db:" + t->name + "Description" : "";
         if (!id.empty()) {

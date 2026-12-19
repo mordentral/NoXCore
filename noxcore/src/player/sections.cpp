@@ -430,7 +430,7 @@ Inventory Inventory::parse(std::span<const std::uint8_t> data, const things::Thi
             if (!t) {
                 r.fail("unknown item type " + item.type);
             }
-            const auto xferName = t->attribute("XFER");
+            const auto xferName = t->lastAttribute("XFER");
             const map::xfer::TypeInfo info{things::thingClasses(*t), things::thingSubclasses(*t)};
             // The object's xfer has no size: read it through to find where it ends.
             const std::size_t start = r.offset();

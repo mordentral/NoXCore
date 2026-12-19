@@ -44,13 +44,13 @@ ItemKinds::ItemKinds(const things::ThingDb& things, const things::ModifierDb* mo
             info.classUse = *equip->classUse;
         }
         const std::uint32_t classes = things::thingClasses(t);
-        const std::string_view sub = t.attribute("SUBCLASS").value_or("");
+        const std::string_view sub = t.lastAttribute("SUBCLASS").value_or("");
         const auto has = [&](std::string_view s) { return sub.find(s) != std::string_view::npos; };
         info.missile = (classes & oc::Missile) != 0;
         info.flag = (classes & oc::Flag) != 0;
         info.creature = (classes & oc::Monster) && !(classes & oc::Immobile);
         info.obelisk = has("OBELISK");
-        info.refills = info.obelisk && t.attribute("UPDATE").value_or("") == "ObeliskUpdate";
+        info.refills = info.obelisk && t.lastAttribute("UPDATE").value_or("") == "ObeliskUpdate";
         if (classes & oc::Wand) {
             info.kind = ItemKind::Staff; // staffs: wizards' and conjurers' (CLASS WAND)
             // How good a staff's shot is, roughly as players rank them; the wooden one only

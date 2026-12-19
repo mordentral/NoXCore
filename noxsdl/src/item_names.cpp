@@ -11,9 +11,9 @@ namespace noxsdl {
 std::string prettyName(const nox::things::ThingDef& t, const nox::strings::StringTable* strings)
 {
     std::string id;
-    if (const auto p = t.attribute("PRETTYNAME")) {
+    if (const auto p = t.lastAttribute("PRETTYNAME")) {
         id = std::string(*p);
-    } else if (const auto w = t.attribute("WEIGHT"); w && std::atoi(std::string(*w).c_str()) != 0) {
+    } else if (const auto w = t.lastAttribute("WEIGHT"); w && std::atoi(std::string(*w).c_str()) != 0) {
         id = "thing.db:" + t.name + "PrettyName";
     }
     if (strings && !id.empty()) {

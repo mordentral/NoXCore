@@ -259,7 +259,7 @@ void MapView::loadObjects(const nox::map::MapFile& map)
                 const auto& h = xfers[root.record].header;
                 statics.try_emplace(h.extent, std::array<float, 2>{h.x, h.y});
             }
-            if (const auto loop = def->attribute("AUDIOLOOP")) {
+            if (const auto loop = def->lastAttribute("AUDIOLOOP")) {
                 const auto& h = xfers[root.record].header;
                 constexpr std::uint32_t kLoads = nox::things::ObjectClass::ClientPersist | nox::things::ObjectClass::Immobile;
                 sounds_.push_back({h.extent, h.x, h.y, std::string(*loop), nox::audio::soundId(*loop),

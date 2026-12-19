@@ -972,7 +972,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             // Each type's AUDIOLOOP sound by type id (ids count from 1: slot 0 stays empty).
             app->loopSounds.assign(app->things.things.size() + 1, 0);
             for (std::size_t i = 0; i < app->things.things.size(); ++i) {
-                if (const auto loop = app->things.things[i].attribute("AUDIOLOOP")) {
+                if (const auto loop = app->things.things[i].lastAttribute("AUDIOLOOP")) {
                     app->loopSounds[i + 1] = nox::audio::soundId(*loop).value_or(0);
                 }
             }

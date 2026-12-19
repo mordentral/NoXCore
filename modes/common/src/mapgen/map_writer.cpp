@@ -152,7 +152,7 @@ bool MapWriter::isThing(std::string_view type) const
 bool MapWriter::isPlain(std::string_view type) const
 {
     const things::ThingDef* def = things_.findThing(type);
-    const auto xfer = def ? def->attribute("XFER") : std::nullopt;
+    const auto xfer = def ? def->lastAttribute("XFER") : std::nullopt;
     return def && (!xfer || *xfer == "DefaultXfer");
 }
 
@@ -330,7 +330,7 @@ void MapWriter::object(const std::string& type, float x, float y, std::optional<
     if (!def) {
         throw FormatError("mapgen: no thing named " + type);
     }
-    const auto xfer = def->attribute("XFER");
+    const auto xfer = def->lastAttribute("XFER");
     refuseWithoutBlock(type, xfer);
     onMap(type, x, y);
     const map::xfer::TypeInfo kind = typeInfo(type);
@@ -429,7 +429,7 @@ std::uint32_t MapWriter::thing(const std::string& type, float x, float y, const 
     // (A teleporter's or a light's block read by its type's own xfer: on another type's record
     // it would be bytes no reader takes.)
     const auto requireXfer = [&](std::string_view want) {
-        const auto xfer = def->attribute("XFER");
+        const auto xfer = def->lastAttribute("XFER");
         if (!xfer || *xfer != want) {
             throw FormatError("mapgen: " + type + " isn't a " + std::string(want) + " thing");
         }
@@ -446,7 +446,7 @@ std::uint32_t MapWriter::thing(const std::string& type, float x, float y, const 
         }
         requireXfer(s.transporter ? "TransporterXfer" : "InvisibleLightXfer");
     } else if (!older) {
-        refuseWithoutBlock(type, def->attribute("XFER")); // (details alone: no block)
+        refuseWithoutBlock(type, def->lastAttribute("XFER")); // (details alone: no block)
     }
     onMap(type, x, y);
     if (s.glyph) {

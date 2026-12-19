@@ -382,7 +382,7 @@ void owe(const ServerObject& o, std::uint32_t& owed)
 void updateSound(World& world, const ServerObject& o, int n)
 {
     const things::ThingDef* t = world.thingDb ? world.thingDb->findThing(o.typeName) : nullptr;
-    const auto u = t ? t->attribute("UPDATE") : std::nullopt;
+    const auto u = t ? t->lastAttribute("UPDATE") : std::nullopt;
     if (!u) {
         return;
     }

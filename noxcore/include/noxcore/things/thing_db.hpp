@@ -198,11 +198,14 @@ struct ThingDef {
     std::optional<ImageRef> menuIcon;
     std::optional<ImageRef> prettyImage;
 
-    /// Value of the first attribute named `key` (case-insensitive), trimmed, or nullopt.
-    /// Attributes with no "=" have an empty value.
-    std::optional<std::string_view> attribute(std::string_view key) const;
-    /// Value of the last attribute named `key`: the game's parsers set their field for each
-    /// line in turn, so a repeated one (the mine crystals' two LIGHTCOLORs) ends as the last.
+    /// Value of the last attribute named `key` (case-insensitive), trimmed, or nullopt. Attributes
+    /// with no "=" have an empty value. The only way to read a line: both of the game's thing readers
+    /// run each line's parser in turn and every parser overwrites its field (the flag sets FLAGS,
+    /// CLASS, SUBCLASS and MATERIAL cleared first, not added to; a function key's name looked up
+    /// afresh), so of a repeated key the last line stands: the cloaks' second WEIGHT, the wands'
+    /// second UPDATE, the blocks' second MASS, PeriodicSpike's second COLLIDE. A function key whose
+    /// lookup leaves the field alone on a name it hasn't (unknownFunctionName: keepsEarlierLine)
+    /// skips such lines: the last line with a known name stands, or none.
     std::optional<std::string_view> lastAttribute(std::string_view key) const;
 
     /// (thingClasses, thingSubclasses and thingFlags' answers from `attributes`, made by
@@ -227,6 +230,26 @@ struct ZSize {
 /// raised to the bottom. (The client's drawable takes it from its type: the cursor's pick, the
 /// enchantments' effects, the damage numbers, the creature bar, the friend dot, the sight box.)
 ZSize thingZSize(const ThingDef& thing);
+
+/// A type's WEIGHT as the game's thing readers leave it (the client's and the server's alike): each
+/// WEIGHT line's number stored in a byte, so a repeated one ends as the last (MedievalCloak's 10
+/// then 5, MatildasCloak's 20 then 5: 5). None: nullopt (the server's 255, the client's 0).
+std::optional<std::uint8_t> thingWeight(const ThingDef& thing);
+
+/// What the game's thing readers do with a function key's line (UPDATE, COLLIDE, ...) whose name,
+/// the value's first word, isn't one of that key's functions (matched case and all).
+enum class UnknownFunctionName {
+    notAFunctionKey,
+    /// UPDATE, INIT, CREATE, DROP, USE, PICKUP, CLIENTUPDATE: the line changes nothing, the one
+    /// before it stands (lastAttribute skips it).
+    keepsEarlierLine,
+    /// COLLIDE, DIE, DAMAGE, DAMAGESOUND, XFER: the server's reader refuses the whole thing.bin
+    /// (a thing.patch line with one is refused).
+    failsTheRead,
+};
+UnknownFunctionName unknownFunctionName(std::string_view key);
+/// Whether `value`'s first word is one of function key `key`'s names (false for other keys).
+bool knownFunctionName(std::string_view key, std::string_view value);
 
 /// All of thing.bin. Each list keeps file order, which is what the game's indices refer to.
 struct ThingDb {

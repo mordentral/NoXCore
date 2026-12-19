@@ -1583,7 +1583,7 @@ std::vector<FieldDesc> objectFields(const DocObject& o, const FieldContext& ctx)
         const bool gem = o.type == "Diamond" || o.type == "Emerald" || o.type == "Ruby";
         if ((classes & things::ObjectClass::Treasure) || gem) {
             const things::ThingDef* t = ctx.things ? ctx.things->findThing(o.type) : nullptr;
-            const auto worth = t ? t->attribute("WORTH") : std::nullopt;
+            const auto worth = t ? t->lastAttribute("WORTH") : std::nullopt;
             const std::string text =
                 toMapText(worth ? nox::l10n::format(NOX_TR("editor.prop.treasure.gold.worth", "None: a shop pays {gold} gold for it"), {{"gold", *worth}})
                                 : NOX_TR("editor.prop.treasure.gold.nothing", "None: worth nothing, a plain item to pick up"));
