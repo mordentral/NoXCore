@@ -11,8 +11,11 @@
 
 #include "noxcore/things/object_class.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <string_view>
 
 namespace noxsdl::scene {
@@ -36,7 +39,7 @@ constexpr bool floorDecal(bool below, bool editorOnly, std::string_view drawName
 
 /// What a drawable sorts by in the scene (a stable sort, so equal keys keep their order): a wall
 /// hanging first of all, then the floor's decals, then the other BELOW things (and pressure
-/// plates, `plate`), each by y, then the rest by y.
+/// plates, `plate`), each by y, then the rest by y. (Drawn in groups: scene::groups.)
 constexpr float sortKey(bool hanging, bool decal, bool below, bool plate, float y)
 {
     if (hanging) {
@@ -46,6 +49,30 @@ constexpr float sortKey(bool hanging, bool decal, bool below, bool plate, float 
         return y - kFloorDecal;
     }
     return below || plate ? y - kBelow : y;
+}
+
+/// (noxcpp) The scene's sorted list (by sortKey) cut into the groups drawn apart: the wall
+/// hangings are [0, hangingsEnd), the floor's decals and the other BELOW things
+/// [hangingsEnd, floorEnd), the rest [floorEnd, end). The floor's group is drawn first, before
+/// the back walls (the game draws its decals with the floor tiles and its other BELOW things
+/// next), then the back walls, the hangings, the rest and the front walls.
+struct Groups {
+    std::size_t hangingsEnd = 0;
+    std::size_t floorEnd = 0;
+};
+
+/// Whether a sort key is one of the floor's group's (a decal's or another BELOW thing's: kBelow
+/// or more below its y, which never comes near it).
+constexpr bool onFloor(float key) { return key != std::numeric_limits<float>::lowest() && key < -kBelow / 2; }
+
+/// The groups of a list sorted by sortKey, `key(item)` each item's key (two binary searches: the
+/// list isn't walked).
+template <class T, class Key>
+constexpr Groups groups(std::span<const T> sorted, Key key)
+{
+    const auto hangings = std::ranges::partition_point(sorted, [&](const T& t) { return key(t) == std::numeric_limits<float>::lowest(); });
+    const auto floor = std::ranges::partition_point(hangings, sorted.end(), [&](const T& t) { return onFloor(key(t)); });
+    return {static_cast<std::size_t>(hangings - sorted.begin()), static_cast<std::size_t>(floor - sorted.begin())};
 }
 
 /// A door's place in the scene's sort (the rest's list): with our player in the world, the y of

@@ -1194,8 +1194,8 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     };
 
     // The scene's order: the solid walls (WALL flag 4 off) aren't sorted with the
-    // rest. Those that aren't front walls are drawn first, under everything; the front ones last,
-    // over everything (translucent). The see-through walls (fences, cages) are sorted with the
+    // rest. Those that aren't front walls are drawn over the floor's decals and other BELOW
+    // things, under everything else; the front ones last, over everything (translucent). The see-through walls (fences, cages) are sorted with the
     // objects, back to front, a straight one by which side of it we stand on.
     using Item = SceneItem;
     auto& items = sceneItems_;
@@ -1543,11 +1543,11 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
             drawWall(*w, true);
         }
     }
-    // Back walls first, then everything sorted back to front, then the front walls over it all.
-    for (const nox::map::Wall* w : backWalls) {
-        drawWall(*w);
-    }
-    for (const auto& item : items) {
+    // The floor's decals and the other BELOW things first, under every solid wall (the game draws
+    // its decals with the floor tiles and its other BELOW things next, before the walls), then
+    // the back walls, the wall hangings, everything else sorted back to front, and the front
+    // walls over it all.
+    const auto drawItem = [&](const Item& item) {
         if (item.wall) {
             drawWall(*item.wall);
         } else if (item.pendingWall) {
@@ -1569,7 +1569,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
             const auto& o = *item.object;
             if (o.plate) {
                 drawPlate(renderer, camera, o);
-                continue;
+                return;
             }
             if (!o.layers.empty()) {
                 // The editor's NPC: its layers back to front, each from the object's origin (NPCDraw).
@@ -1580,11 +1580,11 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
                                    lightAt(o.x, o.y), -1e9f, 1e9f, alpha);
                     }
                 }
-                continue;
+                return;
             }
             const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, time_);
             if (!image) {
-                continue;
+                return;
             }
             const Sprite* s = o.colours ? sprites.tinted(*image, *o.colours) : sprites.get(*image);
             if (s) {
@@ -1619,6 +1619,19 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
                 }
             }
         }
+    };
+    const auto group = scene::groups(std::span<const Item>(items), [](const Item& i) { return i.sortY; });
+    for (std::size_t i = group.hangingsEnd; i < group.floorEnd; ++i) {
+        drawItem(items[i]);
+    }
+    for (const nox::map::Wall* w : backWalls) {
+        drawWall(*w);
+    }
+    for (std::size_t i = 0; i < group.hangingsEnd; ++i) {
+        drawItem(items[i]);
+    }
+    for (std::size_t i = group.floorEnd; i < items.size(); ++i) {
+        drawItem(items[i]);
     }
     for (const nox::map::Wall* w : frontWalls) {
         drawWall(*w);
