@@ -314,7 +314,10 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
                 rest = plus == std::string_view::npos ? std::string_view{} : rest.substr(plus + 1);
             }
         }
-        o.weight = static_cast<std::uint8_t>(number(t->lastAttribute("WEIGHT"), 0));
+        // WEIGHT: 255 when not given (the type reader's default): bones and skulls, the CTF flag,
+        // SummoningWand... A chest leaves those to the spiral (chestDrop), and a carried one counts
+        // 255 in what its holder carries.
+        o.weight = static_cast<std::uint8_t>(number(t->lastAttribute("WEIGHT"), 255));
         o.carryCapacity = static_cast<std::uint16_t>(number(t->lastAttribute("CARRYCAPACITY"), 0));
         if (const auto p = t->lastAttribute("PICKUP")) {
             o.pickup = std::string(*p);

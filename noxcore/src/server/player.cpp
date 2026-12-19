@@ -856,7 +856,9 @@ void camperWatch(Fight& fight, std::uint32_t& checkedAt)
 
 namespace {
 
-/// Carrying more than it can.
+/// Carrying more than it can: the weights summed, a 255 for each thing with no WEIGHT (a CTF flag).
+/// (The game keeps this as a flag, set at each put into or take out of the inventory and at the
+/// stats' reading; summed here when asked, it's the same.)
 bool overloaded(const World& world, const ServerObject& unit)
 {
     int carried = 0;

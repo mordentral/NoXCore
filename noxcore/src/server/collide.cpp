@@ -365,9 +365,8 @@ void trapDoorCollide(Fight& fight, ServerObject& obj, ServerObject* other)
 /// on its side (by its facing, subclass 0x100-0x800; none: the opener's side), its size + 19
 /// out and 30 to either side, taken farthest from the opener first; one a wall cuts off is at
 /// the opener's feet. A lone item goes to the first, several in turn round the three, NO_COLLIDE;
-/// not those of weight 255 nor creatures (left for the spiral after, solid: dropAllItems). A type
-/// with no WEIGHT line weighs 255 in the game's type reader (a chest's bones and skulls): ours
-/// keeps 0 in ServerObject::weight, so its type is asked here.
+/// not those of weight 255 nor creatures (left for the spiral after, solid: dropAllItems), such as
+/// a chest's bones and skulls (no WEIGHT line: 255).
 void chestDrop(Fight& fight, ServerObject& chest, const ServerObject& opener)
 {
     World& world = fight.world;
@@ -436,17 +435,10 @@ void chestDrop(Fight& fight, ServerObject& chest, const ServerObject& opener)
     Items items{world, *fight.things, fight.modifiers, fight.rng, fight.frame};
     const auto held = chest.inventory;
     const bool lone = held.size() == 1;
-    const auto weighs255 = [&](const ServerObject& o) {
-        if (o.weight == 0xFF) {
-            return true;
-        }
-        const things::ThingDef* t = fight.things->findThing(o.typeName);
-        return t && !t->lastAttribute("WEIGHT");
-    };
     std::size_t next = 0;
     for (const std::uint32_t e : held) {
         ServerObject* item = world.byExtent(e);
-        if (!item || weighs255(*item) || (item->classes & oc::Monster)) {
+        if (!item || item->weight == 0xFF || (item->classes & oc::Monster)) {
             if (lone) {
                 return;
             }
