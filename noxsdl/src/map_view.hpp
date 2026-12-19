@@ -437,7 +437,8 @@ public:
     /// With `sight`, only those its drawable sight test sees (as the hover tests each).
     std::optional<Useable> useableAt(float cx, float cy, const SightMap* sight = nullptr) const;
     /// (noxcpp) Each enabled USEABLE map object within `reach` of world point (x, y) that `sight`
-    /// sees, to `fn(const Useable&)` (the game controller's A: what's in front of the player).
+    /// sees on the screen (SightMap::drawableSeenOnScreen), to `fn(const Useable&)` (the game
+    /// controller's A: what's in front of the player).
     template <class Fn>
     void useablesNear(float x, float y, float reach, const SightMap* sight, Fn&& fn) const
     {
@@ -445,7 +446,7 @@ public:
             const Object& o = objects_[index];
             const float dx = o.x - x;
             const float dy = o.y - y;
-            if (!o.enabled || o.dead || dx * dx + dy * dy > reach * reach || !objectSeen(index, sight)) {
+            if (!o.enabled || o.dead || dx * dx + dy * dy > reach * reach || !objectSeen(index, sight, true)) {
                 continue;
             }
             fn(Useable{o.extent, o.x, o.y, 0, o.art, o.xStatus});
@@ -555,9 +556,9 @@ private:
         mutable nox::client::DrawnImage drawn;
         std::uint8_t look = 0; ///< a session's pending look (setPending's things)
     };
-    /// The drawable sight test for the map's object `index` (SightMap::drawableSeen); seen
-    /// without `sight`. `bounds`: where it's drawn (world), for one whose position is off the screen.
-    bool objectSeen(std::size_t index, const SightMap* sight, const SDL_FRect* bounds = nullptr) const;
+    /// The drawable sight test for the map's object `index` (SightMap::drawableSeen, or with
+    /// `onScreen` SightMap::drawableSeenOnScreen); seen without `sight`.
+    bool objectSeen(std::size_t index, const SightMap* sight, bool onScreen = false) const;
     void drawPlate(SDL_Renderer* renderer, const Camera& camera, const Object& o) const;
 
     /// `hd`: the pack's upscaled tiles where it has them (drawFloor: not below sdFloorBelow_).

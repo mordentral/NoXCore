@@ -39,11 +39,16 @@
 //              wholly off it: not seen. Partly: two points inside the box on its side towards the
 //              screen (3 in from the sides past 6 wide, 11 from the top and bottom past 21 tall,
 //              when it's sized by an image) must both be clear from the eye
-//   (noxcpp)   one the game leaves unseen, with its drawn bounds given, whose position is off
-//              the screen or in the screen's edge band (boundsTaken; creatures too): seen while
-//              those bounds are partly on the screen and in sight (boundsSeen), so a big image
-//              (a bridge) at the screen's edge isn't dropped while part of it shows. Anything the
-//              game's test sees is seen as before; away from the edge band it alone decides.
+//   (noxcpp)   the game's polygon runs along the screen's sides, so the line to a position on
+//              the screen's edge row or past it always met an edge there, and a big image (a
+//              bridge) reaching onto the screen from there was dropped while part of it showed.
+//              The client also works the sight out over the screen grown by kDrawableMargin on
+//              every side (buildForDrawables): a point the test looks at on the screen's edge
+//              rows or columns, or past them, goes by that polygon, whose lines there meet only
+//              the walls and objects really in the way; one strictly inside the screen by the
+//              screen's own polygon, so the answer there is the game's. The box's tests stay
+//              against the screen. The floor, the walls and everything else drawn from the
+//              polygon go by the screen's own (build).
 #pragma once
 
 #include <array>
@@ -185,7 +190,22 @@ public:
     /// The view grown by that reach on every side (rows above too, so the eye stays where it is).
     static View wallView(const View& view);
 
+    /// (noxcpp) How far past the screen the drawable sight test's polygon reaches on every side
+    /// (buildForDrawables): as far as the scene looks for drawables whose images may reach onto
+    /// the screen (200 units of image reach, and 64 more).
+    static constexpr int kDrawableMargin = 264;
+    /// The view grown by kDrawableMargin on every side (the eye stays where it is).
+    static View drawableView(const View& view);
+    /// (noxcpp) Works the sight out for the drawable sight test alone: over drawableView(view),
+    /// with `view` as the screen drawableSeen tests boxes against. Its spans aren't worked out
+    /// (spanContains and wallDraw find nothing): the floor and the walls go by a region built
+    /// over the screen itself (build), which drawableSeen and blockerSeen are given for what
+    /// stands strictly inside the screen.
+    void buildForDrawables(const View& view, std::span<const Wall> walls, std::span<const Blocker> blockers = {});
+
     const View& view() const { return view_; }
+    /// The screen drawableSeen tests boxes against: the view, or buildForDrawables' screen.
+    const View& screen() const { return screen_; }
     int eyeX() const { return view_.left + view_.width / 2; }
     int eyeY() const { return view_.top + view_.height / 2 + view_.eyeShiftY; }
 
@@ -196,8 +216,10 @@ public:
 
     /// The wall's state, or null for a cell outside the view.
     const WallState* wall(int x, int y) const;
-    /// Whether the blocker (its index in build's list) made it into the polygon.
-    bool blockerSeen(std::size_t index) const;
+    /// Whether the blocker (its index in build's list) made it into the polygon. (noxcpp) Given
+    /// `screen`, the screen's own region (build over this one's screen, the same blockers), one
+    /// whose position is strictly inside the screen goes by that region's sweep, the game's.
+    bool blockerSeen(std::size_t index, const SightRegion* screen = nullptr) const;
     /// Whether the world point is inside the spans (the floor drawn there).
     bool spanContains(int x, int y) const;
 
@@ -212,21 +234,8 @@ public:
         float zSizeMin = 0;             ///< ZSIZE
         float zSizeMax = 0;
         DrawnImage image; ///< the generic draw's last image of it
-        /// (noxcpp) Where it's drawn this frame, world units (left, top, right, bottom): its
-        /// image's own rectangle as the draw places it. Given, a drawable the game's test leaves
-        /// unseen whose bounds count (boundsTaken) is seen all the same while any of these bounds
-        /// (with its shape's, grown by kBoundsMargin) is on the screen and in sight (boundsSeen):
-        /// one partly on the screen never vanishes before it's off.
-        std::optional<std::array<int, 4>> bounds;
     };
-    /// (noxcpp) How far past a drawable's drawn bounds boundsSeen still counts it on the
-    /// screen: drawn a little early rather than popping in late.
-    static constexpr int kBoundsMargin = 16;
-    /// (noxcpp) The screen's edge band, in units from each side: a position there is taken by its
-    /// drawn bounds as one off the screen is (a creature's too), since the line to one on the
-    /// first or last row or column ends on the polygon's edge.
-    static constexpr int kEdgeBand = 2;
-    /// A box on the screen, view-relative (the polygon's units), its sides inclusive.
+    /// A box on the screen, screen-relative, its sides inclusive.
     struct ScreenBox {
         int x0 = 0;
         int y0 = 0;
@@ -235,16 +244,14 @@ public:
     };
     /// The box the drawable sight test makes for `t` with its position at (sx, sy) on the screen.
     static ScreenBox screenBox(const Target& t, int sx, int sy);
-    /// The drawable sight test (see the top of this file).
-    bool drawableSeen(const Target& t) const;
-    /// (noxcpp) The test by a drawable's drawn bounds (Target::bounds), its position at (sx, sy)
-    /// on the screen: its box, its shape's and its bounds together, grown by kBoundsMargin, cut
-    /// to the screen; seen when any of that piece's corners or its middle is clear from the eye.
-    /// False when the piece is empty or there are no bounds.
-    bool boundsSeen(const Target& t, int sx, int sy) const;
-    /// (noxcpp) Whether the drawable sight test takes a drawable's drawn bounds, its position at
-    /// (sx, sy) on the screen: off the screen, or within kEdgeBand of a side.
-    bool boundsTaken(int sx, int sy) const;
+    /// The two points inside `t`'s box (at (sx, sy) on a screen `width` x `height`) the drawable
+    /// sight test looks at when its line isn't clear, screen-relative (x, y, x, y); nullopt when
+    /// the box is wholly on the screen or wholly off it (not seen).
+    static std::optional<std::array<int, 4>> boxPoints(const Target& t, int sx, int sy, int width, int height);
+    /// The drawable sight test (see the top of this file): its lines against this region's
+    /// polygon, its box against screen(). (noxcpp) Given `screen`, the screen's own region (build
+    /// over this one's screen), a point strictly inside the screen goes by its polygon instead.
+    bool drawableSeen(const Target& t, const SightRegion* screen = nullptr) const;
     /// Whether the segment between the screen points crosses none of the polygon's edges. (One
     /// from the eye looks only at the edges its angle can meet: the same answer.)
     bool lineClear(int ax, int ay, int bx, int by) const;
@@ -286,6 +293,8 @@ private:
         int id = 0;
     };
 
+    /// build's work over `view` (`spans`: the spans worked out too).
+    void work(const View& view, std::span<const Wall> walls, std::span<const Blocker> blockers, bool spans);
     void pushInterval(Interval i);
     void addWallEdge(int x, int y, std::uint8_t edge);
     void sweep();
@@ -316,6 +325,7 @@ private:
     void buildSectors() const;
 
     View view_;
+    View screen_;
     bool improved_ = false;
     int cellX0_ = 0; ///< the wall cells in view
     int cellY0_ = 0;
@@ -323,6 +333,7 @@ private:
     int cellsH_ = 0;
     std::vector<WallState> walls_;
     std::vector<bool> blockersSeen_;
+    std::vector<bool> blockerInside_; ///< buildForDrawables: each blocker strictly inside the screen
     std::vector<Interval> input_; ///< (a stack, as the game's)
     std::vector<Interval> list_;  ///< sorted by start angle
     std::vector<ScreenPoint> points_;

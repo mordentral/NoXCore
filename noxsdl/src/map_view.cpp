@@ -813,14 +813,15 @@ void MapView::sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<
     }
 }
 
-bool MapView::objectSeen(std::size_t index, const SightMap* sight, const SDL_FRect* bounds) const
+bool MapView::objectSeen(std::size_t index, const SightMap* sight, bool onScreen) const
 {
     // (The map's objects stand on the floor: height 0.)
     if (!sight || index >= objects_.size()) {
         return true;
     }
     const Object& o = objects_[index];
-    return sight->drawableSeen(*o.art, SightMap::mapKey(index), o.x, o.y, 0, o.doorAngle.value_or(0), o.drawn, bounds);
+    return onScreen ? sight->drawableSeenOnScreen(*o.art, SightMap::mapKey(index), o.x, o.y, 0, o.doorAngle.value_or(0), o.drawn)
+                    : sight->drawableSeen(*o.art, SightMap::mapKey(index), o.x, o.y, 0, o.doorAngle.value_or(0), o.drawn);
 }
 
 void MapView::setWallState(const std::set<std::uint16_t>& destroyed, const std::set<std::uint16_t>& opened,
@@ -1173,25 +1174,6 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         return x + objectMargin >= camera.left() && x - objectMargin <= camera.right() && y + objectMargin >= camera.top() &&
                y - objectMargin <= camera.bottom();
     };
-    // A position off the view, or within a few units of its edge (the sight test's whole units and
-    // its edge band, SightRegion::kEdgeBand): the drawable sight test then takes where it's drawn too.
-    const auto offView = [&](float x, float y) {
-        constexpr float kEdge = nox::client::SightRegion::kEdgeBand + 1;
-        return x < camera.left() + kEdge || x > camera.right() - kEdge || y < camera.top() + kEdge || y > camera.bottom() - kEdge;
-    };
-    // Where a sprite's drawn: its image's own rectangle from its origin (x, y).
-    const auto spriteBounds = [](const Sprite& s, float x, float y) {
-        return SDL_FRect{x + s.offsetX, y + s.offsetY, s.width, s.height};
-    };
-    const auto unite = [](SDL_FRect a, const SDL_FRect& b) {
-        const float x1 = std::max(a.x + a.w, b.x + b.w);
-        const float y1 = std::max(a.y + a.h, b.y + b.h);
-        a.x = std::min(a.x, b.x);
-        a.y = std::min(a.y, b.y);
-        a.w = x1 - a.x;
-        a.h = y1 - a.y;
-        return a;
-    };
 
     // The scene's order: the solid walls (WALL flag 4 off) aren't sorted with the
     // rest. Those that aren't front walls are drawn over the floor's decals and other BELOW
@@ -1279,16 +1261,13 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     }
     // A drawable's sight test (the drawable sight test, SightMap::drawableSeen); anything else
     // drawn with the scene (effects, icons) at its point.
-    // `bounds`: where it's drawn (with the rest of its drawable's sprites), for one whose position
-    // is off the screen.
-    const auto extraSeen = [&](const SceneSprite& e, const SDL_FRect* bounds) {
+    const auto extraSeen = [&](const SceneSprite& e) {
         if (!sight) {
             return true;
         }
         if (e.sightArt) {
             return sight->drawableSeen(*e.sightArt, e.sightKey, e.lightX, e.lightY, e.sightZ, e.sightDoorAngle,
-                                       e.drawnImage ? *e.drawnImage : nox::client::DrawnImage{},
-                                       offView(e.lightX, e.lightY) ? bounds : nullptr);
+                                       e.drawnImage ? *e.drawnImage : nox::client::DrawnImage{});
         }
         return sight->visible(e.lightX, e.lightY);
     };
@@ -1324,20 +1303,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         if (index < pendingHideObject_.size() && pendingHideObject_[index]) {
             continue; // (a session's pending edit moved or removed it)
         }
-        // Where it's drawn this frame, for one whose position is off the screen (its image
-        // looked up only then).
-        std::optional<SDL_FRect> bounds;
-        if (sight && offView(o.x, o.y) && !o.plate && o.layers.empty()) {
-            if (const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, time_)) {
-                if (const Sprite* s = o.colours ? sprites.tinted(*image, *o.colours) : sprites.get(*image)) {
-                    bounds = spriteBounds(*s, o.x - o.art->halfWidth, o.y - o.art->halfHeight - o.art->z);
-                }
-            }
-        }
         // The map's own objects are drawables too: those of the general list (not BELOW, not a
         // wall hanging) go by the scene's sort and linger out of sight with Fade Objects; the
         // rest are drawn only in sight. Lingering, the generic draw fades them.
-        bool drawn = objectSeen(index, sight, bounds ? &*bounds : nullptr);
+        bool drawn = objectSeen(index, sight);
         std::int16_t alpha = -1;
         if (!o.art->below && !o.art->hanging) {
             drawn = nox::client::sortStep(o.fade, {.fadeObjects = fadeObjects_, .inSight = drawn, .frame = frame});
@@ -1347,8 +1316,11 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         }
         nox::client::markDrawn(o.fade, frame);
         // An obelisk drawn goes on the minimap (the scene draw, after its DRAW; SUBCLASS
-        // VISIBLE_OBELISK). (One past 0x7FFF has no net code.)
-        if ((o.art->classes & nox::things::ObjectClass::Immobile) && (o.art->subclasses & 0x8u) && o.extent <= 0x7FFFu) {
+        // VISIBLE_OBELISK). (One past 0x7FFF has no net code.) (noxcpp) Only one seen on the
+        // screen: one drawn wholly past its edge is none the game would draw. (One lingering was
+        // marked when it was seen.)
+        if ((o.art->classes & nox::things::ObjectClass::Immobile) && (o.art->subclasses & 0x8u) && o.extent <= 0x7FFFu &&
+            objectSeen(index, sight, true)) {
             drawnMarkers_.push_back(o.extent);
         }
         if (o.fade.lingering && o.art->fades && !o.plate) {
@@ -1383,19 +1355,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     // by its own DRAW rather than the generic one; the Ghost takes the smaller of its own and the fade.
     const nox::client::FadeState* sorted = nullptr;
     bool sortedDrawn = false;
-    // Where a drawable's sprites are drawn, all of them (they come together, sharing its fade).
-    const auto drawableBounds = [&](std::size_t first) {
-        std::optional<SDL_FRect> r;
-        for (std::size_t i = first; i < extra.size() && (i == first || (extra[first].fade && extra[i].fade == extra[first].fade)); ++i) {
-            if (const SceneSprite& e = extra[i]; e.sprite) {
-                const SDL_FRect b = spriteBounds(*e.sprite, e.x, e.y);
-                r = r ? unite(*r, b) : b;
-            }
-        }
-        return r;
-    };
-    for (std::size_t at = 0; at < extra.size(); ++at) {
-        const SceneSprite& e = extra[at];
+    for (const auto& e : extra) {
         if (!(e.sprite || e.draw)) {
             continue;
         }
@@ -1403,8 +1363,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         if (e.fade) {
             if (e.fade != sorted) {
                 sorted = e.fade;
-                const auto bounds = sight && e.sightArt && offView(e.lightX, e.lightY) ? drawableBounds(at) : std::nullopt;
-                const bool seen = extraSeen(e, bounds ? &*bounds : nullptr);
+                const bool seen = extraSeen(e);
                 sortedDrawn = e.fadeGeneral ? nox::client::sortStep(*e.fade, {.fadeObjects = fadeObjects_,
                                                                               .self = e.fadeSelf,
                                                                               .inSight = seen,
@@ -1424,10 +1383,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
                     alpha = std::min<std::int16_t>(alpha, e.alpha);
                 }
             }
-        } else if (const auto bounds = sight && e.sightArt && e.sprite && offView(e.lightX, e.lightY)
-                                           ? std::optional<SDL_FRect>(spriteBounds(*e.sprite, e.x, e.y))
-                                           : std::nullopt;
-                   !extraSeen(e, bounds ? &*bounds : nullptr)) {
+        } else if (!extraSeen(e)) {
             continue;
         }
         items.push_back({e.sortY, nullptr, nullptr, &e, alpha});

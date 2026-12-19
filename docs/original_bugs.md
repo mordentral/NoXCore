@@ -2059,16 +2059,23 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   HW01A, the LavaBridge1 pieces: the deck and a parapet) at one exact camera position, the piece's
   position on the screen's top row while much of its image is on the screen; a unit
   either way it's back. GAME.EXE shows it at the same spot.
-- **Ours:** client::SightRegion::drawableSeen takes a position within 2 units of the screen's
-  sides (SightRegion::kEdgeBand, boundsTaken) as it takes one off the screen: unseen by the game's
-  test, it's seen while part of where it's drawn this frame (its drawn bounds, with its box and
-  its shape's, grown 16 units) is on the screen and in sight from the eye (boundsSeen; noxsdl's
-  MapView gives the bounds there, and SightMap::drawableSeen takes sight blockers and doors the
-  sweep didn't reach the same way). Creatures and players in that band likewise (a monster whose
-  feet are on the top row, its legs on the screen, was dropped the same way); away from the
-  screen's sides the game's test decides for everything, so a monster behind a wall stays hidden
-  (vanilla_deviations.md, VD-05).
-- **Fixed** 2026-12-19 by the owner's OK (creatures included at the owner's request).
+- **Ours:** the client also works the sight out over the screen grown by 264 units on every side
+  (client::SightRegion::buildForDrawables, kDrawableMargin: as far as the scene looks for
+  drawables whose images may reach onto the screen), a polygon with no edge along the screen's
+  sides. A point the drawable sight test looks at (the position, or the box's two points) on the
+  screen's edge rows or columns, or past them, goes against that polygon, whose line there meets
+  only the walls and objects really in the way; one strictly inside the screen goes against the
+  screen's own, so the answer there is exactly the game's. The game's rule is otherwise unchanged,
+  for creatures and players too (a monster whose feet are on the top row, its legs on the screen,
+  was dropped the same way); a sight blocker or door standing on the edge rows or past them goes
+  by whether the wider sweep reached it, one strictly inside by the screen's own sweep (noxsdl
+  SightMap::drawRegion). The floor, the walls, the soft edges and the minimap still go by the
+  screen's own polygon, and an obelisk goes on the minimap (as the pad's aim gathers) only with
+  its box on the screen (vanilla_deviations.md, VD-05).
+- **Fixed** 2026-12-19 by the owner's OK (creatures included at the owner's request). A first fix
+  guessed by where the image is drawn (a few corners of its picture tested from the eye) and could
+  draw something behind a wall at the screen's bottom edge when a corner landed in the light
+  (issue 64); the wider polygon replaced it the same day.
 
 ### OB-436: A door standing on a wall cell turns into the wall on a joining client
 - **Where:** as the server reads each door's map record it marks the wall cell half the door's

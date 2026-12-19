@@ -619,9 +619,10 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             const float depth = look3d ? 10 - fromFoot : hoverDepth(*a, p.y, p.z);
             hover.offer(netCode, depth, a == glyphArt ? glyphRole : pick::CursorRole::Any);
         }
-        // (noxcpp) The game controller's aim and A: the creatures and the things near us in sight.
+        // (noxcpp) The game controller's aim and A: the creatures and the things near us seen on
+        // the screen.
         if (app.padPlay.collecting && padWants(app, d, *a) && hoverable(netCode, d, *a) &&
-            (!sight || sight->drawableSeen(*a, SightMap::liveKey(netCode), p.x, p.y, p.z, d.special.value_or(0), d.drawn))) {
+            (!sight || sight->drawableSeenOnScreen(*a, SightMap::liveKey(netCode), p.x, p.y, p.z, d.special.value_or(0), d.drawn))) {
             padNoteSeen(app, netCode, d, *a);
         }
 
@@ -986,8 +987,11 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 }
             }
         }
-        // An obelisk the sort draws goes on the minimap (the scene draw, after its DRAW).
-        if ((a->classes & nox::things::ObjectClass::Immobile) && (a->subclasses & 0x8u) && app.minimap) {  // SUBCLASS VISIBLE_OBELISK
+        // An obelisk the sort draws goes on the minimap (the scene draw, after its DRAW). (noxcpp)
+        // Only one seen on the screen: one drawn wholly past its edge is none the game would draw.
+        // (One lingering was marked when it was seen.)
+        if ((a->classes & nox::things::ObjectClass::Immobile) && (a->subclasses & 0x8u) && app.minimap &&  // SUBCLASS VISIBLE_OBELISK
+            (!sight || sight->drawableSeenOnScreen(*a, SightMap::liveKey(netCode), p.x, p.y, p.z, d.special.value_or(0), d.drawn))) {
             overlay(netCode, d, *a, p.x, p.y, p.z, [&app, netCode](SDL_Renderer*, const Camera&) { app.minimap->markDrawn(netCode); });
         }
         // FlagDraw's team name over the flag (drawFlagLabels).

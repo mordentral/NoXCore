@@ -40,8 +40,8 @@ nox::client::SightRegion::View viewOf(const Camera& camera)
 
 std::array<float, 4> SightMap::blockerArea(const Camera& camera)
 {
-    // (The walls' region looks over the grown view, the floor's over the view inside it.)
-    const auto grown = nox::client::SightRegion::wallView(viewOf(camera));
+    // (The drawables' region looks over the widest view, the walls' and the floor's inside it.)
+    const auto grown = nox::client::SightRegion::drawableView(viewOf(camera));
     return {static_cast<float>(grown.left), static_cast<float>(grown.top), static_cast<float>(grown.left + grown.width),
             static_cast<float>(grown.top + grown.height)};
 }
@@ -57,13 +57,14 @@ void SightMap::build(const Camera& camera, std::span<const nox::map::Wall> walls
 
     auto& cells = cells_;
     cells.clear();
-    // The cells the walls' region takes (the view grown by the wall images' reach), and a cell
-    // more for the divisions' rounding: SightRegion keeps only those in its own cells.
-    const nox::client::SightRegion::View grown = nox::client::SightRegion::wallView(view);
-    const int cx0 = grown.left / 23 - 1;
-    const int cy0 = grown.top / 23 - 1;
-    const int cx1 = (grown.left + grown.width) / 23 + 1;
-    const int cy1 = (grown.top + grown.height) / 23 + 1;
+    // The cells the drawables' region takes (the widest: the view grown by kDrawableMargin, past
+    // the walls' reach), and a cell more for the divisions' rounding: each region keeps only
+    // those in its own cells.
+    const nox::client::SightRegion::View widest = nox::client::SightRegion::drawableView(view);
+    const int cx0 = widest.left / 23 - 1;
+    const int cy0 = widest.top / 23 - 1;
+    const int cx1 = (widest.left + widest.width) / 23 + 1;
+    const int cy1 = (widest.top + widest.height) / 23 + 1;
     const auto add = [&](const nox::map::Wall& w) {
         nox::client::SightRegion::Wall c;
         c.x = w.x;
@@ -111,8 +112,12 @@ void SightMap::build(const Camera& camera, std::span<const nox::map::Wall> walls
         // The improved wall culling (a deliberate deviation): the same sight over the grown view,
         // for the walls alone; the floor, the drawables and the blockers go by region_.
         wallRegion_.setImprovedWalls(true);
-        wallRegion_.build(grown, cells, objects);
+        wallRegion_.build(nox::client::SightRegion::wallView(view), cells, objects);
     }
+    // (noxcpp) The drawable sight test's: the same sight over the view grown on every side, so
+    // what stands at or past the screen's edge is tested against what's really in the way there
+    // (what's strictly inside the screen still goes by region_, the game's answer).
+    drawRegion_.buildForDrawables(view, cells, objects);
 
     polygon_.clear();
     for (const auto& p : region_.polygon()) {
@@ -127,37 +132,16 @@ std::optional<bool> SightMap::reached(std::uint32_t key) const
     if (it == keys_.begin() || std::prev(it)->first != key) {
         return std::nullopt;
     }
-    return region_.blockerSeen(std::prev(it)->second);
+    return drawRegion_.blockerSeen(std::prev(it)->second, &region_);
 }
 
-bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
-                            const nox::client::DrawnImage& image, const SDL_FRect* bounds) const
+nox::client::SightRegion::Target SightMap::target(const TypeArt& art, float x, float y, float z, std::uint8_t doorAngle,
+                                                  const nox::client::DrawnImage& image, bool gate)
 {
-    constexpr std::uint32_t kGate = 4; // the DOOR subclass GATE
-    const bool door = (art.classes & nox::things::ObjectClass::Door) != 0;
-    const bool gate = door && (art.subclasses & kGate);
     // (The client's positions are whole units.)
     nox::client::SightRegion::Target t;
     t.x = static_cast<int>(std::floor(x));
     t.y = static_cast<int>(std::floor(y));
-    if (bounds) {
-        t.bounds = std::array<int, 4>{static_cast<int>(std::floor(bounds->x)), static_cast<int>(std::floor(bounds->y)),
-                                      static_cast<int>(std::ceil(bounds->x + bounds->w)),
-                                      static_cast<int>(std::ceil(bounds->y + bounds->h))};
-    }
-    if (art.shadow || (door && !gate)) {
-        // Its mark from the sweep, cleared every frame for every sight blocker and set when its
-        // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen,
-        // but (noxcpp) for one whose position is off the screen or in its edge band while part of
-        // it is on (its bounds, as the drawable sight test takes them: SightRegion::boundsTaken).
-        if (reached(key).value_or(false)) {
-            return true;
-        }
-        const auto& v = region_.view();
-        const int sx = t.x - v.left;
-        const int sy = t.y - v.top;
-        return t.bounds && region_.boundsTaken(sx, sy) && region_.boundsSeen(t, sx, sy);
-    }
     if (gate) {
         const SDL_Point leaf = doorLeaf(doorAngle);
         t.x += leaf.x / 2;
@@ -172,7 +156,38 @@ bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, floa
     t.zSizeMin = art.zSizeMin;
     t.zSizeMax = art.zSizeMax;
     t.image = image;
-    return region_.drawableSeen(t);
+    return t;
+}
+
+bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
+                            const nox::client::DrawnImage& image) const
+{
+    constexpr std::uint32_t kGate = 4; // the DOOR subclass GATE
+    const bool door = (art.classes & nox::things::ObjectClass::Door) != 0;
+    const bool gate = door && (art.subclasses & kGate);
+    if (art.shadow || (door && !gate)) {
+        // Its mark from the sweep, cleared every frame for every sight blocker and set when its
+        // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen.
+        // (noxcpp) One standing on the screen's edge rows or past them by the drawables' sweep,
+        // over the grown view: seen when the sight reaches it there, its image reaching onto the
+        // screen. One strictly inside by the screen's own sweep, the game's.
+        return reached(key).value_or(false);
+    }
+    return drawRegion_.drawableSeen(target(art, x, y, z, doorAngle, image, gate), &region_);
+}
+
+bool SightMap::drawableSeenOnScreen(const TypeArt& art, std::uint32_t key, float x, float y, float z,
+                                    std::uint8_t doorAngle, const nox::client::DrawnImage& image) const
+{
+    if (!drawableSeen(art, key, x, y, z, doorAngle, image)) {
+        return false;
+    }
+    // Its box (the drawable sight test's) on the screen at all: the game's test never sees one
+    // wholly off it. (A gate's box at its position, as it's drawn.)
+    const auto& screen = drawRegion_.screen();
+    const auto t = target(art, x, y, z, doorAngle, image, false);
+    const auto b = nox::client::SightRegion::screenBox(t, t.x - screen.left, t.y - screen.top);
+    return b.x1 >= 0 && b.x0 < screen.width && b.y1 >= 0 && b.y0 < screen.height;
 }
 
 bool SightMap::visible(float x, float y) const

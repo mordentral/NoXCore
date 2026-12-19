@@ -353,14 +353,19 @@ Options switch unless noted.
   - SightMap::visible (a point up to 2 units past an edge counting, one off the view where its
     line leaves the view) is left for a beam whose ends were never both known, and the minimap's
     and the predicted drawables' own uses (as before);
-  - a drawable the game's test leaves unseen (a sight blocker or door the sweep didn't reach
-    likewise) is drawn while part of where it's drawn this frame (its image's own rectangle, its
-    box and its shape's box, grown 16 units) is on the screen and in sight from the eye (any of
-    that piece's corners or its middle clear): one whose position is off the screen (2026-12-18),
-    and one whose position is within 2 units of the screen's sides, creatures and players
-    included (2026-12-19; original_bugs.md, OB-445). Elsewhere on the screen the game's test
-    decides, so who sees whom past walls and pillars is unchanged; the cursor's hover and the
-    pickups keep the game's test for everything.
+  - the drawable sight test's points on the screen's edge rows or columns or past them (and the
+    sight blockers and doors standing there, by whether the sweep reached them) go against a
+    second polygon, worked out the game's way over the screen grown by 264 units on every side
+    (noxcore client::SightRegion::buildForDrawables, noxsdl SightMap::drawRegion), not the
+    screen's own, whose edges run along the screen's sides: a drawable standing on the screen's
+    edge row or past it, whose image reaches onto the screen, is drawn while the eye sees it there
+    and hidden while a wall or object is in the way, creatures and players included (2026-12-19;
+    original_bugs.md, OB-445). The box rule is the game's, against the screen. Points and blockers
+    strictly inside the screen go by the screen's own polygon and sweep, so there the answer is
+    exactly the game's (OB-182's slivers included) and who sees whom past walls and pillars is
+    unchanged; the cursor's hover and the pickups take the same test.
+    The pad's aim and A and the minimap's obelisks also want the drawable's box on the screen
+    (SightMap::drawableSeenOnScreen): the game's test never sees one wholly off it.
 - **Improved wall culling** (2026-10-14; the console's `noxsdl walls classic on` brings back the game's for comparison). The floor's region,
   the drawables' sight test and the blockers reached stay the game's; only which walls are drawn
   and where they're cut differ (noxcore client::SightRegion::setImprovedWalls / wallView, noxsdl

@@ -11,9 +11,12 @@
 // list) that isn't invisible. A door (class DOOR, unless its subclass is GATE) blocks along its
 // leaf, from its position to the offset for its angle (table). Anything else blocks the angles its
 // circle spans, or its box's face turned to the eye (the diagonal across when two are). Such an
-// object is drawn when the sight reached it (reached()), not by where its position is, or (noxcpp)
-// one at or past the screen's edge by its drawn bounds as the drawable sight test takes them; any
-// other drawable by the game's drawable sight test (drawableSeen).
+// object is drawn when the sight reached it (reached()), not by where its position is; any other
+// drawable by the game's drawable sight test (drawableSeen). (noxcpp) What they look at on the
+// screen's edge rows or columns, or past them, goes by the sight worked out a second time over
+// the view grown on every side (SightRegion::buildForDrawables), so it's tested against what's
+// really in the way there, not the screen's side; what's strictly inside the screen, and the
+// floor and the walls, go by the view's own.
 #pragma once
 
 #include "camera.hpp"
@@ -70,9 +73,10 @@ public:
                const std::set<std::uint16_t>& windows, const DoorWalls& doorWalls, const nox::things::ThingDb& things,
                std::span<const Blocker> blockers = {}, int eyeShiftY = 0);
 
-    /// Whether the sight reached the blocker with this key (its interval made it into the
-    /// sweep): how the game decides a sight-blocking object is drawn. Nullopt when no blocker
-    /// had the key this frame.
+    /// Whether the sight reached the blocker with this key (its interval made it into the sweep:
+    /// the screen's own for one standing strictly inside the screen, the drawables' for one on
+    /// its edge rows or past them): how the game decides a sight-blocking object is drawn. Nullopt when no
+    /// blocker had the key this frame.
     std::optional<bool> reached(std::uint32_t key) const;
     /// Blockers' keys: a live drawable's by its net code, a map object's by its place in the map's list.
     static std::uint32_t liveKey(std::uint16_t netCode) { return 0x10000u | netCode; }
@@ -84,12 +88,16 @@ public:
     /// one that isn't in this frame's blockers never is); a gate is tested at its leaf's middle
     /// (`doorAngle`); anything else by its line from the eye and, failing that, by its box on the
     /// screen (from `image`, the generic draw's last image of it). Our own unit is the caller's.
-    /// `bounds` (world: left, top, right, bottom), where it's drawn this frame: one whose position
-    /// is off the screen or in the screen's edge band (creatures too) is seen while part of those
-    /// is on the screen and in sight, whatever the rest of the test says (SightRegion::boundsTaken,
-    /// boundsSeen).
+    /// (noxcpp) Its points on the screen's edge rows or columns or past them go by the drawables'
+    /// region (drawRegion()), those strictly inside the screen by region(), the game's.
     bool drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
-                      const nox::client::DrawnImage& image, const SDL_FRect* bounds = nullptr) const;
+                      const nox::client::DrawnImage& image) const;
+    /// (noxcpp) drawableSeen, and its box (the test's) on the screen at all: what the player sees
+    /// of it. For what a drawable seen does besides being drawn, which the game's test (that never
+    /// sees one wholly off the screen) bounds by the screen's edge: an obelisk put on the minimap,
+    /// what the game controller's aim and A gather.
+    bool drawableSeenOnScreen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
+                              const nox::client::DrawnImage& image) const;
 
     /// Whether the eye sees the point (one on the region's edge counts). A point off the view is
     /// seen when the place its line from the eye leaves the view is. (The floor's and effects'
@@ -110,8 +118,12 @@ public:
 
     /// The region's outline in world units.
     const std::vector<SDL_FPoint>& polygon() const { return polygon_; }
-    /// The region: the floor, the drawables, the blockers reached.
+    /// The region: the floor and what's drawn by it (the mask, the soft edges, the minimap's walls).
     const nox::client::SightRegion& region() const { return region_; }
+    /// (noxcpp) The drawables' region: the same sight over the view grown by
+    /// SightRegion::kDrawableMargin on every side, for the drawable sight test and the blockers
+    /// reached (drawableSeen, reached) at the screen's edges and past them.
+    const nox::client::SightRegion& drawRegion() const { return drawRegion_; }
     /// The walls the sight reaches and how they're drawn: with the improved culling (the default),
     /// a region worked out over the view grown by the wall images' reach (SightRegion::wallView)
     /// with SightRegion's improved column test; classic, the region itself (the game's drawWalls).
@@ -121,8 +133,13 @@ public:
     bool classicWalls() const { return classicWalls_; }
 
 private:
+    /// The drawable sight test's target for a drawable (a gate's at its leaf's middle).
+    static nox::client::SightRegion::Target target(const TypeArt& art, float x, float y, float z, std::uint8_t doorAngle,
+                                                   const nox::client::DrawnImage& image, bool gate);
+
     nox::client::SightRegion region_;
     nox::client::SightRegion wallRegion_; ///< the improved culling's (unused when classic)
+    nox::client::SightRegion drawRegion_; ///< the drawable sight test's (buildForDrawables)
     bool classicWalls_ = false;
     std::vector<SDL_FPoint> polygon_;
     /// The blockers' keys and their indexes in the build, sorted (a key twice: the later index

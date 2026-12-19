@@ -347,6 +347,16 @@ SightRegion::View SightRegion::wallView(const View& view)
     return w;
 }
 
+SightRegion::View SightRegion::drawableView(const View& view)
+{
+    View d = view;
+    d.left -= kDrawableMargin;
+    d.top -= kDrawableMargin;
+    d.width += 2 * kDrawableMargin;
+    d.height += 2 * kDrawableMargin;
+    return d;
+}
+
 const SightRegion::Interval* SightRegion::occluderAt(int a) const
 {
     // The last interval starting at or before the angle, if it reaches it.
@@ -405,8 +415,12 @@ const SightRegion::WallState* SightRegion::wall(int x, int y) const
     return const_cast<SightRegion*>(this)->wallAt(x, y);
 }
 
-bool SightRegion::blockerSeen(std::size_t index) const
+bool SightRegion::blockerSeen(std::size_t index, const SightRegion* screen) const
 {
+    // (noxcpp) One standing strictly inside the screen: the screen's own sweep's answer, the game's.
+    if (screen && index < blockerInside_.size() && blockerInside_[index]) {
+        return screen->blockerSeen(index);
+    }
     return index < blockersSeen_.size() && blockersSeen_[index];
 }
 
@@ -500,6 +514,28 @@ void SightRegion::addWallEdge(int x, int y, std::uint8_t edge)
 }
 
 void SightRegion::build(const View& view, std::span<const Wall> walls, std::span<const Blocker> blockers)
+{
+    screen_ = view;
+    blockerInside_.clear();
+    work(view, walls, blockers, true);
+}
+
+void SightRegion::buildForDrawables(const View& view, std::span<const Wall> walls, std::span<const Blocker> blockers)
+{
+    // (noxcpp) The same sweep over the grown screen: its sides lie past where anything drawn on
+    // the screen stands, so they hide nothing there.
+    screen_ = view;
+    work(drawableView(view), walls, blockers, false);
+    // Which blockers stand strictly inside the screen (blockerSeen asks the screen's sweep).
+    blockerInside_.resize(blockers.size());
+    for (std::size_t n = 0; n < blockers.size(); ++n) {
+        const int sx = blockers[n].x0 - view.left;
+        const int sy = blockers[n].y0 - view.top;
+        blockerInside_[n] = sx >= 1 && sy >= 1 && sx <= view.width - 2 && sy <= view.height - 2;
+    }
+}
+
+void SightRegion::work(const View& view, std::span<const Wall> walls, std::span<const Blocker> blockers, bool spans)
 {
     view_ = view;
     input_.clear();
@@ -745,7 +781,11 @@ void SightRegion::build(const View& view, std::span<const Wall> walls, std::span
     emitPoints(blockers);
     markShadowEdges();
     mergePoints();
-    scanConvert();
+    if (spans) {
+        scanConvert();
+    } else {
+        rows_.clear();
+    }
 }
 
 void SightRegion::sweep()
@@ -1359,32 +1399,20 @@ SightRegion::ScreenBox SightRegion::screenBox(const Target& t, int sx, int sy)
     return b;
 }
 
-bool SightRegion::drawableSeen(const Target& t) const
+std::optional<std::array<int, 4>> SightRegion::boxPoints(const Target& t, int sx, int sy, int width, int height)
 {
-    // In the screen's units (view-relative), the eye as the polygon's.
-    const int ex = view_.width / 2;
-    const int ey = view_.height / 2 + view_.eyeShiftY;
-    const int sx = t.x - view_.left;
-    const int sy = t.y - view_.top;
-    if (lineClear(ex, ey, sx, sy)) {
-        return true;
-    }
-    // Its line crosses an edge: by its box against the screen, each of its four sides on or off.
+    // Each of its four sides on the screen or off it.
     const ScreenBox b = screenBox(t, sx, sy);
-    const int right = view_.width - 1;
-    const int bottom = view_.height - 1;
+    const int right = width - 1;
+    const int bottom = height - 1;
     const bool leftOff = b.x0 < 0 || b.x0 > right;
     const bool topOff = b.y0 < 0 || b.y0 > bottom;
     const bool rightOff = b.x1 < 0 || b.x1 > right;
     const bool bottomOff = b.y1 < 0 || b.y1 > bottom;
     const bool anyOn = !leftOff || !topOff || !rightOff || !bottomOff;
     const bool anyOff = leftOff || topOff || rightOff || bottomOff;
-    // (noxcpp) What the game leaves unseen goes by its drawn bounds when its position is off the
-    // screen or in the screen's edge band (boundsTaken).
-    const bool byBounds = boundsTaken(sx, sy);
     if (!anyOn || !anyOff) {
-        // wholly off the screen, or wholly on it (its middle hidden)
-        return byBounds && boundsSeen(t, sx, sy);
+        return std::nullopt; // wholly off the screen, or wholly on it (its middle hidden)
     }
     // Partly on: two points inside it on its side towards the screen; a box over the top or bottom
     // goes by that over the left or right.
@@ -1426,56 +1454,31 @@ bool SightRegion::drawableSeen(const Target& t) const
         p1x = ix1;
         p0y = p1y = iy0;
     }
-    return (lineClear(ex, ey, p0x, p0y) && lineClear(ex, ey, p1x, p1y)) || (byBounds && boundsSeen(t, sx, sy));
+    return std::array<int, 4>{p0x, p0y, p1x, p1y};
 }
 
-bool SightRegion::boundsTaken(int sx, int sy) const
+bool SightRegion::drawableSeen(const Target& t, const SightRegion* screen) const
 {
-    // Off the screen, or (noxcpp) on purpose unlike the original, in its edge band: a position on
-    // the screen's first or last row or column lies on the polygon's edge (they run along the
-    // screen's sides), so its line from the eye counts as crossing it, and an image drawn mostly
-    // below its position has its box's two points off the screen too: a bridge piece reaching
-    // well onto the screen, or a creature's legs, vanished at that one camera position (OB-445,
-    // fixed). The band is kEdgeBand wide, for creatures and players too; away from it the game's
-    // test alone decides.
-    const int right = view_.width - 1;
-    const int bottom = view_.height - 1;
-    return sx < kEdgeBand || sx > right - kEdgeBand || sy < kEdgeBand || sy > bottom - kEdgeBand;
-}
-
-bool SightRegion::boundsSeen(const Target& t, int sx, int sy) const
-{
-    if (!t.bounds) {
-        return false;
-    }
-    // Its box, its shape's box and its drawn bounds together (view-relative), grown.
-    ScreenBox u = screenBox(t, sx, sy);
-    Target shape = t;
-    shape.image = {};
-    const ScreenBox s = screenBox(shape, sx, sy);
-    const auto& b = *t.bounds;
-    const int x0 = std::min({u.x0, u.x1, s.x0, s.x1, b[0] - view_.left}) - kBoundsMargin;
-    const int y0 = std::min({u.y0, u.y1, s.y0, s.y1, b[1] - view_.top}) - kBoundsMargin;
-    const int x1 = std::max({u.x0, u.x1, s.x0, s.x1, b[2] - view_.left}) + kBoundsMargin;
-    const int y1 = std::max({u.y0, u.y1, s.y0, s.y1, b[3] - view_.top}) + kBoundsMargin;
-    // Cut to the screen, a little in from its sides (the polygon's edges run along them).
-    constexpr int kIn = 2;
-    const int cx0 = std::max(x0, kIn);
-    const int cy0 = std::max(y0, kIn);
-    const int cx1 = std::min(x1, view_.width - 1 - kIn);
-    const int cy1 = std::min(y1, view_.height - 1 - kIn);
-    if (cx0 > cx1 || cy0 > cy1) {
-        return false; // nothing of it on the screen
-    }
-    const int ex = view_.width / 2;
-    const int ey = view_.height / 2 + view_.eyeShiftY;
-    const std::array<std::array<int, 2>, 5> points{{{(cx0 + cx1) / 2, (cy0 + cy1) / 2}, {cx0, cy0}, {cx1, cy0}, {cx0, cy1}, {cx1, cy1}}};
-    for (const auto& [px, py] : points) {
-        if (lineClear(ex, ey, px, py)) {
-            return true;
+    // A point (screen-relative) clear from the eye. (noxcpp) With the screen's own region given,
+    // one strictly inside the screen goes by its polygon: the game's answer there. One on the
+    // screen's edge rows or columns, or past them, goes by this region's polygon, which reaches
+    // past the screen (buildForDrawables): the line meets only what's really in the way.
+    const auto clear = [&](int px, int py) {
+        if (screen && px >= 1 && py >= 1 && px <= screen_.width - 2 && py <= screen_.height - 2) {
+            const View& v = screen->view_;
+            return screen->lineClear(v.width / 2, v.height / 2 + v.eyeShiftY, px, py);
         }
+        return lineClear(view_.width / 2, view_.height / 2 + view_.eyeShiftY, px + screen_.left - view_.left,
+                         py + screen_.top - view_.top);
+    };
+    // Its line; failing that, its box's two points.
+    const int sx = t.x - screen_.left;
+    const int sy = t.y - screen_.top;
+    if (clear(sx, sy)) {
+        return true;
     }
-    return false;
+    const auto p = boxPoints(t, sx, sy, screen_.width, screen_.height);
+    return p && clear((*p)[0], (*p)[1]) && clear((*p)[2], (*p)[3]);
 }
 
 std::vector<SightRegion::Point> SightRegion::polygon() const
