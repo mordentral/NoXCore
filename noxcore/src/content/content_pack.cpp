@@ -470,6 +470,11 @@ void writeContentPackLog(const std::string& line)
     }
 }
 
+void writeDataFileLog(std::vector<std::string> lines)
+{
+    forward(lines);
+}
+
 std::vector<std::string> takeContentPackLog()
 {
     const std::lock_guard lock(g_mutex);

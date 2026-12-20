@@ -458,6 +458,32 @@ std::string_view functionName(std::string_view value)
     return value.substr(0, end);
 }
 
+/// A type's COLLIDE, DIE, DAMAGE, DAMAGESOUND and XFER lines whose name the game hasn't, each line
+/// in turn (the game's reader looks every one up, not only the last): XFER's refuses the file, the
+/// others' are kept and noted.
+void checkFunctionNames(const ThingDef& t, std::vector<std::string>* warnings)
+{
+    for (const std::string& a : t.attributes) {
+        const std::string_view key = attributeKey(a);
+        const FunctionKeyNames* f = functionKey(key);
+        if (!f || f->unknown != UnknownFunctionName::failsTheRead) {
+            continue;
+        }
+        const std::string_view value = attributeValue(a);
+        if (std::ranges::binary_search(f->names, functionName(value))) {
+            continue;
+        }
+        if (unknownFunctionNameRefused(f->key)) {
+            throw FormatError("thing.bin: " + t.name + "." + std::string(f->key) + ": \"" + std::string(functionName(value)) +
+                              "\" isn't one of the game's " + std::string(f->key) +
+                              " functions (GAME.EXE refuses this thing.bin too: an object of the type couldn't be saved)");
+        }
+        if (warnings) {
+            warnings->push_back("thing.bin: warning: " + unknownFunctionWarning(t.name, f->key, value));
+        }
+    }
+}
+
 } // namespace
 
 std::optional<std::string_view> ThingDef::lastAttribute(std::string_view key) const
@@ -486,6 +512,19 @@ bool knownFunctionName(std::string_view key, std::string_view value)
 {
     const FunctionKeyNames* f = functionKey(key);
     return f && std::ranges::binary_search(f->names, functionName(value));
+}
+
+bool unknownFunctionNameRefused(std::string_view key)
+{
+    return equalsNoCase(key, "XFER");
+}
+
+std::string unknownFunctionWarning(std::string_view thing, std::string_view key, std::string_view value)
+{
+    std::string out;
+    out.append(thing).append(".").append(key).append(": \"").append(functionName(value)).append("\" isn't one of the game's ");
+    out.append(key).append(" functions: nothing runs for it (GAME.EXE refuses a thing.bin with it)");
+    return out;
 }
 
 void ThingDb::reindex()
@@ -577,7 +616,7 @@ std::uint32_t ThingDb::spellNumber(std::size_t index) const
     return spellIndexOf == spells.size() ? spellNumbers[index] : spellId(spells[index].id).value_or(0);
 }
 
-ThingDb parseThingDb(std::span<const std::uint8_t> plain)
+ThingDb parseThingDb(std::span<const std::uint8_t> plain, std::vector<std::string>* warnings)
 {
     ByteReader r(plain, "thing.bin");
     ThingDb db;
@@ -602,6 +641,7 @@ ThingDb parseThingDb(std::span<const std::uint8_t> plain)
             readImages(r, db.images);
         } else if (tag == "THNG") {
             db.things.push_back(readThing(r));
+            checkFunctionNames(db.things.back(), warnings);
         } else if (tag == std::string(4, '\0')) {
             // End of data: the rest is zero padding to the cipher block.
             auto rest = r.bytes(r.remaining());
@@ -648,7 +688,11 @@ ZSize thingZSize(const ThingDef& thing)
 ThingDb thingDbFromFile(std::vector<std::uint8_t> data, bool contentPacks)
 {
     crypto::cipherForKey(crypto::FileKey::ThingBin).decrypt(data);
-    ThingDb db = parseThingDb(data);
+    std::vector<std::string> warnings;
+    ThingDb db = parseThingDb(data, &warnings);
+    if (!warnings.empty()) {
+        content::writeDataFileLog(warnings); // (a modded file's: the shipped one has none)
+    }
     if (contentPacks) {
         content::applyContentPacksToThings(db); // (the installed content packs' changes to types, once, as it loads; none installed: nothing)
     }

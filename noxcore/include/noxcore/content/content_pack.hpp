@@ -67,6 +67,9 @@ void setContentPackLog(std::function<void(const std::string&)> sink);
 std::vector<std::string> takeContentPackLog();
 /// A line about the packs to that log (each time: a join refused for the types they add).
 void writeContentPackLog(const std::string& line);
+/// Lines about a data file as it loads to that log, each once as the appliers' are (a file read
+/// twice logs once): thing.bin's function lines the stock game would refuse (things::parseThingDb).
+void writeDataFileLog(std::vector<std::string> lines);
 
 /// The object types content packs add to thing.bin (their NEW records), after every type it
 /// has. A type travels between games as its number, so a game with them and one without (a stock

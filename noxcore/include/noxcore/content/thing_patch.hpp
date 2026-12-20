@@ -23,7 +23,10 @@
 // Lines are checked against GAME.EXE's readers, so an exported thing.bin reads the same there:
 // keys are spelt as the exe's tables have them (a key neither reads is a warning), flag lists
 // (CLASS, SUBCLASS, FLAGS, MATERIAL) are known names joined with '+', SPEED / HEALTH / WEIGHT
-// whole numbers, MASS / EXPERIENCE numbers, and no value holds '=' or " #".
+// whole numbers, MASS / EXPERIENCE numbers, and no value holds '=' or " #". A function key's name
+// the exe's tables haven't is refused for XFER only; for COLLIDE, DIE, DAMAGE and DAMAGESOUND it is
+// made with a warning (the exe refuses a thing.bin with one, ours loads it: VD-89), for UPDATE and
+// the like with a warning too (the exe passes over the line).
 #pragma once
 
 #include "noxcore/things/thing_db.hpp"

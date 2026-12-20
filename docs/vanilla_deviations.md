@@ -2302,6 +2302,25 @@ The engine's logic is the exe's; these are where the output differs.
 - **Revert:** stop at the first noted place, as the game does (a modded file's later monsters then
   without their numbers); not wanted: content packs patch monster.bin.
 
+### VD-89: thing.bin loads with an unknown COLLIDE, DIE, DAMAGE or DAMAGESOUND function, with a warning (owner approved 2026-12-19)
+
+- **Vanilla:** the server's thing reader looks each function line's name (the value's first word,
+  matched case and all) up in that key's table. For COLLIDE, DIE, DAMAGE, DAMAGESOUND and XFER a
+  name the table hasn't fails the read of the whole thing.bin, and the game doesn't start. (For
+  UPDATE, INIT, CREATE, DROP, USE, PICKUP and the client's CLIENTUPDATE it changes nothing: the
+  line before it stands. Ours does the same: `ThingDef::lastAttribute` skips such lines.)
+- **Ours:** `things::parseThingDb` (`noxcore/src/things/thing_db.cpp`) refuses the file only for
+  XFER, with an error naming the type and the name: an object of such a type couldn't be saved
+  (solo saves, the objects carried to the next map, the map editor's saves). For COLLIDE, DIE,
+  DAMAGE and DAMAGESOUND it loads the file with the name kept, which picks no handler (the server
+  picks them by the game's names only, so the type acts as one with no such function), and
+  writes one warning line for each such line to the program's log (the content-pack log),
+  naming the type, the key and the name. A content pack's or mod's thing.patch matches
+  (`noxcore/src/content/thing_patch.cpp`): such a line is made with the same warning, an unknown
+  XFER name is refused. The shipped thing.bin has none of these names: it loads with no warning.
+- **Revert:** refuse the file in `things::unknownFunctionNameRefused` for all five keys, as the game
+  does; not wanted: a modded file's harmless line would stop the game.
+
 ### VD-77: A WebWand's spark is made and lasts 20 frames, where the game faults
 
 - **Vanilla:** FireWandUse's createSpark writes the spark's count and kind into update data and

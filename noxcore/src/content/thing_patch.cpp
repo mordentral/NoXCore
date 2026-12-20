@@ -226,9 +226,11 @@ std::string checkValue(std::string_view key, std::string& value, std::string_vie
         return ok ? std::string() : std::string("CIRCLE r, BOX w h or CENTER");
     }
     // A function key's name the game's tables haven't: COLLIDE, DIE, DAMAGE, DAMAGESOUND and XFER
-    // fail the server's read of the whole thing.bin on one (the others pass over the line, a warning).
-    if (things::unknownFunctionName(key) == things::UnknownFunctionName::failsTheRead && !things::knownFunctionName(key, value)) {
-        return std::format("\"{}\" isn't one of the game's {} functions (GAME.EXE refuses a thing.bin with it)", words.empty() ? std::string_view{} : words[0], key);
+    // fail the server's read of the whole thing.bin on one. Ours refuses only XFER's, as a thing.bin
+    // with it is refused (an object of the type couldn't be saved); the others' are made with a
+    // warning (applyLine), as thing.bin loads with one (vanilla_deviations.md, VD-89).
+    if (things::unknownFunctionNameRefused(key) && !things::knownFunctionName(key, value)) {
+        return std::format("\"{}\" isn't one of the game's {} functions (GAME.EXE refuses a thing.bin with it, and an object of the type couldn't be saved)", words.empty() ? std::string_view{} : words[0], key);
     }
     if (key == "DAMAGE") {
         const bool ok = !words.empty() && std::ranges::all_of(words[0], [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
@@ -534,6 +536,9 @@ bool applyLine(things::ThingDef& t, ThingPatchLine l, bool fresh, ThingPatchResu
     if (!l.remove && things::unknownFunctionName(l.key) == things::UnknownFunctionName::keepsEarlierLine &&
         !things::knownFunctionName(l.key, l.value)) {
         result.warnings.push_back(label + ": not one of the game's " + l.key + " functions (the stock game passes over the line)");
+    } else if (!l.remove && things::unknownFunctionName(l.key) == things::UnknownFunctionName::failsTheRead &&
+               !things::unknownFunctionNameRefused(l.key) && !things::knownFunctionName(l.key, l.value)) {
+        result.warnings.push_back(things::unknownFunctionWarning(t.name, l.key, l.value)); // (thing.bin's own warning)
     }
     if (imageKey(l.key)) {
         auto& ref = l.key == "MENUICON" ? t.menuIcon : t.prettyImage;

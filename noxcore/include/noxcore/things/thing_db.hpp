@@ -243,13 +243,24 @@ enum class UnknownFunctionName {
     /// UPDATE, INIT, CREATE, DROP, USE, PICKUP, CLIENTUPDATE: the line changes nothing, the one
     /// before it stands (lastAttribute skips it).
     keepsEarlierLine,
-    /// COLLIDE, DIE, DAMAGE, DAMAGESOUND, XFER: the server's reader refuses the whole thing.bin
-    /// (a thing.patch line with one is refused).
+    /// COLLIDE, DIE, DAMAGE, DAMAGESOUND, XFER: the server's reader refuses the whole thing.bin.
+    /// Ours refuses it only for XFER (unknownFunctionNameRefused); for the others it loads, the
+    /// name kept, with a warning (vanilla_deviations.md, VD-89).
     failsTheRead,
 };
 UnknownFunctionName unknownFunctionName(std::string_view key);
 /// Whether `value`'s first word is one of function key `key`'s names (false for other keys).
 bool knownFunctionName(std::string_view key, std::string_view value);
+/// Whether ours refuses a thing.bin (parseThingDb) and a thing.patch line for a line of `key`
+/// naming a function the game hasn't: only XFER, as the game does (saving an object of the type
+/// would find no way to write it). COLLIDE, DIE, DAMAGE and DAMAGESOUND load with the name kept,
+/// which runs nothing (no such handler), and unknownFunctionWarning's line.
+bool unknownFunctionNameRefused(std::string_view key);
+/// The warning for a COLLIDE, DIE, DAMAGE or DAMAGESOUND line of type `thing` whose name (the
+/// value's first word) the game hasn't: `<thing>.<KEY>: "<name>" isn't one of the game's <KEY>
+/// functions: nothing runs for it (GAME.EXE refuses a thing.bin with it)`. The same for thing.bin
+/// as it loads and for a thing.patch line.
+std::string unknownFunctionWarning(std::string_view thing, std::string_view key, std::string_view value);
 
 /// All of thing.bin. Each list keeps file order, which is what the game's indices refer to.
 struct ThingDb {
@@ -306,14 +317,18 @@ struct ThingDb {
     std::size_t spellIndexOf = static_cast<std::size_t>(-1);
 };
 
-/// Parses decrypted thing.bin bytes. Throws FormatError.
-ThingDb parseThingDb(std::span<const std::uint8_t> plain);
+/// Parses decrypted thing.bin bytes. Throws FormatError, also for a type with an XFER line naming
+/// a function the game hasn't (the game's server refuses that file too). A COLLIDE, DIE, DAMAGE
+/// or DAMAGESOUND line naming one is read as written; its unknownFunctionWarning line goes to
+/// `warnings` (when given), one per such line, prefixed "thing.bin: warning: ".
+ThingDb parseThingDb(std::span<const std::uint8_t> plain, std::vector<std::string>* warnings = nullptr);
 
-/// Reads and decrypts thing.bin.
+/// Reads and decrypts thing.bin. parseThingDb's warnings go to the content-pack log
+/// (content::writeDataFileLog: the program's log), each once.
 ThingDb loadThingDb(const std::filesystem::path& path);
 /// The same from a thing.bin's bytes as they are in the file (encrypted); `contentPacks` off: the
 /// installed content packs not applied (a mod's own copy, read as it ships on every side:
-/// data_files.hpp). Throws as loadThingDb does.
+/// data_files.hpp). Throws and logs as loadThingDb does.
 ThingDb thingDbFromFile(std::vector<std::uint8_t> file, bool contentPacks);
 
 } // namespace nox::things
