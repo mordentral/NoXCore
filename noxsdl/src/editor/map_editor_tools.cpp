@@ -216,6 +216,8 @@ me::Op MapEditor::edgeAutoOp(const std::set<me::TileCell>& cells)
     if (edgeAutoFloor_ >= 0) lap.showFloor = edgeAutoFloor_;
     lap.wallBlock = floorWallBlock_;
     lap.seed = paint_.edgeSeed;
+    if (floorExclude_ >= 0) lap.excludeFloor = floorExclude_;
+    if (floorOnly_ >= 0) lap.onlyFloor = floorOnly_;
     if (edgeOnto_) return me::lapOntoOp(doc_, things_, lap, cells, paint_.customEdges);
     return me::lapOutwardOp(doc_, things_, rules_, lap, cells, paint_.customEdges);
 }
@@ -1216,6 +1218,15 @@ void MapEditor::edgeToolPanel()
         help(NOX_TRC("editor.tools.edges.from_rules_help",
                      "Auto by the edge rules instead: the floor priority decides which floor laps, and each pair gets the stock maps' edge "
                      "(with the floor tool's edge options). Outward or onto, the edge set and the floor below aren't used."));
+        // The floor brush's two filters (the old editor's "Tile to ignore" and "Ignore all but"),
+        // the same settings as the floor tool's: every Auto way uses them.
+        const char* shared = NOX_TRC("editor.tools.edges.filters_help", "The floor tool's setting too: a floor picked here is picked there.");
+        ImGui::TextDisabled("%s", NOX_TRC("editor.tools.floor.exclude", "Exclude floor (its tiles keep their edges):"));
+        help(shared);
+        floorPicker("edgeexclude", floorExclude_, true);
+        ImGui::TextDisabled("%s", NOX_TRC("editor.tools.floor.only", "Only lap floor (other edges stay):"));
+        help(shared);
+        floorPicker("edgeonly", floorOnly_, true);
     }
     ImGui::TextDisabled("%s", NOX_TRC("editor.tools.edges.mouse_hint", "Right click removes the last edge (Shift: all of the set); Alt+click picks one."));
     ImGui::BeginDisabled(autoMode && edgeFromRules_); // (the rules pick the way, the set and the floor)
@@ -1612,6 +1623,10 @@ bool MapEditor::toolStep(const std::string& step)
         edgeOnto_ = *vo == "1";
     } else if (const auto vc = value("edgeautofloor:")) {
         edgeAutoFloor_ = floorByName(*vc); // (none or unknown: the clicked tile's own)
+    } else if (const auto vx = value("floorexclude:")) {
+        floorExclude_ = floorByName(*vx); // (none or unknown: no filter)
+    } else if (const auto vy = value("flooronly:")) {
+        floorOnly_ = floorByName(*vy);
     } else if (const auto v10 = value("edgedir:")) {
         edgeDirection_ = std::atoi(v10->c_str());
     } else if (const auto vk = value("wallkind:")) {

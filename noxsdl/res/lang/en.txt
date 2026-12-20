@@ -3186,7 +3186,7 @@ label = Current swing
 
 [editor.prop.door.direction]
 half = 16 (a half turn)
-help = Which way the door hangs when shut (0..31, 8 a quarter turn: every stock door uses 0, 8, 16 or 24). Sets the shut direction and the current swing together.
+help = Which way the door hangs when shut: 0..31, 8 a quarter turn. The buttons are the quarter turns, the ways a door shuts a doorway; any other number leaves it at an angle. Pushed, a door swings up to 12 either way from it and swings back. Sets the shut direction and the current swing together.
 label = Hangs
 quarter = 8 (a quarter turn)
 three_quarters = 24 (three quarters)
@@ -3838,6 +3838,7 @@ advanced_help = Fields whose meaning is partly known, or running state the game 
 browse_strings_help = Browse the game's strings (nox.csf).
 degrees = degrees
 dial_help = Drag the needle (5-degree steps; Ctrl: free). 0 points east, a quarter turn south (the world's y grows down).
+door_turn_help = Any of the 32 directions (Ctrl+click to type one).
 drop_item = drop an item here
 enum_value = value {n}
 filter_hint = filter
@@ -4939,6 +4940,7 @@ auto_floor = Floor blended in (none: the lapping tile's own):
 auto_help = Click or drag: edges in the edge set below, outward over the neighbours or onto the clicked tiles; the shapes and directions are picked for you (no lap from or onto holes, or across walls with the floor tool's Wall block).
 custom_count = {n} hand-edited tiles
 direction = Direction ({n} shapes, {rows}x{cols}):
+filters_help = The floor tool's setting too: a floor picked here is picked there.
 floor = Floor blended in:
 forget = Forget them
 from_rules = From the edge rules

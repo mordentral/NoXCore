@@ -481,10 +481,11 @@ void doorFields(std::vector<FieldDesc>& out, std::uint16_t v)
                                          NOX_TRK("editor.prop.door.lock.mechanism", "Mechanism (script only)")})));
     if (v >= 0x29) {
         // Both directions together, as every stock door has them (the shut way the wall joins by).
-        FieldDesc d = on<xf::Door>(desc("door.direction", grp::kDoor, NOX_TRK("editor.prop.door.direction.label", "Hangs"), Kind::Enum,
+        FieldDesc d = on<xf::Door>(desc("door.direction", grp::kDoor, NOX_TRK("editor.prop.door.direction.label", "Hangs"), Kind::DoorDirection,
                                         NOX_TRK("editor.prop.door.direction.help",
-                                                "Which way the door hangs when shut (0..31, 8 a quarter turn: every stock door uses 0, 8, 16 or 24). Sets "
-                                                "the shut direction and the current swing together."),
+                                                "Which way the door hangs when shut: 0..31, 8 a quarter turn. The buttons are the quarter turns, the "
+                                                "ways a door shuts a doorway; any other number leaves it at an angle. Pushed, a door swings up to 12 "
+                                                "either way from it and swings back. Sets the shut direction and the current swing together."),
                                         0, 31),
                                    [](const xf::Door& t) { return iv(t.direction); },
                                    [](xf::Door& t, const FieldValue& x) { t.direction = t.currentDirection = static_cast<std::uint32_t>(x.i & 31); });

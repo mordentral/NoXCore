@@ -60,11 +60,13 @@ enum class FieldKind : std::uint8_t {
     Point,     ///< a world point (x, y: picked in the view)
     Angle,     ///< radians (a dial), shown in degrees
     Direction, ///< a creature's facing: one of the 8 grid steps (0 east, clockwise)
+    DoorDirection, ///< a door's hang: 0..31, 8 a quarter turn (`names`: the quarter turns, drawn
+                   ///< as buttons; any other value typed or slid)
 };
 
 /// A field's value: which members mean something depends on the kind.
 struct FieldValue {
-    std::int64_t i = 0;  ///< Int, Bool, Flags, Enum, Extent, Waypoint, Direction
+    std::int64_t i = 0;  ///< Int, Bool, Flags, Enum, Extent, Waypoint, Direction, DoorDirection
     double f = 0;        ///< Float, Angle; Point's x
     double g = 0;        ///< Point's y
     std::string s;       ///< Text and every kind named by a string

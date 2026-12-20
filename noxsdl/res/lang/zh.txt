@@ -3161,7 +3161,7 @@ label = 当前转角
 
 [editor.prop.door.direction]
 half = 16（半圈）
-help = 门关闭时的悬挂方向（0..31，8 为四分之一圈：所有原版门都使用 0、8、16 或 24）。同时设置关闭方向和当前转角。
+help = 门关闭时的悬挂方向：0..31，8 为四分之一圈。按钮是四个四分之一圈，即门能关住门洞的方向；其他数值会让门斜着挂。被推动时，门最多向任一侧转动 12，然后转回原处。同时设置关闭方向和当前转角。
 label = 悬挂方向
 quarter = 8（四分之一圈）
 three_quarters = 24（四分之三圈）
@@ -3813,6 +3813,7 @@ advanced_help = 含义部分已知的字段，或游戏保持的运行状态（�
 browse_strings_help = 浏览游戏的字符串（nox.csf）。
 degrees = 度
 dial_help = 拖动指针（5 度一档；按住 Ctrl：自由）。0 指向东，四分之一圈指向南（世界的 y 向下增长）。
+door_turn_help = 32 个方向中的任意一个（Ctrl+单击可输入数值）。
 drop_item = 将物品拖放到此处
 enum_value = 值{n}
 filter_hint = 筛选
@@ -4897,6 +4898,7 @@ auto_floor = 混合的地板（无：覆盖方图块自己的地板）：
 auto_help = 单击或拖动：使用下方边缘组的边缘，向外覆盖相邻图块，或覆盖到被点击的图块上；形状和方向自动选择（空洞不参与覆盖；开启地板工具的“墙阻隔”时不跨墙覆盖）。
 custom_count = {n} 块手动编辑的图块
 direction = 方向（{n} 种形状，{rows}x{cols}）：
+filters_help = 这也是地板工具的设置：在这里选的地板，那里也会选中。
 floor = 混合的地板：
 forget = 忘记它们
 from_rules = 按边缘规则

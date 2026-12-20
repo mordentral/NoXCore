@@ -905,6 +905,7 @@ void PropertyPanel::fieldWidget(const me::SharedField& sf, const Apply& apply, c
     case K::Point: pointField(sf, apply, origin); break;
     case K::Angle: angleField(sf, apply); break;
     case K::Direction: directionField(sf, apply); break;
+    case K::DoorDirection: doorDirectionField(sf, apply); break;
     }
 }
 
@@ -1133,6 +1134,35 @@ void PropertyPanel::directionField(const me::SharedField& sf, const Apply& apply
             if (on) ImGui::PopStyleColor();
         }
     }
+}
+
+void PropertyPanel::doorDirectionField(const me::SharedField& sf, const Apply& apply)
+{
+    // The quarter turns as buttons (the ways a door shuts a doorway, as the creatures' 8 steps
+    // are), then any of the 32 on a slider, set when it's let go (one undo step).
+    const me::FieldDesc& f = sf.desc;
+    const float b = 32 * ed_.imgui_->scale();
+    for (std::size_t k = 0; k < f.names.size(); ++k) {
+        const me::NamedValue& n = f.names[k];
+        if (k != 0) ImGui::SameLine(0, 2);
+        const bool on = !sf.mixed && sf.value.i == n.value;
+        if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+        ImGui::PushID(static_cast<int>(k));
+        if (ImGui::Button(std::to_string(n.value).c_str(), ImVec2(b, 0))) apply(f, withInt(sf.value, n.value), ~0ull);
+        help(me::shownText(n.name));
+        ImGui::PopID();
+        if (on) ImGui::PopStyleColor();
+    }
+    const ImGuiID key = ImGui::GetID("##turn");
+    double& held = numberEdits_[key];
+    if (ImGui::GetActiveID() != key) held = sf.mixed ? f.min : static_cast<double>(sf.value.i);
+    int turn = static_cast<int>(held);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    focusIfAsked(f.id);
+    ImGui::SliderInt("##turn", &turn, static_cast<int>(f.min), static_cast<int>(f.max), sf.mixed ? "-" : "%d", ImGuiSliderFlags_AlwaysClamp);
+    held = turn;
+    help(NOX_TRC("editor.props.door_turn_help", "Any of the 32 directions (Ctrl+click to type one)."));
+    if (ImGui::IsItemDeactivatedAfterEdit()) apply(f, withInt(sf.value, turn), ~0ull);
 }
 
 // --- Lists ---------------------------------------------------------------------------------------------------
@@ -2132,7 +2162,7 @@ bool PropertyPanel::runStep(const std::string& step)
         } else if (f->desc.kind == K::Float || f->desc.kind == K::Angle) {
             v.f = std::atof(value.c_str());
         } else if (f->desc.kind == K::Int || f->desc.kind == K::Enum || f->desc.kind == K::Bool || f->desc.kind == K::Flags || f->desc.kind == K::Extent ||
-                   f->desc.kind == K::Waypoint || f->desc.kind == K::Direction) {
+                   f->desc.kind == K::Waypoint || f->desc.kind == K::Direction || f->desc.kind == K::DoorDirection) {
             v.i = std::strtoll(value.c_str(), nullptr, 0);
         } else {
             v.s = value;

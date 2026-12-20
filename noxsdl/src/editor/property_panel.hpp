@@ -112,6 +112,7 @@ private:
     void pointField(const nox::mapedit::SharedField& sf, const Apply& apply, std::optional<nox::mapedit::WorldPoint> origin);
     void angleField(const nox::mapedit::SharedField& sf, const Apply& apply);
     void directionField(const nox::mapedit::SharedField& sf, const Apply& apply);
+    void doorDirectionField(const nox::mapedit::SharedField& sf, const Apply& apply);
     Apply selectionApply(const std::vector<nox::mapedit::ObjId>& ids);
     void inventory(nox::mapedit::ObjId owner);
     void lists(nox::mapedit::ObjId id);

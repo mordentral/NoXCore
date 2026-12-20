@@ -913,6 +913,12 @@ void MapEditor::startDialog()
     ImGui::Separator();
     if (ImGui::Button(NOX_TRI("editor.dialog.start.blank", "Start with a blank map"))) {
         ImGui::CloseCurrentPopup();
+        // No floor at all, only the player start (the document under the dialog has the New
+        // dialog's square of floor). The New dialog keeps its own settings.
+        me::NewMapOptions blank = newOptions_;
+        blank.size = 0;
+        blank.playerStart = true;
+        newDocument(blank);
     }
     ImGui::EndPopup();
 }

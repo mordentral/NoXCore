@@ -543,6 +543,24 @@ Op autoEdgeOp(const MapDocument& doc, const things::ThingDb& things, const EdgeR
     return op;
 }
 
+namespace {
+
+/// With "Only lap floor", the tile's edges that stay (as autoEdges keeps them): every edge but
+/// the only floor's laps (those showing it, or the picked floor shown instead), its own floor's
+/// trims too. Without it, none (the laps redo them all).
+std::vector<map::FloorEdge> onlyFloorKept(const map::FloorTile& tile, const PickedLap& lap)
+{
+    std::vector<map::FloorEdge> kept;
+    if (!lap.onlyFloor) return kept;
+    const int shown = lap.showFloor.value_or(*lap.onlyFloor);
+    for (const auto& e : tile.edges) {
+        if (e.floor != shown || e.floor == tile.image) kept.push_back(e);
+    }
+    return kept;
+}
+
+} // namespace
+
 Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const PickedLap& lap,
                 const std::set<TileCell>& cells, const std::set<TileCell>& custom)
 {
@@ -556,7 +574,7 @@ Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const Edg
     // A lap the rules give (as Recompute Edges with no stroke options): for the pieces a lap
     // replaces that also covered another neighbour, so that neighbour's side is redone too.
     const auto byRules = [&](TileCell t, int base, int n, int f) -> std::optional<NeighbourLap> {
-        if (f < 0 || blocked(t, n)) return std::nullopt;
+        if (f < 0 || blocked(t, n) || (lap.onlyFloor && f != *lap.onlyFloor)) return std::nullopt;
         const auto style = rules.lap(f, base);
         if (!style) return std::nullopt;
         return NeighbourLap{*style, f, rules.rank(f)};
@@ -567,14 +585,18 @@ Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const Edg
         const map::FloorTile* tile = tileAtCell(doc, t);
         if (!tile) continue;
         const int base = tile->image;
+        if (lap.excludeFloor && base == *lap.excludeFloor) continue; // (its edges kept; clicked, it still laps outward)
         std::vector<map::FloorEdge> edges;
         if (cells.contains(t)) {
+            // Only one floor lapping: the stroke tile's edges are other floors' and stay.
+            if (lap.onlyFloor) continue;
             // A stroke tile is on top of the neighbours it laps onto: their laps onto it go.
             int onto = 0;
             for (int n = 0; n < 8; ++n) {
                 const TileCell m = offset(t, n);
                 const int f = floorAt(m);
-                if (cells.contains(m) || custom.contains(m) || f < 0 || f == base || blocked(t, n)) continue;
+                // (an excluded neighbour keeps its edges: not lapped onto, its lap here stays)
+                if (cells.contains(m) || custom.contains(m) || f < 0 || f == base || blocked(t, n) || (lap.excludeFloor && f == *lap.excludeFloor)) continue;
                 onto |= 1 << n;
             }
             if (onto == 0) continue;
@@ -589,12 +611,12 @@ Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const Edg
             for (int n = 0; n < 8; ++n) {
                 const TileCell m = offset(t, n);
                 const int f = floorAt(m);
-                if (!cells.contains(m) || f < 0 || f == base || blocked(t, n)) continue;
+                if (!cells.contains(m) || f < 0 || f == base || blocked(t, n) || (lap.onlyFloor && f != *lap.onlyFloor)) continue;
                 over.insert(f);
                 from |= 1 << n;
             }
             if (from == 0) continue;
-            const auto computed = lapEdges(doc, things, anchors, lap.seed, t, *tile, {}, [&](int n, TileCell, int f) -> std::optional<NeighbourLap> {
+            const auto computed = lapEdges(doc, things, anchors, lap.seed, t, *tile, onlyFloorKept(*tile, lap), [&](int n, TileCell, int f) -> std::optional<NeighbourLap> {
                 if (!over.contains(f)) return byRules(t, base, n, f);
                 if (!edgeOk || blocked(t, n)) return std::nullopt;
                 // (on top of every lap the rules give; between two stroke floors, by priority)
@@ -639,17 +661,18 @@ Op lapOntoOp(const MapDocument& doc, const things::ThingDb& things, const Picked
         const map::FloorTile* tile = tileAtCell(doc, t);
         if (!tile) continue;
         const int base = tile->image;
+        if (lap.excludeFloor && base == *lap.excludeFloor) continue;
         // Each neighbour's floor where it laps onto the tile (-1: it doesn't).
         int floorOf[8];
         int from = 0;
         for (int n = 0; n < 8; ++n) {
             const map::FloorTile* nt = tileAtCell(doc, offset(t, n));
             const int f = nt ? static_cast<int>(nt->image) : -1;
-            floorOf[n] = f < 0 || f == base || (lap.wallBlock && wallBetween(doc, t, n)) ? -1 : f;
+            floorOf[n] = f < 0 || f == base || (lap.wallBlock && wallBetween(doc, t, n)) || (lap.onlyFloor && f != *lap.onlyFloor) ? -1 : f;
             if (floorOf[n] >= 0) from |= 1 << n;
         }
         if (from == 0) continue;
-        std::vector<map::FloorEdge> computed;
+        std::vector<map::FloorEdge> computed = onlyFloorKept(*tile, lap);
         const auto add = [&](int shape, int f) {
             if (!edgeOk) return;
             const int dir = edgeDirectionFor(things, lap.edge, shape, hashCell(t.gx, t.gy, static_cast<std::uint32_t>(f + 1) * 31u + static_cast<std::uint32_t>(shape), lap.seed));
