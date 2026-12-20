@@ -103,8 +103,9 @@ bool Objects::acts(const ServerObject& o)
 
 int Objects::rechargeRate(const ServerObject* item) const
 {
-    // getRechargeRate: an Oblivion staff's OblivionStaffRechargeRate, else its
-    // enchantments' (positions 2-3) ReplenishmentEffect, else none.
+    // getRechargeRate: an Oblivion staff's OblivionStaffRechargeRate, else the int of the first
+    // of its enchantments (positions 2-3) whose ATTACKEFFECT is ReplenishmentEffect (its number
+    // read as an int, -1 when it has none), else none.
     if (!item) {
         return 0;
     }
@@ -113,10 +114,8 @@ int Objects::rechargeRate(const ServerObject* item) const
     }
     if (fight.modifiers) {
         for (std::size_t i = 2; i < 4; ++i) {
-            if (const auto* m = fight.modifiers->modifier(item->modifiers[i])) {
-                if (const auto it = m->effects.find("ReplenishmentEffect"); it != m->effects.end()) {
-                    return static_cast<int>(it->second);
-                }
+            if (const auto* m = fight.modifiers->modifier(item->modifiers[i]); m && m->attack.fn == things::EffectFn::Replenishment) {
+                return m->attack.count;
             }
         }
     }

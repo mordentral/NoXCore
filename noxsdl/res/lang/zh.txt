@@ -3436,7 +3436,7 @@ outfit_help = 属于重生装束（在探险的商店中售价为 1）。
 effectiveness = 效能
 enchantment1 = 附魔 1
 enchantment2 = 附魔 2
-help = modifier.bin 中可用于此物品的修饰（其 ALLOWED_WEAPONS / ALLOWED_ARMOR）；空：无。
+help = modifier.bin 中的修饰：列表中是游戏在此栏位对此物品实际生效的修饰（效果或颜色）；空：无。
 material = 材质
 
 [editor.prop.item.most]

@@ -3461,7 +3461,7 @@ outfit_help = A respawn outfit's (sells for 1 in a quest's shops).
 effectiveness = Effectiveness
 enchantment1 = Enchantment 1
 enchantment2 = Enchantment 2
-help = A modifier from modifier.bin that may go on this item (its ALLOWED_WEAPONS / ALLOWED_ARMOR); empty: none.
+help = A modifier from modifier.bin: the list holds those the game applies to this item in this slot (an effect or a colour); empty: none.
 material = Material
 
 [editor.prop.item.most]

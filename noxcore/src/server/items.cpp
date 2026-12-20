@@ -1005,13 +1005,7 @@ bool Items::wear(ServerObject& holder, ServerObject& item, double amount, Server
     // ((1 - v) + 1) x it; ArmorMultiplierEffect, v x it; the shipped materials only have
     // the first).
     if (const things::ModifierDef* m = modifiers ? modifiers->modifier(item.modifiers[1]) : nullptr) {
-        // (FLD 1, FSUB its number, FADD 1, FMUL, FSTP; FLD its number, FMUL, FSTP)
-        const util::X87 v = m->defend.value;
-        if (m->defend.fn == things::EffectFn::DurabilityMultiplier) {
-            a5 = (((util::X87(1.0f) - v) + 1.0f) * a5).f();
-        } else if (m->defend.fn == things::EffectFn::ArmorMultiplier) {
-            a5 = (v * a5).f();
-        }
+        defendEffect(*m, a5); // (item_effects.hpp)
     }
     a5 = (util::X87(a5) + item.wear).f();                   // (FLD, FADD the carry, FSTP)
     const int whole = util::chop(a5);                       // (Math_FloatToInt: chopped)

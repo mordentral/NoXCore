@@ -1143,8 +1143,12 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
         }
         disenchant(world, t, Enchant::Invisible);
     }
-    // (A player's or a monster of subclass 0x10's worn enchantments' DEFENDEFFECTs,
-    // itemApplyDefendEffect2: none in the shipped modifier.bin.)
+    // A player's or a monster of subclass 0x10's worn things' enchantments' DEFENDEFFECTs on it
+    // (itemApplyDefendEffect2: none in the shipped modifier.bin's enchantments; a map's
+    // ArmorQuality or Material in an enchantment slot, item_effects.hpp).
+    if ((t.classes & oc::Player) || ((t.classes & oc::Monster) && (t.subclasses & 0x10u))) {
+        wornDefendEffects(world, modifiers, t, dmg);
+    }
     t.hurtBy = obj3 ? obj3->extent : src ? src->extent : 0;
     t.hurtType = static_cast<std::uint8_t>(type);
     t.hurtFrame = frame;

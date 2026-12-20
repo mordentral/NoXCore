@@ -1215,6 +1215,154 @@ std::vector<std::string> enchantNames()
     return out;
 }
 
+namespace {
+
+// --- An item's modifiers: what takes hold where (issue #69) -----------------------------------------------
+//
+// The game's map loader takes any modifier.bin name in any of an item's four slots (effectiveness,
+// material, enchantment 1, enchantment 2): it looks the name up in all three sections
+// (EFFECTIVENESS, MATERIAL, ENCHANTMENT) with no test of the slot, of the item's class or of
+// ALLOWED_WEAPONS / ALLOWED_ARMOR / ALLOWED_POSITION (those steer only the random items a reward
+// marker makes). An unknown or empty name is no modifier. What a modifier then does depends on which
+// of its effects the game runs for that slot of that kind of item; the editor offers a modifier
+// where one of them takes hold (the owner's rule: anything the game applies, nothing it ignores).
+// Our server's item_effects.cpp runs the same effects in the same slots:
+//   - a blow's ATTACKEFFECT (DamageMultiplier, FireRing...) and ATTACKPREDAMAGEEFFECT (Vampirism,
+//     Venom, ManaSteal...): every slot of what strikes (a melee weapon, a staff swung (a magic one
+//     once spent), a thrown chakram, a quiver's arrows; not a bow's own);
+//   - ATTACKPREHITEFFECT (Stun, Fire, Lightning, Confuse, Impact's Recoil): the enchantment slots
+//     of the same (and a bow's or crossbow's Recoil, handed to its arrow);
+//   - ProjectileSpeed: a bow's or crossbow's enchantment slots; Readiness: theirs and a magic
+//     staff's; Replenishment: a magic staff's enchantment slots, but the OblivionOrb's (recharged at
+//     a fixed rate); ContinualReplenishment: a magic staff's, any slot (its charges);
+//   - the protections' numbers: every slot of anything worn (weapon, staff or armour); Speed,
+//     Brilliance and Regeneration's start (ENGAGEEFFECT): the enchantment slots only;
+//     Regeneration's healing (UPDATEEFFECT): every slot;
+//   - DEFENDEFFECT (ArmorQuality's ArmorMultiplier, Material's DurabilityMultiplier): in the
+//     effectiveness slot armour's value, in the material slot how fast the thing wears, in the
+//     enchantment slots the damage its wearer takes;
+//   - a modifier with no effect at all (UserColor, UserMaterialColor, MaterialTeam): its COLOR, in a
+//     slot the item's modifier.bin entry draws in a colour (EFFECTIVENESS = COLORn and its kin).
+// A modifier none of whose effects takes hold on that item (Fire on armour, Speed in the material
+// slot, Frost, Grip and the other empty ones anywhere) isn't offered. A name already in a map stays
+// as it is, offered or not, and nothing warns: the game loads it the same.
+
+/// What an item type does with its modifiers.
+struct ModifierUse {
+    bool worn = false;       ///< wielded or worn (EQUIPPED): a weapon, staff or armour
+    bool strikes = false;    ///< its slots' blow effects run (a melee weapon, a staff swung, a chakram, a quiver's arrows)
+    bool shoots = false;     ///< a bow or crossbow
+    bool magic = false;      ///< a magic staff (fired: its charges)
+    bool fixedRecharge = false; ///< an obelisk recharges it at a fixed rate (the OblivionOrb's): no Replenishment
+    bool armour = false;     ///< ARMOR class: the effectiveness slot's DEFENDEFFECT sets its value
+    bool wears = false;      ///< the material slot's DEFENDEFFECT scales its wear
+    const things::EquipDef* def = nullptr; ///< its modifier.bin entry (the colour slots)
+};
+
+ModifierUse modifierUse(const FieldContext& ctx, std::string_view item)
+{
+    namespace oc = things::ObjectClass;
+    ModifierUse u;
+    const things::ThingDef* t = ctx.things ? ctx.things->findThing(item) : nullptr;
+    const std::uint32_t classes = t ? things::thingClasses(*t) : 0;
+    // (Its weapon or armour class bit: playerAttack's choice of attack and the equip tests; a type
+    // with none is never wielded or worn.)
+    const std::uint32_t wb = things::weaponBitOf(item);
+    const std::uint32_t ab = things::armorBitOf(item);
+    constexpr std::uint32_t kFlag = 0x1, kQuiver = 0x2, kBow = 0x4, kCrossbow = 0x8, kChakrams = 0xC0;
+    constexpr std::uint32_t kStaffs = 0x47F8000;   // (the wooden staff 0x8000, the magic staffs)
+    constexpr std::uint32_t kOblivion = 0x7800000; // (the Oblivion staffs: no wear)
+    constexpr std::uint32_t kOblivionOrb = 0x4000000;
+    if (classes & oc::Armor) {
+        u.worn = u.armour = u.wears = ab != 0;
+    } else if ((classes & oc::Wand) && (wb & kStaffs)) {
+        // A staff: the wooden one swung, a magic one fired (its charges) and swung once spent.
+        u.worn = u.strikes = true;
+        u.magic = wb != 0x8000;
+        // (An obelisk recharges a staff by its enchantments' Replenishment, but the OblivionOrb by
+        // OblivionStaffRechargeRate whatever it carries.)
+        u.fixedRecharge = (wb & kOblivionOrb) != 0;
+        u.wears = !(wb & kOblivion);
+    } else if ((classes & oc::Weapon) && wb && !(wb & kFlag)) {
+        u.worn = true;
+        u.shoots = (wb & (kBow | kCrossbow)) != 0;
+        u.strikes = !u.shoots; // (a quiver's: its arrows'; a chakram's: the thrown one's)
+        // Wear: a blow's, a great sword's parry; not a bow's, a thrown chakram's or a quiver's.
+        u.wears = u.strikes && !(wb & (kQuiver | kChakrams | kOblivion));
+    }
+    if (ctx.modifiers) {
+        u.def = ctx.modifiers->findWeapon(item);
+        if (!u.def) u.def = ctx.modifiers->findArmor(item);
+    }
+    return u;
+}
+
+/// Whether one of `m`'s effects takes hold in `slot` (0-3) of an item of `u` (the table above).
+bool modifierTakesHold(const things::ModifierDef& m, int slot, const ModifierUse& u)
+{
+    using F = things::EffectFn;
+    const bool enchantSlot = slot >= 2;
+    bool any = false; // (an effect named at all)
+    bool holds = false;
+    const auto take = [&](const things::ModifierEffect& e, bool when) {
+        if (e.fn == F::None) return;
+        any = true;
+        holds = holds || when;
+    };
+    switch (m.attack.fn) {
+    case F::DamageMultiplier:
+    case F::FireRing:
+    case F::BlueFireRing: take(m.attack, u.strikes); break;
+    case F::Readiness: take(m.attack, enchantSlot && (u.shoots || u.magic)); break;
+    case F::ProjectileSpeed: take(m.attack, enchantSlot && u.shoots); break;
+    case F::Replenishment: take(m.attack, enchantSlot && u.magic && !u.fixedRecharge); break;
+    default: take(m.attack, false); break;
+    }
+    switch (m.preHit.fn) {
+    case F::Stun:
+    case F::Fire:
+    case F::Lightning:
+    case F::Confuse: take(m.preHit, enchantSlot && u.strikes); break;
+    case F::Recoil: take(m.preHit, enchantSlot && (u.strikes || u.shoots)); break;
+    default: take(m.preHit, false); break;
+    }
+    switch (m.preDamage.fn) {
+    case F::DrainMana:
+    case F::Vampirism:
+    case F::Poison:
+    case F::Sympathy: take(m.preDamage, u.strikes); break;
+    default: take(m.preDamage, false); break;
+    }
+    switch (m.defend.fn) {
+    case F::ArmorMultiplier:
+    case F::DurabilityMultiplier:
+    case F::Inversion:
+    case F::Grip: take(m.defend, slot == 0 ? u.armour : slot == 1 ? u.wears : u.worn); break;
+    default: take(m.defend, false); break;
+    }
+    take(m.defendCollide, m.defendCollide.fn == F::Inversion && enchantSlot && u.worn);
+    switch (m.update.fn) {
+    case F::RegenerationUpdate: take(m.update, u.worn); break;
+    case F::ContinualReplenishmentUpdate: take(m.update, u.magic); break;
+    default: take(m.update, false); break;
+    }
+    switch (m.engage.fn) {
+    case F::FireProtectEngage:
+    case F::LightningProtectEngage:
+    case F::PoisonProtectEngage: take(m.engage, u.worn); break;
+    case F::SpeedEngage:
+    case F::BrillianceEngage:
+    case F::RegenerationEngage: take(m.engage, enchantSlot && u.worn); break;
+    default: take(m.engage, false); break;
+    }
+    if (any) return holds;
+    // No effect at all: a colour, where the item is drawn with one.
+    const bool coloured = m.color != things::Rgb{};
+    return coloured && u.def && u.def->modifierSlots[static_cast<std::size_t>(slot)] != 0;
+}
+
+} // namespace
+
 std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::string_view item, int slot)
 {
     std::vector<std::string> out;
@@ -1241,20 +1389,13 @@ std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::
         }
         break;
     case Kind::Modifier:
-        if (ctx.modifiers) {
-            const std::uint32_t wb = things::weaponBitOf(item);
-            const std::uint32_t ab = things::armorBitOf(item);
-            const char* section = slot == 0 ? "EFFECTIVENESS" : slot == 1 ? "MATERIAL" : "ENCHANTMENT";
+        // Every modifier, of any section, whose effect (or colour) takes hold in this slot of this
+        // item, in modifier.bin's order (modifierTakesHold above: the map loader takes any name in
+        // any slot; ALLOWED_* only steer the game's own random items).
+        if (ctx.modifiers && slot >= 0 && slot < 4) {
+            const ModifierUse use = modifierUse(ctx, item);
             for (const auto& m : ctx.modifiers->modifiers) {
-                if (m.section != section) continue;
-                // ALLOWED_POSITION is a mask (PRIMARY 1, SECONDARY 2; most are both).
-                if (slot >= 2 && m.allowedPosition != 0 && !(m.allowedPosition & (slot == 2 ? 1 : 2))) continue;
-                // The item's class bit in ALLOWED_WEAPONS / ALLOWED_ARMOR (NO_WEAPONS, NO_ARMOR: none),
-                // the game's own test of an item's modifiers. An enchantment naming neither list
-                // (Frost, Grip, Resilience...) goes on anything, as the stock maps put them.
-                const bool unlisted = m.allowedWeapons == 0 && m.allowedArmor == 0;
-                const bool fits = unlisted || (wb && (m.allowedWeapons & wb)) || (ab && (m.allowedArmor & ab)) || (!wb && !ab);
-                if (fits) out.push_back(m.name);
+                if (modifierTakesHold(m, slot, use)) out.push_back(m.name);
             }
         }
         break;
@@ -1501,7 +1642,7 @@ std::vector<FieldDesc> objectFields(const DocObject& o, const FieldContext& ctx)
                     const std::size_t at = static_cast<std::size_t>(k);
                     FieldDesc d = on<T>(desc("item.mod" + std::to_string(k), grp::kItem, kSlots[k], Kind::Modifier,
                                              NOX_TRK("editor.prop.item.mod.help",
-                                                     "A modifier from modifier.bin that may go on this item (its ALLOWED_WEAPONS / ALLOWED_ARMOR); empty: none.")),
+                                                     "A modifier from modifier.bin: the list holds those the game applies to this item in this slot (an effect or a colour); empty: none.")),
                                         [at](const T& t) { return sv(t.modifiers[at]); }, [at](T& t, const FieldValue& r) { t.modifiers[at] = r.s; });
                     d.modifierSlot = k;
                     out.push_back(std::move(d));

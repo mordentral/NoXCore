@@ -228,17 +228,55 @@ float armorValueOf(const things::ModifierDb* modifiers, const ServerObject& item
         return 0;
     }
     float value = def->armorValue;
-    // Its first slot's DEFENDEFFECT (ArmorMultiplierEffect
-    // DurabilityMultiplierEffect, (1 - its number) + 1, isn't any armour's first). Each on the
-    // x87, FSTP to the float.
+    // Its first slot's DEFENDEFFECT (ArmorMultiplierEffect; a map's Material there,
+    // DurabilityMultiplierEffect, (1 - its number) + 1).
     if (const things::ModifierDef* m = slotOf(modifiers, item, 0)) {
-        if (m->defend.fn == Fn::ArmorMultiplier) {
-            value = (util::X87(m->defend.value) * value).f();
-        } else if (m->defend.fn == Fn::DurabilityMultiplier) {
-            value = (((util::X87(1.0f) - m->defend.value) + 1.0f) * value).f();
-        }
+        defendEffect(*m, value);
     }
     return value;
+}
+
+void defendEffect(const things::ModifierDef& m, float& value)
+{
+    switch (m.defend.fn) {
+    case Fn::ArmorMultiplier: // (FLD its number, FMUL, FSTP)
+        value = (util::X87(m.defend.value) * value).f();
+        break;
+    case Fn::DurabilityMultiplier: // (FLD 1, FSUB its number, FADD 1, FMUL, FSTP)
+        value = (((util::X87(1.0f) - m.defend.value) + 1.0f) * value).f();
+        break;
+    case Fn::Inversion: // (an int over the float: SETGE)
+        value = std::bit_cast<float>(static_cast<std::int32_t>(1 <= m.defendCollide.count));
+        break;
+    case Fn::Grip: // (SETL)
+        value = std::bit_cast<float>(static_cast<std::int32_t>(m.defendCollide.count < 1));
+        break;
+    default: break; // (Resilience, Breaking, PunctureProne: a bare RET)
+    }
+}
+
+void wornDefendEffects(World& world, const things::ModifierDb* modifiers, const ServerObject& wearer, int& damage)
+{
+    if (!modifiers) {
+        return;
+    }
+    // Every EQUIPPED thing it carries (whatever its class), its enchantments in turn, each handed
+    // the damage as it now stands: its int's bits read and written as a float's.
+    for (const std::uint32_t e : wearer.inventory) {
+        const ServerObject* item = world.byExtent(e);
+        if (!item || !(item->flags & ObjFlag::Equipped)) {
+            continue;
+        }
+        for (std::size_t slot = 2; slot < 4; ++slot) {
+            const things::ModifierDef* m = slotOf(modifiers, *item, slot);
+            if (!m || m->defend.fn == Fn::None || m->defend.fn == Fn::Other) {
+                continue;
+            }
+            float f = std::bit_cast<float>(static_cast<std::int32_t>(damage));
+            defendEffect(*m, f);
+            damage = std::bit_cast<std::int32_t>(f);
+        }
+    }
 }
 
 void attackEffects(Fight& fight, ServerObject& weapon, ServerObject* attacker, float& damage)

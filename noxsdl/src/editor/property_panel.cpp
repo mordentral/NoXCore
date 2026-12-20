@@ -865,13 +865,17 @@ void PropertyPanel::fieldWidget(const me::SharedField& sf, const Apply& apply, c
     case K::Modifier: {
         const auto names = me::namesFor(f.kind, ctx_, itemType, f.modifierSlot);
         std::string s2 = mixed ? std::string() : v.s;
-        if (names.empty()) {
+        // (No list: typed. But a slot where no modifier takes hold, the modifiers known: a list of none.)
+        if (names.empty() && !(f.kind == K::Modifier && ctx_.modifiers)) {
             if (const auto t = textInput("##v", sf, s2, 255, false)) commit(withText(v, *t));
         } else if (nameCombo("##v", s2, names, f.kind != K::Action)) {
             commit(withText(v, s2));
         }
-        // (SPELL_INVALID is spell 0's name, what the game's save writes for none: not a stray name.)
-        if (!mixed && !v.s.empty() && std::ranges::find(names, v.s) == names.end() && !names.empty() && !(f.kind == K::Spell && v.s == "SPELL_INVALID")) {
+        // (SPELL_INVALID is spell 0's name, what the game's save writes for none: not a stray name.
+        // A modifier never warns: the list holds those that take hold on this item, but the game
+        // loads any name in any slot, an unknown one as none: issue #69, the owner's call.)
+        if (f.kind != K::Modifier && !mixed && !v.s.empty() && std::ranges::find(names, v.s) == names.end() && !names.empty() &&
+            !(f.kind == K::Spell && v.s == "SPELL_INVALID")) {
             ImGui::TextColored(editor::themeColours().unknown, "%s",
                                nox::l10n::format(NOX_TR("editor.props.unknown_name", "\"{name}\" isn't a known name: the game ignores it"), {{"name", v.s}}).c_str());
         }

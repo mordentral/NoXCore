@@ -28,7 +28,15 @@
 //   - A bow's shot (shootApplyEffects): its Recoil enchantment rides on the arrow,
 //     its ProjectileSpeed speeds the arrow.
 //   - Armour's value (itemApplyDefendEffect): its ARMOR_VALUE by its
-//     effectiveness's DEFENDEFFECT.
+//     effectiveness's DEFENDEFFECT; a thing's wear (equipDamage, playerDamageWeapon) by its
+//     material's.
+//   - A blow taken by a player, or a monster of subclass 0x10 (DefaultDamage's
+//     itemApplyDefendEffect2): each worn thing's enchantments' DEFENDEFFECT on the damage. The
+//     game hands them the damage's whole number where they take a float: ArmorMultiplier and
+//     DurabilityMultiplier scale its bits as a float (a tiny one: in effect the number times
+//     theirs, chopped), Inversion and Grip write 1 or 0 over it. None of the shipped modifier.bin's
+//     enchantments has a DEFENDEFFECT; an ArmorQuality or Material a map puts in an enchantment
+//     slot does (issue #69).
 //   - Spell missiles meeting a player (checkInversionEffect): a worn enchantment's
 //     InversionEffect DEFENDCOLLIDEEFFECT turns them as a reflective shield does (none in the
 //     shipped modifier.bin).
@@ -59,6 +67,14 @@ float wornProtection(World& world, const things::ModifierDb* modifiers, const Se
 /// A piece of armour's value (itemApplyDefendEffect): its ARMOR_VALUE, by its effectiveness's DEFENDEFFECT
 /// (ArmorMultiplierEffect); 0 for what isn't armour or has no definition.
 float armorValueOf(const things::ModifierDb* modifiers, const ServerObject& item);
+/// `m`'s DEFENDEFFECT on `value` (the float the effect is handed a pointer to): ArmorMultiplierEffect
+/// its number times it, DurabilityMultiplierEffect ((1 - its number) + 1) times it (each on the
+/// x87, FSTP), InversionEffect and GripEffect the int 1 or 0 over its bits (their DEFENDCOLLIDEEFFECT
+/// number at least 1, under 1); the rest leave it.
+void defendEffect(const things::ModifierDef& m, float& value);
+/// The DEFENDEFFECTs of `wearer`'s worn things' enchantments on `damage`, a blow it takes
+/// (itemApplyDefendEffect2: a player's, or a monster's of subclass 0x10; the caller checks).
+void wornDefendEffects(World& world, const things::ModifierDb* modifiers, const ServerObject& wearer, int& damage);
 /// The blow's ATTACKEFFECTs: `weapon`'s four slots', `attacker` dealing `damage`.
 void attackEffects(Fight& fight, ServerObject& weapon, ServerObject* attacker, float& damage);
 /// The ATTACKPREHITEFFECTs of `weapon`'s enchantments on `victim` (playerPreAttackEffects); a

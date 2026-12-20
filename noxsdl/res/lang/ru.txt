@@ -3488,7 +3488,7 @@ outfit_help = Из снаряжения при возрождении (прод�
 effectiveness = Эффективность
 enchantment1 = Чары 1
 enchantment2 = Чары 2
-help = Модификатор из modifier.bin, который можно наложить на этот предмет (его ALLOWED_WEAPONS / ALLOWED_ARMOR); пусто: нет.
+help = Модификатор из modifier.bin: в списке те, что игра применяет к этому предмету в этом слоте (эффект или цвет); пусто: нет.
 material = Материал
 
 [editor.prop.item.most]

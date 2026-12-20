@@ -1878,6 +1878,32 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   depend on this trick don't run in NoX Core: a map whose script calls any such number is refused
   at its load with a notice (vanilla_deviations.md, VD-78).
 
+### OB-446: A worn enchantment's DEFENDEFFECT works on the blow's damage as if it were a float
+- **Where:** DefaultDamage, for a player or an NPC (a monster of subclass 0x10), hands each worn
+  thing's two enchantment slots' DEFENDEFFECT a pointer to the blow's damage, an int, where every
+  defend function takes a pointer to a float (armour's value, a thing's wear). The multipliers
+  read its bits as a float, scale that and store a float's bits back; InversionEffect and
+  GripEffect write the int 1 or 0 over it (by their DEFENDCOLLIDEEFFECT number, not their own).
+- **Effect:** none with the shipped modifier.bin: no enchantment has a DEFENDEFFECT. A map that puts
+  an ArmorQuality or Material in an enchantment slot (the game's map loader takes any modifier in
+  any slot, issue #69) makes it act on the blows its wearer takes. Below 8,388,608 the damage's bits
+  are a denormal float, so it comes out as the damage times the multiplier, chopped (100 with
+  ArmorQuality6: 120; with Material7: 79), which reads as if meant; a damage that large or larger,
+  or below 0, is scaled as the unrelated float its bits make. A mod's enchantment with
+  InversionEffect or GripEffect as its DEFENDEFFECT would turn every blow its wearer takes into 1 or
+  0.
+- **Ours:** the same (item_effects.cpp wornDefendEffects, combat.cpp DefaultDamage).
+
+### OB-447: Regeneration divides by zero past 13,500 most health
+- **Where:** RegenerationUpdate heals its holder a point on the frames where the frame number is a
+  multiple of (frames a second x its number) / its holder's most health, a 64-bit unsigned
+  division with no test of a zero result.
+- **Effect:** a holder whose most health is over 30 x the number (the shipped Regeneration1-4:
+  13,500 to 216,000; a third of that in a wizard's robe) makes that a zero, and the frame's
+  remainder by it faults: the game stops. Players' most health stays far below that in the game
+  as shipped; only a map or mod that raises it gets there.
+- **Ours:** no point back while the step is zero (item_effects.cpp updateEffects), no fault.
+
 ## Client
 
 ### OB-435: A client reading a map's script trusts its lengths and counts

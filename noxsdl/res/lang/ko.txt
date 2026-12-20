@@ -3436,7 +3436,7 @@ outfit_help = 부활 복장의 아이템(퀘스트 상점에서 1에 팔림).
 effectiveness = 효율
 enchantment1 = 인챈트 1
 enchantment2 = 인챈트 2
-help = 이 아이템에 붙을 수 있는 modifier.bin의 수식어(ALLOWED_WEAPONS / ALLOWED_ARMOR). 비우면 없음.
+help = modifier.bin의 수식어: 목록에는 게임이 이 슬롯의 이 아이템에 적용하는 것(효과 또는 색)만 있습니다. 비우면 없음.
 material = 재질
 
 [editor.prop.item.most]
