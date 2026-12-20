@@ -5038,7 +5038,10 @@ std::vector<std::string> GameHost::mapsForMode()
                                                             GameFlag::Arena | GameFlag::Elimination | GameFlag::Chat);
     std::vector<std::string> out;
     for (const MapChoice& c : mapChoices()) {
-        if (c.modes & mode) {
+        // (noxcpp: Options::voteMapsOnly, when it names any, keeps the vote to those.)
+        if ((c.modes & mode) && (options_.voteMapsOnly.empty() || std::ranges::any_of(options_.voteMapsOnly, [&](const std::string& m) {
+                                     return util::equalsNoCase(m, c.name);
+                                 }))) {
             out.push_back(c.name);
         }
     }

@@ -62,6 +62,13 @@ struct SquadOptions {
     /// A host that doesn't answer (a stock one) within kCoreProbeMs is joined as before.
     bool skipNoxCoreOnly = false;
     static constexpr std::uint32_t kCoreProbeMs = 1500;
+    /// (The game manager's own games, which the players' vote fills) A new count from setWanted
+    /// sends nobody away at once: balance() takes the bots down to it one at a time, kBalanceMs
+    /// apart, so a moment's dip in what's wanted costs no bot. In a team game the one that goes is
+    /// from the team with the most players (BotSquad::leaverOf), and with every bot in, one of ours
+    /// on a team two or more ahead leaves to come back on the smaller side (BotSquad::evenerOf:
+    /// the server puts a newcomer on the team with the fewest).
+    bool evenTeams = false;
 };
 
 /// A line of chat heard in the game.
@@ -168,8 +175,19 @@ public:
     /// The wait after `fails` joins in a row failed.
     static constexpr std::uint32_t joinRetryAfter(int fails) { return fails <= 1 ? kJoinRetryMs : kJoinBackOffMs; }
     /// Everyone leaves: the voice says "The bots are leaving: <reason>." (the only one that does)
-    /// and they go a moment later.
-    void leaveAll(const std::string& reason, std::uint32_t nowMs);
+    /// and they go a moment later. `quiet`: not a word, they go at once (the reason only logged).
+    void leaveAll(const std::string& reason, std::uint32_t nowMs, bool quiet = false);
+    /// The serials every seat joins or joined with (the gone ones kept too): a server hosted
+    /// beside the squad tells our bots from people by them.
+    std::vector<std::string> serials() const;
+    /// (SquadOptions::evenTeams) Which of our bots leaves when one must: `mine` their teams, oldest
+    /// first (0: not on one yet), `teams` every team's players (ours too). One not on a team yet,
+    /// the newest such; else the newest of ours on the biggest team that has one of ours.
+    static std::size_t leaverOf(const std::vector<std::uint32_t>& mine, const std::map<std::uint32_t, int>& teams);
+    /// (evenTeams) The newest of ours on a team two or more players ahead of the smallest, to
+    /// leave and come back on the smaller side; none while the teams are that even, or the
+    /// biggest has none of ours.
+    static std::optional<std::size_t> evenerOf(const std::vector<std::uint32_t>& mine, const std::map<std::uint32_t, int>& teams);
     /// The voice says it (and it's in the chat as theirs). False if the voice isn't in the game.
     bool say(const std::string& text, std::uint32_t nowMs);
     /// The bot named `bot` says it (as say(), for an answer from that bot). False if it isn't in
@@ -233,7 +251,10 @@ private:
     /// Team games: who guards, who attacks, who keeps with whom (NetBot::setRole).
     void assignRoles();
     void leaveSeat(Seat& s, std::uint32_t nowMs);
-    void announce(const std::string& why, std::uint32_t nowMs);
+    void announce(const std::string& why, std::uint32_t nowMs, bool quiet);
+    /// (evenTeams) Each of `mine`'s team (0: none yet, or not in), and every team's players as
+    /// the listening bot sees them.
+    void teamsOf(const std::vector<Seat*>& mine, std::vector<std::uint32_t>& mineTeams, std::map<std::uint32_t, int>& teams) const;
     void log(std::string line);
     /// A new seat for a bot of `playerClass`, joining at `atMs` (a name from one gone, if any).
     /// False (logged once until one opens) if its sockets couldn't be opened: no seat added.

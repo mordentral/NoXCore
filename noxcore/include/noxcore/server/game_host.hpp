@@ -455,6 +455,9 @@ public:
         bool mapCycleOn = true;
         /// noxcpp's map vote (map_vote.hpp): at a match's end, and called by a player.
         bool mapVote = true;
+        /// (noxcpp: the game manager's stock games) When not empty, the map vote offers only these
+        /// maps (any case; those of the game's mode), whatever else the maps folder holds.
+        std::vector<std::string> voteMapsOnly;
         /// noxcpp: a quest's screens shown (World::questScreens); off for a mode whose levels
         /// follow on without the rules, stage and results screens.
         bool questScreens = true;
