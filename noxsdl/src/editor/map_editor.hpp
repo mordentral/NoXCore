@@ -349,6 +349,8 @@ private:
     nox::mapedit::WallBrush wallBrush() const;
     nox::mapedit::FloorBrush floorBrush() const;
     nox::mapedit::AutoEdgeOptions edgeOptions() const;
+    /// The edge tool's Auto on `cells`: outward with the picked set, or by the rules.
+    nox::mapedit::Op edgeAutoOp(const std::set<nox::mapedit::TileCell>& cells);
     void eyedropper(const nox::mapedit::WorldPoint& w, bool full);
     void drawToolOverlay(ImDrawList* dl, const ImVec2& origin);
     void wallToolPanel();
@@ -566,7 +568,7 @@ private:
     nox::mapedit::Cell wallStart_{};
     std::optional<nox::mapedit::Op> wallPreviewUndo_; ///< undoes the stroke's preview
     nox::mapedit::FloorBrush brush_;
-    bool floorOnTop_ = false;
+    bool floorOnTop_ = true; ///< the floor brush's laps: its floor over its neighbours (the old brush's rule)
     int floorExclude_ = -1, floorOnly_ = -1, floorCover_ = -1, floorHoleTrim_ = -1;
     bool floorWallBlock_ = true;
     std::optional<nox::mapedit::FloorStroke> floorStroke_;
@@ -575,6 +577,9 @@ private:
     int edgeSet_ = 0;
     int edgeDirection_ = 0;
     int edgeFloor_ = 0;
+    bool edgeFromRules_ = false; ///< Auto by the edge rules (priority, stock edges), not outward with the picked set
+    int edgeAutoFloor_ = -1;     ///< Auto's laps show this floor (-1: the lapping tile's own)
+    bool edgeOnto_ = false;      ///< Auto onto the clicked tiles (the old editor's Auto Edge), not outward
     bool edgeMarkCustom_ = true;
     std::set<nox::mapedit::TileCell> edgeStroke_;
     std::uint32_t strokeSeed_ = 1; ///< counts strokes: the seed of their random picks (never a clock)

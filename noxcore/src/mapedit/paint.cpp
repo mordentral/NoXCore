@@ -330,59 +330,47 @@ std::set<TileCell> withNeighbours(const std::set<TileCell>& cells)
     return out;
 }
 
-std::vector<map::FloorEdge> autoEdges(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules,
-                                      const AutoEdgeOptions& o, const VariantAnchors& anchors, TileCell t)
+namespace {
+
+/// How one neighbour laps onto a tile: the style, the floor its pixels show, and where it stacks.
+struct NeighbourLap {
+    EdgeStyle style;
+    int shown = -1; ///< FloorEdge::floor
+    int rank = 0;   ///< higher: drawn later (on top)
+};
+
+/// The edges the tile at `t` gets from its neighbours, `lapOf(n, m, f)` deciding how the neighbour
+/// kTileNeighbours[n] at m, of floor f (-1: a hole), laps (none: it doesn't). Neighbours of the
+/// tile's own floor never lap. Per lapping floor, in ascending rank: adjacent sides give inner
+/// corners, the rest single sides, point corners whose two sides are clear points (§5.3 step 3).
+template <class LapOf>
+std::vector<map::FloorEdge> lapEdges(const MapDocument& doc, const things::ThingDb& things, const VariantAnchors& anchors, std::uint32_t seed,
+                                     TileCell t, const map::FloorTile& tile, std::vector<map::FloorEdge> out, LapOf&& lapOf)
 {
-    const map::FloorTile* tile = tileAtCell(doc, t);
-    if (!tile) return {};
-    const int base = tile->image;
-    std::vector<map::FloorEdge> out;
-    if (o.onlyFloor) {
-        for (const auto& e : tile->edges) {
-            if (e.floor != *o.onlyFloor || e.floor == base) out.push_back(e);
-        }
-    }
+    const int base = tile.image;
     // The lapping floors with their neighbour masks (sides NE 1 SE 2 SW 4 NW 8; corners N 1 E 2 S 4 W 8).
     struct Overlay {
         int floor = -1; ///< -1: the hole trim
-        EdgeStyle style;
+        NeighbourLap lap;
         int sides = 0, corners = 0;
-        int rank = 0;
     };
     std::map<int, Overlay> overlays;
-    const bool baseOnTop = o.onTop && *o.onTop == base;
     for (int n = 0; n < 8; ++n) {
         const TileCell m = offset(t, n);
         const map::FloorTile* nt = tileAtCell(doc, m);
-        int f = nt ? nt->image : -1;
+        const int f = nt ? nt->image : -1;
         if (f == base) continue;
-        if (o.wallBlock && wallBetween(doc, t, n)) continue;
-        std::optional<EdgeStyle> style;
-        if (f < 0) {
-            if (!o.holeTrim || !validTile(m.gx, m.gy)) continue;
-            style = EdgeStyle{EdgeStyle::Kind::Trim, *o.holeTrim};
-        } else {
-            if (o.onlyFloor && f != *o.onlyFloor) continue;
-            if (baseOnTop) continue;
-            if (o.onTop && *o.onTop == f) {
-                style = rules.style(f, base);
-                if (style->kind == EdgeStyle::Kind::None) style->kind = EdgeStyle::Kind::Blend;
-                if (style->edge < 0) style.reset();
-            } else {
-                style = rules.lap(f, base);
-            }
-        }
-        if (!style) continue;
+        const std::optional<NeighbourLap> lap = lapOf(n, m, f);
+        if (!lap) continue;
         Overlay& ov = overlays[f];
         ov.floor = f;
-        ov.style = *style;
-        ov.rank = f < 0 ? -1000000 : (o.onTop && *o.onTop == f) ? 1000000 : rules.rank(f);
+        ov.lap = *lap;
         if (n < 4) ov.sides |= 1 << n;
         else ov.corners |= 1 << (n - 4);
     }
     std::vector<const Overlay*> ordered;
     for (const auto& [f, ov] : overlays) ordered.push_back(&ov);
-    std::stable_sort(ordered.begin(), ordered.end(), [](const Overlay* a, const Overlay* b) { return a->rank < b->rank; });
+    std::stable_sort(ordered.begin(), ordered.end(), [](const Overlay* a, const Overlay* b) { return a->lap.rank < b->lap.rank; });
     constexpr int NE = 1, SE = 2, SW = 4, NW = 8;
     for (const Overlay* ov : ordered) {
         std::vector<int> shapes;
@@ -413,20 +401,58 @@ std::vector<map::FloorEdge> autoEdges(const MapDocument& doc, const things::Thin
         if ((ov->corners & 2) && !(s & (NE | SE))) shapes.push_back(kEdgeE);
         if ((ov->corners & 4) && !(s & (SE | SW))) shapes.push_back(kEdgeS);
         if ((ov->corners & 8) && !(s & (SW | NW))) shapes.push_back(kEdgeW);
-        const bool trim = ov->style.kind == EdgeStyle::Kind::Trim;
-        const int shown = trim ? base : (o.coverFloor ? *o.coverFloor : ov->floor);
+        const bool trim = ov->lap.style.kind == EdgeStyle::Kind::Trim;
+        const int shown = trim ? base : ov->lap.shown;
         for (const int shape : shapes) {
-            const int dir = edgeDirectionFor(things, ov->style.edge, shape, hashCell(t.gx, t.gy, static_cast<std::uint32_t>(ov->floor + 1) * 31u + static_cast<std::uint32_t>(shape), o.seed));
+            const int dir = edgeDirectionFor(things, ov->lap.style.edge, shape, hashCell(t.gx, t.gy, static_cast<std::uint32_t>(ov->floor + 1) * 31u + static_cast<std::uint32_t>(shape), seed));
             if (dir < 0) continue;
             map::FloorEdge e;
             e.floor = static_cast<std::uint8_t>(shown);
-            e.variant = trim ? tile->variant : anchors.variant(things, shown, t.gx, t.gy);
-            e.edge = static_cast<std::uint8_t>(ov->style.edge);
+            e.variant = trim ? tile.variant : anchors.variant(things, shown, t.gx, t.gy);
+            e.edge = static_cast<std::uint8_t>(ov->lap.style.edge);
             e.direction = static_cast<std::uint8_t>(dir);
             out.push_back(e);
         }
     }
     return out;
+}
+
+} // namespace
+
+std::vector<map::FloorEdge> autoEdges(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules,
+                                      const AutoEdgeOptions& o, const VariantAnchors& anchors, TileCell t)
+{
+    const map::FloorTile* tile = tileAtCell(doc, t);
+    if (!tile) return {};
+    const int base = tile->image;
+    std::vector<map::FloorEdge> kept;
+    if (o.onlyFloor) {
+        for (const auto& e : tile->edges) {
+            if (e.floor != *o.onlyFloor || e.floor == base) kept.push_back(e);
+        }
+    }
+    const bool baseOnTop = o.onTop && *o.onTop == base;
+    return lapEdges(doc, things, anchors, o.seed, t, *tile, std::move(kept), [&](int n, TileCell m, int f) -> std::optional<NeighbourLap> {
+        if (o.wallBlock && wallBetween(doc, t, n)) return std::nullopt;
+        std::optional<EdgeStyle> style;
+        if (f < 0) {
+            if (!o.holeTrim || !validTile(m.gx, m.gy)) return std::nullopt;
+            style = EdgeStyle{EdgeStyle::Kind::Trim, *o.holeTrim};
+        } else {
+            if (o.onlyFloor && f != *o.onlyFloor) return std::nullopt;
+            if (baseOnTop) return std::nullopt;
+            if (o.onTop && *o.onTop == f) {
+                style = rules.style(f, base);
+                if (style->kind == EdgeStyle::Kind::None) style->kind = EdgeStyle::Kind::Blend;
+                if (style->edge < 0) style.reset();
+            } else {
+                style = rules.lap(f, base);
+            }
+        }
+        if (!style) return std::nullopt;
+        const int rank = f < 0 ? -1000000 : (o.onTop && *o.onTop == f) ? 1000000 : rules.rank(f);
+        return NeighbourLap{*style, o.coverFloor ? *o.coverFloor : f, rank};
+    });
 }
 
 int edgeNeighbours(const things::ThingDb& things, const map::FloorEdge& e)
@@ -506,6 +532,167 @@ Op autoEdgeOp(const MapDocument& doc, const things::ThingDb& things, const EdgeR
         const map::FloorTile* tile = tileAtCell(doc, t);
         if (!tile || (o.excludeFloor && tile->image == *o.excludeFloor)) continue;
         auto edges = autoEdges(doc, things, rules, o, anchors, t);
+        if (edges == tile->edges) continue;
+        map::FloorTile next = *tile;
+        next.edges = std::move(edges);
+        part.tiles.push_back({t.gx, t.gy, std::move(next)});
+    }
+    Op op;
+    op.label = opLabel(oplabels::kAutoEdge, {{"n", part.tiles.size()}});
+    if (!part.tiles.empty()) op.parts.push_back(std::move(part));
+    return op;
+}
+
+Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const PickedLap& lap,
+                const std::set<TileCell>& cells, const std::set<TileCell>& custom)
+{
+    const VariantAnchors anchors = VariantAnchors::learn(doc, things);
+    const bool edgeOk = lap.edge >= 0 && static_cast<std::size_t>(lap.edge) < things.edges.size();
+    const auto floorAt = [&](TileCell c) {
+        const map::FloorTile* tile = tileAtCell(doc, c);
+        return tile ? static_cast<int>(tile->image) : -1;
+    };
+    const auto blocked = [&](TileCell t, int n) { return lap.wallBlock && wallBetween(doc, t, n); };
+    // A lap the rules give (as Recompute Edges with no stroke options): for the pieces a lap
+    // replaces that also covered another neighbour, so that neighbour's side is redone too.
+    const auto byRules = [&](TileCell t, int base, int n, int f) -> std::optional<NeighbourLap> {
+        if (f < 0 || blocked(t, n)) return std::nullopt;
+        const auto style = rules.lap(f, base);
+        if (!style) return std::nullopt;
+        return NeighbourLap{*style, f, rules.rank(f)};
+    };
+    SetTiles part;
+    for (const TileCell t : withNeighbours(cells)) {
+        if (custom.contains(t)) continue;
+        const map::FloorTile* tile = tileAtCell(doc, t);
+        if (!tile) continue;
+        const int base = tile->image;
+        std::vector<map::FloorEdge> edges;
+        if (cells.contains(t)) {
+            // A stroke tile is on top of the neighbours it laps onto: their laps onto it go.
+            int onto = 0;
+            for (int n = 0; n < 8; ++n) {
+                const TileCell m = offset(t, n);
+                const int f = floorAt(m);
+                if (cells.contains(m) || custom.contains(m) || f < 0 || f == base || blocked(t, n)) continue;
+                onto |= 1 << n;
+            }
+            if (onto == 0) continue;
+            const auto computed = lapEdges(doc, things, anchors, lap.seed, t, *tile, {}, [&](int n, TileCell, int f) {
+                return (onto & (1 << n)) ? std::nullopt : byRules(t, base, n, f);
+            });
+            edges = mergeEdges(things, tile->edges, computed, onto);
+        } else {
+            // A neighbour: the floors of the stroke tiles beside it lap over it with the set.
+            std::set<int> over;
+            int from = 0;
+            for (int n = 0; n < 8; ++n) {
+                const TileCell m = offset(t, n);
+                const int f = floorAt(m);
+                if (!cells.contains(m) || f < 0 || f == base || blocked(t, n)) continue;
+                over.insert(f);
+                from |= 1 << n;
+            }
+            if (from == 0) continue;
+            const auto computed = lapEdges(doc, things, anchors, lap.seed, t, *tile, {}, [&](int n, TileCell, int f) -> std::optional<NeighbourLap> {
+                if (!over.contains(f)) return byRules(t, base, n, f);
+                if (!edgeOk || blocked(t, n)) return std::nullopt;
+                // (on top of every lap the rules give; between two stroke floors, by priority)
+                return NeighbourLap{EdgeStyle{EdgeStyle::Kind::Blend, lap.edge}, lap.showFloor.value_or(f), 1000000 + rules.rank(f)};
+            });
+            edges = mergeEdges(things, tile->edges, computed, from);
+        }
+        if (edges == tile->edges) continue;
+        map::FloorTile next = *tile;
+        next.edges = std::move(edges);
+        part.tiles.push_back({t.gx, t.gy, std::move(next)});
+    }
+    Op op;
+    op.label = opLabel(oplabels::kAutoEdge, {{"n", part.tiles.size()}});
+    if (!part.tiles.empty()) op.parts.push_back(std::move(part));
+    return op;
+}
+
+Op lapOntoOp(const MapDocument& doc, const things::ThingDb& things, const PickedLap& lap, const std::set<TileCell>& cells,
+             const std::set<TileCell>& custom)
+{
+    const VariantAnchors anchors = VariantAnchors::learn(doc, things);
+    const bool edgeOk = lap.edge >= 0 && static_cast<std::size_t>(lap.edge) < things.edges.size();
+    // kTileNeighbours' indexes: sides NE 0, SE 1, SW 2, NW 3; points N 4, E 5, S 6, W 7. The inner
+    // corners by their two sides.
+    struct Corner {
+        int a, b, shape;
+    };
+    static constexpr Corner kCorners[4] = {{0, 3, kEdgeNENW}, {0, 1, kEdgeNESE}, {2, 3, kEdgeSWNW}, {1, 2, kEdgeSESW}};
+    static constexpr int kSideShape[4] = {kEdgeNE, kEdgeSE, kEdgeSW, kEdgeNW};
+    // The old editor's side order and each side's partners, tried in turn.
+    static constexpr int kOrder[4] = {0, 3, 2, 1};
+    static constexpr int kPartners[4][2] = {{3, 1}, {0, 2}, {1, 3}, {2, 0}}; // (by side: NE, SE, SW, NW)
+    // The points, in the old editor's order, with the sides beside them.
+    struct Point {
+        int n, a, b, shape;
+    };
+    static constexpr Point kPoints[4] = {{4, 3, 0, kEdgeN}, {7, 2, 3, kEdgeW}, {5, 0, 1, kEdgeE}, {6, 1, 2, kEdgeS}};
+    SetTiles part;
+    for (const TileCell t : cells) {
+        if (custom.contains(t)) continue;
+        const map::FloorTile* tile = tileAtCell(doc, t);
+        if (!tile) continue;
+        const int base = tile->image;
+        // Each neighbour's floor where it laps onto the tile (-1: it doesn't).
+        int floorOf[8];
+        int from = 0;
+        for (int n = 0; n < 8; ++n) {
+            const map::FloorTile* nt = tileAtCell(doc, offset(t, n));
+            const int f = nt ? static_cast<int>(nt->image) : -1;
+            floorOf[n] = f < 0 || f == base || (lap.wallBlock && wallBetween(doc, t, n)) ? -1 : f;
+            if (floorOf[n] >= 0) from |= 1 << n;
+        }
+        if (from == 0) continue;
+        std::vector<map::FloorEdge> computed;
+        const auto add = [&](int shape, int f) {
+            if (!edgeOk) return;
+            const int dir = edgeDirectionFor(things, lap.edge, shape, hashCell(t.gx, t.gy, static_cast<std::uint32_t>(f + 1) * 31u + static_cast<std::uint32_t>(shape), lap.seed));
+            if (dir < 0) return;
+            const int shown = lap.showFloor.value_or(f);
+            map::FloorEdge e;
+            e.floor = static_cast<std::uint8_t>(shown);
+            e.variant = anchors.variant(things, shown, t.gx, t.gy);
+            e.edge = static_cast<std::uint8_t>(lap.edge);
+            e.direction = static_cast<std::uint8_t>(dir);
+            computed.push_back(e);
+        };
+        bool corner[4] = {}, side[4] = {};
+        const auto cornerTouches = [&](int s) {
+            for (int c = 0; c < 4; ++c) {
+                if (corner[c] && (kCorners[c].a == s || kCorners[c].b == s)) return true;
+            }
+            return false;
+        };
+        for (const int x : kOrder) {
+            if (floorOf[x] < 0) continue;
+            bool done = false;
+            for (const int y : kPartners[x]) {
+                if (floorOf[y] != floorOf[x] || cornerTouches(x) || cornerTouches(y)) continue;
+                for (int c = 0; c < 4; ++c) {
+                    if ((kCorners[c].a == x && kCorners[c].b == y) || (kCorners[c].a == y && kCorners[c].b == x)) {
+                        corner[c] = true;
+                        add(kCorners[c].shape, floorOf[x]);
+                    }
+                }
+                done = true;
+                break;
+            }
+            if (!done && !cornerTouches(x)) {
+                side[x] = true;
+                add(kSideShape[x], floorOf[x]);
+            }
+        }
+        for (const Point& p : kPoints) {
+            if (floorOf[p.n] < 0 || side[p.a] || side[p.b] || cornerTouches(p.a) || cornerTouches(p.b)) continue;
+            add(p.shape, floorOf[p.n]);
+        }
+        auto edges = mergeEdges(things, tile->edges, computed, from);
         if (edges == tile->edges) continue;
         map::FloorTile next = *tile;
         next.edges = std::move(edges);

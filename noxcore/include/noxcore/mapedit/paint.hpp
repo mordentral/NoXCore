@@ -18,7 +18,8 @@
 // floor that laps over the tile's (priority, or a pair override), in ascending priority: adjacent
 // sides give inner corners, the rest single sides (a seeded one of their variants), and point
 // corners whose two sides are clear give points. Walls stop laps across the borders their arms
-// lie on (wall block).
+// lie on (wall block). The edge tool's Auto instead laps the clicked tiles outward with a picked
+// edge set (lapOutwardOp), or pulls the neighbours' floors onto them (lapOntoOp).
 #pragma once
 
 #include "noxcore/mapedit/document.hpp"
@@ -250,9 +251,39 @@ private:
     bool filled_ = false;
 };
 
-/// The op recomputing the edges of `cells` (the edge tool's auto mode, "Recompute edges").
+/// The op recomputing the edges of `cells` by the rules ("Recompute edges", the edge tool's Auto
+/// with "From the edge rules").
 Op autoEdgeOp(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const AutoEdgeOptions& options,
               const std::set<TileCell>& cells, const std::set<TileCell>& custom = {});
+
+/// The edge tool's Auto with a picked edge set (outward, or onto the clicked tiles).
+struct PickedLap {
+    int edge = -1;                ///< thing.bin EDGE index: the set every lap uses
+    std::optional<int> showFloor; ///< laps show this floor's texture; none: the lapping tile's own floor
+    bool wallBlock = true;        ///< no lap across a wall (as AutoEdgeOptions::wallBlock)
+    std::uint32_t seed = 0;       ///< the side variants' seed (the document's)
+};
+/// The op making the tiles in `cells` lap outward (as the old editor's tile brush did): each
+/// neighbour of another floor gets that floor over it in edge set `lap.edge`, whatever the
+/// priorities say; shapes, directions and side variants are picked as auto-edge picks them (the
+/// neighbour's pieces toward the stroke redone, its other edges kept, as a floor stroke's
+/// neighbours). The clicked tiles are on top: their edges from the neighbours they lap onto go.
+/// Not lapped: holes, tiles across a wall (wallBlock), custom tiles, and stroke tiles by each
+/// other. One SetTiles part.
+Op lapOutwardOp(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const PickedLap& lap,
+                const std::set<TileCell>& cells, const std::set<TileCell>& custom = {});
+/// The op giving the tiles in `cells` edges from their neighbours (as the old editor's Auto
+/// Edge): each neighbour of another floor laps onto the clicked tile in edge set `lap.edge`,
+/// whatever the priorities say. The old editor's choice of pieces, floors together: the sides in
+/// the order NE, NW, SW, SE, each one paired into an inner corner with an adjacent side of the
+/// same floor when no corner piece touches either side yet, else a single side when no corner
+/// piece touches it; then the points N, W, E, S, each only when no piece (of any floor) is on
+/// either side beside it. The clicked tile's edges toward those neighbours are redone (a piece
+/// reaching one of them redone whole: mergeEdges), its others kept; nothing else changes. Not
+/// lapped from: holes, tiles of the clicked tile's own floor, tiles across a wall (wallBlock).
+/// Custom cells in `cells` are skipped. One SetTiles part.
+Op lapOntoOp(const MapDocument& doc, const things::ThingDb& things, const PickedLap& lap, const std::set<TileCell>& cells,
+             const std::set<TileCell>& custom = {});
 
 /// The tiles a wall at each cell is a vertex of (the four round it: N, E, S and W of their
 /// diamonds), whose edges a wall there can block (AutoEdgeOptions::wallBlock).
