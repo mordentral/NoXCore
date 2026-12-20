@@ -75,10 +75,18 @@ std::vector<std::string> handlerNames(const MapDocument& doc);
 std::vector<std::pair<std::string, map::ScriptHandler*>> objectHandlers(DocObject& object);
 
 /// A stock map's script as source, for the panel's first open (names from `names`, a sidecar's
-/// debug info, when given).
+/// debug info, when given). A map with a script always gets text: the source, or the code as
+/// comments when no source can be made (disassembly), or the reason it can't be read.
 struct DecompiledSource {
     std::string source;
     bool identical = false; ///< it compiles back to the map's own bytes
+    /// ... but for the string constants' order (DecompileResult::stringOrderOnly): the same script.
+    bool stringOrderOnly = false;
+    bool disassembly = false; ///< no source: `source` is comments only (DecompileResult::disassembly)
+    /// The source gives the map's script back (identical, or but for the constants' order): it
+    /// can be the document's source, which a save compiles. Otherwise it is only shown, and the
+    /// map keeps its compiled script until the source is edited (issue #70).
+    bool matches() const { return identical || stringOrderOnly; }
     std::vector<std::string> notes;
     /// Source an older NoX Core's compiler kept in string 0 (CompileOptions::embedSource), written
     /// for the old call order: what reading it through script::migrateCallOrder did (DecompileResult::migration;

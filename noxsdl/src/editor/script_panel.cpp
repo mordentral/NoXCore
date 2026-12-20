@@ -325,7 +325,16 @@ void ScriptPanel::registerCommands()
                 return;
             }
             commit();
-            ed_.perform(me::Op{me::opLabel(ol::kDecompileScript), {me::SetScriptSource{d.source}}});
+            // (One that doesn't give the script back is only shown: the map keeps its script.)
+            const std::optional<std::string> source = d.matches() ? std::optional<std::string>(d.source) : std::nullopt;
+            if (source != ed_.doc_.scriptSource) {
+                ed_.perform(me::Op{me::opLabel(ol::kDecompileScript), {me::SetScriptSource{source}}});
+            }
+            setRecovered(d);
+            decompileTried_ = true;
+            synced_ = ed_.doc_.scriptSource;
+            code_.setText(shownSource());
+            compileDueMs_ = SDL_GetTicks();
             decompileNotes_ = d.notes;
             noteMigration(d.migration);
         });
@@ -651,6 +660,9 @@ void ScriptPanel::documentOpened()
     synced_.reset();
     typing_ = false;
     decompileTried_ = false;
+    recovered_.clear();
+    recoveredNoSource_ = false;
+    recoveredCode_.clear();
     decompileNotes_.clear();
     last_ = {};
     compiled_ = false;
@@ -658,7 +670,7 @@ void ScriptPanel::documentOpened()
     reloadNotes_.clear();
     reloadSummary_.clear();
     tests_.reset();
-    code_.setText(ed_.doc_.scriptSource.value_or(std::string()), false);
+    code_.setText(shownSource(), false);
     code_.setMarkers({});
     synced_ = ed_.doc_.scriptSource;
     compileDueMs_ = SDL_GetTicks();
@@ -678,8 +690,8 @@ void ScriptPanel::commit()
     if (synced_ && *synced_ == text) {
         return;
     }
-    if (!synced_ && text.empty()) {
-        return;
+    if (!synced_ && (text.empty() || text == recovered_)) {
+        return; // (the recovered text unchanged: the map keeps its script)
     }
     synced_ = text;
     ed_.perform(me::Op{me::opLabel(ol::kEditScript), {me::SetScriptSource{std::move(text)}}});
@@ -701,7 +713,7 @@ void ScriptPanel::typed()
         // (Another editor got the script first: holdPanel said who. The text as the document has it.)
         typing_ = false;
         synced_ = ed_.doc_.scriptSource;
-        code_.setText(synced_.value_or(std::string()));
+        code_.setText(shownSource());
     }
 }
 
@@ -729,7 +741,7 @@ void ScriptPanel::keepScriptLock(std::uint64_t now)
             const auto who = scriptHolder();
             typing_ = false;
             synced_ = ed_.doc_.scriptSource;
-            code_.setText(synced_.value_or(std::string()));
+            code_.setText(shownSource());
             ed_.status(nox::l10n::format(NOX_TR("editor.script.status.lock_lost", "{name} has the script: your last unsent typing was dropped"),
                                          {{"name", who ? *who : NOX_TR("editor.script.another_editor", "Another editor")}}));
         }
@@ -747,19 +759,52 @@ void ScriptPanel::syncFromDocument()
         return;
     }
     synced_ = ed_.doc_.scriptSource;
-    code_.setText(synced_.value_or(std::string()));
+    code_.setText(shownSource());
     compileDueMs_ = SDL_GetTicks();
+}
+
+std::string ScriptPanel::shownSource() const
+{
+    return ed_.doc_.scriptSource ? *ed_.doc_.scriptSource : recovered_;
+}
+
+void ScriptPanel::setRecovered(const me::DecompiledSource& d)
+{
+    recovered_ = d.matches() ? std::string() : d.source;
+    recoveredNoSource_ = !d.matches() && d.disassembly;
+    recoveredCode_ = ed_.doc_.script.code;
+    recoveredRev_ = ed_.history_.revision();
+    readOnlyRev_.reset();
 }
 
 void ScriptPanel::ensureSource()
 {
     // A stock map's script, decompiled on first open (named from the sidecar's debug info when
-    // it has some). Not a change: the map's bytes are the same.
-    if (ed_.doc_.scriptSource || decompileTried_) {
+    // it has some). Not a change: the map's bytes are the same. One that doesn't give the map's
+    // script back is shown, never taken as the source (recovered_): a save keeps the script.
+    if (ed_.doc_.scriptSource) {
+        return;
+    }
+    if (decompileTried_ && recoveredRev_ != ed_.history_.revision()) {
+        // (An undo or redo may have changed the script the recovered text is of.)
+        recoveredRev_ = ed_.history_.revision();
+        if (recoveredCode_ != ed_.doc_.script.code) {
+            decompileTried_ = false;
+        }
+    }
+    if (decompileTried_) {
         return;
     }
     decompileTried_ = true;
+    recovered_.clear();
+    recoveredNoSource_ = false;
+    recoveredCode_ = ed_.doc_.script.code;
+    recoveredRev_ = ed_.history_.revision();
+    readOnlyRev_.reset();
     if (ed_.doc_.script.code.empty()) {
+        if (!typing_) {
+            code_.setText(std::string(), false);
+        }
         return;
     }
     const auto d = me::decompileDocumentScript(ed_.doc_, good_ ? &*good_ : nullptr);
@@ -769,9 +814,15 @@ void ScriptPanel::ensureSource()
     }
     // (Source an older --embed-source kept in the map for the old argument order: turned round.)
     noteMigration(d.migration);
-    if (!d.identical) {
+    if (!d.matches()) {
         decompileNotes_.insert(decompileNotes_.begin(),
                                NOX_TR("editor.script.decompile_not_identical", "the decompiled source doesn't compile back to the map's exact bytes"));
+        setRecovered(d);
+        synced_.reset();
+        code_.setText(recovered_, false);
+        compileDueMs_ = SDL_GetTicks();
+        ed_.status(NOX_TR("editor.script.status.decompiled", "Decompiled the map's script"));
+        return;
     }
     ed_.doc_.scriptSource = d.source;
     synced_ = d.source;
@@ -791,7 +842,7 @@ void ScriptPanel::noteMigration(const std::optional<sc::CallOrderMigration>& mig
 
 void ScriptPanel::compileNow()
 {
-    const std::string text = typing_ ? code_.text() : ed_.doc_.scriptSource.value_or(std::string());
+    const std::string text = typing_ ? code_.text() : shownSource();
     const bool allow = allowNoxCore();
     if (compiled_ && text == compiledText_ && allow == compiledAllow_) {
         return;
@@ -815,7 +866,8 @@ void ScriptPanel::compileNow()
 bool ScriptPanel::compileIntoMap()
 {
     if (!ed_.doc_.scriptSource) {
-        ed_.status(NOX_TR("editor.script.status.no_source", "No script source to compile"));
+        ed_.status(recovered_.empty() ? NOX_TR("editor.script.status.no_source", "No script source to compile")
+                                      : NOX_TR("editor.script.bar.inexact", "not an exact match: the map keeps its compiled script until you edit the source"));
         return false;
     }
     if (const std::string* why = readOnlyReason(); why && readOnlyTricks_) {
@@ -870,6 +922,13 @@ const std::string* ScriptPanel::readOnlyReason()
         readOnlyRev_ = rev;
         readOnlyAllow_ = allow;
         readOnly_ = me::scriptReadOnlyReason(ed_.doc_, allow, &readOnlyTricks_); // (one read of the script for both)
+        if (!readOnly_ && recoveredNoSource_ && !ed_.doc_.scriptSource) {
+            // (No source: the code as comments. Compiled, it would be an empty script.)
+            readOnly_ = NOX_TR("editor.script.read_only_no_source",
+                               "No source could be made from this map's script: its code is shown as comments, read-only, and the map keeps its "
+                               "compiled script.");
+            readOnlyTricks_ = true; // (no setting changes it)
+        }
     }
     return readOnly_ ? &*readOnly_ : nullptr;
 }
@@ -1261,7 +1320,7 @@ void ScriptPanel::exportNs()
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    out << ed_.doc_.scriptSource.value_or(std::string());
+    out << shownSource();
     ed_.status(out ? nox::l10n::format(NOX_TR("editor.script.status.exported", "Exported {path}"), {{"path", pathText(path)}})
                    : nox::l10n::format(NOX_TR("editor.script.status.cant_write", "Can't write {path}"), {{"path", pathText(path)}}));
 }
@@ -1301,7 +1360,16 @@ void ScriptPanel::importObj(const fs::path& path)
         me::MapDocument probe = ed_.doc_;
         probe.script = so;
         const auto d = me::decompileDocumentScript(probe);
-        ed_.perform(me::Op{me::opLabel(ol::kImportScript), {me::SetScript{so}, me::SetScriptSource{d.source}}});
+        // (A decompile that doesn't give the .obj back is only shown: a save keeps the .obj's bytes.)
+        if (!ed_.perform(me::Op{me::opLabel(ol::kImportScript),
+                                {me::SetScript{so}, me::SetScriptSource{d.matches() ? std::optional<std::string>(d.source) : std::nullopt}}})) {
+            return;
+        }
+        setRecovered(d);
+        decompileTried_ = true;
+        synced_ = ed_.doc_.scriptSource;
+        code_.setText(shownSource());
+        compileDueMs_ = SDL_GetTicks();
         decompileNotes_ = d.notes;
         noteMigration(d.migration);
         ed_.status(nox::l10n::format(NOX_TR("editor.script.status.imported", "Imported {path} ({n} functions)"),
@@ -1322,7 +1390,7 @@ void ScriptPanel::setWatch(bool on)
     if (!fs::exists(watched_, ec)) {
         ensureSource();
         fs::create_directories(watched_.parent_path(), ec);
-        std::ofstream(watched_, std::ios::binary) << ed_.doc_.scriptSource.value_or(std::string());
+        std::ofstream(watched_, std::ios::binary) << shownSource();
     }
     watchedTime_ = fs::last_write_time(watched_, ec);
     watchedSize_ = fs::file_size(watched_, ec);
@@ -1513,7 +1581,7 @@ bool ScriptPanel::functionPicker(const char* label, std::string& function)
                 if (!have) {
                     commit();
                     ensureSource();
-                    std::string src = ed_.doc_.scriptSource.value_or(std::string());
+                    std::string src = shownSource();
                     if (!src.empty() && src.back() != '\n') src += '\n';
                     src += "\nvoid " + name + "()\n{\n}\n";
                     // (Refused, as when another editor holds the script: the handler isn't pointed
@@ -1624,7 +1692,11 @@ void ScriptPanel::draw()
             button(NOX_TRI("editor.cmd.script.restart_scripts.label", "Restart Scripts"), "script.restartScripts");
             button(NOX_TRI("editor.script.bar.stop", "Stop"), "play.stop");
             button(NOX_TRI("editor.script.bar.tests", "Tests"), "script.runTests");
-            if (!compiled_) {
+            if (!ed_.doc_.scriptSource && !recovered_.empty() && !typing_) {
+                // (A decompile that doesn't give the script back: never "compiles", issue #70.)
+                ImGui::TextColored(editor::themeColours().caution, "%s",
+                                   NOX_TRC("editor.script.bar.inexact", "not an exact match: the map keeps its compiled script until you edit the source"));
+            } else if (!compiled_) {
                 ImGui::TextDisabled("%s", NOX_TRC("editor.script.bar.not_compiled", "not compiled yet"));
             } else if (errors > 0) {
                 ImGui::TextColored(editor::themeColours().error, "%s",

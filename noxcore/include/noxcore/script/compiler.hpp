@@ -156,6 +156,14 @@ constexpr std::string_view kAssertPrefix = "ASSERT ";
 constexpr std::string_view kBitCastToInt = "__bits";
 constexpr std::string_view kBitCastToFloat = "__bitsf";
 constexpr bool isBitCastName(std::string_view name) { return name == kBitCastToInt || name == kBitCastToFloat; }
+/// The other load: `float __loadf(v)` reads the variable v (local or global, not an array) with
+/// LoadVarFloat, whatever its type, and `int __loadi(v)` with LoadVarInt. The VM reads the word
+/// the same either way; some community compilers chose the load by where the value goes, not by
+/// the variable's type (an int variable read as Effect's float coordinate), and the decompiler
+/// writes these to give such code back. Written unquoted, the name is always the load.
+constexpr std::string_view kLoadAsFloat = "__loadf";
+constexpr std::string_view kLoadAsInt = "__loadi";
+constexpr bool isLoadAsName(std::string_view name) { return name == kLoadAsFloat || name == kLoadAsInt; }
 
 struct CompileResult {
     std::optional<ScriptFile> file; ///< nothing on an error

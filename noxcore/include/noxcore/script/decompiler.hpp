@@ -34,6 +34,14 @@ struct DecompileResult {
     /// ... to the same script, byte for byte (an embedded source: kept in string 0 again, but for
     /// what string 0 holds: the mark, or the text a migration turned round)
     bool identical = false;
+    /// No source could be made (see notes): `source` is the compiled code as comments, so that
+    /// there is always text to show; it compiles to nothing, never to the script.
+    bool disassembly = false;
+    /// Not identical only in the string constants' order: the same texts, and code that is the
+    /// same once each PushString is renumbered. The compiler numbers constants in code order and
+    /// a map's compiler may not have; a constant's number is never used as a value in source that
+    /// compiles (strings are strictly typed), so the script behaves the same.
+    bool stringOrderOnly = false;
     std::vector<Form> forms; ///< per function, from 2 on
     std::vector<std::string> notes;
     /// An embedded source without kEmbeddedSourceMark whose old call order (CompileOptions::

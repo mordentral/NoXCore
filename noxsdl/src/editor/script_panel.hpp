@@ -95,6 +95,9 @@ private:
 
     void syncFromDocument();
     void ensureSource();
+    /// recovered_ (and its read-only state) for the decompile `d` of the document's script; empty
+    /// when `d` matches (it is the document's source then).
+    void setRecovered(const nox::mapedit::DecompiledSource& d);
     /// sourceNotes_ from what reading a saved source (the sidecar's, or one kept in the map's
     /// string 0) through the call-order migration did; Problems shown when one is a warning.
     void noteMigration(const std::optional<nox::script::CallOrderMigration>& migration);
@@ -220,6 +223,15 @@ private:
     bool typing_ = false;               ///< edited since the last commit
     std::uint64_t typedMs_ = 0;
     bool decompileTried_ = false;
+    /// A decompile that doesn't give the map's script back (DecompiledSource::matches false):
+    /// shown while the document has no source, never the document's own, so a save keeps the
+    /// map's compiled script until the text is edited (issue #70). Empty otherwise.
+    std::string recovered_;
+    bool recoveredNoSource_ = false; ///< recovered_ is the code as comments: shown read-only
+    std::vector<std::uint8_t> recoveredCode_; ///< the script recovered_ is of (an undo changes it)
+    std::uint64_t recoveredRev_ = 0;          ///< the history revision recoveredCode_ was last compared at
+    /// The text the editor shows for the document: its source, else recovered_.
+    std::string shownSource() const;
     std::vector<std::string> decompileNotes_;
     std::vector<nox::mapedit::SourceNote> sourceNotes_; ///< what reading the sidecar's source did (its call-order migration)
     // The last compile.

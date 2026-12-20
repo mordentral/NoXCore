@@ -93,6 +93,7 @@ struct Node {
     std::uint32_t sym = 0;
     bool elem = false;   ///< Addr: an array element's (kids[0] the index)
     bool script = false; ///< Call: a script function's
+    bool otherLoad = false; ///< Var: read with the other load (__loadf / __loadi)
     std::vector<NodeP> kids;
 };
 
@@ -152,6 +153,7 @@ public:
         } catch (const std::exception& f) {
             res.notes.push_back(f.what());
             res.forms.assign(n > 2 ? n - 2 : 0, DecompileResult::Form::Different);
+            disassembly(res, f.what());
             return res;
         }
         // Each function structured first; a function that doesn't compile back the same gets
@@ -164,6 +166,7 @@ public:
             } catch (const std::exception& f) {
                 res.notes.push_back(f.what());
                 res.forms.assign(n - 2, DecompileResult::Form::Different);
+                disassembly(res, f.what());
                 return res;
             }
             const auto back = compile(res.source, {.allowObjectVariables = true});
@@ -190,15 +193,23 @@ public:
                 continue;
             }
             const ScriptFile& b = *back.file;
+            // The same constants in another order (the compiler numbers them in code order, the
+            // map's compiler didn't): the map's script with its constants renumbered as `b` has
+            // them is what the functions are compared with.
+            std::optional<ScriptFile> renumbered;
             if (b.strings != file_.strings) {
-                res.notes.push_back(NOX_TR("editor.script.decompile.strings_differ", "the string constants differ"));
+                renumbered = renumberStrings(file_, b);
             }
             if (b.functions.size() != n) {
                 res.notes.push_back(NOX_TR("editor.script.decompile.count_differs", "the function count differs"));
                 break;
             }
+            // (Each function on its own: a string constant compared by its text, so one function
+            // that comes back different doesn't renumber the constants of all those after it.)
+            const ScriptFile want = byText(file_, b);
+            const ScriptFile got = byText(b, file_);
             for (std::size_t f = 0; f < n; ++f) {
-                const std::string d = compareFunctions(file_.functions[f], b.functions[f]);
+                const std::string d = compareFunctions(want.functions[f], got.functions[f]);
                 if (d.empty()) {
                     continue;
                 }
@@ -214,6 +225,13 @@ public:
             }
             if (!changed) {
                 res.identical = b.serialize() == file_.serialize();
+                // (A string's number used as a value would make its order matter: the source
+                // compiled, and its types are strict, so every constant is used as a string, by
+                // its text. A script reading the game's memory is never counted.)
+                res.stringOrderOnly = !res.identical && renumbered && b.serialize() == renumbered->serialize() && !memoryTrickBuiltin(file_);
+                if (b.strings != file_.strings && !renumbered) {
+                    res.notes.push_back(NOX_TR("editor.script.decompile.strings_differ", "the string constants differ"));
+                }
                 break;
             }
         }
@@ -229,6 +247,117 @@ public:
     }
 
 private:
+    /// `file` with each PushString's constant numbered by its text (its place among both scripts'
+    /// texts sorted), so `byText(a, b)` and `byText(b, a)` give a text the same number.
+    static ScriptFile byText(const ScriptFile& file, const ScriptFile& other)
+    {
+        std::map<std::string_view, std::uint32_t> ids;
+        for (const ScriptFile* s : {&file, &other}) {
+            for (const auto& t : s->strings) {
+                ids.emplace(t, 0);
+            }
+        }
+        std::uint32_t next = 0;
+        for (auto& [t, id] : ids) {
+            id = next++;
+        }
+        ScriptFile out = file;
+        for (auto& fn : out.functions) {
+            for (std::size_t at = 0; at < fn.code.size(); at += 1 + operandCount(fn.code[at])) {
+                if (fn.code[at] == static_cast<std::uint32_t>(Op::PushString) && at + 1 < fn.code.size() && fn.code[at + 1] < file.strings.size()) {
+                    fn.code[at + 1] = ids.at(file.strings[fn.code[at + 1]]);
+                }
+            }
+        }
+        return out;
+    }
+
+    /// `file` with its string constants in the order `back` has them and every PushString
+    /// renumbered to match; nothing if they aren't the same texts, one for one. Texts that are
+    /// there more than once pair up in the order each one's code first pushes them (then by
+    /// number).
+    static std::optional<ScriptFile> renumberStrings(const ScriptFile& file, const ScriptFile& back)
+    {
+        const std::vector<std::string>& strings = back.strings;
+        if (strings.size() != file.strings.size()) {
+            return std::nullopt;
+        }
+        // Each side's ids in the order the code pushes them first, then the rest by number.
+        const auto firstUse = [](const ScriptFile& s) {
+            std::vector<std::uint32_t> order;
+            std::vector<bool> seen(s.strings.size(), false);
+            for (const auto& fn : s.functions) {
+                for (std::size_t at = 0; at < fn.code.size(); at += 1 + operandCount(fn.code[at])) {
+                    if (fn.code[at] == static_cast<std::uint32_t>(Op::PushString) && at + 1 < fn.code.size() && fn.code[at + 1] < seen.size() &&
+                        !seen[fn.code[at + 1]]) {
+                        seen[fn.code[at + 1]] = true;
+                        order.push_back(fn.code[at + 1]);
+                    }
+                }
+            }
+            for (std::uint32_t i = 0; i < seen.size(); ++i) {
+                if (!seen[i]) {
+                    order.push_back(i);
+                }
+            }
+            return order;
+        };
+        std::map<std::string_view, std::vector<std::uint32_t>> theirs; // text: its ids in `back`, by first use
+        for (const auto id : firstUse(back)) {
+            theirs[strings[id]].push_back(id);
+        }
+        std::vector<std::uint32_t> to(file.strings.size(), 0);
+        std::map<std::string_view, std::size_t> used;
+        for (const auto id : firstUse(file)) {
+            const auto it = theirs.find(file.strings[id]);
+            std::size_t& k = used[file.strings[id]];
+            if (it == theirs.end() || k >= it->second.size()) {
+                return std::nullopt;
+            }
+            to[id] = it->second[k++];
+        }
+        ScriptFile out = file;
+        out.strings = strings;
+        for (auto& fn : out.functions) {
+            for (std::size_t at = 0; at < fn.code.size(); at += 1 + operandCount(fn.code[at])) {
+                if (fn.code[at] == static_cast<std::uint32_t>(Op::PushString) && at + 1 < fn.code.size() && fn.code[at + 1] < to.size()) {
+                    fn.code[at + 1] = to[fn.code[at + 1]];
+                }
+            }
+        }
+        return out;
+    }
+
+    /// No source: the code as comments (DecompileResult::disassembly), so there is always text.
+    void disassembly(DecompileResult& res, const std::string& why) const
+    {
+        res.compiles = res.identical = false;
+        res.disassembly = true;
+        std::string out = "// Decompiled by NoX Core: no source could be made (" + why + ").\n"
+                          "// The map's compiled script, as its code:\n//\n";
+        for (std::size_t i = 0; i < file_.strings.size(); ++i) {
+            out += "// string " + std::to_string(i) + ": " + quoteString(file_.strings[i]) + "\n";
+        }
+        for (std::size_t f = 0; f < file_.functions.size(); ++f) {
+            const auto& fn = file_.functions[f];
+            out += "//\n// #" + std::to_string(f) + " " + fn.name + " (args " + std::to_string(fn.args) + ", returns " + std::to_string(fn.returns) +
+                   ", " + std::to_string(fn.symbolSizes.size()) + " symbols, " + std::to_string(fn.localWords) + " local words)\n";
+            std::string code;
+            try {
+                code = disassemble(file_, f);
+            } catch (const std::exception& ex) {
+                code = std::string("(") + ex.what() + ")\n";
+            }
+            std::size_t at = 0;
+            while (at < code.size()) {
+                const std::size_t end = code.find('\n', at);
+                out += "//" + code.substr(at, end == std::string::npos ? std::string::npos : end - at) + "\n";
+                at = end == std::string::npos ? code.size() : end + 1;
+            }
+        }
+        res.source = std::move(out);
+    }
+
     // ---- embedded source ----
 
     /// `back` (an embedded source compiled again) is the script, but for string 0: the kept
@@ -458,7 +587,7 @@ private:
         }
         static const std::set<std::string_view> kw(std::begin(detail::kKeywords), std::end(detail::kKeywords));
         // (A bit cast's name, unquoted, is always the cast.)
-        return !kw.contains(s) && s != "GLOBAL" && !findBuiltin(s) && !isBitCastName(s);
+        return !kw.contains(s) && s != "GLOBAL" && !findBuiltin(s) && !isBitCastName(s) && !isLoadAsName(s);
     }
 
     // ---- types ----
@@ -830,6 +959,8 @@ private:
     std::vector<Type> rtype_;
     std::vector<std::size_t> bodyOrder_;
     bool prototypes_ = false;
+    bool sharedStrings_ = false; ///< written with //@shared_strings (a constant pushed more than once)
+    bool looseOrder_ = false;    ///< no body order numbers the constants as the map has them (order())
     std::vector<std::vector<std::uint32_t>> reserveStart_, reserveEnd_;
 
     void name()
@@ -929,7 +1060,51 @@ private:
     }
 
     // Bodies in the order their string constants say; strings no code uses as literal statements.
+    // A constant pushed more than once (nsc's unique table: one constant per text) is written with
+    // //@shared_strings. Constants that no order of the bodies numbers as the map has them (a
+    // compiler that numbered them its own way) leave the bodies in index order, and the ones no
+    // code uses at the first body's start: the compiler numbers them in code order, and the check
+    // counts a script that differs only in its constants' order (stringOrderOnly) as the same.
     void order()
+    {
+        const auto& fns = file_.functions;
+        std::vector<std::uint32_t> pushes(file_.strings.size(), 0);
+        for (std::size_t f = 1; f < fns.size(); ++f) {
+            for (const Ins& in : ins_[f]) {
+                if (in.o() == Op::PushString) {
+                    ++pushes[in.a];
+                }
+            }
+        }
+        sharedStrings_ = std::any_of(pushes.begin(), pushes.end(), [](std::uint32_t k) { return k > 1; });
+        looseOrder_ = false;
+        try {
+            if (sharedStrings_) {
+                orderShared(pushes);
+            } else {
+                orderPlain();
+            }
+        } catch (const Failure&) {
+            looseOrder_ = true;
+            bodyOrder_.clear();
+            for (std::size_t f = 2; f < fns.size(); ++f) {
+                bodyOrder_.push_back(f);
+            }
+            prototypes_ = false;
+            reserveStart_.assign(fns.size(), {});
+            reserveEnd_.assign(fns.size(), {});
+            for (std::uint32_t s = 0; s < pushes.size(); ++s) {
+                if (pushes[s] == 0) {
+                    if (bodyOrder_.empty()) {
+                        throw Failure("string constants with no function to keep them in");
+                    }
+                    reserveStart_[bodyOrder_.front()].push_back(s);
+                }
+            }
+        }
+    }
+
+    void orderPlain()
     {
         const auto& fns = file_.functions;
         std::vector<std::pair<std::uint32_t, std::size_t>> withStrings;
@@ -979,19 +1154,7 @@ private:
         for (const auto& [s, f] : withStrings) {
             bodyOrder_.push_back(f);
         }
-        // A function without strings goes right after the nearest one before it by index.
-        for (const std::size_t f : without) {
-            std::size_t pos = 0;
-            std::size_t best = 0;
-            for (std::size_t i = 0; i < bodyOrder_.size(); ++i) {
-                if (bodyOrder_[i] < f && bodyOrder_[i] >= best) {
-                    best = bodyOrder_[i];
-                    pos = i + 1;
-                }
-            }
-            bodyOrder_.insert(bodyOrder_.begin() + static_cast<std::ptrdiff_t>(pos), f);
-        }
-        prototypes_ = !std::is_sorted(bodyOrder_.begin(), bodyOrder_.end());
+        placeWithout(without);
         // Unused strings: at the end of the body whose strings come before them (or the start of
         // the first).
         reserveStart_.assign(fns.size(), {});
@@ -1013,6 +1176,106 @@ private:
             } else {
                 throw Failure("string constants with no function to keep them in");
             }
+        }
+    }
+
+    /// A function without strings goes right after the nearest one before it by index.
+    void placeWithout(const std::vector<std::size_t>& without)
+    {
+        for (const std::size_t f : without) {
+            std::size_t pos = 0;
+            std::size_t best = 0;
+            for (std::size_t i = 0; i < bodyOrder_.size(); ++i) {
+                if (bodyOrder_[i] < f && bodyOrder_[i] >= best) {
+                    best = bodyOrder_[i];
+                    pos = i + 1;
+                }
+            }
+            bodyOrder_.insert(bodyOrder_.begin() + static_cast<std::ptrdiff_t>(pos), f);
+        }
+        prototypes_ = !std::is_sorted(bodyOrder_.begin(), bodyOrder_.end());
+    }
+
+    /// order() for //@shared_strings: the compiler gives a text its constant at its first use, so
+    /// the constants must be numbered by first use, in the source's order; a later use of a text
+    /// takes its constant again. GLOBAL's initialisers come first; then each body is the first
+    /// (by index) whose new constants are the next ones, in its code order, and a constant no code
+    /// uses is a literal statement where its number comes.
+    void orderShared(const std::vector<std::uint32_t>& pushes)
+    {
+        const auto& fns = file_.functions;
+        const std::size_t count = file_.strings.size();
+        {
+            std::set<std::string_view> texts;
+            for (const auto& t : file_.strings) {
+                if (!texts.insert(t).second) {
+                    throw Failure("a string constant is pushed twice, and two constants have the same text");
+                }
+            }
+        }
+        std::vector<bool> seen(count, false);
+        std::uint32_t next = 0;
+        // The constants f's code would take first, from `next` on: false if they aren't the next
+        // ones in its code order. With `commit`, taken.
+        auto take = [&](std::size_t f, bool commit) {
+            std::uint32_t at = next;
+            std::vector<std::uint32_t> taken;
+            for (const Ins& in : ins_[f]) {
+                if (in.o() != Op::PushString || seen[in.a] || std::find(taken.begin(), taken.end(), in.a) != taken.end()) {
+                    continue;
+                }
+                if (in.a != at) {
+                    return false;
+                }
+                taken.push_back(at++);
+            }
+            if (commit) {
+                for (const auto s : taken) {
+                    seen[s] = true;
+                }
+                next = at;
+            }
+            return true;
+        };
+        if (!take(1, true)) {
+            throw Failure("a global's initialiser has a string out of the source's order");
+        }
+        std::vector<std::size_t> pending, without;
+        for (std::size_t f = 2; f < fns.size(); ++f) {
+            const bool any = std::any_of(ins_[f].begin(), ins_[f].end(), [](const Ins& in) { return in.o() == Op::PushString; });
+            (any ? pending : without).push_back(f);
+        }
+        bodyOrder_.clear();
+        reserveStart_.assign(fns.size(), {});
+        reserveEnd_.assign(fns.size(), {});
+        std::vector<std::uint32_t> atStart;
+        std::optional<std::size_t> last;
+        for (;;) {
+            while (next < count && pushes[next] == 0) {
+                (last ? reserveEnd_[*last] : atStart).push_back(next);
+                seen[next++] = true;
+            }
+            if (pending.empty()) {
+                break;
+            }
+            const auto it = std::find_if(pending.begin(), pending.end(), [&](std::size_t f) { return take(f, false); });
+            if (it == pending.end()) {
+                throw Failure(fns[pending.front()].name + ": its strings aren't numbered in code order");
+            }
+            take(*it, true);
+            bodyOrder_.push_back(*it);
+            last = *it;
+            pending.erase(it);
+        }
+        if (next != count) {
+            throw Failure("a global's initialiser has a string out of the source's order");
+        }
+        placeWithout(without);
+        if (!atStart.empty()) {
+            if (bodyOrder_.empty()) {
+                throw Failure("string constants with no function to keep them in");
+            }
+            reserveStart_[bodyOrder_.front()] = atStart;
         }
     }
 
@@ -1056,11 +1319,13 @@ private:
             n->global = in.a;
             n->sym = in.b;
             const Type t = varType(f, n->global, n->sym);
-            // The load must be the one the compiler would make.
+            // The load must be the one the compiler would make, or the other of LoadVarInt and
+            // LoadVarFloat, written __loadi / __loadf (a community compiler's choice).
             const Op want = t == Type::Float ? Op::LoadVarFloat : Op::LoadVarInt;
-            if (o != want || varSize(f, n->global, n->sym) > 1) {
+            if (varSize(f, n->global, n->sym) > 1 || (o != want && (o == Op::LoadVarString || isObject(n->global, n->sym)))) {
                 throw Failure("a load the compiler wouldn't make");
             }
+            n->otherLoad = o != want;
             break;
         }
         case Op::LoadVarPtr:
@@ -1439,7 +1704,7 @@ private:
                     std::vector<DStmt>& out, std::uint32_t& pc)
     {
         const auto caseOf = [&](const NodeP& c, VarKey& key) -> NodeP {
-            if (c->k != Node::K::Binary || static_cast<Op>(c->v) != Op::IntEq || c->kids[0]->k != Node::K::Var) {
+            if (c->k != Node::K::Binary || static_cast<Op>(c->v) != Op::IntEq || c->kids[0]->k != Node::K::Var || c->kids[0]->otherLoad) {
                 return nullptr;
             }
             key = {c->kids[0]->global, c->kids[0]->sym};
@@ -1680,6 +1945,10 @@ private:
         case Node::K::Float: return Type::Float;
         case Node::K::Str: return Type::String;
         case Node::K::Var:
+            if (n.otherLoad) {
+                return varType(f_, n.global, n.sym) == Type::Float ? Type::Int : Type::Float;
+            }
+            return varType(f_, n.global, n.sym);
         case Node::K::Elem:
         case Node::K::Addr: return varType(f_, n.global, n.sym);
         case Node::K::Assign: return varType(f_, n.kids[0]->global, n.kids[0]->sym);
@@ -1716,6 +1985,9 @@ private:
         case Node::K::Str:
             return lit(n);
         case Node::K::Var:
+            if (n.otherLoad) {
+                return std::string(varType(f_, n.global, n.sym) == Type::Float ? kLoadAsInt : kLoadAsFloat) + "(" + varName(n.global, n.sym) + ")";
+            }
             return varName(n.global, n.sym);
         case Node::K::Elem:
             return varName(n.global, n.sym) + "[" + val(*n.kids[0], Type::Int) + "]";
@@ -2199,6 +2471,9 @@ private:
         }
         if (rawObjects_) {
             out += "//@raw_object_vars\n";
+        }
+        if (sharedStrings_) {
+            out += "//@shared_strings\n";
         }
         out += "\n" + globals();
         if (const std::string objects = objectDeclarations(); !objects.empty()) {
