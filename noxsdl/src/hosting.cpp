@@ -8,6 +8,7 @@
 #include "noxcore/client/solo_saves.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/lobby/listing.hpp"
+#include "noxcore/net/messages.hpp"
 #include "noxcore/strings/l10n.hpp"
 
 #include <algorithm>
@@ -32,8 +33,11 @@ void postToXwis(App& app)
         app.xwisRecordAt = now + 2000;
         std::set<std::string> ours;
         if (app.localBots.squad) {
+            // (As the join carries them: its field holds one character fewer than a bot's serial,
+            // the last a 0.)
+            constexpr std::size_t kField = std::tuple_size_v<decltype(nox::net::msg::ClientAccept::serial)> - 1;
             for (const auto& b : app.localBots.squad->status()) {
-                ours.insert(b.serial);
+                ours.insert(b.serial.substr(0, kField));
             }
         }
         nox::lobby::GameListing g;
