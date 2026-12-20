@@ -1588,7 +1588,8 @@ void Missiles::deathBallUpdate(ServerObject& m)
     // (Not on every 10th frame.)
     if (frame % 10u != 0) {
         // Two in reach of each other with nothing between: both go, a green bolt
-        // between them (MSG 0x98). (Their scorches: not yet.)
+        // between them (MSG 0x98), a medium scorch under each: the other's as it goes, this one's
+        // after the search.
         static const things::GameDataKey kCancelRange{"DeathBallCancelRange"};
         const float reach = world.number(kCancelRange);
         bool met = false;
@@ -1609,10 +1610,12 @@ void Missiles::deathBallUpdate(ServerObject& m)
                 const auto y1 = static_cast<std::uint16_t>(static_cast<int>(o.y));
                 // MSG 0x98: the two balls' points (16 bits each), then 10 and 0.
                 world.broadcasts().push_back({{0x98, lo(x0), hi(x0), lo(y0), hi(y0), lo(x1), hi(x1), lo(y1), hi(y1), 10, 0}, false, 0});
+                makeScorch(world, things, o.x, o.y, 1, rng, frame); // (sMakeScorch, medium)
                 o.pendingDelete = true;
             }
         });
         if (met) {
+            makeScorch(world, things, m.x, m.y, 1, rng, frame);
             m.pendingDelete = true;
         }
     }

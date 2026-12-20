@@ -98,13 +98,24 @@ std::vector<std::uint8_t> saveDataSent(const player::PlayerFile& file, bool whol
 /// Spellbook and FieldGuide sections skipped too.
 bool loadPlayerData(Fight& fight, ServerObject& player, std::span<const std::uint8_t> file, bool* disconnect = nullptr,
                     bool playerOnly = false);
+/// (noxcpp) The checks a remote guest's character file (a solo game's guest's SAVE_SERVER) is read
+/// with, as a quest's read checks a quest player's: refused whole (nothing of it applied) when its
+/// class is one the game refuses or no class at all, a spell in its book isn't its class's (a
+/// warrior's: none) or is past level 3, or it carries more than a quest's 0xA00 things; its
+/// enchantments not cast (the bytes read past), and what it carries over a quest's limits (ten of
+/// a potion, the Infinite Pain wands past ForceOfNatureStaffLimit) left out, as a quest file's
+/// writer leaves them (buildQuestFile).
+struct GuestChecks {
+    std::uint8_t refusedClasses = 0; ///< the classes the game refuses, a bit each (GameHost's access)
+};
 /// A received SAVE_SERVER (action 3) on the server: a client's saved player as it sent it
 /// (CliNet_SendSaveServerXfer: the server sections as its copy has them, decrypted; the
 /// bytes it never writes, those after each id up to the size's block, the size's high half and
 /// the last 4, whatever its buffer held), written out (SavePlayerDataFromClient)
-/// and loaded (cliPlrInfoLoadFromFile) as `loadPlayerData`.
+/// and loaded (cliPlrInfoLoadFromFile) as `loadPlayerData`. `checks` (noxcpp: a remote guest's):
+/// read as GuestChecks says.
 bool loadSentPlayerData(Fight& fight, ServerObject& player, std::span<const std::uint8_t> sent, bool* disconnect = nullptr,
-                        bool playerOnly = false);
+                        bool playerOnly = false, const GuestChecks* checks = nullptr);
 /// CliNet_SendSaveServerXfer: what a client sends of its .plr `file` (as on disk) as
 /// SAVE_SERVER: computeServerPlayerDataBufferSize's count (the server sections,
 /// each its id, its size's block and its data, then the 0 id's 4) and 4 more, the client's copy

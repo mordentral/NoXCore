@@ -35,6 +35,9 @@
 
 namespace nox::server {
 
+/// playerCheckSpellClass: 0 when the class (1 wizard, 2 conjurer) may have the
+/// spell (its flags 0x1000000 everyone's, 0x2000000 a wizard's, 0x4000000 a conjurer's), else 9.
+int spellClassCheck(const things::ThingDb& things, int classId, std::uint32_t spell);
 /// SpellBookPickup / AbilityBookPickup: the item's PICKUP for a book or guide.
 bool bookPickup(Items& items, ServerObject& who, ServerObject& book, bool everyone);
 /// The USEs of books, guides and signs (Obj_UseItem's call): true when `item`'s is one of them.

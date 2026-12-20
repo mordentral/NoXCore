@@ -314,6 +314,15 @@ struct PlayerControl {
     bool laysGlyphs() const { return classId == 1 || (multiclass && classId != 2); }
     /// Whether its creatures go with it as it leaves (a conjurer's, or a multiclass player's).
     bool keepsCreatures() const { return classId == 2 || multiclass; }
+    /// (noxcpp) Each class it has been since it was made, a bit each (1 << class): what it may have
+    /// left about (removeSpawned) goes by these, not only by the class it has now.
+    std::uint8_t classesHad = 0;
+    /// Its class, noted in classesHad.
+    void setClass(std::uint8_t c)
+    {
+        classId = c;
+        classesHad = static_cast<std::uint8_t>(classesHad | (c < 8 ? 1u << c : 0u));
+    }
     std::uint32_t attackReady = 0; ///< no new attack before this frame (0: any time)
     std::uint8_t punch = 0;       ///< the punch it's throwing: 0x17 / 0x18 jabs, 0x19 the hook
     bool staffStrike = false;     ///< its staff or spent wand is striking, not blasting

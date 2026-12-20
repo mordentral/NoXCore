@@ -209,6 +209,12 @@ struct HostedPlayer {
     /// Its important messages from before it was ready (netImportant sends a player
     /// none of the queue till its status 0x10), oldest first; kept through a map change.
     std::vector<Held> pending;
+    /// (noxcpp) The bytes `pending` holds (GameHost::hold counts them: kMaxHeld and kMaxHeldBytes
+    /// cap the two).
+    std::size_t pendingBytes = 0;
+    /// (noxcpp) The host's time (ms) of its first CLIENT_READY since its join: a solo game's guest's
+    /// character file (SAVE_SERVER) is taken only till kGuestCharacterMs after it.
+    std::optional<std::uint32_t> firstReadyMs;
     /// (noxcpp) A solo game's guest told its secondary weapon by a .plr read
     /// (PlayerControl::secondaryTold: the host's load, a rejoin): its client's own
     /// MSG_REPORT_SECONDARY_WEAPON sent before it took that tell is out of date (the tell wins on
@@ -626,6 +632,17 @@ public:
     /// (noxcpp's: questSaves off) The SAVEDATA a quitting client is sent instead of its unit's:
     /// short of the client's 700 bytes, so it writes nothing and its .plr stays.
     static constexpr std::size_t kRefusedSaveBytes = 8;
+    /// (noxcpp) The most one player's important queue holds while it isn't ready (its messages and
+    /// their bytes); past either the player is let go (nothing else could stop a client that never
+    /// readies from growing it for good). The game's own queue is one pool for every player, 3072
+    /// messages of up to 150 bytes in a network game, which lets go the player holding most when
+    /// it's full: these are far past that for one player alone, and a normal join or map change
+    /// holds a few dozen.
+    static constexpr std::size_t kMaxHeld = 20000;
+    static constexpr std::size_t kMaxHeldBytes = std::size_t{4} << 20;
+    /// (noxcpp) How long after its first CLIENT_READY a solo game's guest's own character file is
+    /// still taken (once a join): a co-op guest sends it as the host greets it, once it's in.
+    static constexpr std::uint32_t kGuestCharacterMs = 60000;
     /// How far a player may be from what it picks up (MSG_TRY_GET) or works (MSG_TRY_COLLIDE),
     /// centre to centre. The stock client offers both within 75 of where it shows its player; its
     /// view lags the server's by a round trip and more, so the server allows a margin past that for
@@ -1135,6 +1152,9 @@ private:
     void closeVote(std::optional<int> winner);
     /// A player's vote (a peer's), its tally to the noxsdl players.
     void castVote(std::uint8_t peer, int choice);
+    /// Who the map vote counts (its tallies' and a called vote's half): the players but those held
+    /// out of play (noxcpp: Options::stockRefusal).
+    std::size_t mapVoters();
     /// A player asks for a vote mid-game (noxsdl's Vote Map: MSG_NOXCPP_MAPVOTE kCall; a stock player's chat "?MapVote"): opened
     /// unless one is open, the match is over, it's a quest or chat game, or the last one called
     /// was less than 5 minutes ago.
@@ -1243,6 +1263,24 @@ private:
     /// not sent a player that isn't in the game (g_playersInGameMask: its INCOMING_CLIENT) as it
     /// goes.
     void sendImportant(std::uint8_t peer, std::vector<std::uint8_t> bytes, bool onlyJoined = false);
+    /// (noxcpp) A message into `p`'s important queue, counted: past kMaxHeld or kMaxHeldBytes the
+    /// player is marked to go (closeOverflowed lets it go where that's safe).
+    void hold(HostedPlayer& p, std::vector<std::uint8_t> bytes, bool onlyJoined);
+    /// (noxcpp) The players whose important queue ran over, let go (their streams closed).
+    void closeOverflowed();
+    std::vector<std::uint8_t> overflowed_;
+    /// (noxcpp) Whether `peer` is a stock player held out of play (Options::stockRefusal): it has no
+    /// say in any vote and isn't counted in one.
+    bool heldOutPeer(std::uint8_t peer);
+    /// (noxcpp) Whether `unit` is such a player's (refusedUnit, or its record's heldOut).
+    bool heldOutUnit(const ServerObject& unit) const;
+    /// The players a vote counts: in the game, not held out; `questOnly` those in the quest
+    /// (questPlayers'), else with `teamOnly` those of team `team` (not 0).
+    int voteCount(bool questOnly, bool teamOnly, std::uint8_t team);
+    /// Whether `extent` is the host's own player's unit (isHostPlayer).
+    bool hostUnit(std::uint32_t extent) const;
+    /// (noxcpp) The peers whose solo-guest character file was taken this connection (once each).
+    std::set<std::uint8_t> characterTaken_;
     /// Net_QueueImportant(Seq) to everyone (0xFF), or everyone but a player (0x80 | its index:
     /// `except`): the node waits for each player in the game as it's queued (
     /// g_playersInGameMask), so a player in but not ready gets it at its CLIENT_READY; one not in

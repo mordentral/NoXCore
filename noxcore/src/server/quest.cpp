@@ -770,7 +770,7 @@ void forceClass(Fight& fight, ServerObject& unit, std::uint8_t classId)
     if (p.classId == classId) {
         return;
     }
-    p.classId = classId;
+    p.setClass(classId);
     // Its book the class's (another class's spells and a warrior's abilities, spells 1-5's levels
     // too, mean nothing to it): a quest's start's (startQuest's, which a run's start runs after
     // this anyway), or a network game's every spell at 3 (makePlayer's).

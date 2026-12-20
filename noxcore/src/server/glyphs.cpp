@@ -268,8 +268,10 @@ bool Spells::detonateGlyphs(ServerObject& owner, ServerObject& source)
 
 void removeSpawned(World& world, ServerObject& player)
 {
-    // (noxcpp's multiclass player, a mode's: its glyphs and its creatures both.)
-    if (player.player && player.player->laysGlyphs()) {
+    // (noxcpp's multiclass player, a mode's: its glyphs and its creatures both. noxcpp: and by each
+    // class it has been, PlayerControl::classesHad: one whose class changed leaves nothing of the
+    // other's about.)
+    if (player.player && (player.player->laysGlyphs() || (player.player->classesHad & 2u))) {
         for (auto& [extent, o] : world.objects()) {
             if (o.typeName == "Glyph" && !o.gone() && o.holder == 0 && hasParent(world, o, player)) {
                 pointFx(world, 0x81, o.x, o.y);
@@ -278,7 +280,7 @@ void removeSpawned(World& world, ServerObject& player)
             }
         }
     }
-    if (player.player && player.player->keepsCreatures()) {
+    if (player.player && (player.player->keepsCreatures() || (player.player->classesHad & 4u))) {
         // A conjurer's creatures (those it controls, creatureIsMonitored)
         // go, with what they carry, in a puff (MSG_FX 0x81).
         for (auto& [extent, o] : world.objects()) {

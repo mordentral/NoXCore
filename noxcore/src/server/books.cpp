@@ -47,23 +47,6 @@ void useUp(Items& items, ServerObject& book)
     book.pendingDelete = true;
 }
 
-/// playerCheckSpellClass: 0 when the class (1 wizard, 2 conjurer) may have the
-/// spell (its flags 0x1000000 everyone's, 0x2000000 a wizard's, 0x4000000 a conjurer's), else 9.
-int spellClassCheck(const things::ThingDb& things, int classId, std::uint32_t spell)
-{
-    const things::SpellDef* def = things.findSpell(spell);
-    const std::uint32_t flags = def ? def->flags : 0u; // (spellFlags)
-    std::uint32_t own = 0;
-    if (classId == 1) {
-        own = 0x2000000u;
-    } else if (classId == 2) {
-        own = 0x4000000u;
-    } else {
-        return 9;
-    }
-    return (flags & 0x1000000u) || (flags & own) ? 0 : 9;
-}
-
 /// SpellRewardUse.
 void useSpellReward(Items& items, ServerObject& user, ServerObject& book)
 {
@@ -146,6 +129,21 @@ void useFieldGuide(Items& items, ServerObject& user, ServerObject& guide)
 }
 
 } // namespace
+
+int spellClassCheck(const things::ThingDb& things, int classId, std::uint32_t spell)
+{
+    const things::SpellDef* def = things.findSpell(spell);
+    const std::uint32_t flags = def ? def->flags : 0u; // (spellFlags)
+    std::uint32_t own = 0;
+    if (classId == 1) {
+        own = 0x2000000u;
+    } else if (classId == 2) {
+        own = 0x4000000u;
+    } else {
+        return 9;
+    }
+    return (flags & 0x1000000u) || (flags & own) ? 0 : 9;
+}
 
 int guideCreatureIndex(std::string_view name)
 {

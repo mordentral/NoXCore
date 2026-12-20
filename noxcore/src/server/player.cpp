@@ -371,7 +371,7 @@ void makePlayer(ServerObject& unit, std::uint8_t classId, const things::GameData
 {
     unit.player = PlayerControl{};
     PlayerControl& p = *unit.player;
-    p.classId = classId;
+    p.setClass(classId);
     p.level = level;
     unit.updates = true; // (PlayerUpdate)
     unit.collides = true;

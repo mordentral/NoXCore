@@ -10,6 +10,7 @@
 #include "noxcore/map/xfer.hpp"
 #include "noxcore/player/character_store.hpp"
 #include "noxcore/server/abilities.hpp"
+#include "noxcore/server/books.hpp"
 #include "noxcore/server/enchant.hpp"
 #include "noxcore/server/host_client.hpp"
 #include "noxcore/server/items.hpp"
@@ -76,6 +77,30 @@ using util::chop;
 bool solo(const World& world) { return (world.gameFlags & GameFlag::Solo) != 0; }
 bool quest(const World& world) { return (world.gameFlags & GameFlag::Quest) != 0; }
 bool network(const World& world) { return (world.gameFlags & GameFlag::Network) != 0; }
+
+/// The potions a quest player may carry nine of at most (questInventoryAllowed's).
+bool questPotion(std::string_view type)
+{
+    static constexpr std::string_view kPotions[] = {"RedPotion",          "BluePotion",       "CurePoisonPotion",   "HastePotion",
+                                                    "InvisibilityPotion", "ShieldPotion",     "VampirismPotion",    "FireProtectPotion",
+                                                    "ShockProtectPotion", "PoisonProtectPotion", "InvulnerabilityPotion", "InfravisionPotion"};
+    return std::ranges::find(kPotions, type) != std::end(kPotions);
+}
+
+/// (noxcpp: a remote guest's file, GuestChecks) Whether `item` is past what a quest player may
+/// carry of it, as `unit` holds now: nine of a potion, ForceOfNatureStaffLimit Infinite Pain wands.
+bool overGuestLimit(World& world, const ServerObject& unit, const ServerObject& item)
+{
+    const bool potion = questPotion(item.typeName);
+    if (!potion && item.typeName != "InfinitePainWand") {
+        return false;
+    }
+    const auto held = std::ranges::count_if(unit.inventory, [&](std::uint32_t e) {
+        const ServerObject* o = world.byExtent(e);
+        return o && !(o->flags & ObjFlag::Destroyed) && o->typeName == item.typeName;
+    });
+    return (potion ? 9 : chop(world.number("ForceOfNatureStaffLimit"))) <= held;
+}
 
 /// (noxcpp) A solo game's guest: a player below the host's 0x1F (Options::soloGuests, a co-op
 /// campaign's). In a solo game alone the one player is the host.
@@ -546,6 +571,7 @@ struct Load {
     std::uint16_t health = 0; ///< what its health is to be at the end
     std::uint16_t mana = 0;   ///< and its mana
     bool playerOnly = false;  ///< (noxcpp: a solo game's guest: what it touches its own alone)
+    const GuestChecks* checks = nullptr; ///< (noxcpp: a remote guest's file: GuestChecks)
 };
 
 /// Its level (a network game's 10; else by its experience, XPTable) and its
@@ -697,7 +723,7 @@ void readAttrib(Load& L, ByteReader& r)
     setInfoU32(p, 0x36, p.strength);
     setInfoU32(p, kMaxMana, r.u32());
     setInfoU32(p, kMaxHealth, r.u32());
-    p.classId = r.u8(); // (info + 0x42 is Player->playerClass)
+    p.setClass(r.u8()); // (info + 0x42 is Player->playerClass)
     p.info[0x42] = p.classId;
     p.info[kFemale] = r.u8();
     for (std::size_t i = 0; i < 15; ++i) {
@@ -825,6 +851,13 @@ void readInventory(Load& L, ByteReader& r, std::span<const std::uint8_t> section
                 const std::uint32_t extent = o.extent;
                 world.adopt(std::move(o));
                 item = world.byExtent(extent);
+            }
+            if (item && L.checks && overGuestLimit(world, unit, *item)) {
+                // (noxcpp: a remote guest's) Over a quest's limits left out, as buildQuestFile
+                // leaves them, not picked up (a tenth potion's pickup in the campaign fails the read).
+                item->flags |= ObjFlag::Destroyed;
+                item->pendingDelete = true;
+                continue;
             }
             if (!item || !items.pickUp(unit, *item, true)) {
                 require(quest(world));
@@ -987,7 +1020,7 @@ void readSpellbook(Load& L, ByteReader& r)
     }
 }
 
-void readAbilityState(Load& L, ByteReader& r)
+void readAbilityState(Load& L, ByteReader& r, bool effects = true)
 {
     // A warrior's (its class 0): Berserker charging (then run
     // again by the solo frame), Tread Lightly under way (Abil_TryExecute, its end the file's
@@ -996,13 +1029,14 @@ void readAbilityState(Load& L, ByteReader& r)
     World& world = fight.world;
     ServerObject& unit = L.unit;
     PlayerControl& p = *unit.player;
+    // (`effects` off, noxcpp: a remote guest's file, GuestChecks: the cool-downs alone.)
     const std::uint8_t berserk = r.u8();
-    if (berserk == 1) {
+    if (berserk == 1 && effects) {
         world.pendingAbility = 1;
     }
     const std::uint8_t tread = r.u8();
     const std::uint32_t timer = r.u32();
-    if (tread == 1 && fight.things) {
+    if (tread == 1 && fight.things && effects) {
         Abilities{fight, *fight.things}.tryExecute(unit, 4);
         if (ActiveAbility* a = activeAbility(world, unit, 4)) {
             a->end = fight.frame + timer;
@@ -1037,6 +1071,8 @@ void readEnchantment(Load& L, ByteReader& r)
         spells.updateLasting();
         world.durationSpells().clear();
     }
+    // (noxcpp: a remote guest's file, GuestChecks: no enchantment of it cast, its bytes read past.)
+    const bool cast = L.checks == nullptr;
     if (r.u8() != 0) {
         require(solo(world));
         const std::uint8_t count = r.u8();
@@ -1051,7 +1087,7 @@ void readEnchantment(Load& L, ByteReader& r)
             std::uint32_t frames = r.u16();
             const int power = 1 < version ? r.u8() : 2;
             // Its spell cast on itself (spellAccept with getEnchantSpell's).
-            if (e < 32) {
+            if (e < 32 && cast) {
                 if (const std::uint32_t spell = enchantmentSpell(e); spell != 0) {
                     spells.cast(spell, unit, &unit, unit.x, unit.y, power);
                 }
@@ -1060,23 +1096,23 @@ void readEnchantment(Load& L, ByteReader& r)
             if (static_cast<std::uint16_t>(frames) == 0) {
                 frames = kGameFps;
             }
-            if (e < 32) {
+            if (e < 32 && cast) {
                 unit.buffTime[static_cast<std::size_t>(e)] = static_cast<std::uint16_t>(frames);
             }
             if (e == Enchant::Shield && 2 < version) {
                 const std::uint32_t strength = r.u32();
-                if (DurationSpell* s = shieldSpell(world, unit)) {
+                if (DurationSpell* s = cast ? shieldSpell(world, unit) : nullptr) {
                     s->value = static_cast<int>(strength);
                 }
             }
         }
         if (4 < version && p.classId == 0) {
-            readAbilityState(L, r);
+            readAbilityState(L, r, cast);
         }
     }
     // A version 4 file has the warrior's ability state even without the "has" byte set.
     if (version == 4 && p.classId == 0) {
-        readAbilityState(L, r);
+        readAbilityState(L, r, cast);
     }
 }
 
@@ -1337,7 +1373,8 @@ namespace {
 
 /// applyPlayerFile's work; `fresh` (noxcpp: a solo game's guest bringing a character no solo game
 /// saved): the quest's first spells left out of the reset.
-bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file, bool* disconnect, bool playerOnly, bool fresh);
+bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file, bool* disconnect, bool playerOnly, bool fresh,
+               const GuestChecks* checks = nullptr);
 
 } // namespace
 
@@ -1348,7 +1385,8 @@ bool applyPlayerFile(Fight& fight, ServerObject& unit, const player::PlayerFile&
 
 namespace {
 
-bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file, bool* disconnect, bool playerOnly, bool fresh)
+bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file, bool* disconnect, bool playerOnly, bool fresh,
+               const GuestChecks* checks)
 {
     if (disconnect) {
         *disconnect = false;
@@ -1370,6 +1408,7 @@ bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file,
     }
     Load L{fight, unit, disconnect};
     L.playerOnly = playerOnly;
+    L.checks = checks;
     L.health = unit.health;      // (unitGetHP)
     L.mana = unit.player->mana;  // (unitGetOldMana)
     resetForLoad(fight, unit, !fresh);
@@ -1514,6 +1553,77 @@ bool forGuest(player::PlayerFile& file)
     return fresh;
 }
 
+/// (noxcpp) GuestChecks' refusals, looked at before anything of the file is applied: its class (each
+/// Attrib's: one only), its book's spells (one Spellbook), how many things it carries. A section
+/// too short for what's looked at is left to its reader, which fails it.
+bool guestFileAllowed(const player::PlayerFile& file, const GuestChecks& checks, const ServerObject& unit, const things::ThingDb& things)
+{
+    const auto id = [](const player::RawSection& s) { return static_cast<player::SectionId>(s.id); };
+    const auto many = [&](player::SectionId which) { return 1 < std::ranges::count_if(file.sections, [&](const auto& s) { return id(s) == which; }); };
+    if (many(player::SectionId::Attrib) || many(player::SectionId::Spellbook)) {
+        return false;
+    }
+    std::uint8_t classId = unit.player->classId; // (the class the reader has as it comes to the book)
+    for (const player::RawSection& s : file.sections) {
+        ByteReader r(s.data, "plr section");
+        try {
+            switch (id(s)) {
+            case player::SectionId::Attrib: {
+                const std::uint16_t version = r.u16();
+                if (4 < version) {
+                    r.u32(); // (the game mode)
+                }
+                r.skip(std::size_t{2} * r.u8()); // (the name)
+                r.skip(16);                      // (speed, strength, most mana and health)
+                classId = r.u8();
+                if (2 < classId || (checks.refusedClasses & (1u << classId))) {
+                    return false;
+                }
+                break;
+            }
+            case player::SectionId::Inventory:
+                r.u16();
+                if (r.u8() != 0) {
+                    r.u32(); // (the gold)
+                    if (0xA00 < r.u32()) {
+                        return false;
+                    }
+                }
+                break;
+            case player::SectionId::Spellbook: {
+                const std::uint16_t version = r.u16();
+                if (r.u8() == 0) {
+                    break;
+                }
+                const std::uint8_t count = r.u8();
+                for (std::uint8_t i = 0; i < count; ++i) {
+                    const std::string name = readS8(r);
+                    const std::int32_t level = 1 < version ? r.i32() : 3;
+                    if (3 <= version && classId == 0) {
+                        continue; // (a warrior's entries are its abilities)
+                    }
+                    // A name of no spell grants none (Spell_GrantToPlayer refuses 0).
+                    const std::uint32_t spell = things::spellId(name).value_or(0);
+                    if (spell == 0) {
+                        continue;
+                    }
+                    if (!things.findSpell(spell) || level < 0 || 3 < level ||
+                        (!unit.player->multiclass && spellClassCheck(things, classId, spell) != 0)) {
+                        return false;
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+            }
+        } catch (const std::exception&) {
+            // (short: its reader fails it)
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 bool loadPlayerData(Fight& fight, ServerObject& player, std::span<const std::uint8_t> file, bool* disconnect, bool playerOnly)
@@ -1534,7 +1644,8 @@ bool loadPlayerData(Fight& fight, ServerObject& player, std::span<const std::uin
     return applyFile(fight, player, *parsed, disconnect, playerOnly, fresh);
 }
 
-bool loadSentPlayerData(Fight& fight, ServerObject& player, std::span<const std::uint8_t> sent, bool* disconnect, bool playerOnly)
+bool loadSentPlayerData(Fight& fight, ServerObject& player, std::span<const std::uint8_t> sent, bool* disconnect, bool playerOnly,
+                        const GuestChecks* checks)
 {
     if (disconnect) {
         *disconnect = false;
@@ -1550,7 +1661,10 @@ bool loadSentPlayerData(Fight& fight, ServerObject& player, std::span<const std:
         return false;
     }
     const bool fresh = playerOnly && forGuest(*parsed);
-    return applyFile(fight, player, *parsed, disconnect, playerOnly, fresh);
+    if (checks && fight.things && player.player && !guestFileAllowed(*parsed, *checks, player, *fight.things)) {
+        return false; // (noxcpp: a remote guest's, refused whole: nothing of it applied)
+    }
+    return applyFile(fight, player, *parsed, disconnect, playerOnly, fresh, checks);
 }
 
 std::vector<std::uint8_t> saveServerSent(std::span<const std::uint8_t> file)

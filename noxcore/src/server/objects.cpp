@@ -1633,6 +1633,7 @@ void Objects::update(ServerObject& o)
     case NameId::FistUpdate: // updateFist
         if (o.z <= 0 && !(o.flags & ObjFlag::Landed)) {
             playSound(world, 0x30, o);
+            makeScorch(world, things, o.x, o.y, 2, fight.rng, fight.frame); // (sMakeScorch, large)
             o.flags |= ObjFlag::Landed;
             pointFx(world, 0x8A, o.radius + o.x, o.y);
             pointFx(world, 0x8A, o.x - o.radius, o.y);
@@ -1649,6 +1650,7 @@ void Objects::update(ServerObject& o)
     case NameId::MeteorUpdate: // meteorExplode
         if (o.z <= 0) {
             playSound(world, 0x57, o);
+            makeScorch(world, things, o.x, o.y, 2, fight.rng, fight.frame); // (sMakeScorch, large)
             jiggle(world, o.x, o.y, 10);
             if (things.findThing("MeteorExplode")) {
                 world.spawn(things, "MeteorExplode", o.x, o.y).flags |= ObjFlag::Active;

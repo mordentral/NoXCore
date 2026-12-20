@@ -1544,6 +1544,10 @@ The engine's logic is the exe's; these are where the output differs.
     host, by the host. GetHost stays the host: only the host sets off story scenes.
   - Same class only: the lobby refuses another class (the Access settings' classes refused; the
     game list shows them refused); noxsdl names the campaign's class in its "couldn't join" line.
+    A guest whose character comes out of another class past that (a character file the host's
+    checks didn't refuse, VD-90) is told why, what it summoned or laid goes at once (by every class
+    it has been: PlayerControl::classesHad), and it's let go at the next tick, its character not
+    kept; its key is refused the same way for the rest of the session (CoopDirector::tick).
   - Where a script gives a builtin the host ("the player"): Frozen holds every player, MoveObject
     moves the party (the others at clear points about the host), JournalEntry / Edit / Delete
     are every player's, HasItem is true when any player holds the thing, AwardSpell is every
@@ -2104,6 +2108,42 @@ The engine's logic is the exe's; these are where the output differs.
 - **Revert:** a process-wide switch for re-enter; nothing to take for the level (the game's value
   is memory outside the table).
 
+### VD-90: A guest's own character file is taken once, and read with a quest's checks (owner approved 2026-12-19)
+
+- **Vanilla:** the solo game has no remote guests. A network game reads a client's SAVE_SERVER with
+  the network's rules (its class, spells and things as the file has them); a quest's read
+  refuses a file whose class the game refuses or whose book holds another class's spell, and its
+  writer leaves out what's over the quest's limits.
+- **Ours (a solo game's guest: a co-op campaign's; `GameHost::onFile`, `server::GuestChecks` in
+  `noxcore/src/server/player_save.cpp`):** the guest's own file is taken once a connection, up to
+  60 s after its first CLIENT_READY (a co-op guest sends it as the host greets it); a later one is
+  ignored, and the host's log says so. It's refused whole (nothing of it applied; the guest plays
+  on with the character its join made) when its class is one the game refuses or none of the
+  three, it has a second Attrib or Spellbook section, its book holds a spell of another class
+  (unless the game is multiclass) or past level 3, or it carries more than a quest's 0xA00 things.
+  Its enchantments aren't cast (nor a warrior's Berserker Charge or Tread Lightly under way; the
+  cool-downs stand), and what it carries over a quest's limits is left out: at most nine of each
+  potion, the Infinite Pain wands up to ForceOfNatureStaffLimit. The host's own save and load are
+  as before.
+- **Why:** by the owner's decision, 2026-12-19: a guest's client could otherwise send any
+  character, any number of times.
+- **Risk:** none for an honest guest: the campaign's own pickup holds nine of a potion at most (a
+  file with more failed its read part-way before: its gold taken, its things lost).
+- **Revert:** pass no checks to `loadSentPlayerData` in `GameHost::onFile`, and drop the once and
+  60 s rule there.
+
+### VD-91: A player held out of play has no say in a vote and isn't counted in one (owner approved 2026-12-19)
+
+- **Vanilla:** every player votes in a kick vote or a quest's vote, and each counts towards its
+  "all but one" (no player is held out of play in the stock game).
+- **Ours (`GameHost::onVote`, `updateVotes`, `castVote`, `callVote`):** a stock player a NoX Core-only
+  game holds out of play (Options::stockRefusal) can't start or cast a kick vote, a quest's vote
+  or the map vote, and isn't counted in their tallies (`voteCount`, `mapVoters`). Nor is its
+  MSG_TRY_ABILITY taken.
+- **Why:** by the owner's decision, 2026-12-19: a player who can't play has no say over those who
+  do.
+- **Revert:** drop the `heldOutPeer` / `heldOutUnit` checks in those functions.
+
 ## Menus: Westwood Online (no effect on the wire)
 
 ### VD-25: The WOL connection is let go for a game, and made again after it
@@ -2348,6 +2388,27 @@ The engine's logic is the exe's; these are where the output differs.
   experience and wear can then come out a point different now and then, and positions, missile
   paths and sight edges differ in their last bits.
 - **Revert:** switch it back on (the default).
+
+### VD-92: A player's important queue before its ready is capped; its asks that only grow it wait for its ready (owner approved 2026-12-19)
+
+- **Vanilla:** the important messages wait in one pool for every player, 3072 of up to 150 bytes in
+  a network game; when it's full the player holding most is let go. A client's
+  REQUEST_TIMER_STATUS and INFO_BOOK_DATA are answered through it whenever they come, and its
+  INCOMING_CLIENT is taken each time (each sends it every player again). Any packet is word from
+  it for the silence check.
+- **Ours (`GameHost::hold`, `closeOverflowed`, `onPayload`):** each player's queue is its own, held
+  till its CLIENT_READY; past GameHost::kMaxHeld (20000) messages or kMaxHeldBytes (4 MiB) the
+  player is let go as a silent one is (the host's log says so). A normal join or map change holds
+  a few dozen. Before its ready a player's REQUEST_TIMER_STATUS and INFO_BOOK_DATA are ignored
+  (the stock client asks for the timer only when a TIMER_STATUS it got is stale, and for a book
+  only in play), and INCOMING_CLIENT is taken once a join (the stock client sends it once, as its
+  game starts). A packet of nothing but such ignored messages isn't word from a player not yet
+  ready: it doesn't put off the 90 s silence check.
+- **Why:** by the owner's decision, 2026-12-19: a client that never readies could otherwise grow
+  its queue without end (each one-byte ask queued an answer), and keep itself in by sending them.
+- **Risk:** a timer ask that crosses a map change unanswered leaves the client's timer as the last
+  TIMER_STATUS had it till the next.
+- **Revert:** take the asks in `onPayload` as before, and drop the caps in `hold`.
 
 ## Map scripts
 

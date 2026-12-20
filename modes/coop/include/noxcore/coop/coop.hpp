@@ -329,8 +329,9 @@ public:
         /// before the load, let go.
         bool seenHeld = false;
         std::uint64_t welcomedAt = 0; ///< (the world's ticks)
-        /// Its character of another class than the campaign's: told so at these ticks, let go 3 s
-        /// on (0: not).
+        /// Its character of another class than the campaign's, or its key refused for that before
+        /// (refusedKeys_): told so at these ticks, what it left about gone at once, let go at the
+        /// next (0: not). Its character isn't kept as it goes.
         std::uint64_t otherClassAt = 0;
         /// The worn list its last .plr read brought (wornRead), in the file's order, till its
         /// catch-up wears them again (wearAgain).
@@ -607,6 +608,9 @@ private:
     std::function<bool(const std::string&, server::ServerObject*)> coreSave_;
     std::map<std::string, Record> records_;
     bool loadPending_ = false;
+    /// The runners let go for their class this session (Member::otherClassAt), by key: refused as
+    /// they come again.
+    std::set<std::string> refusedKeys_;
 
     Options options_;
     Ids ids_;

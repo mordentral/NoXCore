@@ -11,6 +11,7 @@
 #include "noxcore/server/script_host.hpp"
 #include "noxcore/server/server.hpp"
 #include "noxcore/server/solo.hpp"
+#include "noxcore/server/spells.hpp"
 #include "noxcore/server/teleport.hpp"
 #include "noxcore/server/world.hpp"
 #include "noxcore/things/object_class.hpp"
@@ -305,7 +306,8 @@ void CoopDirector::leaving(server::GameHost& host, std::uint8_t peer, server::Se
     // character it takes along (its kept one, or its own file).
     if (const auto it = std::ranges::find_if(party_, [&](const Member& x) { return x.peer == peer; }); it != party_.end() && !it->host) {
         keysToHost(unit);
-        if (!keepGuest(*it, unit).empty()) {
+        // (One let go for its class isn't kept: what the campaign kept of that runner stands.)
+        if (it->otherClassAt == 0 && !keepGuest(*it, unit).empty()) {
             writeRecords();
         }
         writeSeen(); // (its minimap with it)
@@ -429,20 +431,27 @@ void CoopDirector::tick(server::GameHost& host, std::uint32_t nowMs)
         }
         rosterDirty_ = true;
     }
-    // Same class only, past the lobby too: a guest whose own character (its .plr, loaded after the
-    // lobby's check of the class its join named) is of another class is told why, and let go 3 s
-    // on, as the vote's kick does.
+    // Same class only, past the lobby too: a guest of another class (the join and its character
+    // file are checked for it; this is the last word) is told why, what it summoned or laid gone
+    // at once (by every class it has been), and let go at the next tick, as the vote's kick
+    // does; its key refused for the rest of the session.
     std::vector<std::uint8_t> otherClass;
     for (Member& m : party_) {
-        const server::ServerObject* u = host.unitOf(m.peer);
-        if (m.host || !u || !u->player || u->player->classId == options_.campaignClass) {
+        server::ServerObject* u = host.unitOf(m.peer);
+        if (m.host || !u || !u->player) {
             continue;
         }
-        if (m.otherClassAt == 0) {
+        if (m.otherClassAt != 0) {
+            if (world().ticks != m.otherClassAt) {
+                otherClass.push_back(m.peer);
+            }
+            continue;
+        }
+        if (u->player->classId != options_.campaignClass || refusedKeys_.contains(m.key)) {
             m.otherClassAt = std::max<std::uint64_t>(world().ticks, 1);
+            refusedKeys_.insert(m.key);
             notice(m, coopmsg::Notice::Info, "This co-op campaign is for " + std::string(className(options_.campaignClass)) + " characters only.");
-        } else if (world().ticks - m.otherClassAt >= 3u * 30u) {
-            otherClass.push_back(m.peer);
+            server::removeSpawned(world(), *u);
         }
     }
     for (const std::uint8_t peer : otherClass) {
