@@ -430,8 +430,8 @@ Options switch unless noted.
 - **Options' Screen Resolution can be changed in a game** (2026-10-07): all
   four (640 x 480, 800 x 600, 1024 x 768, 1024 x 576) stay clickable and apply at once, the view
   re-fitted the next frame. Vanilla's in-game Options (initOptionsInGame) leaves only the one in use on.
-  The server keeps the view size the join gave it, so a view grown wider than that may show its
-  edges without moving things until the next join. Revert: options_window.cpp's
+  A game you host is told the new size. Another host keeps the one the join gave it, so a view grown
+  past that may show its edges without moving things until the next join. Revert: options_window.cpp's
   `setEnabled(w, !inGame || current)`.
 - **1024 x 576 in every install, and the first run's resolution** (2026-10-23): an Options.wnd
   without the 1024 x 576 button (only some installs' files and string tables have it) gets a copy
@@ -439,13 +439,17 @@ Options switch unless noted.
   Without a nox.cfg (default.cfg's 640 x 480) or a VideoMode in it, the view is 1024 x 576 (was
   1024 x 768), most screens being 16:9. Revert: options_window.cpp's added button and main.cpp's
   default "1024 576 16".
-- **Screen Resolution is a drop-down, with an ultra widescreen 1376 x 576** (2026-10-28): the five
+- **Screen Resolution is a drop-down, with an ultra widescreen 1376 x 576** (2026-10-28): its rows
   don't fit the panel's box as radio buttons, so a drop-down (as the advanced panel's) takes their
   place, labelled "1024 X 576 (16:9)" and "1376 X 576 (21:9)" for the widescreen two. 1376 x 576 is
   3440 x 1440 screens' shape: 576 high as 1024 x 576 and about the area of 1024 x 768 (792k against
-  786k units), more of the world sideways and less up and down than a 4:3 player. A VideoMode wider
-  than 1024 is held to 1376 x 576 (app_settings.cpp), the rest to 1024 x 768 as before; the server
+  786k units), more of the world sideways and less up and down than a 4:3 player. The server
   sends what the join's screen size covers, as vanilla's does for any size.
+- **Larger widescreen resolutions** (2026-12-21, noxsdl/src/resolutions.hpp): 1184 x 666 is 16:9 with
+  the area of 1024 x 768. 1280 x 720, 1600 x 900, 1920 x 1080, 2144 x 1206, 2560 x 1440, 3200 x 1800
+  and 3840 x 2160 show more of the world than any of the original's, in every kind of game. A
+  VideoMode of another size is held to 1024 x 768, or 1376 x 576 when wider than 1024 (viewSizeOf).
+  Revert: those rows out of kResolutions.
 - **Options' advanced panel has two tabs** (2026-10-14): General and More
   along its top, drawn as the Server Settings' tabs (servopts.wnd's UITabs art); More holds the
   rarely changed switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), General the

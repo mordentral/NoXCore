@@ -2,10 +2,11 @@
 // middle; game_showOptions from the main menu, game_initOptionsInGame in
 // a game), on nox.cfg's settings:
 //
-//   Screen Resolution     VideoMode: 640 x 480, 800 x 600, 1024 x 768, 1024 x 576 and noxsdl's
-//                         ultra widescreen 1376 x 576, a drop-down in place of the game's radio
-//                         buttons (five rows don't fit the panel's box). It sets how
-//                         much of the world a game shows (App::viewWidth). All five can be
+//   Screen Resolution     VideoMode: the game's 640 x 480, 800 x 600, 1024 x 768 and 1024 x 576,
+//                         and noxsdl's widescreen ones up to 3840 x 2160 (resolutions.hpp), a
+//                         drop-down in place of the game's radio buttons (its rows don't fit the
+//                         panel's box). It sets how
+//                         much of the world a game shows (App::viewWidth). Each can be
 //                         chosen in a game too, applied at once (the game, game_initOptionsInGame, leaves only
 //                         the one in use on).
 //   Language              (noxcpp) under the resolution's drop-down: NoX Core's text's language

@@ -4712,6 +4712,24 @@ bool GameHost::isHostPlayer(const HostedPlayer& p) const
     return at && *at == *hostPeerAt_;
 }
 
+void GameHost::setHostView(int width, int height)
+{
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+    for (auto& [peer, p] : players_) {
+        if (!isHostPlayer(p)) {
+            continue;
+        }
+        p.viewHalfWidth = static_cast<float>(width / 2);
+        p.viewHalfHeight = static_cast<float>(height / 2);
+        if (ServerObject* unit = server_.world().byExtent(p.extent); unit && unit->player) {
+            unit->player->viewHalfWidth = p.viewHalfWidth;
+            unit->player->viewHalfHeight = p.viewHalfHeight;
+        }
+    }
+}
+
 bool GameHost::mapStartMayRun() const
 {
     // The exe's map start (the fade and the invulnerability, MapInitialize, MapEntry) waits for a

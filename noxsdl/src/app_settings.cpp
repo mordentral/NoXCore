@@ -6,6 +6,7 @@
 #include "effects_draw.hpp"
 #include "language_pick.hpp"
 #include "mod_hotkeys.hpp"
+#include "resolutions.hpp"
 #include "snapshot_pacing.hpp"
 
 #include "noxcore/io/file.hpp"
@@ -58,10 +59,15 @@ void applySettings(App& app, const nox::config::Config& config)
     }
     if (const auto mode = config.setting("VideoMode")) {
         if (const auto wh = parseSize(*mode)) {
-            // One of the game's resolutions: never more of the world than its largest, or than the
-            // ultra widescreen 1376 x 576 when wider than 1024.
-            app.viewWidth = std::clamp(wh->first, 320, 1376);
-            app.viewHeight = std::clamp(wh->second, 240, app.viewWidth > 1024 ? 576 : 768);
+            // One of the resolutions Options offers, or a size held to the smaller ones.
+            const auto [width, height] = viewSizeOf(wh->first, wh->second);
+            // Changed in a game we host: the host told, so it sends what the new view shows. (Another
+            // host learns it at the next join.)
+            if (app.host && app.live && (width != app.viewWidth || height != app.viewHeight)) {
+                app.host->post([width, height](nox::server::GameHost& g) { g.setHostView(width, height); });
+            }
+            app.viewWidth = width;
+            app.viewHeight = height;
         }
     }
     if (const auto size = config.setting("VideoSize")) {

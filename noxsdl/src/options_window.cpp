@@ -1,6 +1,7 @@
 // OptionsWindow (options_window.hpp): Options.wnd and its advanced panel, with noxsdl's own
 // switches, mouse slider and drop-downs added to the panel, and the settings they change.
 #include "options_window.hpp"
+#include "resolutions.hpp"
 
 #include "noxcore/strings/l10n.hpp"
 
@@ -21,7 +22,7 @@ namespace st = nox::gui::status;
 // Options.wnd
 constexpr std::int32_t kWindow65 = 311, kWindow75 = 312, kWindow85 = 313, kWindow100 = 314;
 constexpr std::int32_t kRes640 = 321, kRes1024Wide = 324; // (800x600 and 1024x768 between)
-// noxsdl's resolution drop-down in their place (five rows don't fit the panel's box): its button and
+// noxsdl's resolution drop-down in their place (its rows don't fit the panel's box): its button and
 // first choice.
 constexpr std::int32_t kResBox = 326, kResItem = 3260;
 // (noxcpp) The Language row under it, in the room the drop-down left: a label, a drop-down (its button,
@@ -126,17 +127,6 @@ int pageOf(std::int32_t id)
                : 0;
 }
 
-struct Resolution {
-    int width, height;
-    const char* name;
-};
-// The game's four (1024 x 576 only in some installs) and noxsdl's ultra widescreen 1376 x 576
-// (3440 x 1440 screens' shape; 576 high as 1024 x 576, about the area of 1024 x 768).
-constexpr std::array<Resolution, 5> kResolutions{{{640, 480, "640 X 480"},
-                                                   {800, 600, "800 X 600"},
-                                                   {1024, 768, "1024 X 768"},
-                                                   {1024, 576, "1024 X 576 (16:9)"},
-                                                   {1376, 576, "1376 X 576 (21:9)"}}};
 constexpr std::array<std::pair<std::int32_t, int>, 4> kWindowSizes{
     {{kWindow65, 65}, {kWindow75, 75}, {kWindow85, 85}, {kWindow100, 100}}};
 
@@ -532,7 +522,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     const auto proc = [this](gui::Window&, int message, gui::Window& from) { return onMessage(message, from); };
     auto optionsDef = nox::gui::loadWindowFile(windowDir_ / "Options.wnd");
     // The resolutions: the game's radio buttons (1024x576 only in some installs) replaced by a
-    // drop-down on the first one's row, as the advanced panel's: five rows don't fit the panel's
+    // drop-down on the first one's row, as the advanced panel's: its rows don't fit the panel's
     // box. Its choices go first (drawn last, over the rows below) and start hidden.
     if (const auto first = std::ranges::find(optionsDef.children, kRes640, &nox::gui::WindowDef::id);
         first != optionsDef.children.end()) {

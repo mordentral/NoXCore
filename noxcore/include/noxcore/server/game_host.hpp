@@ -975,6 +975,9 @@ public:
     /// 0x900000) the main loop doesn't tell the window's changes. None: no such client.
     /// Its player is the exe's player 0x1F (PlayerData::hostOwn: GetHost's, solo.hpp hostPlayer).
     void setHostPeer(std::optional<net::Endpoint> at);
+    /// (noxcpp) The host's own player's screen changed size in the game (Options): what it's sent,
+    /// and all else that goes by its view, by the new one from now on. A guest's is its join's.
+    void setHostView(int width, int height);
     /// rateUpdate: the net rate (1 at the start; nox.cfg's, the General
     /// page's connection type and slider, all yet to come), a change told to every player but the
     /// host's own (MSG_RATE_CHANGE 0xEC, SrvNet_SendRateChange(0x9F)) while the server is up (game
