@@ -1312,23 +1312,51 @@ void MapEditor::runStep(std::string step)
         e.button.y = testMouseY_;
         SDL_PushEvent(&e);
     } else if (step.starts_with("text:")) {
-        // Tests: text typed (into what has the keyboard), as SDL would bring it.
-        testText_.push_back(step.substr(5));
-        SDL_Event e{};
-        e.type = SDL_EVENT_TEXT_INPUT;
-        e.text.windowID = SDL_GetWindowID(ctx_.window);
-        e.text.text = testText_.back().c_str();
-        SDL_PushEvent(&e);
+        // Tests: text typed (into what has the keyboard), as SDL would bring it: only to a window
+        // whose text input is on (SDL drops typed text otherwise; keys still come).
+        // (No window has the keyboard on a desktop not shown: ImGui's backend then leaves text
+        // input as it is, on or off.)
+        SDL_Window* to = SDL_GetKeyboardFocus() ? SDL_GetKeyboardFocus() : ctx_.window;
+        if (!SDL_GetKeyboardFocus()) {
+            SDL_Log("editor-run: \"%s\": no window has the keyboard", step.c_str());
+        }
+        if (!SDL_TextInputActive(to)) {
+            SDL_Log("editor-run: \"%s\" not typed: text input is off", step.c_str());
+        } else {
+            testText_.push_back(step.substr(5));
+            SDL_Event e{};
+            e.type = SDL_EVENT_TEXT_INPUT;
+            e.text.windowID = SDL_GetWindowID(to);
+            e.text.text = testText_.back().c_str();
+            SDL_PushEvent(&e);
+        }
     } else if (step.starts_with("key:")) {
-        // Tests: a key pressed and let go ("key:Return", "key:Tab", "key:Escape": SDL's names).
+        // Tests: a key pressed and let go ("key:Return", "key:Tab", "key:Escape": SDL's names),
+        // "ctrl+" / "shift+" / "alt+" before the name held with it ("key:ctrl+F").
+        std::string_view name = std::string_view(step).substr(4);
+        static constexpr std::pair<std::string_view, SDL_Keymod> kMods[] = {{"ctrl+", SDL_KMOD_LCTRL}, {"shift+", SDL_KMOD_LSHIFT}, {"alt+", SDL_KMOD_LALT}};
+        SDL_Keymod mod = SDL_KMOD_NONE;
+        for (bool more = true; more;) {
+            more = false;
+            for (const auto& [prefix, bit] : kMods) {
+                if (name.size() > prefix.size() && name.starts_with(prefix)) {
+                    mod |= bit;
+                    name.remove_prefix(prefix.size());
+                    more = true;
+                }
+            }
+        }
+        const std::string keyName(name);
         SDL_Event e{};
         e.type = SDL_EVENT_KEY_DOWN;
         e.key.windowID = SDL_GetWindowID(ctx_.window);
-        e.key.key = SDL_GetKeyFromName(step.c_str() + 4);
+        e.key.key = SDL_GetKeyFromName(keyName.c_str());
         e.key.scancode = SDL_GetScancodeFromKey(e.key.key, nullptr);
+        e.key.mod = mod;
         e.key.down = true;
         SDL_PushEvent(&e);
         e.type = SDL_EVENT_KEY_UP;
+        e.key.mod = SDL_KMOD_NONE; // (the modifiers let go with it)
         e.key.down = false;
         SDL_PushEvent(&e);
     } else if (step == "window-close") {

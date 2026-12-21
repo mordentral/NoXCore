@@ -1461,11 +1461,12 @@ void ModPanel::filesWindow()
 void ModPanel::codeWindow()
 {
     ImGui::SetNextWindowSize(ImVec2(700, 500), ImGuiCond_FirstUseEver);
+    const bool open = ImGui::Begin(NOX_TRI("editor.window.mod_code", "Mod Code"), &showCode_);
     if (focusCode_ > 0) {
         --focusCode_;
-        ImGui::SetNextWindowFocus();
+        editor::focusCurrentWindow(); // (a code editor given the keyboard keeps it)
     }
-    if (!ImGui::Begin(NOX_TRI("editor.window.mod_code", "Mod Code"), &showCode_)) {
+    if (!open) {
         ImGui::End();
         return;
     }

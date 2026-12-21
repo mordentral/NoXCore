@@ -950,6 +950,20 @@ void CodeEditor::render(const char* id, ImVec2 size, ImFont* mono)
     // Where the caret is on the screen (a drop-down at the caret is put under it).
     caretScreen_ = ImVec2(textX + static_cast<float>(visualCol(caret_.line, caret_.col)) * charW_,
                           origin.y + static_cast<float>(caret_.line + 1) * lineH_);
+    // Typed text wanted while it has the keyboard, as ImGui's own text fields ask for it: the
+    // platform backend turns SDL's text input on for the window it's in (per window: a floating
+    // panel's own) and an input method's window at the caret. Without asking, typing stops once
+    // anything else (a text field let go, the find bar closed) has turned text input off, though
+    // keys (Ctrl+C, Ctrl+V) still come. Not while the game has the keyboard (a play-test in the
+    // Map panel: ImGui's keyboard off then).
+    if (focused_ && !readOnly_ && (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NoKeyboard) == 0) {
+        ImGuiPlatformImeData& ime = ImGui::GetCurrentContext()->PlatformImeData;
+        ime.WantVisible = true;
+        ime.WantTextInput = true;
+        ime.InputPos = ImVec2(caretScreen_.x - 1.0f, caretScreen_.y - lineH_);
+        ime.InputLineHeight = lineH_;
+        ime.ViewportId = ImGui::GetWindowViewport()->ID;
+    }
     // The scrolled area's size.
     ImGui::Dummy(ImVec2(gutterW + static_cast<float>(longest_ + 8) * charW_, static_cast<float>(lineCount) * lineH_ + viewH * 0.5f));
     // Keep the caret in view after keys and edits.

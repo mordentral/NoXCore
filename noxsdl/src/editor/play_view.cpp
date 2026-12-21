@@ -126,14 +126,16 @@ bool PlayView::inPanel() const
 void PlayView::beforeUi()
 {
     // While the game has the keyboard and mouse ImGui doesn't see the mouse (no hover, and its
-    // backend leaves the pointer to the game: shown or hidden every frame otherwise).
+    // backend leaves the pointer to the game: shown or hidden every frame otherwise) or the
+    // keyboard (the Script window, focused when Play was pressed, doesn't ask for typed text: the
+    // game's keys stay keys, an input method off).
     const editor::PlayTestView v = state();
     const bool gameHas = running() && !v.fullWindow && v.captured;
     ImGuiIO& io = ImGui::GetIO();
     if (gameHas) {
-        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NoKeyboard;
     } else {
-        io.ConfigFlags &= ~(ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange);
+        io.ConfigFlags &= ~(ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NoKeyboard);
     }
     if (gameHas != wasCaptured_) {
         // (What ImGui last saw held stays so otherwise: the keys went to the game meanwhile.)

@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <imgui_internal.h> // (FocusWindow's RestoreFocusedChild: focusCurrentWindow)
 
 #include <algorithm>
 #include <cstdint>
@@ -59,6 +60,15 @@ inline void flow(const char* next)
     const float w = ImGui::CalcTextSize(next, nullptr, true).x + st.FramePadding.x * 2;
     const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
     if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + w <= right) ImGui::SameLine();
+}
+
+/// The window just begun focused as a click on it would: the child that last had the keyboard in it
+/// (a code editor) keeps it. A panel bringing itself to the front over a few frames (a docked tab
+/// picked once its node is up) uses this, not ImGui::SetNextWindowFocus, which focuses the window
+/// itself every time and so takes the keyboard from its code editor after a go-to-line.
+inline void focusCurrentWindow()
+{
+    ImGui::FocusWindow(ImGui::GetCurrentWindow(), ImGuiFocusRequestFlags_RestoreFocusedChild);
 }
 
 inline ImU32 col(int r, int g, int b, int a = 255)

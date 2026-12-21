@@ -1658,11 +1658,14 @@ void ScriptPanel::draw()
     }
     if (show_) {
         ImGui::SetNextWindowSize(ImVec2(700, 500), ImGuiCond_FirstUseEver);
+        const bool open = ImGui::Begin(NOX_TRI("editor.window.script", "Script"), &show_);
         if (focusWindow_ > 0) {
-            --focusWindow_; // (two frames: a docked window's tab is picked after its node is up)
-            ImGui::SetNextWindowFocus();
+            // (Two frames: a docked window's tab is picked after its node is up. The source keeps
+            // the keyboard it was given: a go-to-line types at the line.)
+            --focusWindow_;
+            editor::focusCurrentWindow();
         }
-        if (ImGui::Begin(NOX_TRI("editor.window.script", "Script"), &show_)) {
+        if (open) {
             ensureSource();
             // The bar: compile state, reload, play, the function list.
             const auto errors = std::ranges::count_if(last_.diagnostics, [](const auto& d) { return d.severity == sc::Diagnostic::Severity::Error; });
