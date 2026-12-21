@@ -1,33 +1,41 @@
 # NoX Core: What's New. Shown once over the main menu the first time NoX Core starts after an update.
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
-# features and new additions first, up to 8). A language without a section is shown English's.
-build = 2026-12-20-3
+# features and new additions first, up to 6). A language without a section is shown English's.
+build = 2026-12-21
 
 [en]
 title = NoX Core 1.0.1
-- Map editor: every enchantment or material that does something on an item can be placed, in any slot
-- Community maps' scripts always show in the editor and are never lost on save
-- Switched-off sentry globes are drawn again
-- Hosting from NoX Core: map scripts find you as the host, as in the original
+- This window: a quick look at what's new after each update
+- The magnifying glass works on a merchant's items, so you can look before you buy
+- Rugs, ice cracks and scorch marks are lit like the floor around them
+- Hosting: traps no longer shove you when you jump over them
+- Map editor: typing in the Script window works again, doors have dials, and walls leave the floor edges alone
+- Player-made maps: enchanted objects and team bases show their colours
 
 [ru]
 title = NoX Core 1.0.1
-- Редактор карт: любые чары или материал, которые действуют на предмет, можно поставить в любой слот
-- Скрипты карт сообщества всегда видны в редакторе и не теряются при сохранении
-- Выключенные сторожевые шары снова отображаются
-- Хост в NoX Core: скрипты карт находят вас как хоста, как в оригинале
+- Это окно: коротко о новом после каждого обновления
+- Лупа работает и на товарах торговца: можно посмотреть, прежде чем купить
+- Ковры, трещины во льду и следы гари освещаются так же, как пол вокруг
+- Хост: ловушки больше не толкают вас, когда вы через них прыгаете
+- Редактор карт: в окне скрипта снова можно печатать, у дверей есть круговые регуляторы, а стены не меняют кромки пола
+- Карты игроков: зачарованные объекты и базы команд показаны в своих цветах
 
 [ko]
 title = NoX Core 1.0.1
-- 맵 에디터: 아이템에 효과가 있는 인챈트나 재질은 모두 어느 슬롯에든 넣을 수 있습니다
-- 커뮤니티 맵의 스크립트가 에디터에 항상 표시되고 저장할 때 사라지지 않습니다
-- 꺼진 감시 구체가 다시 그려집니다
-- NoX Core에서 호스팅할 때 맵 스크립트가 원작처럼 당신을 호스트로 찾습니다
+- 이 창: 업데이트할 때마다 새로워진 점을 간단히 알려 드립니다
+- 돋보기로 상인의 물건도 살펴볼 수 있어, 사기 전에 확인할 수 있습니다
+- 깔개, 얼음 균열, 그을린 자국이 주변 바닥과 똑같이 빛을 받습니다
+- 호스트: 함정을 뛰어넘을 때 더 이상 밀려나지 않습니다
+- 맵 에디터: 스크립트 창에 다시 입력할 수 있고, 문 방향을 다이얼로 정하며, 벽을 바꿔도 바닥 경계가 그대로입니다
+- 플레이어 제작 맵: 인챈트된 오브젝트와 팀 기지가 제 색으로 보입니다
 
 [zh]
 title = NoX Core 1.0.1
-- 地图编辑器：凡是对物品有作用的附魔或材质，都能放进任意槽位
-- 社区地图的脚本总会显示在编辑器中，保存时也不再丢失
-- 已关闭的哨卫球体重新显示了
-- 用 NoX Core 当房主时，地图脚本会像原版一样把你认作房主
+- 本窗口：每次更新后简要介绍新内容
+- 放大镜可用于商人的物品，购买前先看清楚
+- 地毯、冰裂纹和焦痕的光照与周围地板一致
+- 当房主时，跳过陷阱不会再被推开
+- 地图编辑器：脚本窗口又能输入了，门的朝向可用旋钮调整，改动墙壁不再影响地板边缘
+- 玩家自制地图：带附魔的物体和队伍基地显示各自的颜色
