@@ -3025,8 +3025,8 @@ void View3D::addThings(const Frame& f)
         if (!o.art || floorType(*o.art) || o.plate) {
             continue; // (in the floor)
         }
-        if ((o.art->classes & oc::Fire) && !o.enabled) {
-            continue; // an unlit candle
+        if (hiddenWhileOff(*o.art, o.enabled)) {
+            continue; // an unlit candle, a sign turned off
         }
         // Solid things (IMMOBILE with a box extent) are boxes, from the map's copy even when
         // the server sends one too (its image kept current by setStatics); the live one isn't drawn.
@@ -3151,7 +3151,7 @@ void View3D::addThings(const Frame& f)
     if (f.client && f.art) {
         for (const auto& [netCode, d] : f.client->world().drawables()) {
             const TypeArt* a = f.art->get(d.typeId);
-            if (!a || !d.enabled || a->editorOnly) {
+            if (!a || hiddenWhileOff(*a, d.enabled) || a->editorOnly) {
                 continue;
             }
             const ModelPack::Entry* model = modelFor(*a);

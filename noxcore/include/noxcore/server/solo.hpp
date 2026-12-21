@@ -52,9 +52,14 @@ void levelUpTick(Fight& fight);
 /// The moment over (if on): the FX again for a level, the object gone, the player in
 /// state 0xD, unpaused unless the host's book flies.
 void levelUpEnd(Fight& fight);
-/// GetHost: the host player's (slot 0x1F) unit, if any.
+/// GetHost: the host player's unit (GAME.EXE's player 0x1F), if any: the host's own (a network
+/// game's noxsdl host: PlayerData::hostOwn), else, outside a network game, slot 0x1F's. A
+/// dedicated server has none (0); a guest never is one.
 ServerObject* hostPlayer(World& world);
 const ServerObject* hostPlayer(const World& world);
+/// Whether `unit` is the host's own player (the exe's player 0x1F): marked so, or, outside a
+/// network game, in slot 0x1F.
+bool isHostsOwn(const World& world, const ServerObject& unit);
 /// A save asked for (or, `pending` false, none), by `exit` (an Exit: after the save
 /// its map is loaded), not before `delay` frames from now.
 void requestSave(World& world, bool pending, std::uint32_t exit, std::uint32_t delay, std::uint32_t frame);

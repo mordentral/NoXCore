@@ -10,6 +10,7 @@
 
 #include "noxcore/map/objects.hpp"
 #include "noxcore/things/draw.hpp"
+#include "noxcore/things/object_class.hpp"
 #include "noxcore/things/thing_db.hpp"
 
 #include <SDL3/SDL.h>
@@ -63,7 +64,7 @@ struct TypeArt {
     std::optional<lightcone::Cone> lightCone;
     bool flicker = false;        ///< FLAGS has FLICKER
     bool editorOnly = false;     ///< FLAGS has EDIT_VISIBLE: markers such as PlayerStart
-    bool visibleEnable = false;  ///< CLASS has VISIBLE_ENABLE: shown only while enabled
+    bool visibleEnable = false;  ///< CLASS has VISIBLE_ENABLE: told when it's turned on or off (drawn off: hiddenWhileOff)
     /// The DRAW and CLIENTUPDATE function names: effects.hpp runs the ones that make effects.
     std::string drawName;
     std::string clientUpdate;
@@ -115,6 +116,18 @@ SDL_Point doorLeaf(std::uint8_t angle);
 
 /// Object flag 0x1000000: enabled (kept in map object headers).
 inline constexpr std::uint32_t kObjectEnabled = 0x1000000;
+
+/// Whether a drawable that's off (ObjFlags 0x1000000 clear) goes undrawn. The game's drawing
+/// filter leaves off only a disabled drawable whose class has FIRE (an unlit candle, a flame not
+/// yet started), and StaticDraw draws nothing for a disabled READABLE thing (a sign; turning one
+/// off also takes its draw function away). Anything else is drawn while off: VISIBLE_ENABLE gears
+/// and pulleys standing still, a sentry globe a script turned off (its beam stops, the globe
+/// stays). The map's own objects and the server's drawables alike, in 2D and 3D.
+inline bool hiddenWhileOff(const TypeArt& art, bool enabled)
+{
+    namespace oc = nox::things::ObjectClass;
+    return !enabled && (art.classes & (oc::Fire | oc::Readable)) != 0;
+}
 
 /// A map object's flags as the client has them once loaded: a new drawable starts enabled
 /// (Cli_CreateDrawableAt sets 0x1000000) and only a header with details replaces that

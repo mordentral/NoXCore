@@ -496,7 +496,7 @@ void GameHost::tick(std::uint32_t nowMs)
     }
     const std::uint64_t due = static_cast<std::uint64_t>(nowMs - startMs_) * rate / 1000;
     for (int guard = 0; substepsRun_ < due && guard < 64; ++guard) {
-        server_.setPlayersPresent(std::ranges::any_of(players_, [](const auto& p) { return p.second.ready; }));
+        server_.setPlayersPresent(mapStartMayRun());
         server_.step(); // (a frame's clients' update runs at its tick end: frameClients)
         ++substepsRun_;
         if (!server_.steppedFrame()) {
@@ -1086,8 +1086,8 @@ void GameHost::updatePlayer(HostedPlayer& p)
     // What's owed of an object it's sent (netUpdateObjectSpecial: sendOwedReports).
     const auto special = [&](ServerObject& o) { sendOwedReports(transport_, p.peer, world, o, bit); };
     // SrvNet_UpdatePlayer: its own height every 15 s, staggered by its slot (not the
-    // host's own, 0x1F).
-    if ((p.slot & 31) != 0x1F && (frame + (p.slot & 31)) % (30u * 15u) == 0) {
+    // host's own, the exe's player 0x1F: whatever its slot, and a guest in slot 31 gets it).
+    if (!isHostPlayer(p) && (frame + (p.slot & 31)) % (30u * 15u) == 0) {
         transport_.sendReliable(p.peer, heightReport(*unit));
     }
     // The payload: the frame's timestamp, then the update stream, then the notices. (Its buffers
@@ -2736,6 +2736,7 @@ void GameHost::join(std::uint8_t peer, std::span<const std::uint8_t> bytes)
     unit.player->viewHalfWidth = p.viewHalfWidth;
     unit.player->viewHalfHeight = p.viewHalfHeight;
     unit.player->index = p.slot;
+    unit.player->hostOwn = isHostPlayer(p); // (the exe's player 0x1F: GetHost's, solo.hpp hostPlayer)
     unit.player->name = joinName; // (noxcpp: as Unicode)
     unit.player->info = p.info; // (the join's PlayerInfo, the .plr's Attrib)
     unit.player->ownClass = ownClass;
@@ -4676,6 +4677,16 @@ void GameHost::releasePending(HostedPlayer& p)
     }
 }
 
+void GameHost::setHostPeer(std::optional<net::Endpoint> at)
+{
+    hostPeerAt_ = at;
+    for (auto& [peer, p] : players_) {
+        if (ServerObject* unit = server_.world().byExtent(p.extent); unit && unit->player) {
+            unit->player->hostOwn = isHostPlayer(p);
+        }
+    }
+}
+
 bool GameHost::isHostPlayer(const HostedPlayer& p) const
 {
     // (A solo game's one player is slot 0x1F; a network game's 32nd peer has slot 31 too, which
@@ -4685,6 +4696,23 @@ bool GameHost::isHostPlayer(const HostedPlayer& p) const
     }
     const auto at = hostPeerAt_ ? transport_.endpointOf(p.peer) : std::nullopt;
     return at && *at == *hostPeerAt_;
+}
+
+bool GameHost::mapStartMayRun() const
+{
+    // The exe's map start (the fade and the invulnerability, MapInitialize, MapEntry) waits for a
+    // player unit, and its host's own player (0x1F) is in before any guest: made before the first
+    // map's load, ready again inside the map change (SrvNet_OnClientReady(0x1F)). So with the
+    // host's own client in the game, its ready starts the map, not a guest's that came first;
+    // without one (a dedicated server), anyone's.
+    bool anyReady = false;
+    for (const auto& [peer, p] : players_) {
+        if (isHostPlayer(p)) {
+            return p.ready;
+        }
+        anyReady = anyReady || p.ready;
+    }
+    return anyReady;
 }
 
 int GameHost::latencyOf(std::uint8_t peer) const

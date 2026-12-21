@@ -973,7 +973,8 @@ public:
     /// The host's own client's address (noxsdl's, joined to us over the loopback): GAME.EXE's player
     /// 0x1F, not sent MSG_UPDATE_GUI_GAME_SETTINGS; while it's loading a map (the host's game flags
     /// 0x900000) the main loop doesn't tell the window's changes. None: no such client.
-    void setHostPeer(std::optional<net::Endpoint> at) { hostPeerAt_ = at; }
+    /// Its player is the exe's player 0x1F (PlayerData::hostOwn: GetHost's, solo.hpp hostPlayer).
+    void setHostPeer(std::optional<net::Endpoint> at);
     /// rateUpdate: the net rate (1 at the start; nox.cfg's, the General
     /// page's connection type and slider, all yet to come), a change told to every player but the
     /// host's own (MSG_RATE_CHANGE 0xEC, SrvNet_SendRateChange(0x9F)) while the server is up (game
@@ -1298,6 +1299,10 @@ private:
     void releasePending(HostedPlayer& p);
     /// GAME.EXE's player 0x1F (the host's own: setHostPeer's, or a solo game's).
     bool isHostPlayer(const HostedPlayer& p) const;
+    /// Whether the map's start (MapInitialize, MapEntry, the fade and the network game's
+    /// invulnerability: Server::setPlayersPresent) may run: the host's own player ready when it's
+    /// in the game (the exe's is in before any guest), else any player ready (a dedicated server).
+    bool mapStartMayRun() const;
     // The settings' records and the Server Settings window (settingsRecord).
     SettingsRecord settingsSlots_[2]{};    ///< (g_gameSettingsData, zeroed)
     std::optional<SettingsWindow> window_; ///< (g_guiServerOptionsWindow: open)

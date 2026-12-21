@@ -2038,7 +2038,7 @@ void removeJournalEntries(World& world, ServerObject& unit, std::uint16_t types)
             ++it;
             continue;
         }
-        if (unit.player->index == 0x1F) {
+        if (isHostsOwn(world, unit)) {
             std::vector<std::uint8_t> m(0x44, 0);
             m[0] = 0xD5;
             m[1] = 2;

@@ -1477,6 +1477,15 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
 - **Ours:** nothing is sent without a host player; the map's still set not drawn. Not
   reproduced.
 
+### OB-449: StartupScreen with no host player reads through NULL
+- **Where:** the script's StartupScreen walks the player units for player 0x1F and, finding none,
+  passes NULL on to the journal's removal of the startup entries (and then to the walk of its
+  inventory for keys), which reads the unit's player record through it.
+- **Effect:** only on a server with no local player (no player 0x1F) running a map whose script
+  calls StartupScreen (a solo map's MapInitialize): the server crashes.
+- **Ours:** nothing is removed and no key taken without a host player; the chapter screen still
+  runs (`script_builtins_screen.cpp`, StartupScreen). Not reproduced.
+
 ### OB-144: WideScreen's windows remembered by the last call only
 - **Where:** the windows' hide / show routine: (1) stores what was open (book, inventory, server
   options, map) and hides them; (0) shows what's stored again, and never clears it.
@@ -2369,6 +2378,18 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
 - **Ours:** not reproduced; the owner's call. Spellbook works the arrows out from the page it is on
   (`bookpages::forwardShown`, `noxsdl/src/book_pages.hpp`), so the list's first page always has
   its forward arrow.
+
+### OB-448: A sign turned off and on again is never drawn again
+- **Where:** the client's MSG_DISABLE_OBJECT, for a READABLE drawable (the signs), takes its draw
+  function away as well as clearing its enabled flag; MSG_ENABLE_OBJECT sets the flag again but
+  gives the draw function back to nothing, and the drawing lists take no drawable without one (the
+  drawable's draw function is set only when it's made).
+- **Effect:** a sign a map's script turns off vanishes (StaticDraw draws nothing for a READABLE
+  thing that's off anyway), and turned on again it stays invisible on every client that saw it
+  turned off, until its drawable is made again (the map loaded again, or a movable sign out of
+  view and back). No stock map turns a sign off.
+- **Ours:** not reproduced: a sign off isn't drawn, and on again it is (noxsdl's `hiddenWhileOff`,
+  `noxsdl/src/thing_art.hpp`).
 
 ## Menus
 

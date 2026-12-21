@@ -1436,8 +1436,8 @@ void Server::tickEnd()
             }
             if (world_.network() && !(world_.gameFlags & GameFlag::Chat) && !options_.noMapStartInvulnerable) {
                 for (auto& [extent, o] : world_.objects()) {
-                    // (not the host's own, slot 0x1F: its index isn't 0x1F)
-                    if (o.player && o.player->index != 0x1F && !(o.player->statusFlags & 1u)) {
+                    // (not the host's own, the exe's player 0x1F: isHostsOwn)
+                    if (o.player && !isHostsOwn(world_, o) && !(o.player->statusFlags & 1u)) {
                         enchant(world_, o, Enchant::Invulnerable, 0, 5);
                     }
                 }

@@ -294,8 +294,8 @@ public:
     /// `changed` names since the last call (the same log), or all of them (another log, or the
     /// objects made again): every one ends as it would applying all of them.
     void setDoorAngles(const std::map<std::uint16_t, std::uint8_t>& angles, const nox::client::ChangeLog& changed);
-    /// What the server changed of the map's objects, by extent: whether they're enabled (a
-    /// VISIBLE_ENABLE object shows, and a light shines, only while enabled), the SlaveDraw image
+    /// What the server changed of the map's objects, by extent: whether they're enabled (a light
+    /// shines only while enabled; off, a FIRE or READABLE thing isn't drawn: hiddenWhileOff), the SlaveDraw image
     /// (an obelisk's charge, a pentagram), and their light. Those `changed` names since the last
     /// call, as setDoorAngles.
     void setStatics(const std::map<std::uint16_t, nox::client::StaticObjectState>& statics, const nox::client::ChangeLog& changed);
@@ -539,7 +539,7 @@ private:
         std::optional<std::uint8_t> doorAngle;         ///< doors: 0-31 (DoorXfer, then MSG_DOOR_ANGLE)
         std::uint8_t lock = 0;                         ///< doors: DoorXfer's lock (1 silver key)
         bool lockMark = false;                         ///< doors: locked at load till MSG_GAUNTLET 0x0F
-        bool enabled = true;                           ///< hidden while off if its type is VISIBLE_ENABLE
+        bool enabled = true;                           ///< off: drawn unless hiddenWhileOff (thing_art.hpp)
         /// Its record's DEAD flag (0x8000: a saved game's opened chest or sack): the hover passes it
         /// by (clientOnCursorHover), no ring, no Use hand.
         bool dead = false;

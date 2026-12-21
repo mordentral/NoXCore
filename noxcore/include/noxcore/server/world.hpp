@@ -328,6 +328,11 @@ struct PlayerControl {
     bool staffStrike = false;     ///< its staff or spent wand is striking, not blasting
     std::uint8_t animFrame = 0;   ///< its animation's frame, for the update
     std::uint8_t index = 0;       ///< its player index, 0-31
+    /// The host's own player: GAME.EXE's player 0x1F, the one GetHost and the host's other reads
+    /// (Plr_GetByIndex(0x1F)) find. A solo game's is slot 0x1F already; in a network game the
+    /// host's own client (GameHost::setHostPeer: noxsdl's, over the loopback) has a peer's slot,
+    /// so it's marked here (solo.hpp hostPlayer, isHostsOwn).
+    bool hostOwn = false;
     /// The map polygon it's in (1-based, 0 none, kPolygonUnknown at first) and
     /// that polygon's group (1 outside any).
     std::uint32_t polygon = 0xDEADFACEu;

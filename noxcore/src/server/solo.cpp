@@ -8,6 +8,8 @@
 #include "noxcore/server/sound.hpp"
 #include "noxcore/things/object_class.hpp"
 
+#include <utility>
+
 namespace nox::server {
 
 namespace {
@@ -235,22 +237,34 @@ bool playersPixie(World& world, const ServerObject& o)
 
 ServerObject* hostPlayer(World& world)
 {
-    for (ServerObject* o : world.playerUnits()) {
-        if (!o->gone() && o->player->index == 0x1F) {
-            return o;
-        }
-    }
-    return nullptr;
+    return const_cast<ServerObject*>(hostPlayer(std::as_const(world)));
 }
 
 const ServerObject* hostPlayer(const World& world)
 {
+    // The host's own client's player (PlayerData::hostOwn: a network game hosted by noxsdl, a
+    // peer's slot, the exe's 0x1F). Outside a network game, else slot 0x1F's (tests that make one
+    // so); in a network game never a guest's: a guest in slot 31 (a 32nd connection) isn't the
+    // exe's player 0x1F, which only the host's own player is.
+    const bool network = world.network();
+    const ServerObject* slot1F = nullptr;
     for (const ServerObject* o : world.playerUnits()) {
-        if (!o->gone() && o->player->index == 0x1F) {
+        if (o->gone()) {
+            continue;
+        }
+        if (o->player->hostOwn) {
             return o;
         }
+        if (!network && o->player->index == 0x1F && !slot1F) {
+            slot1F = o;
+        }
     }
-    return nullptr;
+    return slot1F;
+}
+
+bool isHostsOwn(const World& world, const ServerObject& unit)
+{
+    return unit.player && (unit.player->hostOwn || (!world.network() && unit.player->index == 0x1F));
 }
 
 void soloTeam(World& world, std::minstd_rand& rng, std::uint32_t frame)

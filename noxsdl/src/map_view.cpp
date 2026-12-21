@@ -1291,11 +1291,8 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
                      camera.bottom() + objectMargin + 1, near_);
     for (const std::size_t index : near_) {
         const Object& o = objects_[index];
-        if ((o.art->classes & nox::things::ObjectClass::Fire) && !o.enabled) {
-            // A disabled drawable is hidden only when its class has FIRE (an
-            // unlit candle, a flame not yet started); others (VISIBLE_ENABLE gears and pulleys)
-            // stand still, drawn.
-            continue;
+        if (hiddenWhileOff(*o.art, o.enabled)) {
+            continue; // (an unlit candle, a sign turned off; VISIBLE_ENABLE gears are drawn standing still)
         }
         if (!objectNear(o.x, o.y) || (liveCodes && liveCodes->contains(o.extent))) {
             continue;

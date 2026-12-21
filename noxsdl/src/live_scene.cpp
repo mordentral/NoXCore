@@ -423,8 +423,9 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     for (const auto& [netCode, d] : client.world().drawables()) {
         const TypeArt* a = app.art->get(d.typeId);
         // EDIT_VISIBLE (a Mover, a GameBallStart) is on no draw list (the
-        // lists all want flag 0x1000 clear): only the editor shows it.
-        if (!a || !d.enabled || a->editorOnly) {
+        // lists all want flag 0x1000 clear): only the editor shows it. Off, it's drawn unless
+        // hiddenWhileOff (a sentry globe a script turned off is: issue #70).
+        if (!a || hiddenWhileOff(*a, d.enabled) || a->editorOnly) {
             continue;
         }
         // A player or creature the server hasn't updated for over 5 frames isn't drawn:
