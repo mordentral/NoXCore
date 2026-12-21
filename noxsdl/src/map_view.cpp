@@ -397,29 +397,16 @@ void MapView::loadObjects(const nox::map::MapFile& map)
                 }
             }
         } else if (a->itemColours != ItemColours::None) {
-            // Weapon and Armor xfers name the item's four modifiers.
-            std::optional<std::array<std::uint8_t, 4>> ids;
+            // The record names the item's four modifiers (a team base's colour is one).
+            RecordLook item;
             try {
                 const auto& x = xfers[root.record];
-                const auto data = nox::map::xfer::decode(a->xfer, x.xferVersion, x.extra, {a->classes, a->subclasses},
-                                                         x.extraOffset());
-                const nox::map::xfer::Modifiers* names = nullptr;
-                if (const auto* w = std::get_if<nox::map::xfer::Weapon>(&data)) {
-                    names = &w->modifiers;
-                } else if (const auto* ar = std::get_if<nox::map::xfer::Armor>(&data)) {
-                    names = &ar->modifiers;
-                }
-                if (names) {
-                    ids.emplace();
-                    for (std::size_t i = 0; i < 4; ++i) {
-                        const auto* m = (*names)[i].empty() ? nullptr : modifiers.findModifier((*names)[i]);
-                        (*ids)[i] = m ? m->id : std::uint8_t{0xFF};  // 0xFF: no modifier in that slot
-                    }
-                }
+                item = recordLook(*a, nox::map::xfer::decode(a->xfer, x.xferVersion, x.extra, {a->classes, a->subclasses}, x.extraOffset()),
+                                  {}, things, modifiers);
             } catch (const std::exception&) {
                 // Colours from the definition only.
             }
-            object.colours = itemMaterials(*a, ids ? &*ids : nullptr, modifiers);
+            object.colours = itemMaterials(*a, item.modifiers ? &*item.modifiers : nullptr, modifiers);
         }
         if (a->xfer == "DoorXfer") {
             // DoorDraw shows image[angle]; the map gives the angle it starts at.

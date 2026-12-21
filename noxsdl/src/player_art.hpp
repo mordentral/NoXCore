@@ -107,7 +107,7 @@ Wearer npcWearer(const nox::client::NpcEntry& npc);
 bool applyItemColours(SpriteCache::Materials& materials, const nox::things::EquipDef* def,
                       const std::array<std::uint8_t, 4>* modifiers, const nox::things::ModifierDb& db);
 
-/// Colours for an item on the ground (WeaponDraw / ArmorDraw), or nullopt if
+/// Colours for an item on the ground (WeaponDraw / ArmorDraw / FlagDraw / BaseDraw), or nullopt if
 /// the type isn't drawn with item colours.
 std::optional<SpriteCache::Materials> itemMaterials(const TypeArt& art, const std::array<std::uint8_t, 4>* modifiers,
                                                     const nox::things::ModifierDb& db);
@@ -130,7 +130,7 @@ std::vector<SpriteCache::Materials> layerMaterials(const std::vector<PlayerLayer
 struct RecordItem {
     std::string_view type;
     bool worn = false; ///< its header's EQUIPPED flag
-    const nox::map::xfer::Modifiers* modifiers = nullptr; ///< a weapon's, armour's, ammo's or flag's
+    const nox::map::xfer::Modifiers* modifiers = nullptr; ///< a weapon's, armour's, ammo's, flag's or team base's
 };
 
 /// What the game will draw a map object with, read from its record: an NPC's or maiden's six
@@ -143,7 +143,7 @@ struct RecordItem {
 struct RecordLook {
     enum class Kind : std::uint8_t {
         Plain,  ///< drawn as it is
-        Item,   ///< WeaponDraw / ArmorDraw / FlagDraw: in its definition's colours and its modifiers'
+        Item,   ///< WeaponDraw / ArmorDraw / FlagDraw / BaseDraw: in its definition's colours and its modifiers'
         Maiden, ///< MaidenDraw: its image with materials 1-6 its colours
         Npc,    ///< NPCDraw: NewPlayer's layers in its colours and its worn things'
     };

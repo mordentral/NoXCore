@@ -386,9 +386,9 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 a.draw = nox::things::decodeDraw(*def->draw);
                 // WeaponDraw / ArmorDraw (and their animated forms) set the item's colours first.
                 const std::string_view drawType = def->draw->type;
-                // FlagDraw colours the flag the same way: its team is a
-                // modifier (MaterialTeamRed and so on).
-                if (drawType == "WeaponDraw" || drawType == "WeaponAnimateDraw" || drawType == "FlagDraw") {
+                // FlagDraw and BaseDraw colour a flag and a team's base the same way: the team is
+                // a modifier (MaterialTeamRed and so on).
+                if (drawType == "WeaponDraw" || drawType == "WeaponAnimateDraw" || drawType == "FlagDraw" || drawType == "BaseDraw") {
                     a.itemColours = ItemColours::Weapon;
                 } else if (drawType == "ArmorDraw" || drawType == "ArmorAnimateDraw") {
                     a.itemColours = ItemColours::Armor;
