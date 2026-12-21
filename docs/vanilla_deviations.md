@@ -2589,3 +2589,13 @@ The engine's logic is the exe's; these are where the output differs.
 - **Why:** by the owner's decision (2026-11-04): either stopped a custom map's handlers for good.
 - **Revert:** in `ScriptHost::call`, drop the `resetStack`; in `callBlock`, call the first waiting
   handler whatever it is.
+
+### VD-93: A saved game's date has a two-digit year
+
+- **Stock:** the save lists show Windows' short date, which had a two-digit year in the game's day.
+  Current Windows writes four digits, so a longer date ("10/30/2026, 14:37") wraps onto a second
+  line and the list's columns no longer line up.
+- **Ours (`solo_saves::whenText`):** the same short date, in the system's own order, with its year
+  in two digits.
+- **Why:** it reads as it did when the game came out.
+- **Revert:** in `whenText`, pass `DATE_SHORTDATE` and no format to `GetDateFormatA`.

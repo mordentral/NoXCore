@@ -65,8 +65,9 @@ std::string_view stageLabel(int stage, int characterClass);
 std::string_view className(int characterClass);
 
 /// The slot's date and time as the save menu shows them, "%S, %S ": GetDateFormatA
-/// (LOCALE_SYSTEM_DEFAULT, DATE_SHORTDATE) and GetTimeFormatA (no seconds, no time marker, 24
-/// hours); off Windows "M/D/YYYY, H:MM ".
+/// (LOCALE_SYSTEM_DEFAULT, the short date) and GetTimeFormatA (no seconds, no time marker, 24
+/// hours); off Windows "M/D/YY, H:MM ". The year has two digits, as Windows' short date had in the
+/// game's day: with four, the longer dates wrap in the menu's narrow column.
 std::string whenText(const std::array<std::uint16_t, 8>& time);
 
 /// The local time as GetLocalTime's SYSTEMTIME (year, month, weekday, day, hour, minute, second,

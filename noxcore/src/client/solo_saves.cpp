@@ -203,13 +203,20 @@ std::string whenText(const std::array<std::uint16_t, 8>& t)
     SYSTEMTIME st{t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]};
     char date[256] = {};
     char time[256] = {};
-    GetDateFormatA(LOCALE_SYSTEM_DEFAULT, DATE_SHORTDATE, &st, nullptr, date, sizeof date);
+    // The system's short date with its year in two digits: the column has no room for four.
+    char format[80] = {};
+    GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT, LOCALE_SSHORTDATE, format, sizeof format);
+    std::string shortDate = format;
+    if (const auto year = shortDate.find("yyyy"); year != std::string::npos) {
+        shortDate.erase(year, 2);
+    }
+    GetDateFormatA(LOCALE_SYSTEM_DEFAULT, 0, &st, shortDate.empty() ? nullptr : shortDate.c_str(), date, sizeof date);
     GetTimeFormatA(LOCALE_SYSTEM_DEFAULT, TIME_NOSECONDS | TIME_NOTIMEMARKER | TIME_FORCE24HOURFORMAT, &st, nullptr, time,
                    sizeof time);
     return std::string(date) + ", " + time + " ";
 #else
     char buf[64];
-    std::snprintf(buf, sizeof buf, "%u/%u/%u, %u:%02u ", t[1], t[3], t[0], t[4], t[5]);
+    std::snprintf(buf, sizeof buf, "%u/%u/%02u, %u:%02u ", t[1], t[3], t[0] % 100u, t[4], t[5]);
     return buf;
 #endif
 }
