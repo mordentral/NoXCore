@@ -96,6 +96,7 @@ struct DecodeResult {
     float height = 0;
     float offsetX = 0;
     float offsetY = 0;
+    std::optional<nox::video::PackBox> original; ///< the video.bag image's box, where it isn't this one's
     std::string name;
     /// Level 0 then each half the one before, as many as the drawing wants (none under 8
     /// texels). A Material job's levels hold the image and its material bytes side by side, as

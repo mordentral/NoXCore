@@ -585,6 +585,7 @@ SpriteCache::Entry SpriteCache::makeAtlasEntry(const DecodeResult& result, GpuAt
     };
     SDL_Texture* texture = atlas_->texture(page);
     Sprite s{texture, result.width, result.height, result.offsetX, result.offsetY};
+    s.original = spriteBoxOf(result.original);
     s.rect = rectOf(at[0], result.levels[0]);
     s.hd = true;
     s.scale = SDL_SCALEMODE_LINEAR;
@@ -639,6 +640,7 @@ SpriteCache::Entry SpriteCache::makeHdEntry(const DecodeResult& result, GpuAtlas
     }
     // Drawn at its original size, filtered: the extra pixels make it sharper.
     Sprite s{texture, result.width, result.height, result.offsetX, result.offsetY};
+    s.original = spriteBoxOf(result.original);
     s.rect = {0, 0, static_cast<float>(top.width), static_cast<float>(top.height)};
     s.hd = true;
     s.scale = SDL_SCALEMODE_LINEAR;

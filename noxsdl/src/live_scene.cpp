@@ -684,7 +684,9 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                         continue;
                     }
                     if (p.z < 0 && clipBottom == 1e9f) {
-                        clipBottom = y + s->offsetY + s->height + p.z; // sunk into the floor (client_drawImg_bbb)
+                        // Sunk into the floor: cut at the original image's bottom
+                        // (an HD image with a crop of its own: Sprite::original).
+                        clipBottom = sinkLine(y, s->gameBox(), p.z);
                     }
                     out.push_back({p.y, x, y, s, p.x, p.y});
                     out.back().clipBottom = clipBottom;
@@ -809,7 +811,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             for (std::size_t i = 0; i < layers.size(); ++i) {
                 if (const Sprite* s = app.sprites->tinted(layers[i].image, materials[i])) {
                     if (p.z < 0 && clipBottom == 1e9f) {
-                        clipBottom = y + s->offsetY + s->height + p.z;
+                        clipBottom = sinkLine(y, s->gameBox(), p.z);
                     }
                     out.push_back({p.y, x, y, s, p.x, p.y, bodyAlpha});
                     out.back().clipBottom = clipBottom;
@@ -932,7 +934,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 }
             }
             if (p.z < 0) {
-                out.back().clipBottom = y + s->offsetY + s->height + p.z; // sunk into the floor (client_drawImg_bbb)
+                out.back().clipBottom = sinkLine(y, s->gameBox(), p.z); // sunk into the floor (client_drawImg_bbb)
             }
             // A mode UI's label on it (App::modeLabels), drawn when it is: its top noted.
             if (!app.modeLabels.empty()) {
@@ -958,7 +960,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     second.sprite = s2;
                     second.image = -1; // (drawn over the body: the body's shadow is the one)
                     if (p.z < 0) {
-                        second.clipBottom = y + s2->offsetY + s2->height + p.z;
+                        second.clipBottom = sinkLine(y, s2->gameBox(), p.z);
                     }
                     out.push_back(second);
                 }

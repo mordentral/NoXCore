@@ -53,7 +53,9 @@ bool cellInView(float x, float y, const Camera& camera, float margin = 0)
 
 /// The generic drawable draw notes the size of each image it draws on the drawable (its sight
 /// test's box from then on): the image's height less what sinks below the floor, nothing noted
-/// when all of it does.
+/// when all of it does. The drawn box, an HD image's own crop too (not Sprite::original): in the
+/// game the box is always the art drawn, so nothing comes into sight at the screen's edge with
+/// pixels already showing.
 void noteImage(nox::client::DrawnImage& d, const Sprite& s, float z)
 {
     int h = static_cast<int>(s.height);

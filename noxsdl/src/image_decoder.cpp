@@ -138,6 +138,7 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
     r.height = static_cast<float>(p.height);
     r.offsetX = static_cast<float>(p.offsetX);
     r.offsetY = static_cast<float>(p.offsetY);
+    r.original = p.original;
     r.name = p.name;
     if (job.kind == DecodeKind::Tile) {
         p.bc7.clear(); // (a BC7 tile's level 0 decoded is what the floor composites from)

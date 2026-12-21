@@ -22,6 +22,7 @@
 // they're RGBA textures as before.
 #pragma once
 
+#include "game_box.hpp"
 #include "gpu_atlas.hpp"
 #include "image_decoder.hpp"
 
@@ -63,6 +64,11 @@ struct Sprite {
     float height = 0;
     float offsetX = 0; ///< the image's draw offset from its header (sprites; 0 for tiles)
     float offsetY = 0;
+    /// An HD pack image with a crop of its own: the box of the video.bag image it replaces (the
+    /// pack's source box), which the line a thing sunk into the floor is cut at goes by; it is drawn
+    /// at its own box above, and the sight test's box is that too. Unset: the box above is the
+    /// original's.
+    std::optional<SpriteBox> original;
     /// Set for a sprite the material shader colours as it's drawn (GPU renderer): its pixels
     /// hold the image and its material bytes side by side. Draw it with SpriteCache::render.
     std::optional<MaterialColours> tint;
@@ -94,6 +100,10 @@ struct Sprite {
     SDL_GPURenderState* labelState = nullptr;
     SDL_GPUTexture* labelTexture = nullptr;
     SDL_FRect labels{};
+
+    /// The original image's box (`original`, else its own): where a thing sunk into the floor is
+    /// cut (game_box.hpp's sinkLine).
+    SpriteBox gameBox() const { return original.value_or(SpriteBox{offsetX, offsetY, width, height}); }
 
     /// The image's width in its texture: half its place when its material bytes are beside it.
     float imageWidth() const { return tint && !labelTexture ? rect.w / 2 : rect.w; }

@@ -29,6 +29,7 @@ namespace {
 constexpr std::array<char, 8> kMagic{'N', 'O', 'X', 'P', 'A', 'C', 'K', '\x1A'};
 constexpr std::size_t kHeaderSize = 64;
 constexpr std::size_t kEntrySize = 64;
+constexpr std::size_t kSourceBoxSize = 20;
 /// The largest side and raw size a pack's image may have (the reader refuses bigger entries).
 constexpr std::uint32_t kMaxPackSide = 16384;
 constexpr std::uint32_t kMaxPackRaw = 256u << 20;
@@ -300,6 +301,9 @@ EncodedImage encodePackImage(const PackImage& image, int level, bool gradient)
     e.planes = static_cast<std::uint8_t>(kPlaneRgba | (image.material.empty() ? 0 : kPlaneMaterial) |
                                          (image.edgeMask.empty() ? 0 : kPlaneEdge));
     e.flags = kEntryPresent;
+    if (image.original && *image.original != e.box()) {
+        e.sourceBox = image.original;
+    }
 
     // BC7 colour: the levels' blocks back to back, then the material and edge planes, one zstd frame.
     if (bc7) {
@@ -412,6 +416,8 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
     sourceImages_ = h.u32();
     sourceIdxCrc_ = h.u32();
     flags_ = h.u32();
+    const std::uint64_t boxesOffset = h.u64();
+    const std::uint32_t boxesCount = h.u32();
 
     // (The names and the index checked against the file before their buffers are made: the
     // header's counts are a u32 and the offsets a u64 each.)
@@ -436,6 +442,28 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
                             e.pixelHeight > kMaxPackSide || e.rawSize > kMaxPackRaw ||
                             e.rawSize != rawSizeOf(e.pixelWidth, e.pixelHeight, e.planes, e.codec, e.levels))) {
             throw FormatError("image pack: bad index entry " + std::to_string(i));
+        }
+    }
+    // The source boxes (kPackSourceBoxes): each on its slot's entry. (Before they were kept the
+    // header's bytes there were reserved, zero.)
+    if (flags_ & kPackSourceBoxes) {
+        if (boxesCount > count || !within(boxesOffset, std::uint64_t{boxesCount} * kSourceBoxSize)) {
+            throw FormatError("image pack: source boxes past the end of the file");
+        }
+        std::vector<std::uint8_t> boxes(static_cast<std::size_t>(boxesCount) * kSourceBoxSize);
+        readAt(file_, boxesOffset, boxes);
+        ByteReader b(boxes, "image pack source boxes");
+        for (std::uint32_t i = 0; i < boxesCount; ++i) {
+            const std::uint32_t slot = b.u32();
+            PackBox box;
+            box.offsetX = b.i32();
+            box.offsetY = b.i32();
+            box.width = b.i32();
+            box.height = b.i32();
+            if (slot >= count || box.width < 0 || box.height < 0) {
+                throw FormatError("image pack: bad source box " + std::to_string(i));
+            }
+            entries_[slot].sourceBox = box;
         }
     }
 }
@@ -511,6 +539,7 @@ std::optional<PackImage> ImagePackReader::read(std::size_t index, bool verify, b
     p.offsetY = e.offsetY;
     p.pixelWidth = static_cast<std::int32_t>(e.pixelWidth);
     p.pixelHeight = static_cast<std::int32_t>(e.pixelHeight);
+    p.original = e.sourceBox;
     // The optional planes after the colours, from `at`: the material plane, then the edge mask.
     const auto extraPlanes = [&](std::size_t at) {
         if (e.planes & kPlaneMaterial) {
@@ -619,6 +648,14 @@ std::uint32_t bagSourceKey(std::string_view name, std::uint8_t type, std::uint32
     return h != 0 ? h : 1;
 }
 
+void ImagePackWriter::setSourceBox(std::uint32_t index, const PackBox& box)
+{
+    if (index < entries_.size() && entries_[index].present()) {
+        PackEntry& e = entries_[index];
+        e.sourceBox = box != e.box() ? std::optional<PackBox>(box) : std::nullopt;
+    }
+}
+
 // Appends the stored bytes at the end of the data and records the entry; names go to names_ until finish().
 void ImagePackWriter::putStored(std::uint32_t index, const PackEntry& entry, std::string_view name,
                                 std::span<const std::uint8_t> stored)
@@ -658,6 +695,24 @@ void ImagePackWriter::finish()
         writeEntry(index, e);
     }
     file_.write(reinterpret_cast<const char*>(index.data().data()), static_cast<std::streamsize>(index.size()));
+    offset_ += index.size();
+    // The source boxes, where a slot's original box isn't its own (none: the file as before them).
+    const std::uint64_t boxesOffset = offset_;
+    ByteWriter boxes;
+    std::uint32_t boxesCount = 0;
+    for (std::uint32_t i = 0; i < entries_.size(); ++i) {
+        const PackEntry& e = entries_[i];
+        if (e.present() && e.sourceBox && *e.sourceBox != e.box()) {
+            boxes.u32(i);
+            boxes.i32(e.sourceBox->offsetX);
+            boxes.i32(e.sourceBox->offsetY);
+            boxes.i32(e.sourceBox->width);
+            boxes.i32(e.sourceBox->height);
+            ++boxesCount;
+        }
+    }
+    file_.write(reinterpret_cast<const char*>(boxes.data().data()), static_cast<std::streamsize>(boxes.size()));
+    offset_ += boxes.size();
 
     ByteWriter h;
     h.bytes({reinterpret_cast<const std::uint8_t*>(kMagic.data()), kMagic.size()});
@@ -672,7 +727,9 @@ void ImagePackWriter::finish()
     h.u32(sourceImages_);
     h.u32(sourceIdxCrc_);
     const bool keys = std::ranges::any_of(entries_, [](const PackEntry& e) { return e.sourceKey != 0; });
-    h.u32(keys ? kPackSourceKeys : 0); // flags
+    h.u32((keys ? kPackSourceKeys : 0) | (boxesCount ? kPackSourceBoxes : 0)); // flags
+    h.u64(boxesCount ? boxesOffset : 0);
+    h.u32(boxesCount);
     h.zeros(kHeaderSize - h.size());
     file_.seekp(0);
     file_.write(reinterpret_cast<const char*>(h.data().data()), static_cast<std::streamsize>(h.size()));
