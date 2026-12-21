@@ -173,6 +173,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             std::string v = line.substr(eq + 1);
             std::erase_if(v, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
             e.language = nox::util::lowered(v);
+        } else if (name == whatsnew::kSetting) {
+            e.whatsNewSeen = nox::util::trim(std::string_view(line).substr(eq + 1)); // ((noxcpp) whats_new.hpp)
         } else if (name == "HanSizeBump") {
             e.hanSizeBump = std::clamp(std::atoi(line.c_str() + eq + 1), 0, kHanSizeBumpMost);
         } else if (name == "Gamma") {
@@ -262,6 +264,9 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     if (e.hanSizeBump != kHanSizeBump) {
         out << "HanSizeBump = " << e.hanSizeBump << "\n"; // (only when set)
     }
+    if (!e.whatsNewSeen.empty()) {
+        out << whatsnew::kSetting << " = " << e.whatsNewSeen << "\n"; // ((noxcpp) whats_new.hpp; only when set)
+    }
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
     }
@@ -311,6 +316,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.exactMaths = app.exactMaths;
     e.updateCheck = app.updateCheck;
     e.updateLocation = app.updatePackaged;
+    e.whatsNewSeen = app.whatsNew.seen;
     e.recordGames = app.recordGames;
     e.setAccessibility(a11y::current());
     e.pendingView = static_cast<int>(app.pendingView);

@@ -6000,3 +6000,7 @@ title = 업데이트
 title_available = 업데이트 있음
 title_hd = HD 이미지
 unpacking = {name} 압축 푸는 중: {done} MB
+
+[whatsnew]
+patch_notes = 패치 노트
+title = 새로운 소식

@@ -117,6 +117,9 @@ public:
         /// (updater.hpp), on by default; greyed without updateLocation (a package's updateloc.txt).
         bool updateCheck = true;
         bool updateLocation = false;
+        /// Not shown here: (noxcpp) the build What's New was last shown for (noxcore.cfg's
+        /// WhatsNewSeen; whats_new.hpp). Kept as it was when saved.
+        std::string whatsNewSeen;
         /// (noxcpp) Record Games (replay_file.hpp): every game played recorded into the replays
         /// folder; off unless set.
         bool recordGames = false;

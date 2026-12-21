@@ -144,6 +144,8 @@ add_executable(noxsdl WIN32
     src/menus_restore.cpp
     src/menus_replays.cpp
     src/updater.cpp
+    src/whats_new.cpp
+    src/whats_new_window.cpp
     src/mode_list.cpp
     src/script_mode_ui.cpp
     src/menus_wolchat.cpp
@@ -270,6 +272,12 @@ add_custom_command(TARGET noxsdl POST_BUILD
 # take them. (Copied over each build, so a removed language's file stays until the folder is cleared.)
 add_custom_command(TARGET noxsdl POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/res/lang $<TARGET_FILE_DIR:noxsdl>/lang
+    VERBATIM
+)
+# What's New (res/whatsnew.txt: a release's big points, whats_new.hpp) beside the exe, where the
+# program reads it and packages take it.
+add_custom_command(TARGET noxsdl POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/res/whatsnew.txt $<TARGET_FILE_DIR:noxsdl>/whatsnew.txt
     VERBATIM
 )
 # The mods in mods/ (script modes) into the mods folder beside the exe, where a host finds them.

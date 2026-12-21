@@ -6048,3 +6048,7 @@ title = Update
 title_available = Update Available
 title_hd = HD Images
 unpacking = Unpacking {name}: {done} MB
+
+[whatsnew]
+patch_notes = Patch Notes
+title = What's New

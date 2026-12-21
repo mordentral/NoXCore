@@ -6098,3 +6098,7 @@ title = Обновление
 title_available = Доступно обновление
 title_hd = HD-изображения
 unpacking = Распаковка {name}: {done} МБ
+
+[whatsnew]
+patch_notes = Все изменения
+title = Что нового

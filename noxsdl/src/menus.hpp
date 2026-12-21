@@ -199,6 +199,10 @@ public:
     /// Its text now (a download's progress).
     void updaterText(const std::string& text);
     void closeUpdaterDialog() { closeDialog(); }
+    /// (noxcpp) What's New (whats_new.hpp) over the main menu: the message box made as tall as `text`
+    /// (left-aligned), OK, and `linkText`'s button running `onLink`; either closes it, and so do
+    /// Enter and Escape (the pad's B). The pad starts on OK. (whats_new_window.cpp)
+    void whatsNewDialog(const std::string& title, const std::string& text, const std::string& linkText, std::function<void()> onLink);
     /// noxcpp's: lobby::kClientTooOldNotice in that notice (client_level_gate.hpp), for a game that
     /// wants a newer NoX Core.
     void tooOldNotice();

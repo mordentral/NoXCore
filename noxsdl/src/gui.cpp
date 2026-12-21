@@ -185,6 +185,45 @@ void Painter::image(const std::string& name, int x, int y, bool dim)
     SDL_SetTextureColorMod(s->texture, r, g, b);
 }
 
+void Painter::image(const std::string& name, int x, int y, bool dim, int widen)
+{
+    const auto ref = namedImage(res_.things, name);
+    const Sprite* s = ref ? res_.sprites.get(*ref) : modImage(name);
+    const float third = s ? std::floor(s->width / 3) : 0;
+    if (widen <= 0 || !s || !s->texture || third < 1) {
+        image(name, x, y, dim);
+        return;
+    }
+    Uint8 r = 255, g = 255, b = 255;
+    if (dim) {
+        SDL_GetTextureColorMod(s->texture, &r, &g, &b);
+        SDL_SetTextureColorMod(s->texture, static_cast<Uint8>(r * 2 / 5), static_cast<Uint8>(g * 2 / 5), static_cast<Uint8>(b * 2 / 5));
+    }
+    // Pieces of the image (in its units; its texture may hold more pixels a unit: an HD image) put
+    // side by side.
+    const float perUnit = s->imageWidth() / s->width;
+    const float left = offsetX_ + (static_cast<float>(x) + s->offsetX) * scale_;
+    const float top = offsetY_ + (static_cast<float>(y) + s->offsetY) * scale_;
+    s->scale = SDL_SCALEMODE_LINEAR;
+    const auto piece = [&](float from, float w, float at) {
+        const SDL_FRect src{from * perUnit, 0, w * perUnit, s->rect.h};
+        res_.sprites.render(*s, &src, SDL_FRect{left + at * scale_, top, w * scale_, s->height * scale_});
+    };
+    const float middle = s->width - 2 * third;
+    piece(0, third, 0);
+    float at = third;
+    for (float rest = middle + static_cast<float>(widen); rest > 0;) {
+        const float w = std::min(middle, rest);
+        piece(third, w, at);
+        at += w;
+        rest -= w;
+    }
+    piece(s->width - third, third, at);
+    if (dim) {
+        SDL_SetTextureColorMod(s->texture, r, g, b);
+    }
+}
+
 void Painter::image(const std::string& name, int x, int y, const SpriteCache::Materials& materials)
 {
     const auto ref = namedImage(res_.things, name);
@@ -731,8 +770,8 @@ void Gui::drawByType(Window& w, Painter& p)
                                     static_cast<int>(std::lround(f.h))};
                 SDL_SetRenderClipRect(r, &clip);
             }
-            p.image(base, ix, iy, dim);
-            p.image(over, ix, iy, dim);
+            p.image(base, ix, iy, dim, w.imageWiden);
+            p.image(over, ix, iy, dim, w.imageWiden);
             if (r) {
                 SDL_SetRenderClipRect(r, clipped ? &was : nullptr);
             }

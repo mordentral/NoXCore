@@ -160,6 +160,9 @@ public:
     /// (noxcpp) A button's images drawn only inside this (relative to the window; none: whole): a
     /// copy of a game button whose picture holds the art round it (the Online screen's Replays).
     std::optional<SDL_Rect> imageClip;
+    /// (noxsdl's) A button's images drawn this many units wider than they are: their ends as drawn,
+    /// their middle repeated across the rest (a label longer than the game's button: What's New).
+    int imageWiden = 0;
     bool largeFont = false;
     /// (noxsdl's) The large font drawn at this share of its size (its 16-unit line), for screens whose
     /// boxes are too small for it at full size (the Westwood Online screens: wol_screens.hpp).
@@ -375,6 +378,9 @@ public:
     void image(const std::string& name, int x, int y);
     /// (noxcpp) The same darkened, `dim` set (a greyed control's: Window::dimDisabled); else as image.
     void image(const std::string& name, int x, int y, bool dim);
+    /// (noxsdl's) The same `widen` units wider: its left and right thirds as drawn, its middle third
+    /// repeated between them (no stretching of the art). 0: as image.
+    void image(const std::string& name, int x, int y, bool dim, int widen);
     /// The same with its material pixels shaded (draw_setMaterial's two forms).
     void image(const std::string& name, int x, int y, const SpriteCache::Materials& materials);
     /// A line of the font in layout units: 10, or the large font's 16 at the window's largeScale.

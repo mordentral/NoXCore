@@ -23,6 +23,8 @@
 // for --menu-clicks, --mouse-script, --pad-script and --screenshot (--startup: anyway); --no-movies plays
 // none, --movie NAME plays movies\NAME first, --no-hd-movies keeps to the VQAs, --hd-dir DIR
 // looks for the HD movies and FFmpeg's DLLs there instead of HDVideo\ beside the exe.
+// What's New (whats_new.hpp) comes over the main menu once after an update, in the start-up the
+// player sees only; --no-whats-new: not this run.
 // The log (log_output.hpp) goes to noxcore-log.txt beside the exe and to stderr. On Windows
 // noxsdl has no console window: -cmd (or --cmd) gives the log one (the terminal it was started
 // from, else a new window); a redirected stderr gets the lines either way.
@@ -317,6 +319,7 @@ void startMainMenu(App& app)
         app.audio->music(25);
     }
     app.menus->showMainMenu();
+    showWhatsNew(app); // ((noxcpp) after an update, once: whats_new.hpp)
 }
 
 /// game_showLegal (its music, 0xE "title"), then the main menu.
@@ -683,6 +686,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             app->noUpdateCheck = true; // ((noxcpp) updater.hpp's check off for this run)
         }
     }
+    readWhatsNewFlags(*app, argc, argv); // ((noxcpp) --no-whats-new; tests: --whats-new)
     // Without --game-dir: NOX_DATA, noxsdl's own folder, the current one, then the installed game
     // (the registry, then the usual GOG / Program Files / Origin folders; io/game_dir.hpp); the
     // folder the build was set up with (NOX_GAME_DIR), if any, is the last resort.
@@ -864,7 +868,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             }
             SDL_Log("image pack: %s", app->imagePack.empty() ? "none (Use HD Images is greyed)"
                                                               : nox::pathUtf8(app->imagePack).c_str());
+            noteWhatsNewSettings(*app, backend::settingsDirectory(gameDir)); // ((noxcpp) a new install's: whats_new.hpp)
             OptionsWindow::Extras extras = loadExtras(backend::settingsDirectory(gameDir));
+            app->whatsNew.seen = extras.whatsNewSeen;
             extras.hdImages = (extras.hdImages || opts.hdImages) && !app->imagePack.empty();
             if (opts.originalFonts) {
                 extras.originalFonts = *opts.originalFonts;
@@ -1215,8 +1221,11 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             } else if (!opts.movieArg.empty()) {
                 app->movie->play(opts.movieArg, movies::Skip::AnyInput, [app] { startMainMenu(*app); });
             } else if (automated) {
+                armWhatsNew(*app, false); // ((noxcpp) a test's: only --whats-new's)
                 updateGate(*app, [app] { padModeStart(*app, [app] { startMainMenu(*app); }); }); // ((noxcpp) after the update check)
             } else {
+                // ((noxcpp) What's New over the main menu after an update: the player's own start-up only)
+                armWhatsNew(*app, !opts.forceStartUp && opts.hostEditMap.empty());
                 // ((noxcpp) the update check's offers first: updater.hpp; then a pad there: which to play with;
                 // black till the legal screen, but for those questions: startup_black.hpp)
                 app->menus->setStartUpBlack(true);

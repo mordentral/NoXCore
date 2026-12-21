@@ -96,6 +96,7 @@
 #include "trade_screens.hpp"
 #include "updater.hpp"
 #include "view3d.hpp"
+#include "whats_new.hpp"
 #include "weather.hpp"
 
 #include "noxcore/client/character_notes.hpp"
@@ -415,6 +416,8 @@ struct App {
     std::unique_ptr<Updater> updater;
     UpdateGateState updateGateState;
     bool noUpdateCheck = false; ///< --no-update-check
+    /// (noxcpp) What's New over the main menu after an update (whats_new.hpp), and its noxcore.cfg line.
+    whatsnew::State whatsNew;
     nox::client::PlayerProfile profile;     ///< for joining from the browser
     std::filesystem::path mapCache;
     std::unique_ptr<LiveSession> live;

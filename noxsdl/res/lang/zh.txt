@@ -6000,3 +6000,7 @@ title = 更新
 title_available = 有可用更新
 title_hd = 高清图像
 unpacking = 正在解包 {name}：{done} MB
+
+[whatsnew]
+patch_notes = 更新日志
+title = 更新内容

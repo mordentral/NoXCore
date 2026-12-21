@@ -1,0 +1,33 @@
+# NoX Core: What's New. Shown once over the main menu the first time NoX Core starts after an update.
+# UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
+# [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
+# features and new additions first, up to 8). A language without a section is shown English's.
+build = 2026-12-20-3
+
+[en]
+title = NoX Core 1.0.1
+- Map editor: every enchantment or material that does something on an item can be placed, in any slot
+- Community maps' scripts always show in the editor and are never lost on save
+- Switched-off sentry globes are drawn again
+- Hosting from NoX Core: map scripts find you as the host, as in the original
+
+[ru]
+title = NoX Core 1.0.1
+- Редактор карт: любые чары или материал, которые действуют на предмет, можно поставить в любой слот
+- Скрипты карт сообщества всегда видны в редакторе и не теряются при сохранении
+- Выключенные сторожевые шары снова отображаются
+- Хост в NoX Core: скрипты карт находят вас как хоста, как в оригинале
+
+[ko]
+title = NoX Core 1.0.1
+- 맵 에디터: 아이템에 효과가 있는 인챈트나 재질은 모두 어느 슬롯에든 넣을 수 있습니다
+- 커뮤니티 맵의 스크립트가 에디터에 항상 표시되고 저장할 때 사라지지 않습니다
+- 꺼진 감시 구체가 다시 그려집니다
+- NoX Core에서 호스팅할 때 맵 스크립트가 원작처럼 당신을 호스트로 찾습니다
+
+[zh]
+title = NoX Core 1.0.1
+- 地图编辑器：凡是对物品有作用的附魔或材质，都能放进任意槽位
+- 社区地图的脚本总会显示在编辑器中，保存时也不再丢失
+- 已关闭的哨卫球体重新显示了
+- 用 NoX Core 当房主时，地图脚本会像原版一样把你认作房主
