@@ -53,6 +53,7 @@ void EditorSettings::load(const std::filesystem::path& file)
         else if (k == "uiScale") uiScale = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.5f, 3.0f);
         else if (k == "ui.theme") themeSaved = themeFromKey(v, theme) || themeSaved;
         else if (k == "lightTheme") oldLight = flag(v); // (settings from before ui.theme)
+        else if (k == "layer.view") layers.view = std::clamp(i(), 0, 1);
         else if (k == "layer.floor") layers.floor = flag(v);
         else if (k == "layer.edges") layers.edges = flag(v);
         else if (k == "layer.walls") layers.walls = flag(v);
@@ -126,7 +127,7 @@ void EditorSettings::save(const std::filesystem::path& file) const
     const auto b = [](bool v) { return v ? "1" : "0"; };
     for (const auto& r : recent) out << "recent=" << r << "\n";
     out << "uiScale=" << uiScale << "\n" << "ui.theme=" << themeKey(theme) << "\n";
-    out << "layer.floor=" << b(layers.floor) << "\n" << "layer.edges=" << b(layers.edges) << "\n"
+    out << "layer.view=" << layers.view << "\n" << "layer.floor=" << b(layers.floor) << "\n" << "layer.edges=" << b(layers.edges) << "\n"
         << "layer.walls=" << b(layers.walls) << "\n" << "layer.objects=" << b(layers.objects) << "\n"
         << "layer.waypoints=" << b(layers.waypoints) << "\n" << "layer.polygons=" << b(layers.polygons) << "\n"
         << "layer.lighting=" << b(layers.lighting) << "\n" << "layer.seeThroughWalls=" << b(layers.seeThroughWalls) << "\n"

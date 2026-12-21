@@ -15,6 +15,7 @@
 namespace noxsdl::editor {
 
 struct Layers {
+    int view = 0; ///< how the map is drawn: 0 its art, as the game does; 1 simple (flat shapes: map_editor_simple.cpp)
     bool floor = true;
     bool edges = true;
     bool walls = true;

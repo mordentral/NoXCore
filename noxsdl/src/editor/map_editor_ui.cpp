@@ -250,7 +250,7 @@ void MapEditor::mainMenu()
         for (const char* id : {"view.frame", "view.zoomIn", "view.zoomOut", "view.zoomReset"}) menuItem(id);
         ImGui::Separator();
         for (const char* id : {"view.grid", "view.floor", "view.edges", "view.walls", "view.objects", "view.waypoints", "view.polygons",
-                               "view.extents", "view.facing", "view.markDisabled", "view.specialWalls", "view.lighting", "view.seeThroughWalls", "view.schematic"}) {
+                               "view.extents", "view.facing", "view.markDisabled", "view.specialWalls", "view.lighting", "view.seeThroughWalls", "view.schematic", "view.simple"}) {
             menuItem(id);
         }
         if (ImGui::BeginMenu(NOX_TRI("editor.menu.labels", "Labels"))) {
@@ -511,6 +511,11 @@ void MapEditor::layersPanel()
         help(tip);
     };
     ImGui::SeparatorText(NOX_TRC("editor.layers.map", "Map"));
+    const char* views[] = {NOX_TRC("editor.layers.view_normal", "View: normal"), NOX_TRC("editor.layers.view_simple", "View: simple")};
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::Combo("##view", &L.view, views, 2);
+    help(NOX_TR("editor.layers.view_help", "Simple draws flat shapes instead of the art: floors and their edges in plain colours, walls as lines the way they run "
+                                           "(secret blue, breakable red, window cyan), objects as named circles."));
     rebuild(NOX_TRI("editor.layers.floor", "Floor"), &L.floor, NOX_TRC("editor.layers.floor_help", "The floor tiles."));
     rebuild(NOX_TRI("editor.layers.edges", "Floor edges"), &L.edges, NOX_TRC("editor.layers.edges_help", "The edges blended over tiles."));
     rebuild(NOX_TRI("editor.layers.walls", "Walls"), &L.walls, "");

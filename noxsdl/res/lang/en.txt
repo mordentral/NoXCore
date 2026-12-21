@@ -1746,6 +1746,10 @@ label = Schematic Overlay
 [editor.cmd.view.see_through_walls]
 label = See-Through Walls Near the View Centre
 
+[editor.cmd.view.simple]
+help = Switches between the map's art and flat shapes.
+label = Simple View
+
 [editor.cmd.view.special_walls]
 help = Secret walls blue, breakable red, windows cyan.
 label = Tint Special Walls
@@ -2251,6 +2255,9 @@ special_walls = Tint special walls
 special_walls_help = Secret walls blue, breakable red, windows cyan, over the drawn map.
 triggers = Trigger and plate boxes
 triggers_help = Triggers' and pressure plates' areas (their size, turned 45 degrees), in their colours.
+view_help = Simple draws flat shapes instead of the art: floors and their edges in plain colours, walls as lines the way they run (secret blue, breakable red, window cyan), objects as named circles.
+view_normal = View: normal
+view_simple = View: simple
 walls = Walls
 waypoints = Waypoints
 

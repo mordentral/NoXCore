@@ -366,6 +366,12 @@ private:
     /// A thumbnail of an image (decoded original), made once; null if it has none.
     SDL_Texture* thumb(const std::string& key, const std::function<std::vector<std::uint8_t>(int& w, int& h)>& build);
     SDL_Texture* floorThumb(int floor, int variant);
+    // The simple view (map_editor_simple.cpp): the map as flat shapes, its objects over it.
+    void drawSimpleMap(const std::vector<MapView::SceneSprite>& ghosts);
+    void drawSimpleObjects(ImDrawList* dl, const ImVec2& origin, const ImVec2& size);
+    /// A floor's average colour, worked out from its art once.
+    SDL_FColor floorColour(int floor);
+    std::map<int, SDL_FColor> floorColours_;
     SDL_Texture* wallThumb(int material, int facing, int variant);
     SDL_Texture* edgeThumb(int edge, int direction, int overFloor, int baseFloor);
     /// A list to pick a floor / edge set / wall material from, with thumbnails and a filter.

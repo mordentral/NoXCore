@@ -690,7 +690,8 @@ void MapEditor::drawToolOverlay(ImDrawList* dl, const ImVec2& origin)
         dl->AddPolyline(q, 4, c, ImDrawFlags_Closed, thick);
     };
     // Special walls tinted: secret blue, breakable red, window cyan (the old editor fork's toggle).
-    if (settings_.layers.specialWalls && settings_.layers.walls) {
+    // (The simple view's walls have these colours already.)
+    if (settings_.layers.specialWalls && settings_.layers.walls && settings_.layers.view == 0) {
         const auto cell = [&](int x, int y, ImU32 c) {
             dl->AddRectFilled(S(x * 23.0f + 3, y * 23.0f + 3), S(x * 23.0f + 20, y * 23.0f + 20), c, 3 * z);
         };

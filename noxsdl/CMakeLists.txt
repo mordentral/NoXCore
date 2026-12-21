@@ -63,6 +63,7 @@ add_executable(noxsdl WIN32
     src/editor/map_editor.cpp
     src/editor/map_editor_tools.cpp
     src/editor/map_editor_ui.cpp
+    src/editor/map_editor_simple.cpp
     src/editor/map_editor_view.cpp
     src/editor/marker_tools.cpp
     src/editor/mod_analysis.cpp

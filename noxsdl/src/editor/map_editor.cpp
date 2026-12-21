@@ -1063,6 +1063,8 @@ void MapEditor::registerCommands()
     layerCmd("view.labelExtents", NOX_TRC("editor.cmd.view.label_extents.label", "Labels: Extents"), "", &editor::Layers::labelExtents, false);
     layerCmd("view.facing", NOX_TRC("editor.cmd.view.facing.label", "Facing Arrows"), "", &editor::Layers::facing, false);
     layerCmd("view.markDisabled", NOX_TRC("editor.cmd.view.mark_disabled.label", "Mark Disabled Objects"), "", &editor::Layers::markDisabled, false);
+    add("view.simple", NOX_TRC("editor.cmd.view.simple.label", "Simple View"), "View", "Ctrl+Shift+F", NOX_TRC("editor.cmd.view.simple.help", "Switches between the map's art and flat shapes."),
+        [this] { settings_.layers.view = settings_.layers.view ? 0 : 1; }, {}, [this] { return settings_.layers.view == 1; });
     layerCmd("view.schematic", NOX_TRC("editor.cmd.view.schematic.label", "Schematic Overlay"), "Ctrl+F", &editor::Layers::schematic, false);
     add("view.extents", NOX_TRC("editor.cmd.view.extents.label", "Extents: Hidden / Colliding / All"), "View", "F8", NOX_TRC("editor.cmd.view.extents.help", "Cycles the collision shapes shown."),
         [this] { settings_.layers.extents = (settings_.layers.extents + 1) % 3; }, {}, [this] { return settings_.layers.extents != 0; });

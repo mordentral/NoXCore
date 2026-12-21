@@ -1740,6 +1740,10 @@ label = 示意图叠加层
 [editor.cmd.view.see_through_walls]
 label = 透视视图中心附近的墙
 
+[editor.cmd.view.simple]
+help = 在地图美术画面和平面图形之间切换。
+label = 简易视图
+
 [editor.cmd.view.special_walls]
 help = 秘密墙显示为蓝色，可破坏墙为红色，窗户为青色。
 label = 特殊墙着色
@@ -2245,6 +2249,9 @@ special_walls = 特殊墙着色
 special_walls_help = 在绘制的地图上，秘密墙显示为蓝色，可破坏墙为红色，窗户为青色。
 triggers = 触发器和压力板范围框
 triggers_help = 触发器和压力板的区域（按其尺寸，旋转 45 度），以各自的颜色显示。
+view_help = 简易视图用平面图形代替美术画面：地板及其边缘用纯色，墙壁用沿其走向的线条（秘密墙蓝色、可破坏墙红色、窗户青色），物体用带名称的圆圈。
+view_normal = 视图：普通
+view_simple = 视图：简易
 walls = 墙
 waypoints = 路径点
 

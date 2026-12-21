@@ -1740,6 +1740,10 @@ label = 설계도 오버레이
 [editor.cmd.view.see_through_walls]
 label = 화면 중앙 근처 벽 투명하게
 
+[editor.cmd.view.simple]
+help = 맵의 그래픽과 단순한 도형 사이를 전환합니다.
+label = 간단히 보기
+
 [editor.cmd.view.special_walls]
 help = 비밀 벽은 파랑, 파괴 가능한 벽은 빨강, 창문은 청록.
 label = 특수 벽 색칠
@@ -2245,6 +2249,9 @@ special_walls = 특수 벽 색칠
 special_walls_help = 그려진 맵 위에 비밀 벽은 파랑, 파괴 가능한 벽은 빨강, 창문은 청록으로 표시.
 triggers = 트리거와 발판 상자
 triggers_help = 트리거와 압력판의 영역(크기대로, 45도 회전)을 그 색상으로 표시.
+view_help = 간단히 보기는 그래픽 대신 단순한 도형으로 그립니다. 바닥과 바닥 경계는 단색으로, 벽은 놓인 방향의 선으로(비밀 벽 파랑, 파괴 가능한 벽 빨강, 창문 청록), 오브젝트는 이름이 붙은 원으로 표시합니다.
+view_normal = 보기: 일반
+view_simple = 보기: 간단히
 walls = 벽
 waypoints = 웨이포인트
 
