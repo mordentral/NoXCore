@@ -4,6 +4,7 @@
 #include "inventory.hpp"
 
 #include "hud.hpp"
+#include "identify_durability.hpp"
 #include "pad/pad_glyphs.hpp"
 #include "player_art.hpp"
 #include "repair_shade.hpp"
@@ -1162,10 +1163,9 @@ bool Inventory::mouseDown(float x, float y, int w, int h, const nox::client::Wor
     if (identify_) {
         // The inventory window in mode 5: a press on an item shows it.
         if (const auto cell = cellAt(px, py); cell && !journal_) {
-            const auto& c = grid_.cell(*cell);
-            if (!c.items.empty()) {
-                identified_ = c.items.front();
-            }
+            const auto& c = grid_.cell(*cell); // (an empty cell: none)
+            identified_ = c.items.empty() ? std::nullopt : std::optional(c.items.front());
+            identifiedStock_.reset();
         }
         return true;
     }
@@ -1414,6 +1414,7 @@ void Inventory::toggleIdentify()
     } else {
         identify_ = true;
         identified_.reset();
+        identifiedStock_.reset();
     }
 }
 
@@ -1587,10 +1588,9 @@ bool Inventory::padAccept(const PadSpot& spot, int w, int h, SDL_Point ground, c
         }
         const auto& c = grid_.cell(spot.index);
         if (identify_) {
-            // Identify mode: the item shown.
-            if (!c.items.empty()) {
-                identified_ = c.items.front();
-            }
+            // Identify mode: the item shown (an empty cell: none).
+            identified_ = c.items.empty() ? std::nullopt : std::optional(c.items.front());
+            identifiedStock_.reset();
             return true;
         }
         if (shopMode_ != ShopMode::None) {
@@ -1972,9 +1972,23 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
     const float wx = x + 0x33;
     const float wy = y + 0xF;
     const auto& self = world.self();
-    const auto it = identified_ ? self.inventory.find(*identified_) : self.inventory.end();
+    // The item: one of ours, or the shop's (new: its durability its most).
+    std::optional<nox::client::InventoryItem> chosen;
+    if (identifiedStock_) {
+        const auto worn = static_cast<std::uint16_t>(identifiedStock_->durability);
+        chosen.emplace();
+        chosen->netCode = identifiedStock_->netCode;
+        chosen->typeId = identifiedStock_->typeId;
+        chosen->modifiers = identifiedStock_->modifiers;
+        chosen->health = worn;
+        chosen->maxHealth = worn;
+    } else if (identified_) {
+        if (const auto it = self.inventory.find(*identified_); it != self.inventory.end()) {
+            chosen = it->second;
+        }
+    }
     // Nothing chosen yet: how identifying works.
-    if (it == self.inventory.end()) {
+    if (!chosen) {
         const auto lines = font_->wrap(text("thing.db:IdentifyDescription"), size, 140 * s);
         float ly = wy;
         for (const auto& l : lines) {
@@ -1983,12 +1997,12 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
         }
         return;
     }
-    const auto& item = it->second;
+    const auto& item = *chosen;
     const TypeArt* a = art_.get(item.typeId);
     const nox::things::ThingDef* t =
         item.typeId >= 1 && item.typeId <= things_.things.size() ? &things_.things[item.typeId - 1u] : nullptr;
     // The title: "Item: <its name>"; its picture at the window's left.
-    const std::string name = names_ ? names_->name(*identified_, item.typeId, item.modifiers, world, {}) : std::string();
+    const std::string name = names_ ? names_->name(item.netCode, item.typeId, item.modifiers, world, {}) : std::string();
     float ly = wy;
     for (const auto& l : font_->wrap(text("GuiInv.c:IdentifyItem") + " " + name, size, 140 * s)) {
         font_->draw(l, (wx + 15) * s, ly * s, size, {255, 255, 255, 255});
@@ -2010,13 +2024,9 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
     };
     // Durability (in a network game by how worn it is).
     const int maxHealth = item.maxHealth.value_or(0);
-    const int health = item.health.value_or(maxHealth);
-    const char* wear = maxHealth == 0                   ? "GuiInv.c:IdentifyDurabilityIndestructable"
-                       : health == maxHealth            ? "GuiInv.c:IdentifyDurabilityNoDamage"
-                       : health >= maxHealth * 0.5      ? "GuiInv.c:IdentifyDurabilitySlight"
-                       : health < maxHealth * 0.25      ? "GuiInv.c:IdentifyDurabilitySevere"
-                                                        : "GuiInv.c:IdentifyDurabilityModerate";
-    lines.push_back(text(wear));
+    const IdentifyDurability wear = identifyDurability(item.health.value_or(maxHealth), maxHealth, (gameFlags_ & 0x800u) != 0,
+                                                       effect(1, "DurabilityMultiplierEffect", 1.0f));
+    lines.push_back(wear.numbers ? format(text(wear.id), {std::to_string(wear.health), std::to_string(wear.most)}) : text(wear.id));
     lines.emplace_back();
     lines.push_back(format(text("GuiInv.c:IdentifyWeight"), {std::to_string(weightOf(item.typeId))}));
     lines.emplace_back();
@@ -2117,9 +2127,16 @@ void Inventory::stopIdentify()
 {
     identify_ = false;
     identified_.reset();
+    identifiedStock_.reset();
 }
 
-std::optional<int> Inventory::identifyCursor(float x, float y, int w, int h) const
+void Inventory::identifyStock(std::optional<nox::client::TradeItem> item)
+{
+    identified_.reset();
+    identifiedStock_ = std::move(item);
+}
+
+std::optional<int> Inventory::identifyCursor(float x, float y, int w, int h, bool overStock) const
 {
     if (!identify_ || state_ != 2) {
         return std::nullopt;
@@ -2136,6 +2153,6 @@ std::optional<int> Inventory::identifyCursor(float x, float y, int w, int h) con
     if (in(kDoll, px, py)) {
         return std::nullopt;
     }
-    return 7; // IdentifyNo
+    return overStock ? 6 : 7; // (IdentifyNo)
 }
 } // namespace noxsdl

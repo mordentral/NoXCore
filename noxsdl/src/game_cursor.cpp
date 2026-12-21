@@ -54,9 +54,12 @@ void chooseCursor(App& app, bool inGame)
     app.cursorType = wide ? CursorType::Select : CursorType::Move;
     const auto& client = app.live->client();
     if (app.inventory && inGame) {
-        // Identify mode's hand over the tray and the magnifier, its no-hand elsewhere.
+        // Identify mode's hand over the tray, the magnifier and a shop's stock, its no-hand elsewhere.
         const SDL_FPoint m = mousePos(app);
-        if (const auto c = app.inventory->identifyCursor(m.x, m.y, app.camera.viewWidth, app.camera.viewHeight)) {
+        const int w = app.camera.viewWidth;
+        const int h = app.camera.viewHeight;
+        const bool overStock = app.tradeScreens && app.tradeScreens->overStock(m.x, m.y, w, h);
+        if (const auto c = app.inventory->identifyCursor(m.x, m.y, w, h, overStock)) {
             app.cursorType = static_cast<CursorType>(*c);
             return;
         }

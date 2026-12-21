@@ -98,6 +98,8 @@ public:
     /// The cursor the shop wants over the window or the inventory: Buy, Sell or Repair (the
     /// mode's), else nullopt.
     std::optional<int> shopCursor() const;
+    /// Whether output point (x, y) is over the shop's stock while it shows (Buy).
+    bool overStock(float x, float y, int w, int h) const;
 
     /// Opens and closes the windows as the world says; `voiceBusy`: speech is playing.
     void update(const nox::client::World& world, std::uint64_t nowMs, std::uint32_t frame, bool voiceBusy, int w,
@@ -139,6 +141,7 @@ private:
         std::array<std::uint8_t, 4> modifiers{0xFF, 0xFF, 0xFF, 0xFF};
         std::vector<std::uint16_t> items; ///< net codes; the last is the one bought first
         std::uint32_t price = 0;
+        std::uint32_t durability = 0; ///< its first's
     };
     struct OfferSlot {
         std::uint16_t typeId = 0;
@@ -180,6 +183,8 @@ private:
     /// A press on stock slot `slot` (Buy mode), at layout point `l`: the amount box for it, or not
     /// enough gold. Whether it was a slot with stock.
     bool pressStock(int slot, SDL_FPoint l);
+    /// Identify mode's press on the stock: that slot's item shown in the inventory's page.
+    void identifyStock(std::optional<int> slot);
     /// (noxcpp) The pad's way through these windows: every button's edge (padLeave), the stock's
     /// and the offers' cells.
     void padWindows();

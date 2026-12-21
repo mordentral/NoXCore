@@ -523,6 +523,10 @@ bool TradeScreens::padStock(gui::Window& self, gui::NavInput in)
     const SDL_Rect cell{r.x + col * kCell, r.y + row * kCell - shop_.scroll, kCell, kCell}; // (the pad's)
     switch (in) {
     case gui::NavInput::Accept:
+        if (inventory_.identifying()) {
+            identifyStock(padStock_);
+            return true;
+        }
         pressStock(padStock_, SDL_FPoint{static_cast<float>(r.x + col * kCell + kCell / 2),
                                          static_cast<float>(r.y + row * kCell - shop_.scroll + kCell / 2)});
         return true;
@@ -813,6 +817,7 @@ void TradeScreens::syncStock(const nox::client::World& world)
         if (slot->items.empty()) {
             slot->typeId = i.typeId;
             slot->modifiers = i.modifiers;
+            slot->durability = i.durability;
         }
         if (slot->items.size() < 32) {  // (a slot shows at most 32)
             slot->items.push_back(i.netCode);
@@ -820,6 +825,23 @@ void TradeScreens::syncStock(const nox::client::World& world)
         slot->price = i.value;
         shown.insert(i.netCode);
     }
+}
+
+bool TradeScreens::overStock(float x, float y, int w, int h) const
+{
+    return shop_.open && shop_.mode == 2 && !amount_ && !messageBox_ &&
+           inRect(gui_.layoutPoint(x, y, w, h), rectOf(shop_.window ? shop_.window->find(kShopArea) : nullptr));
+}
+
+void TradeScreens::identifyStock(std::optional<int> slot)
+{
+    // Identifying, a press on the stock shows the item instead of buying it (an empty cell: none).
+    if (!slot || shop_.slots[static_cast<std::size_t>(*slot)].items.empty()) {
+        inventory_.identifyStock(std::nullopt);
+        return;
+    }
+    const StockSlot& s = shop_.slots[static_cast<std::size_t>(*slot)];
+    inventory_.identifyStock(nox::client::TradeItem{s.items.back(), s.typeId, s.price, s.durability, s.modifiers});
 }
 
 std::optional<int> TradeScreens::stockAt(SDL_FPoint l) const
@@ -1412,6 +1434,10 @@ bool TradeScreens::handleEvent(const SDL_Event& event, const nox::client::World&
     if (!modal) {
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
             const SDL_FPoint l = gui_.layoutPoint(event.button.x, event.button.y, w, h);
+            if (inventory_.identifying() && overStock(event.button.x, event.button.y, w, h)) {
+                identifyStock(stockAt(l));
+                return true;
+            }
             if (shop_.open && shop_.mode == 2) {
                 if (const auto slot = stockAt(l)) {
                     pressStock(*slot, l);

@@ -28,7 +28,8 @@
 //              what's carried against what can be). Closing the panel puts both back.
 //   identify   the magnifier in the special column: a click on an item shows what
 //              it is over the doll (identify.wnd): durability, weight, armour value or
-//              damage, enchantments, description; the magnifier again (or the right button)
+//              damage, enchantments, description; a click on a shop's stock shows that item the
+//              same way (identifyStock); the magnifier again (or the right button)
 //              leaves it. The map's square is lit while the map is up.
 //   buffs      under the panel (moving with it, so at the top of the screen while it's shut,
 //              inventoryDrawAllMB): an icon for each enchantment on us (its spell's) and each item power
@@ -153,7 +154,14 @@ public:
     /// A shop's modes that take over a press on a cell: Sell asks what the item fetches
     /// (clientTradeMB), Repair what mending it costs (the mouse handler's mode 6); `pick` gets its net code.
     enum class ShopMode : std::uint8_t { None, Sell, Repair };
-    void setShopMode(ShopMode mode) { shopMode_ = mode; }
+    /// Sell and Repair take the clicks on the cells, so they end identify mode.
+    void setShopMode(ShopMode mode)
+    {
+        shopMode_ = mode;
+        if (mode != ShopMode::None) {
+            stopIdentify();
+        }
+    }
     ShopMode shopMode() const { return shopMode_; }
     void setShopPick(std::function<void(std::uint16_t)> pick) { shopPick_ = std::move(pick); }
     /// Whether a weapon swap is under way (the weapon panel shows no fist meanwhile).
@@ -183,9 +191,11 @@ public:
     bool onSecondaryBox(float x, float y, int w, int h) const;
     /// Leaves identify mode (the right button, or the magnifier again).
     void stopIdentify();
-    /// The cursor identify mode wants at output point (x, y): Identify over the tray,
-    /// the magnifier or the shop's stock, IdentifyNo elsewhere, nullopt over the doll.
-    std::optional<int> identifyCursor(float x, float y, int w, int h) const;
+    /// Identify mode shows an item of the shop's stock, or none (how identifying works).
+    void identifyStock(std::optional<nox::client::TradeItem> item);
+    /// The cursor identify mode wants at output point (x, y): Identify over the tray, the magnifier
+    /// or the shop's stock (`overStock`), IdentifyNo elsewhere, nullopt over the doll.
+    std::optional<int> identifyCursor(float x, float y, int w, int h, bool overStock) const;
     /// How many items share `netCode`'s cell, 1 if it isn't in one.
     int stackSize(std::uint16_t netCode) const;
     /// An item's picture centred on (gx, gy), in its item colours: output pixels / `s`.
@@ -407,6 +417,7 @@ private:
     bool stats_ = false;       ///< the doll shows the stats
     bool identify_ = false;    ///< identify mode (mode 5)
     std::optional<std::uint16_t> identified_; ///< the item identify shows
+    std::optional<nox::client::TradeItem> identifiedStock_; ///< or the shop's (one or the other)
     int trayScroll_ = 0;       ///< the tray's scroll while the journal has the arrows
     int journalScroll_ = 0;
     int journalHeight_ = 0;    ///< the journal's text height (Gui_Journal_UpdateTextHeight), for its scroll range
