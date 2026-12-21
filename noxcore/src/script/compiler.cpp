@@ -396,7 +396,7 @@ using ExprP = std::unique_ptr<Expr>;
 struct Stmt {
     enum class K : std::uint8_t {
         Block, Decl, Expr, If, While, For, Switch, Case, Default, Break, Continue, Return, Goto,
-        Label, GotoIf, GotoIfNot, Empty,
+        Label, GotoIf, GotoIfNot, End, Empty,
     };
     K k = K::Empty;
     SourceLoc loc;
@@ -933,6 +933,14 @@ private:
                 expect(",");
                 SourceLoc l;
                 identifier(s->name, l);
+                expect(")");
+                expect(";");
+                return s;
+            }
+            if (t.text == "__end") {
+                next();
+                auto s = make(Stmt::K::End, loc);
+                expect("(");
                 expect(")");
                 expect(";");
                 return s;
@@ -2232,6 +2240,14 @@ private:
             emit(w(Op::Return0));
             break;
         }
+        case Stmt::K::End:
+            // The function's end instruction, here: what some other compilers wrote for a void
+            // function's `return;` (the game runs it as Return0).
+            if (fn_->info->returns != Type::Void) {
+                error(s.loc, l10n::format(NOX_TR("editor.script.compile.must_return", "the function {name} must return a {type}"), {{"name", fn_->name}, {"type", typeName(fn_->info->returns)}}));
+            }
+            emit(w(Op::Return));
+            break;
         case Stmt::K::Goto:
             emit(w(Op::Jump), 0);
             fn_->gotos.emplace_back(here() - 1, s.name, s.loc);

@@ -109,6 +109,7 @@ struct DStmt {
     NodeP e;                    ///< the expression, condition, returned value, case value or switch value
     std::vector<DStmt> a, b;    ///< then / body, else
     bool hasElse = false;
+    bool end = false;           ///< a Return statement that is the end instruction (`__end();`)
     std::uint32_t addr = 0;     ///< a marker's or goto's word; a reserved string's id
     VarKey temp;                ///< a switch's temporary
 };
@@ -474,7 +475,9 @@ private:
             }
             for (std::size_t i = 0; i + 1 < ins_[f].size(); ++i) {
                 const Ins& in = ins_[f][i];
-                if (in.o() == Op::Return) {
+                // (A void function's end instruction mid-way: some other compilers' `return;`,
+                // written back as `__end();`.)
+                if (in.o() == Op::Return && (f < 2 || fns[f].returns)) {
                     throw Failure(fns[f].name + ": a Return before the end");
                 }
                 if (in.o() == Op::Jump || in.o() == Op::JumpIf || in.o() == Op::JumpIfNot) {
@@ -896,6 +899,7 @@ private:
                 st.clear();
                 break;
             case Op::Return:
+                st.clear();
                 break;
             default:
                 if (const detail::BinaryInstruction b = detail::binaryInstruction(o); b.row) {
@@ -1550,8 +1554,18 @@ private:
                 continue;
             }
             switch (o) {
-            case Op::Return:
-                throw Failure("Return inside a region");
+            case Op::Return: {
+                if (pc == codeEnd_) {
+                    throw Failure("Return inside a region");
+                }
+                DStmt r;
+                r.k = DStmt::K::Return;
+                r.end = true;
+                flush(st, out);
+                out.push_back(std::move(r));
+                pc += in.size;
+                break;
+            }
             case Op::Return0: {
                 DStmt r;
                 r.k = DStmt::K::Return;
@@ -1853,7 +1867,10 @@ private:
                 continue;
             }
             DStmt s;
-            if (o == Op::Return0) {
+            if (o == Op::Return) {
+                s.k = DStmt::K::Return;
+                s.end = true;
+            } else if (o == Op::Return0) {
                 s.k = DStmt::K::Return;
                 if (file_.functions[f_].returns) {
                     s.e = popValue(st);
@@ -2172,7 +2189,7 @@ private:
                 out += pad + "continue;\n";
                 break;
             case DStmt::K::Return:
-                out += pad + (s.e ? "return " + val(*s.e, rtype_[f_]) + ";\n" : "return;\n");
+                out += pad + (s.end ? std::string("__end();\n") : s.e ? "return " + val(*s.e, rtype_[f_]) + ";\n" : "return;\n");
                 break;
             case DStmt::K::Goto:
                 out += pad + "goto " + label(s.addr) + ";\n";

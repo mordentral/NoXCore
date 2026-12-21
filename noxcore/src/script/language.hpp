@@ -13,7 +13,7 @@ namespace nox::script::detail {
 /// The words no variable or function may be named.
 inline constexpr std::string_view kKeywords[] = {"if",     "else",     "while",  "for",  "switch", "case",  "default",
                                                  "break",  "continue", "return", "goto", "int",    "float", "string",
-                                                 "object", "void",     "__goto_if", "__goto_ifnot", "do"};
+                                                 "object", "void",     "__goto_if", "__goto_ifnot", "__end", "do"};
 
 /// The language's own globals, GLOBAL's first four symbols (ScriptHost::setLanguageGlobals: -2
 /// the trigger, -1 the caller, 1, 0).
