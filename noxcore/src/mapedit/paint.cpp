@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <sstream>
 
 namespace nox::mapedit {
@@ -750,12 +751,46 @@ Op withEdgesAtWalls(const MapDocument& doc, const things::ThingDb& things, const
             for (const auto& c : w->cells) changed.push_back(c.cell);
         }
     }
-    if (changed.empty()) return wallOp;
-    // The edges as they'd be with the walls changed (on a copy: the op goes through the history).
+    if (changed.empty() || !options.wallBlock) return wallOp; // (without wall block no lap depends on a wall)
+    // The walls as they'll be (on a copy: the op goes through the history).
     MapDocument after = doc;
     applyOp(after, wallOp);
-    const Op edges = autoEdgeOp(after, things, rules, options, tilesAtWalls(changed), custom);
-    wallOp.parts.insert(wallOp.parts.end(), edges.parts.begin(), edges.parts.end());
+    const VariantAnchors anchors = VariantAnchors::learn(after, things);
+    // A wall decides only whether laps cross the borders it lies on. Those borders are redone
+    // only where the tiles on both sides have just what the rules gave them with the walls as
+    // they were: edges made some other way (a stock map's, the Edge tool's) mean the mapper laid
+    // that floor out, and they stay, the tile's and its neighbour's.
+    std::map<TileCell, bool> ruledOf;
+    const auto ruled = [&](TileCell t) {
+        auto it = ruledOf.find(t);
+        if (it == ruledOf.end()) {
+            const map::FloorTile* tile = tileAtCell(doc, t);
+            const bool r = !tile || (!custom.contains(t) && tile->edges == autoEdges(doc, things, rules, options, anchors, t));
+            it = ruledOf.emplace(t, r).first;
+        }
+        return it->second;
+    };
+    SetTiles part;
+    for (const TileCell t : tilesAtWalls(changed)) {
+        const map::FloorTile* tile = tileAtCell(doc, t);
+        if (!tile || (options.excludeFloor && tile->image == *options.excludeFloor) || !ruled(t)) continue;
+        int toward = 0; // the neighbours across a border the walls opened or closed, whose edges are the rules'
+        bool all = true;
+        for (int n = 0; n < 8; ++n) {
+            if (wallBetween(doc, t, n) == wallBetween(after, t, n)) continue;
+            if (ruled(offset(t, n))) toward |= 1 << n;
+            else all = false;
+        }
+        if (toward == 0) continue;
+        auto now = autoEdges(after, things, rules, options, anchors, t);
+        // (Every such border: the rules' edges whole, as recomputing every edge gives them.)
+        if (!all) now = mergeEdges(things, tile->edges, now, toward);
+        if (now == tile->edges) continue;
+        map::FloorTile next = *tile;
+        next.edges = std::move(now);
+        part.tiles.push_back({t.gx, t.gy, std::move(next)});
+    }
+    if (!part.tiles.empty()) wallOp.parts.push_back(std::move(part));
     return wallOp;
 }
 

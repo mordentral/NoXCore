@@ -297,9 +297,11 @@ Op lapOntoOp(const MapDocument& doc, const things::ThingDb& things, const Picked
 /// The tiles a wall at each cell is a vertex of (the four round it: N, E, S and W of their
 /// diamonds), whose edges a wall there can block (AutoEdgeOptions::wallBlock).
 std::set<TileCell> tilesAtWalls(const std::vector<Cell>& cells);
-/// `wallOp` (walls placed, removed or re-faced) with the floor edges round the walls it changes
-/// recomputed (the tiles they are a vertex of: wall block), as one op: the walls' parts, then one
-/// SetTiles part for the tiles whose edges change (none: the op as given).
+/// `wallOp` (walls placed, removed or re-faced) with the floor edges across the borders it opens
+/// or closes redone (wall block), as one op: the walls' parts, then one SetTiles part for the
+/// tiles whose edges change (none: the op as given). Only where the tiles on both sides of such a
+/// border have exactly the rules' edges with the walls as they were: edges made another way (a
+/// stock map's, hand-placed, custom cells) stay, and so does everything with wall block off.
 Op withEdgesAtWalls(const MapDocument& doc, const things::ThingDb& things, const EdgeRules& rules, const AutoEdgeOptions& options,
                     Op wallOp, const std::set<TileCell>& custom = {});
 

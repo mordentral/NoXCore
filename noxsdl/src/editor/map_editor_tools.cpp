@@ -1074,7 +1074,7 @@ void MapEditor::wallToolPanel()
     ImGui::Checkbox(NOX_TRI("editor.tools.wall.replace", "Replace existing walls"), &wallReplace_);
     ImGui::Checkbox(NOX_TRI("editor.tools.wall.edges", "Recompute floor edges at walls"), &wallEdges_);
     help(NOX_TRC("editor.tools.wall.edges_help",
-                 "Placing or removing walls recomputes the auto-edges of the floor tiles the walls touch (wall block: no edge laps across a wall). Hand-edited tiles are kept."));
+                 "Placing or removing walls redoes the floor edges across them by the edge rules (wall block: no edge laps across a wall), where the tiles on both sides have just the rules' edges. Edges made any other way (a stock map's, hand-edited tiles) are kept."));
     ImGui::Checkbox(NOX_TRI("editor.tools.wall.reface", "Re-face neighbours on erase"), &wallReface_);
     help(NOX_TRC("editor.tools.wall.reface_help", "A removed wall's neighbours take the shape of what they still join (the old editor left them as they were)."));
 }
