@@ -64,6 +64,12 @@ include(NoxWindowsResources)
 add_subdirectory(noxcore)
 add_subdirectory(modes) # (the game modes built in: hosts and the client link nox::modes)
 
+# The dedicated server (noxserver/): no window, no SDL.
+option(NOX_BUILD_SERVER "Build the dedicated server (noxserver)" ON)
+if(NOX_BUILD_SERVER)
+    add_subdirectory(noxserver)
+endif()
+
 # Development tools, built when the tree has them (the published source has none).
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/CMakeLists.txt")
     add_subdirectory(tools)

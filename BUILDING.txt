@@ -7,8 +7,8 @@ NoX Core is a modern client for Nox 1.2b (Westwood Studios, 2000), in C++20: the
 with new features, for today's hardware; the bugs bad actors can use are fixed, the quirks that
 have become part of how the game is played are kept. It is written from scratch, from our
 own analysis of how the game behaves; no code from the original game is included. It is a
-playable client (noxsdl, built as noxcore.exe) on an engine library (noxcore), and the NoX
-Content Editor (noxcontent) for the game's files. The client speaks the original game's network
+playable client (noxsdl, built as noxcore.exe) on an engine library (noxcore), a dedicated server
+(noxserver), and the NoX Content Editor (noxcontent) for the game's files. The client speaks the original game's network
 protocol, so it can join and host games alongside the original program.
 
 It contains none of the game's content. You need your own installed copy of Nox (GOG, Origin
@@ -69,6 +69,7 @@ Useful options (-DNAME=VALUE on the first cmake line):
                         the programs, so leave it empty for builds you give to others
   NOX_BUILD_VIDEOTOOLS  the NoX Content Editor, noxcontent (ON by default; needs NOX_BUILD_SDL)
   NOX_BUILD_SDL         the client and everything on SDL (ON by default)
+  NOX_BUILD_SERVER      the dedicated server, noxserver (ON by default)
   NOX_TEST_COMMANDS     the "nx" test commands on a host's console (spawn, give, god...), and
                         noxsdl's debug switches that show more than a game does (lighting and
                         line of sight off, the ambient light, --trace-fade). OFF by default, which
@@ -110,6 +111,17 @@ build/<preset>/videotools/noxcontent). To build it alone:
 Put it beside noxcore.exe; it finds the game the way the client does. How to use it:
 videotools/CONTENT_EDITOR.txt.
 
+The dedicated server
+--------------------
+noxserver hosts a game with no window. It is built with the client, to
+build\<preset>\noxserver\noxserver.exe (Linux: build/<preset>/noxserver/noxserver). To build it
+alone, with none of the graphics or sound packages above:
+
+  cmake --preset linux-release -DNOX_BUILD_SDL=OFF
+  cmake --build --preset linux-release --target noxserver
+
+How to run one: noxserver/README.txt.
+
 Tests
 -----
 The published source carries no unit tests, so NOX_BUILD_TESTS and NOX_TEST_COMMANDS are OFF by
@@ -127,6 +139,7 @@ Layout
                state, the game simulation a hosted game runs on, map scripts. No SDL.
   noxsdl/      the playable client on SDL3 (noxcore.exe; Linux: noxcore): menus, HUD, rendering
                (GPU shaders), audio, console, the map editor.
+  noxserver/   the dedicated server: hosts a game with no window.
   videotools/  the NoX Content Editor (noxcontent) on SDL3 and Dear ImGui.
   cmake/       warning flags, pinned dependencies and the patches applied to them.
   docs/        original_bugs.md (the original game's bugs, and which are fixed or kept) and

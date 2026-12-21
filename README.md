@@ -29,6 +29,7 @@ original game is included.
   suggestions, play-testing with F5, and editing together with friends.
 - **Hosting** from the menus with the original's full server settings, bots, map voting and
   faster updates for NoX Core players.
+- **Dedicated server:** `noxserver` hosts a game with no window, on Windows or Linux.
 - **Graphics:** widescreen, any window size, per-pixel lighting, bloom, and an optional pack of
   HD images.
 - **Mods:** game modes written in Luau, loaded from the `mods` folder.
@@ -85,12 +86,17 @@ them, a deleted character's or saved game's too, and puts one back.
 and the client offers to download and install it (only the package's own files, the mods it ships
 among them: never saves, settings, the HD pack or mods of your own). Builds from source have no `updateloc.txt` and never contact anything.
 
+**Dedicated server:** `noxserver --host Estate --game-dir DIR` hosts a game with no window. Its
+guide, with the options, port and service set-up, is [noxserver/README.txt](noxserver/README.txt).
+It can be built on its own, without the graphics and sound packages (see BUILDING.txt).
+
 ## What's in this repository
 
 | Folder | What it holds |
 |---|---|
 | `noxcore/` | The engine library: the game's file formats, its network protocol, and the game simulation that hosted games run on. |
 | `noxsdl/` | The NoX Core client on SDL3: menus, play, hosting, rendering, audio and the map editor. |
+| `noxserver/` | The dedicated server: hosts a game with no window. |
 | `modes/` | The built-in game modes (Delve, Undead Tide, the co-op campaign) and the Luau scripting that mods use. |
 | `mods/` | Mods written in Luau: Deep Delve, an action-RPG mode in development and the example to learn from. |
 | `videotools/` | The NoX Content Editor (`noxcontent`). How to use it: `videotools/CONTENT_EDITOR.txt`. |
