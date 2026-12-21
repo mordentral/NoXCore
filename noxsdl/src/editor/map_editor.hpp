@@ -691,7 +691,7 @@ private:
     void drawPick(ImDrawList* dl, const ImVec2& origin);
     /// Picking's mouse: true when a pick request took the frame's input.
     bool pickInput(const nox::mapedit::WorldPoint& w, bool hovered);
-    bool wallEdges_ = true;                    ///< placing or removing walls recomputes the floor edges at them
+    bool wallEdges_ = false;                   ///< placing or removing walls recomputes the floor edges at them (off by default)
     bool moveDoor_ = false;                    ///< the move being dragged grabbed a door: it moves on the grid
     void viewObjects();                        ///< the view's objects made again from the document (no rebuild)
     void viewAmbient();                        ///< the view's ambient and polygons from the document (no rebuild)
