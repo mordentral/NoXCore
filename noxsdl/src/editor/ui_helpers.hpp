@@ -1,6 +1,6 @@
-// Small ImGui pieces the map editor's panels share: the hover help, a colour from its bytes, an SDL
-// texture as ImGui's texture id, a held number field, and the system file dialog's answer kept for
-// the next frame.
+// Small ImGui pieces the map editor's panels share: the hover help, a wrapping button row, a colour
+// from its bytes, an SDL texture as ImGui's texture id, a held number field, and the system file
+// dialog's answer kept for the next frame.
 #pragma once
 
 #include "editor/file_pick.hpp"
@@ -49,6 +49,16 @@ inline void labelRow(const char* label, float fieldX, const char* helpText = nul
     help(helpText, helpFlags);
     ImGui::SameLine(fieldX);
     ImGui::SetNextItemWidth(-FLT_MIN);
+}
+
+/// SameLine when a button labelled `next` still fits on the line, else the next item starts a new
+/// row: a row of buttons wraps in a narrow (docked) panel instead of running off its edge.
+inline void flow(const char* next)
+{
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float w = ImGui::CalcTextSize(next, nullptr, true).x + st.FramePadding.x * 2;
+    const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+    if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + w <= right) ImGui::SameLine();
 }
 
 inline ImU32 col(int r, int g, int b, int a = 255)

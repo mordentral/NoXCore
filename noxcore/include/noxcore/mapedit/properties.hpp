@@ -152,8 +152,18 @@ const std::vector<NamedValue>& spellUsageValues();
 /// The creature starting actions (ACTION_* names the map may name).
 std::vector<std::string> actionNames();
 /// The names a field of this kind picks from (spells, abilities, creatures, enchantments...);
-/// Modifier: those modifier.bin allows on `item` in `slot`.
+/// Modifier: those that take hold on `item` in `slot` (modifierChoices' that do).
 std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::string_view item = {}, int slot = -1);
+/// A modifier for an item's slot, and whether it does anything there (an effect the game runs for
+/// that slot of that item, or a colour it draws).
+struct ModifierChoice {
+    std::string name;
+    bool takesHold = false;
+};
+/// Every modifier.bin modifier, of any section, in modifier.bin's order, for `slot` (0-3) of `item`
+/// (the panel's "show all": the game loads any of them in any slot; those that don't take hold
+/// are drawn greyed). Empty without the modifiers or for another slot.
+std::vector<ModifierChoice> modifierChoices(const FieldContext& ctx, std::string_view item, int slot);
 /// ENCHANT_* names (buffs).
 std::vector<std::string> enchantNames();
 

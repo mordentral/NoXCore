@@ -773,7 +773,7 @@ void ObjectTools::browserPanel()
     help(NOX_TRC("editor.browser.cell_help", "Thumbnail size."));
     for (std::size_t i = 0; i < std::size(kChips); ++i) {
         const std::uint32_t classes = kChips[i];
-        ImGui::SameLine();
+        editor::flow(chipLabel(i));
         const bool on = (classMask_ & classes) == classes && classMask_ != 0;
         if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
         if (ImGui::SmallButton(chipLabel(i))) classMask_ = on ? (classMask_ & ~classes) : (classMask_ | classes);
@@ -782,8 +782,9 @@ void ObjectTools::browserPanel()
     }
     if (thumbs_) {
         if (const auto n = thumbs_->pending()) {
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", nox::l10n::format(NOX_TR("editor.browser.thumbs_pending", "thumbnails: {n} to draw"), {{"n", n}}).c_str());
+            const std::string t = nox::l10n::format(NOX_TR("editor.browser.thumbs_pending", "thumbnails: {n} to draw"), {{"n", n}});
+            editor::flow(t.c_str());
+            ImGui::TextDisabled("%s", t.c_str());
         }
     }
     // The tree | the grid | the details card.

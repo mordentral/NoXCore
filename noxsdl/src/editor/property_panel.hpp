@@ -133,7 +133,14 @@ private:
     bool edit(nox::mapedit::ObjId id, const std::string& label, const std::function<void(nox::mapedit::DocObject&)>& change);
     /// A combo of names (with a filter box: the names, and object types' game names); true when
     /// `value` changed. `thumbs`: object types, each row with its mini icon (the inventory rows').
-    bool nameCombo(const char* id, std::string& value, const std::vector<std::string>& names, bool allowNone = true, bool thumbs = false);
+    /// `greyed` (one per name, not with `thumbs`): rows drawn greyed, still pickable.
+    bool nameCombo(const char* id, std::string& value, const std::vector<std::string>& names, bool allowNone = true, bool thumbs = false,
+                   const std::vector<bool>* greyed = nullptr);
+    /// An item slot's modifier picker: those that take hold there, or with "show all" every
+    /// modifier, the others greyed (modifierChoices).
+    bool modifierCombo(const char* id, std::string& value, const std::string& itemType, int slot);
+    /// The "show all modifiers" checkbox (the item's slots and a shop's items).
+    void showAllModifiersBox();
     /// A list's small number box (`width` unscaled), committed when let go: the value typed then.
     std::optional<int> intOnRelease(const char* id, int value, float width);
     /// A full-width "drop ... here" button taking the content browser's thumbnails: the type
@@ -166,6 +173,7 @@ private:
     std::string comboFilter_; ///< ...with this in its filter
     std::string focusField_;  ///< (tests: props-focus:) the field whose text box takes the keyboard next frame
     bool showRuntimeFlags_ = false;
+    bool showAllModifiers_ = false; ///< modifier pickers list every modifier (this session only)
     std::string scrollTo_;                           ///< a section to scroll to (a test's step)
     bool twoWay_ = true;                             ///< link pickers set the partner's link back
     std::map<unsigned int, std::string> textEdits_;  ///< text fields being typed in (by ImGui id)

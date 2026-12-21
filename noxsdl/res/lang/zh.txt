@@ -3156,7 +3156,7 @@ help = 它的音效组（soundset.bin）。
 label = 语音
 
 [editor.prop.door.current]
-help = 门当前的转角（0..31）；门关闭时等于关闭方向。
+help = 门板当前所在的方向（0..31，8 为四分之一圈）：关闭的门等于关闭方向，其他数值则让门开着摆放。游戏会一直保持这样，直到有东西推动这扇门；松开后，门会转回并关上（禁用的门除外，它停在被留下的位置；上锁的门推不动）。被推动时，门最多从关闭方向向任一侧转动 12。请在“悬挂方向”之后设置它，因为“悬挂方向”会同时设置两者。
 label = 当前转角
 
 [editor.prop.door.direction]
@@ -3813,6 +3813,7 @@ advanced_help = 含义部分已知的字段，或游戏保持的运行状态（�
 browse_strings_help = 浏览游戏的字符串（nox.csf）。
 degrees = 度
 dial_help = 拖动指针（5 度一档；按住 Ctrl：自由）。0 指向东，四分之一圈指向南（世界的 y 向下增长）。
+door_dial_help = 拖动门板旋转：吸附到 8 个方向（每 4 一档）；按住 Ctrl：32 个方向任选。
 door_turn_help = 32 个方向中的任意一个（Ctrl+单击可输入数值）。
 drop_item = 将物品拖放到此处
 enum_value = 值{n}
@@ -3825,6 +3826,8 @@ map_name_help = 或输入地图名称（须在 maps 文件夹中；游戏的缓�
 mixed = （混合）
 mixed_help = （所选物体在此处不同。）
 mixed_types = （混合类型：选择后会全部更改）
+mods_show_all = 显示全部修饰
+mods_show_all_help = 每个栏位的列表显示所有修饰。灰色：在此栏位对此物品无效（仍可选择；游戏会载入它，但它在这里不起作用）。不勾选时，列表只显示有效的修饰。
 n_objects = {n}个物体
 no_extent = 没有物体的 extent 为{n}
 no_match = 没有匹配“{filter}”的内容

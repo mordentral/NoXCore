@@ -3181,7 +3181,7 @@ help = Its sound set (soundset.bin).
 label = Voice
 
 [editor.prop.door.current]
-help = The door's swing now (0..31); equal to the shut direction for a shut door.
+help = Where the door's leaf is now (0..31, 8 a quarter turn): its shut direction for a shut door, any other to place it open. The game keeps it so until something pushes the door; let go, it then swings back shut (not a disabled door, which stays where it's left; a locked door can't be pushed). Pushed, a door turns at most 12 either way from shut. Set it after Hangs, which sets both.
 label = Current swing
 
 [editor.prop.door.direction]
@@ -3838,6 +3838,7 @@ advanced_help = Fields whose meaning is partly known, or running state the game 
 browse_strings_help = Browse the game's strings (nox.csf).
 degrees = degrees
 dial_help = Drag the needle (5-degree steps; Ctrl: free). 0 points east, a quarter turn south (the world's y grows down).
+door_dial_help = Drag the leaf round: it snaps to the 8 directions (every 4); Ctrl: any of the 32.
 door_turn_help = Any of the 32 directions (Ctrl+click to type one).
 drop_item = drop an item here
 enum_value = value {n}
@@ -3850,6 +3851,8 @@ map_name_help = Or type a map's name (one in the maps folder; the game's buffer 
 mixed = (mixed)
 mixed_help = (The selected objects differ here.)
 mixed_types = (mixed types: a pick changes them all)
+mods_show_all = Show all modifiers
+mods_show_all_help = Each slot's list holds every modifier. Greyed: no effect on this item in this slot (it can still be picked; the game loads it and it does nothing there). Unticked, the lists hold only those that do something.
 n_objects = {n} objects
 no_extent = no object has extent {n}
 no_match = Nothing matches "{filter}"

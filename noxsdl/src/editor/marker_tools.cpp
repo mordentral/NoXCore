@@ -84,15 +84,7 @@ struct IdScope {
     IdScope& operator=(const IdScope&) = delete;
 };
 
-/// SameLine when a button labelled `next` still fits on the line (narrow docked panels wrap).
-void flow(const char* next)
-{
-    const ImGuiStyle& st = ImGui::GetStyle();
-    const float w = ImGui::CalcTextSize(next, nullptr, true).x + st.FramePadding.x * 2;
-    const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-    if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + w <= right) ImGui::SameLine();
-}
-
+using editor::flow;
 using editor::hexText;
 using editor::numbersAfter;
 using nox::l10n::format;
@@ -1345,8 +1337,8 @@ void MarkerTools::waypointProperties()
     if (!in.empty()) {
         ImGui::TextDisabled("%s", NOX_TRC("editor.waypoints.linked_from", "Linked from:"));
         for (const auto& [id, f] : in) {
-            ImGui::SameLine();
             const std::string b = std::to_string(id) + "##in" + std::to_string(id);
+            flow(b.c_str());
             if (ImGui::SmallButton(b.c_str())) {
                 if (const auto* s = me::findWaypoint(doc, id)) {
                     locate(s->x, s->y);

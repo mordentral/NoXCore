@@ -492,10 +492,19 @@ void doorFields(std::vector<FieldDesc>& out, std::uint16_t v)
         d.names = ways;
         out.push_back(std::move(d));
     }
+    // Where the leaf is now. The game keeps a map's door as it's stored: every new object but a
+    // door goes on the updatable list, so a door loaded open stays open till something pushes it
+    // (then, let go, an enabled one swings back shut the shorter way round: its update). Only a
+    // solo save's load puts an open door back on the list.
     FieldDesc cur = num<xf::Door>("door.current", grp::kDoor, NOX_TRK("editor.prop.door.current.label", "Current swing"),
-                                  NOX_TRK("editor.prop.door.current.help", "The door's swing now (0..31); equal to the shut direction for a shut door."),
+                                  NOX_TRK("editor.prop.door.current.help",
+                                          "Where the door's leaf is now (0..31, 8 a quarter turn): its shut direction for a shut door, any other "
+                                          "to place it open. The game keeps it so until something pushes the door; let go, it then swings back "
+                                          "shut (not a disabled door, which stays where it's left; a locked door can't be pushed). Pushed, a "
+                                          "door turns at most 12 either way from shut. Set it after Hangs, which sets both."),
                                   &xf::Door::currentDirection, 0, 31);
-    out.push_back(adv(cur));
+    cur.kind = Kind::DoorDirection;
+    out.push_back(std::move(cur));
 }
 
 void triggerFields(std::vector<FieldDesc>& out, std::uint16_t v, bool plate)
@@ -1392,11 +1401,8 @@ std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::
         // Every modifier, of any section, whose effect (or colour) takes hold in this slot of this
         // item, in modifier.bin's order (modifierTakesHold above: the map loader takes any name in
         // any slot; ALLOWED_* only steer the game's own random items).
-        if (ctx.modifiers && slot >= 0 && slot < 4) {
-            const ModifierUse use = modifierUse(ctx, item);
-            for (const auto& m : ctx.modifiers->modifiers) {
-                if (modifierTakesHold(m, slot, use)) out.push_back(m.name);
-            }
+        for (auto& c : modifierChoices(ctx, item, slot)) {
+            if (c.takesHold) out.push_back(std::move(c.name));
         }
         break;
     case Kind::Thing:
@@ -1406,6 +1412,16 @@ std::vector<std::string> namesFor(FieldKind kind, const FieldContext& ctx, std::
         break;
     default: break;
     }
+    return out;
+}
+
+std::vector<ModifierChoice> modifierChoices(const FieldContext& ctx, std::string_view item, int slot)
+{
+    std::vector<ModifierChoice> out;
+    if (!ctx.modifiers || slot < 0 || slot >= 4) return out;
+    const ModifierUse use = modifierUse(ctx, item);
+    out.reserve(ctx.modifiers->modifiers.size());
+    for (const auto& m : ctx.modifiers->modifiers) out.push_back({m.name, modifierTakesHold(m, slot, use)});
     return out;
 }
 
