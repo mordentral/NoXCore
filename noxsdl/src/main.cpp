@@ -2581,6 +2581,17 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         drawWorld3D(app, light, extra, liveCodes, sight);
     } else {
         const std::uint64_t worldDrawStart = app.frameStats ? SDL_GetTicksNS() : 0;
+        app.view->setFadeObjects(app.fadeObjects);
+        std::optional<SDL_FPoint> self; // (the doors' places in the sort go by our side of them)
+        if (app.live) {
+            if (const auto* own = app.live->client().world().drawable(app.live->client().netCode())) {
+                const auto at = app.interpolator.position(app.live->client().netCode(), *own);
+                self = SDL_FPoint{at.x, at.y};
+            }
+        }
+        app.view->setSortSelf(self);
+        // The scene sorted first: the floor's decals go into the floor, lit with it.
+        app.view->sortScene(app.camera, extra, app.live ? &liveCodes : nullptr, sight);
         app.view->drawFloor(app.renderer, app.camera, *app.sprites, light, sight);
         drawHoverRing(app); // (on the floor, under the objects: the world's draw draws it before them)
         if (app.live) {
@@ -2594,15 +2605,6 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
             // the drawables drawn over it), with this frame's sight.
             app.effects->setSceneDraw(sight, app.renderGlow, app.fadeObjects);
         }
-        app.view->setFadeObjects(app.fadeObjects);
-        std::optional<SDL_FPoint> self; // (the doors' places in the sort go by our side of them)
-        if (app.live) {
-            if (const auto* own = app.live->client().world().drawable(app.live->client().netCode())) {
-                const auto at = app.interpolator.position(app.live->client().netCode(), *own);
-                self = SDL_FPoint{at.x, at.y};
-            }
-        }
-        app.view->setSortSelf(self);
         app.view->drawScene(app.renderer, app.camera, *app.sprites, extra, app.live ? &liveCodes : nullptr,
                              light, sight);
         if (app.frameStats) {
@@ -2983,6 +2985,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             app->view->setDoorAngles(game.doorAngles, game.doorAnglesChanged);
             app->view->setStatics(game.statics, game.staticsChanged);
             app->view->setQuestLocks((client.world().game().gameFlags & 0x1000u) != 0);
+            app->view->setSoloGame(soloGame(*app));
         }
         // (A stock server rounds our own place to even units; a noxcpp one, that answered our
         // extended query, sends it whole: the averaging only for the first.)
@@ -3154,6 +3157,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         }
         app->effects->setView(app->camera);
         app->effects->setGameData(&app->gameData, 0);  // (no game: flags 0 read every line, SOLO and ARENA too, the last of a name)
+        app->effects->setStaticAnchors({}); // (no game: no map object told enchantments)
         app->effects->update(time, app->anchors, app->sprites.get());
         app->effects->sceneSprites(*app->sprites, extra);
         shotReady = shotReady && SDL_GetTicks() >= static_cast<std::uint64_t>(app->shotAfterSeconds * 1000);

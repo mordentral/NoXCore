@@ -1913,6 +1913,17 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   as shipped; only a map or mod that raises it gets there.
 - **Ours:** no point back while the step is zero (item_effects.cpp updateEffects), no fault.
 
+### OB-450: A map's obelisk, door, elevator, pentagram, spike or plate never shows its enchantments
+- **Where:** the server tells a player what's changed of a map object the client loads itself
+  (IMMOBILE) with SrvNet_SendSpriteState: an obelisk its charge, a door its angle, an elevator or
+  its shaft, a teleport pentagram or a spike its frame, a pressure plate whether it's pressed;
+  only any other kind gets the owed reports (netUpdateObjectSpecial), the enchantments among them.
+- **Effect:** a script's Enchant on one of those kinds puts the enchantment on at the server (an
+  invulnerable obelisk, say), but no client ever hears of it, so none draws it (the invulnerable
+  blink, a protection's orbit). On any other map object (a tombstone, a statue) it shows. Its
+  animation frame, xStatus and height reports are lost the same way.
+- **Ours:** the same (game_host.cpp's spriteState).
+
 ## Client
 
 ### OB-435: A client reading a map's script trusts its lengths and counts

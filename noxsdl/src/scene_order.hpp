@@ -7,6 +7,12 @@
 // lift's stone ring (CaveElevatorBase) under its pit (CaveElevatorPit), whichever comes first in
 // the map and whatever their y (a saved game writes the ring after the pit, half a unit lower:
 // the drawables' places as saved).
+//
+// The decals are drawn into the floor's tile buffer, as its tiles are, before the floor is lit:
+// the copy of that buffer to the screen lights each pixel from the light map, so a decal takes the
+// floor's light pixel by pixel (a light's pool falls off across it as across the tiles round it).
+// Everything else is lit by one sample of the light map at its position. Here the decals go into
+// the floor's target before its light (MapView::sortScene, then drawFloor).
 #pragma once
 
 #include "noxcore/things/object_class.hpp"
@@ -52,27 +58,33 @@ constexpr float sortKey(bool hanging, bool decal, bool below, bool plate, float 
 }
 
 /// (noxcpp) The scene's sorted list (by sortKey) cut into the groups drawn apart: the wall
-/// hangings are [0, hangingsEnd), the floor's decals and the other BELOW things
-/// [hangingsEnd, floorEnd), the rest [floorEnd, end). The floor's group is drawn first, before
-/// the back walls (the game draws its decals with the floor tiles and its other BELOW things
-/// next), then the back walls, the hangings, the rest and the front walls.
+/// hangings are [0, hangingsEnd), the floor's decals [hangingsEnd, decalsEnd), the other BELOW
+/// things [decalsEnd, floorEnd), the rest [floorEnd, end). The decals go with the floor (into its
+/// target before its light, or first of the floor's group without it), the other BELOW things
+/// before the back walls, then the back walls, the hangings, the rest and the front walls.
 struct Groups {
     std::size_t hangingsEnd = 0;
+    std::size_t decalsEnd = 0;
     std::size_t floorEnd = 0;
 };
 
 /// Whether a sort key is one of the floor's group's (a decal's or another BELOW thing's: kBelow
 /// or more below its y, which never comes near it).
 constexpr bool onFloor(float key) { return key != std::numeric_limits<float>::lowest() && key < -kBelow / 2; }
+/// Whether a sort key is a floor decal's (kFloorDecal below its y; another BELOW thing's is only
+/// kBelow below).
+constexpr bool floorDecalKey(float key) { return key != std::numeric_limits<float>::lowest() && key < -(kBelow + kFloorDecal) / 2; }
 
-/// The groups of a list sorted by sortKey, `key(item)` each item's key (two binary searches: the
-/// list isn't walked).
+/// The groups of a list sorted by sortKey, `key(item)` each item's key (binary searches: the list
+/// isn't walked).
 template <class T, class Key>
 constexpr Groups groups(std::span<const T> sorted, Key key)
 {
     const auto hangings = std::ranges::partition_point(sorted, [&](const T& t) { return key(t) == std::numeric_limits<float>::lowest(); });
-    const auto floor = std::ranges::partition_point(hangings, sorted.end(), [&](const T& t) { return onFloor(key(t)); });
-    return {static_cast<std::size_t>(hangings - sorted.begin()), static_cast<std::size_t>(floor - sorted.begin())};
+    const auto decals = std::ranges::partition_point(hangings, sorted.end(), [&](const T& t) { return floorDecalKey(key(t)); });
+    const auto floor = std::ranges::partition_point(decals, sorted.end(), [&](const T& t) { return onFloor(key(t)); });
+    return {static_cast<std::size_t>(hangings - sorted.begin()), static_cast<std::size_t>(decals - sorted.begin()),
+            static_cast<std::size_t>(floor - sorted.begin())};
 }
 
 /// A door's place in the scene's sort (the rest's list): with our player in the world, the y of

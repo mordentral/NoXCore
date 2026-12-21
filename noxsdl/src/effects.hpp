@@ -99,6 +99,10 @@ public:
     /// Where a map object the client loaded itself is, by extent: what a net code with bit 15
     /// names (an obelisk at a Drain Mana ray's end), as it has no drawable in the anchors.
     void setStaticPoint(std::function<std::optional<SDL_FPoint>(std::uint16_t)> point) { staticPoint_ = std::move(point); }
+    /// The map's own objects with enchantments this frame, by net code (extent | 0x8000): the
+    /// bubbles and sparks their enchantments spawn come off them as off any drawable
+    /// (stepEnchantments). Apart from the anchors, which a ray's end snaps to.
+    void setStaticAnchors(Anchors anchors) { staticAnchors_ = std::move(anchors); }
     /// A script mode's burst scale at (x, y) (nox.setDrawScale: the burst of a missile drawn at a
     /// scale), asked as a spark explosion (with its size) or a lesser explosion (none) is spawned
     /// there: its sparks reach and its fire boom drawn that much larger. Unset, or none there: as
@@ -577,6 +581,7 @@ private:
     WhiteFlash whiteFlash_;
     PausedDrawClock pausedDraw_; ///< drawWhilePaused's frames
     const Anchors* anchors_ = nullptr; ///< the latest update()'s (owned by the caller)
+    Anchors staticAnchors_; ///< setStaticAnchors
     std::function<std::optional<SDL_FPoint>(std::uint16_t)> staticPoint_;
     std::function<std::optional<float>(int, int, std::optional<int>)> burstScaleAt_; ///< (setBurstScale's)
     /// The burst scale at (x, y) of a spark burst of `size` (none: a lesser explosion): 1 unless a

@@ -87,6 +87,8 @@ public:
     /// leaves seams at fractional zooms.
     /// With `light`, the floor is multiplied by the light map (before scaling to the window).
     /// With `sight`, everything the eye can't see is black.
+    /// After sortScene, the floor's decals it found go into the floor with the tiles, before the
+    /// light and the sight: lit as the floor is, a pixel at a time (scene_order.hpp).
     void drawFloor(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, LightMap* light = nullptr,
                    SightMap* sight = nullptr);
     /// Subtracted from a BELOW thing's sort key (FLAGS BELOW: fire pits, plates, scorch marks), so
@@ -229,9 +231,17 @@ public:
     /// `light`, each sprite is tinted by the light at its base. With `sight`, walls are drawn as
     /// the sight reaches them (drawWalls: only those it reaches, as the arms it sees make them, in
     /// the columns where their base is seen), and objects as the drawable sight test sees them.
+    /// The floor's decals (scene_order.hpp) are lit as the floor under them, when sortScene sorted
+    /// this frame's scene before drawFloor drew them into the floor; otherwise drawScene sorts it
+    /// itself and draws them first, each lit at its base.
     void drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites,
                    std::span<const SceneSprite> extra = {}, const std::set<std::uint32_t>* liveCodes = nullptr,
                    const LightMap* light = nullptr, const SightMap* sight = nullptr) const;
+    /// The scene's sort for this frame's drawScene (what's in view and drawn, and in what order),
+    /// made before drawFloor so the floor's decals go into the floor; the next drawScene draws it
+    /// (taking the same camera, extra, live codes and sight) and its own arguments are not sorted again.
+    void sortScene(const Camera& camera, std::span<const SceneSprite> extra = {}, const std::set<std::uint32_t>* liveCodes = nullptr,
+                   const SightMap* sight = nullptr) const;
 
     /// The walls as they stand: the map's, less the broken and open ones, plus Wall-spell walls.
     const std::vector<nox::map::Wall>& walls() const { return walls_; }
@@ -301,6 +311,42 @@ public:
     void setStatics(const std::map<std::uint16_t, nox::client::StaticObjectState>& statics, const nox::client::ChangeLog& changed);
     /// A quest (game flag 0x1000): DoorDraw draws a locked door's lock over it.
     void setQuestLocks(bool on) { questLocks_ = on; }
+    /// A solo game (game flag 0x800): the invulnerable don't blink (statusLight).
+    void setSoloGame(bool on) { soloGame_ = on; }
+    /// The generic drawable draw's colouring by enchantments, of anything but a player (a
+    /// creature, any other drawable, one of the map's own objects): invulnerable (23) lit blue and
+    /// white by turns (white on odd game frames), but not in a solo game; else afraid (11) grey;
+    /// else none (its light as ever).
+    static std::optional<Rgb> statusLight(std::uint32_t buffs, std::uint32_t frame, bool solo)
+    {
+        constexpr std::uint32_t kAfraid = 1u << 11, kInvulnerable = 1u << 23;
+        if ((buffs & kInvulnerable) && !solo) {
+            return (frame & 1) ? Rgb{255, 255, 255} : Rgb{0, 0xA0, 0xFF};
+        }
+        if (buffs & kAfraid) {
+            return Rgb{0x73, 0x73, 0x73};
+        }
+        return std::nullopt;
+    }
+    /// One of the map's own objects as the scene draws it, by extent: where it stands, its
+    /// thing type (net type id, THNG index + 1) and art, its sort key and whether it's on.
+    struct StaticLook {
+        float x = 0;
+        float y = 0;
+        std::uint16_t typeId = 0;
+        const TypeArt* art = nullptr;
+        float sortKey = 0;
+        bool enabled = true;
+    };
+    std::optional<StaticLook> staticLook(std::uint32_t extent) const
+    {
+        const auto it = objectIndex_.find(extent);
+        if (it == objectIndex_.end()) {
+            return std::nullopt;
+        }
+        const Object& o = objects_[it->second];
+        return StaticLook{o.x, o.y, o.typeId, o.art, sortKey(*o.art, o.y, o.plate.has_value()), o.enabled};
+    }
     /// Where one of the map's own objects is, by extent (a ray's end on an obelisk: net code bit
     /// 15, Cli_GetStaticDrawableByNetCode).
     std::optional<SDL_FPoint> objectPosition(std::uint32_t extent) const
@@ -555,6 +601,10 @@ private:
         /// The generic draw's last image of it (its sight test's box).
         mutable nox::client::DrawnImage drawn;
         std::uint8_t look = 0; ///< a session's pending look (setPending's things)
+        std::uint16_t typeId = 0; ///< its thing type's net type id (THNG index + 1)
+        /// Its enchantments as the server reported them (setStatics: MSG_REPORT_ENCHANTMENT),
+        /// drawn on it as on any drawable (statusLight; frozen, blue).
+        std::uint32_t buffs = 0;
     };
     /// The drawable sight test for the map's object `index` (SightMap::drawableSeen, or with
     /// `onScreen` SightMap::drawableSeenOnScreen); seen without `sight`.
@@ -703,6 +753,7 @@ private:
     mutable std::size_t preparedMade_ = ~std::size_t{0};
     mutable std::array<float, 4> preparedView_{};
     bool questLocks_ = false;
+    bool soloGame_ = false; ///< setSoloGame
     /// A quest door's lock images: silver SW and SE, then gold SW and SE (null: not in thing.bin).
     std::array<const nox::things::ImageRef*, 4> lockImages_{};
     double time_ = 0;
@@ -724,6 +775,19 @@ private:
     mutable std::vector<SceneItem> sceneItems_;
     mutable std::vector<const nox::map::Wall*> backWalls_;
     mutable std::vector<const nox::map::Wall*> frontWalls_;
+    /// sortScene made the lists for the next drawScene (which clears it).
+    mutable bool sceneSorted_ = false;
+    /// drawFloor drew the sorted scene's floor decals into the floor (drawScene leaves them out).
+    mutable bool decalsInFloor_ = false;
+    /// The sorted scene's floor decals drawn on `camera` (drawFloor's target's), unlit: the floor's
+    /// light goes over them after.
+    void drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const;
+    /// One of the scene's map objects or sprites (not a wall) drawn: lit at its base by `light`
+    /// (none: unlit); `inFloor`, drawn into the floor's target (no bloom: it's under everything).
+    void drawSceneThing(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, const SceneItem& item,
+                        const LightMap* light, bool inFloor) const;
+    /// A map object's image made (batchImages_: made before any is drawn), nothing drawn.
+    void prepareSceneObject(const Object& o, SpriteCache& sprites) const;
     // drawTiles' lists, likewise.
     mutable std::vector<std::pair<const Tile*, const Sprite*>> deferredTiles_;
     mutable std::vector<const Tile*> missedTiles_;

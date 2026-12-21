@@ -309,6 +309,9 @@ struct StaticObjectState {
     std::optional<std::uint32_t> xStatus; ///< MSG_REPORT_X_STATUS (AnimateStateDraw's state: a pit open or shut)
     std::optional<float> lightIntensity;  ///< MSG_REPORT_LIGHT_INTENSITY, an obelisk's charge, a pentagram
     std::optional<std::array<std::uint8_t, 3>> lightColor; ///< MSG_REPORT_LIGHT_COLOR
+    /// MSG_REPORT_ENCHANTMENT: its enchantments (bit n = enchantment n), drawn round it and on it
+    /// as on any drawable (a script's Enchant on a map object: an invulnerable obelisk blinks).
+    std::optional<std::uint32_t> buffs;
     /// A door's lock mark (set at load when it has a lock, DoorDraw drawing it in quests)
     /// cleared by MSG_GAUNTLET 0x0F (its door opened in a quest): false.
     std::optional<bool> lockMark;

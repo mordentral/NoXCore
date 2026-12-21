@@ -150,15 +150,16 @@ void Effects::stepEnchantments(std::uint32_t frame)
         return;
     }
     // Forget the positions of drawables that have gone.
-    std::erase_if(enchantPrev_, [&](const auto& e) { return !anchors_->contains(e.first); });
-    for (const auto& [netCode, a] : *anchors_) {
+    std::erase_if(enchantPrev_, [&](const auto& e) { return !anchors_->contains(e.first) && !staticAnchors_.contains(e.first); });
+    // The drawables, then the map's own objects with enchantments.
+    const auto step = [&](std::uint16_t netCode, const Anchor& a) {
         const int x = static_cast<int>(std::lround(a.x));
         const int y = static_cast<int>(std::lround(a.y));
         const auto prev = enchantPrev_.find(netCode);
         const bool moved = prev != enchantPrev_.end() && prev->second != std::pair{x, y};
         enchantPrev_[netCode] = {x, y};
         if (a.buffs == 0 || !a.effectsShown) {  // effectsShown: see Anchor (invisible things)
-            continue;
+            return;
         }
         const TypeArt* art = art_.get(a.typeId);
         const int zMax = art ? static_cast<int>(art->zSizeMax) : 0;
@@ -222,6 +223,12 @@ void Effects::stepEnchantments(std::uint32_t frame)
             const int bx = random(-6, 6) + x;
             addBubble(BubbleKind::Green, bx, by, bz, size, period, 1, life, frame);
         }
+    };
+    for (const auto& [netCode, a] : *anchors_) {
+        step(netCode, a);
+    }
+    for (const auto& [netCode, a] : staticAnchors_) {
+        step(netCode, a);
     }
 }
 

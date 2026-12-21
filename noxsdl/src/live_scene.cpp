@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 #include <variant>
@@ -401,18 +402,11 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     };
     // The drawable draw's colourings (SceneSprite::light): unlit, full bright; the invulnerable's
     // blue; the afraid's grey; the seen invisible's green.
-    constexpr Rgb kUnlit{255, 255, 255}, kBlue{0, 0xA0, 0xFF}, kGrey{0x73, 0x73, 0x73}, kGreen{0, 255, 0};
-    constexpr std::uint32_t kAfraid = 1u << 11, kInvulnerable = 1u << 23, kFrozen = 1u << 25;
+    constexpr Rgb kUnlit{255, 255, 255}, kGreen{0, 255, 0};
+    constexpr std::uint32_t kFrozen = 1u << 25;
     // A creature lit blue / white by turns invulnerable (not in solo games), grey afraid; else nothing.
-    const auto statusLight = [&](std::uint32_t buffs, std::uint32_t frame) -> std::optional<Rgb> {
-        if ((buffs & kInvulnerable) && !soloGame(app)) {
-            return (frame & 1) ? kUnlit : kBlue;
-        }
-        if (buffs & kAfraid) {
-            return kGrey;
-        }
-        return std::nullopt;
-    };
+    const bool solo = soloGame(app);
+    const auto statusLight = [&](std::uint32_t buffs, std::uint32_t frame) { return MapView::statusLight(buffs, frame, solo); };
     // Its damage numbers (with one up: floaters), after its DRAW.
     const auto floating = [&](std::uint16_t nc) { return std::ranges::find(floaters, nc) != floaters.end(); };
     const auto damageNumbers = [&](std::uint16_t nc, const nox::client::Drawable& d, const TypeArt& a, const auto& p) {
@@ -1013,6 +1007,42 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         }
         enchantments(anchor, netCode, d, *a, true);
     }
+    // The map's own objects the server reported enchantments of (MSG_REPORT_ENCHANTMENT on a
+    // static drawable: a script's Enchant on an obelisk): their effects round them as round any
+    // drawable (the protections' orbits...), those behind it just before it in the scene's
+    // sort, those in front just after; and they spawn theirs (Effects::setStaticAnchors), by
+    // net code (extent | 0x8000). Not round an invisible one unless we see the invisible.
+    Anchors staticAnchors;
+    if (app.view) {
+        for (const auto& [extent, st] : client.world().game().statics) {
+            if (!st.buffs || *st.buffs == 0) {
+                continue;
+            }
+            const auto o = app.view->staticLook(extent);
+            if (!o || !o->art || hiddenWhileOff(*o->art, o->enabled)) {
+                continue;
+            }
+            const auto nc = static_cast<std::uint16_t>(extent | 0x8000u);
+            const TypeArt& sa = *o->art;
+            const Anchor anchor{o->x, o->y, o->x - sa.halfWidth, o->y - sa.halfHeight - sa.z, std::nullopt, o->typeId, 0, 0,
+                                *st.buffs, 0, false, !(*st.buffs & kEnchantInvisible) || seeInvisible};
+            staticAnchors[nc] = anchor;
+            if (sa.floorDecal) {
+                // (A floor decal's: the game draws them with it before the floor's copy to the
+                // screen, which then covers them. What they spawn and their light still show.)
+                continue;
+            }
+            const bool sorted = o->sortKey > std::numeric_limits<float>::lowest(); // (not a wall hanging)
+            for (const bool front : {false, true}) {
+                const std::size_t from = out.size();
+                app.effects->enchantSprites(anchor, nc, front, *app.sprites, out);
+                for (std::size_t i = from; i < out.size(); ++i) {
+                    out[i].sortY = front || !sorted ? o->sortKey : std::nextafter(o->sortKey, -std::numeric_limits<float>::infinity());
+                }
+            }
+        }
+    }
+    app.effects->setStaticAnchors(std::move(staticAnchors));
     app.animTracks = std::move(tracks);
     // The self-removing animations past their last frame go (no item of the scene points into them).
     for (const std::uint16_t netCode : ended) {
@@ -1344,10 +1374,24 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
     // The map's lights near enough to count for the light map (its camera's view and margin):
     // it leaves out any further, in the same order.
     const Camera lit = around ? *around : app.view3d.worldCamera(app.camera);
+    constexpr std::uint32_t kEnchantLight = 1u << 15;
+    constexpr std::uint32_t kEnchantBlueGlow = 1u << 23;
+    // A map object's enchantments as the server reported them (MSG_REPORT_ENCHANTMENT on a static
+    // drawable); 0 for none or not live.
+    const auto staticBuffs = [&](std::uint32_t extent) -> std::uint32_t {
+        if (!app.live || extent > 0x7FFFu) {
+            return 0;
+        }
+        const auto& statics = app.live->client().world().game().statics;
+        const auto it = statics.find(static_cast<std::uint16_t>(extent));
+        return it != statics.end() ? it->second.buffs.value_or(0u) : 0u;
+    };
     const auto& lights = app.view->lights();
     for (const std::uint32_t index : app.view->lightsNear(lit.left(), lit.top(), lit.right(), lit.bottom(), LightMap::kViewMargin)) {
         const auto& ml = lights[index];
-        if (ml.enabled && (!app.live || (ml.clientLoaded && !liveCodes.contains(ml.extent)))) {
+        // (One whose enchantment lights it is lit by that instead: below.)
+        if (ml.enabled && (!app.live || (ml.clientLoaded && !liveCodes.contains(ml.extent) &&
+                                         !(staticBuffs(ml.extent) & (kEnchantBlueGlow | kEnchantLight))))) {
             out.push_back(ml.at(frame)); // ColorLights animate their colour and intensity
         }
     }
@@ -1359,9 +1403,32 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
         ui->addLights(app, out); // (a script mode's lights and lit emitters: client level 17)
     }
     namespace ObjectClass = nox::things::ObjectClass;
-    constexpr std::uint32_t kEnchantLight = 1u << 15;
-    constexpr std::uint32_t kEnchantBlueGlow = 1u << 23;
     constexpr std::uint8_t kMonsterDead = 10;
+    // The map's own objects lit by an enchantment, as any drawable is (the glow below): an
+    // invulnerable one blue, the Light enchantment white, in place of their own light.
+    for (const auto& [extent, st] : app.live->client().world().game().statics) {
+        const std::uint32_t buffs = st.buffs.value_or(0u);
+        if (!(buffs & (kEnchantBlueGlow | kEnchantLight)) || liveCodes.contains(extent)) {
+            continue;
+        }
+        const auto o = app.view->staticLook(extent);
+        if (!o || !o->art || !o->enabled) {
+            continue;
+        }
+        LightSource light;
+        light.x = o->x;
+        light.y = o->y;
+        light.seed = static_cast<std::uint16_t>(extent | 0x8000u);
+        light.flicker = o->art->flicker;
+        light.cone = o->art->lightCone;
+        if (buffs & kEnchantBlueGlow) {
+            light.color = {0x80, 0x80, 0xFF};
+            light.intensity = 300;
+        } else {
+            light.intensity = 200;
+        }
+        out.push_back(light);
+    }
     for (const auto& [netCode, d] : app.live->client().world().drawables()) {
         const TypeArt* a = app.art->get(d.typeId);
         if (!a || !d.enabled) {

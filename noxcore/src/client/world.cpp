@@ -1033,10 +1033,14 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         }
         break;
     case Op::ReportEnchantment:
+        // (A map object's, net code bit 15, too: Cli_GetStaticDrawableByNetCode's drawable.)
         if (Drawable* d = drawableAt(1)) {
             d->buffs = u32At(m, 3);
-        } else {
+        } else if (!(u16At(m, 1) & 0x8000)) {
             keepEarly(u16At(m, 1)).buffs = u32At(m, 3);
+        }
+        if (StaticObjectState* s = staticAt(1)) {
+            s->buffs = u32At(m, 3);
         }
         break;
     case Op::ReportXStatus:

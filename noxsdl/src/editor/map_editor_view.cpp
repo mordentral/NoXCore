@@ -276,13 +276,15 @@ void MapEditor::renderMap()
             light = &light_;
         }
         updatePendingView(); // (a session's edits not yet published: greyed, as the Pending changes setting says)
-        view_->drawFloor(ctx_.renderer, camera_, *ctx_.sprites, light);
         // Walls opaque unless the layer asks for the game's see-through front walls.
         view_->setTranslucentFrontWalls(settings_.layers.seeThroughWalls);
         auto ghosts = objects_->ghosts(); // (what the object tool would place, translucent)
         // A session's players and creatures as the game draws them, sorted with the map's objects.
         auto live = liveSprites();
         ghosts.insert(ghosts.end(), std::make_move_iterator(live.begin()), std::make_move_iterator(live.end()));
+        // The scene sorted first: the floor's decals go into the floor, lit with it.
+        view_->sortScene(camera_, ghosts);
+        view_->drawFloor(ctx_.renderer, camera_, *ctx_.sprites, light);
         view_->drawScene(ctx_.renderer, camera_, *ctx_.sprites, ghosts, nullptr, light);
         // Over everything, faint: what a tree, a wall or a roof in front hides of them still shows
         // through (the scene's sort above draws them where they are, as the game does; the editor
