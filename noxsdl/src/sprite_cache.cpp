@@ -1693,12 +1693,11 @@ const Sprite* SpriteCache::mono(const nox::things::ImageRef& ref, SDL_Color colo
         rgba[i + 1] = static_cast<std::uint8_t>(lum * colour.g >> 8);
         rgba[i + 2] = static_cast<std::uint8_t>(lum * colour.b >> 8);
     }
-    e = makeEntry(rgba, w, h, base->offsetX, base->offsetY, true);
+    // (video.bag's pixels in video.bag's box: an HD image's own crop may be another.)
+    e = makeEntry(rgba, w, h, static_cast<float>(d->offsetX), static_cast<float>(d->offsetY), true);
     if (!e.sprite) {
         return nullptr;
     }
-    e.sprite->width = base->width;
-    e.sprite->height = base->height;
     if (hd) {
         e.placeholder = true; // (the HD one asked for)
         ask(e, job);
@@ -1726,12 +1725,11 @@ const Sprite* SpriteCache::pendingCopy(std::int32_t imageIndex, std::uint8_t loo
     }
     std::vector<std::uint8_t> rgba = d->rgba;
     pending::apply(rgba, d->width, static_cast<pending::Look>(look));
-    e = makeEntry(rgba, d->width, d->height, base->offsetX, base->offsetY, true);
+    // (video.bag's pixels in video.bag's box: an HD image's own crop may be another.)
+    e = makeEntry(rgba, d->width, d->height, static_cast<float>(d->offsetX), static_cast<float>(d->offsetY), true);
     if (!e.sprite) {
         return nullptr;
     }
-    e.sprite->width = base->width;
-    e.sprite->height = base->height;
     touch(e);
     return &*e.sprite;
 }
@@ -1811,10 +1809,10 @@ const Sprite* SpriteCache::tinted(std::int32_t imageIndex, const Materials& mate
                 const auto& material = image->material;
                 // Each pixel's material byte picks which of the colours shades it (0: none).
                 shadeMaterials(rgba.data(), material.data(), material.size(), materials);
-                e = makeEntry(rgba, image->width, image->height, plain->offsetX, plain->offsetY, true);
+                // (video.bag's pixels in video.bag's box: an HD image's own crop may be another.)
+                e = makeEntry(rgba, image->width, image->height, static_cast<float>(image->offsetX),
+                              static_cast<float>(image->offsetY), true);
                 if (e.sprite) {
-                    e.sprite->width = plain->width;
-                    e.sprite->height = plain->height;
                     e.placeholder = hd; // (the HD one asked for below)
                 }
             }
