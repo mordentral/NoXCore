@@ -52,6 +52,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -2764,6 +2765,19 @@ void GameHost::join(std::uint8_t peer, std::span<const std::uint8_t> bytes)
     // (Plr_CreateFromJoinData: made at (2944, 2944), the new things' pass at once,
     // unitsNewAddToList, then Obj_SetPosition: relinked where it starts.)
     queueNewObjects(server_.world());
+    // The host's own player (the exe's 0x1F) is made before the game's first map is read, so the
+    // map's things all join the updatable list ahead of it (each at the head), as everything made
+    // later does, and a map change keeps it behind the new map's things: it updates after them
+    // every frame. (A trigger's handler that pushes it runs before its own update then, and a
+    // jump's push replaces that push: no push while it jumps.) Ours joins with the map up, at the
+    // head: put behind all that's on the list. A guest joins after the map, at the head, as in the
+    // game.
+    if (isHostPlayer(p) && server_.world().grid().updatable(unit)) {
+        MapGrid& grid = server_.world().grid();
+        grid.removeUpdatable(unit);
+        ServerObject* const host = &unit;
+        grid.appendUpdatable(std::span(&host, 1));
+    }
     unit.x = unit.frameStartX = unit.newX = x;
     unit.y = unit.frameStartY = unit.newY = y;
     server_.world().gridRelink(unit, x, y);

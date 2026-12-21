@@ -1924,6 +1924,18 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   animation frame, xStatus and height reports are lost the same way.
 - **Ours:** the same (game_host.cpp's spriteState).
 
+### OB-451: A jump drops a push a trigger gave first, for the host but not for a guest who joined mid-map
+- **Where:** a jumping player's update (Plr_UpdateState's jump) sets its force to the jump's each
+  frame, where walking adds to it, and a trigger runs its pressed handler in its own update. The
+  units update walks the updatable list from its head, where each new thing joins. The host's own
+  player (0x1F) is made before the first map is read and a map change keeps every player behind
+  the new map's things, so they all update before it; a guest who joins later goes to the head.
+- **Effect:** a handler that pushes the player who pressed the trigger (`PushObject(other, ...)`)
+  has no effect on a host jumping over it, nor on any player after a map change, but pushes a
+  guest who joined during the map, jumping or not (issue #75's fire orb).
+- **Ours:** the same: the host's own client joins once the map is up and is put behind the list's
+  things (GameHost's join), a guest at the head.
+
 ## Client
 
 ### OB-435: A client reading a map's script trusts its lengths and counts
