@@ -2316,11 +2316,26 @@ bool ScriptPanel::valueIcon(ImDrawList* dl, const sc::ArgValue& v, const ImVec2&
     return ed_.objects_->drawThumbnailAt(dl, ed_.things_.things[static_cast<std::size_t>(v.thing)].name, at, size);
 }
 
+const sc::ScriptParamSets& ScriptPanel::ownParamSets(std::string_view text)
+{
+    if (ownParamsVersion_ != code_.textVersion()) {
+        ownParamsVersion_ = code_.textVersion();
+        ownParams_ = sc::ScriptParamSets::build(text);
+    }
+    return ownParams_;
+}
+
+std::optional<sc::ArgSite> ScriptPanel::siteAtCaret(std::string_view text, bool emptyToo)
+{
+    // (The script's own functions too: a parameter they pass into a builtin's listed one.)
+    return sc::argSiteAt(text, code_.offsetOf(code_.caret()), emptyToo, &ownParamSets(text));
+}
+
 void ScriptPanel::openCompletion(bool explicitly)
 {
     ensureSource();
     const std::string text = code_.text();
-    const auto site = sc::argSiteAt(text, code_.offsetOf(code_.caret()), true);
+    const auto site = siteAtCaret(text, true);
     if (!site) {
         ed_.status(NOX_TR("editor.script.status.no_values",
                           "No value list here: the caret isn't in an argument that takes names from a known set (an effect, a sound, a thing type...)"));
@@ -2338,7 +2353,7 @@ void ScriptPanel::openCompletion(bool explicitly)
 void ScriptPanel::updateCompletion(bool typedNow)
 {
     const std::string text = code_.text();
-    const auto site = sc::argSiteAt(text, code_.offsetOf(code_.caret()), complete_.open && complete_.explicitly);
+    const auto site = siteAtCaret(text, complete_.open && complete_.explicitly);
     if (!site) {
         complete_.open = false;
         complete_.dismissed.reset();
@@ -2433,7 +2448,7 @@ void ScriptPanel::insertValue(sc::ValueSetId setId, const std::string& value)
         ed_.status(*why);
         return;
     }
-    const auto site = sc::argSiteAt(code_.text(), code_.offsetOf(code_.caret()), true);
+    const auto site = siteAtCaret(code_.text(), true);
     if (site && site->set == setId) {
         // Into the argument the caret is in.
         const std::string insert = sc::argInsertText(*site, value);

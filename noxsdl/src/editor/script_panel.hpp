@@ -161,10 +161,17 @@ private:
     /// A value typed at the caret for Function Info's Insert at Cursor: into the literal the caret
     /// is in when it takes this set, else with its quotes.
     void insertValue(nox::script::ValueSetId set, const std::string& value);
+    /// The script's own functions' parameters that take a set's values, for `text` (the source's
+    /// text): made again only when the source's text changed.
+    const nox::script::ScriptParamSets& ownParamSets(std::string_view text);
+    /// The value-list site at the caret (argSiteAt with the script's own functions).
+    std::optional<nox::script::ArgSite> siteAtCaret(std::string_view text, bool emptyToo);
 
     std::optional<nox::script::ArgValueSets> gameValues_;
     nox::script::ArgValueSets mapValues_;
     std::optional<std::uint64_t> mapValuesKey_; ///< the document state the map's sets were made for
+    nox::script::ScriptParamSets ownParams_;
+    std::optional<std::uint64_t> ownParamsVersion_; ///< the source's text version ownParams_ was made for
     struct Completion {
         bool open = false;
         bool explicitly = false;            ///< opened by Ctrl+Space (kept at an empty argument)

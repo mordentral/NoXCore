@@ -28,6 +28,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -175,22 +176,57 @@ private:
 /// `Effect("SMOKE_BLST"): no effect is named SMOKE_BLST, so nothing shows; did you mean SMOKE_BLAST?`.
 std::optional<std::string> checkArgValue(const ArgValueSets& sets, std::uint32_t builtin, std::size_t arg, std::string_view literal);
 
+/// The script's own functions' parameters that take values from a set: a parameter
+/// the function passes, as an argument's whole expression, into a builtin parameter with a set
+/// (`void Fx(string e, int o) { Effect(e, ...); }`), or into such a parameter of another of the
+/// script's functions (chains followed; a cycle that reaches no builtin gives nothing). A
+/// parameter passed into two different sets gets none (either list would be wrong for the other
+/// use); its uses in other places (a builtin parameter without a set, an expression) don't count.
+/// Made from the source in one pass over its tokens: the Script window makes it again only when
+/// its text changed, and argSiteAt takes it to answer for calls of those functions too.
+class ScriptParamSets {
+public:
+    using Params = std::vector<std::optional<ValueSetId>>; ///< each parameter's set, if any
+
+    static ScriptParamSets build(std::string_view source);
+
+    /// The parameters of the script's function `function`, or null when the source defines no
+    /// function of that name (a script's function wins over a builtin of its name).
+    const Params* params(std::string_view function) const;
+    std::optional<ValueSetId> paramSet(std::string_view function, std::size_t arg) const;
+
+private:
+    struct Hash {
+        using is_transparent = void;
+        std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
+    };
+    std::unordered_map<std::string, Params, Hash, std::equal_to<>> functions_;
+};
+
 /// Where a caret stands in a builtin call's argument that takes values from a set (the
-/// autocomplete's question).
+/// autocomplete's question), or in a call of one of the script's functions whose parameter takes
+/// one (ScriptParamSets).
 struct ArgSite {
-    std::uint32_t builtin = 0;
+    std::uint32_t builtin = 0; ///< the builtin called (when `function` is empty)
+    std::string function;      ///< the script's own function called, "" for a builtin
     std::size_t arg = 0;
     ValueSetId set = ValueSetId::Effect;
     bool inString = false;  ///< inside the argument's string literal (else at an empty argument)
     std::size_t begin = 0;  ///< what an insert replaces: the literal's text (after its opening
-    std::size_t end = 0;    ///< quote, up to its closing one), or the caret (begin == end)
+    std::size_t end = 0;    ///< quote, up to its closing one; unclosed, the name typed in it), or
+                            ///< the caret (begin == end)
     bool closed = false;    ///< the literal has its closing quote on the line
     std::string typed;      ///< the literal's text before the caret (the filter)
 };
 /// The argument at byte `caret` of `source` (strings and comments skipped, the calls round it
 /// followed back to the innermost one), when it is a builtin parameter with a set and the caret
 /// is inside its string literal, or, with `emptyToo`, at an argument with nothing written yet.
-std::optional<ArgSite> argSiteAt(std::string_view source, std::size_t caret, bool emptyToo = false);
+/// A literal runs to the next quote on its line unless there is none or that quote opens another
+/// literal (a name, a number or a quote follows it: `AudioEvent("dIAM, Waypoint("es4"))`); then
+/// it is unclosed and holds only the name typed, up to the first character no value has (a
+/// space, ',', '(', ')', ';', a brace, a quote), and what follows is code.
+/// With `own`, a call of one of the script's functions counts too, its parameters' sets from it.
+std::optional<ArgSite> argSiteAt(std::string_view source, std::size_t caret, bool emptyToo = false, const ScriptParamSets* own = nullptr);
 /// The text an accepted value puts in place of [begin, end): the value, with quotes when the site
 /// wasn't in a string, and the closing quote when the literal had none.
 std::string argInsertText(const ArgSite& site, std::string_view value);

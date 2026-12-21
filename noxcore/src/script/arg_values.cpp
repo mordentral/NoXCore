@@ -16,8 +16,11 @@
 #include "noxcore/util/text.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <map>
 #include <set>
+#include <unordered_map>
+#include <vector>
 
 namespace nox::script {
 
@@ -359,6 +362,56 @@ bool identChar(char c)
     return identStart(c) || (c >= '0' && c <= '9');
 }
 
+/// A character no value of any set has (measured over every set and the stock maps' names: no
+/// value has a space, a ';', a brace or a quote). ',' '(' ')' are in some stock
+/// object names ("Gold,BPotion", "1mace(flame)"), but they also end an argument, which is what
+/// an unclosed literal's name has to stop at.
+bool endsValue(char c)
+{
+    switch (c) {
+    case ' ': case '\t': case '\r': case '\n': case ',': case '(': case ')': case ';': case '{': case '}': case '"':
+        return true;
+    default:
+        return false;
+    }
+}
+
+/// The string literal whose opening quote is at `open`: where its text ends, and whether that is
+/// its own closing quote. A literal runs to the next quote on its line (escapes skipped); when the
+/// line has none, or that quote is another literal's opening one (what follows it is a name, a
+/// number or a quote, which can't follow a literal's end), the literal is unclosed and its text
+/// is the name being typed: up to the first character no value has. So in
+/// `AudioEvent("dIAM, Waypoint("es4"));` the first literal is `dIAM`, unclosed, and the rest is code.
+struct LiteralEnd {
+    std::size_t end = 0; ///< after its text: its closing quote, or where an unclosed one stops
+    bool closed = false;
+};
+LiteralEnd literalEnd(std::string_view s, std::size_t open)
+{
+    std::size_t j = open + 1;
+    while (j < s.size() && s[j] != '"' && s[j] != '\n') {
+        j += s[j] == '\\' && j + 1 < s.size() && s[j + 1] != '\n' ? 2 : 1;
+    }
+    j = std::min(j, s.size());
+    if (j < s.size() && s[j] == '"') {
+        std::size_t k = j + 1;
+        while (k < s.size() && (s[k] == ' ' || s[k] == '\t')) ++k;
+        if (k >= s.size() || (!identChar(s[k]) && s[k] != '"')) {
+            return {j, true};
+        }
+    }
+    // Unclosed: the name typed so far (an escape kept in it, as the literal keeps it).
+    std::size_t e = open + 1;
+    while (e < j && !endsValue(s[e])) {
+        e += s[e] == '\\' && e + 1 < j ? 2 : 1;
+    }
+    e = std::min(e, j);
+    if (e == j && j < s.size() && s[j] == '"') {
+        return {j, true}; // (the name runs right up to that quote: it is the literal's own)
+    }
+    return {e, false};
+}
+
 } // namespace
 
 // ---- names ----------------------------------------------------------------------------------
@@ -625,18 +678,260 @@ std::optional<std::string> checkArgValue(const ArgValueSets& sets, std::uint32_t
     return msg;
 }
 
+// ---- the script's own functions --------------------------------------------------------------
+
+namespace {
+
+struct Token {
+    enum class Kind : std::uint8_t { Ident, Literal, Number, Punct };
+    Kind kind = Kind::Punct;
+    std::string_view text; ///< (Punct: its one character)
+};
+
+/// The source's tokens, comments left out (one pass; the literals as argSiteAt reads them).
+std::vector<Token> scriptTokens(std::string_view s)
+{
+    std::vector<Token> out;
+    std::size_t i = 0;
+    while (i < s.size()) {
+        const char c = s[i];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            ++i;
+        } else if (c == '/' && i + 1 < s.size() && s[i + 1] == '/') {
+            const auto nl = s.find('\n', i);
+            i = nl == std::string_view::npos ? s.size() : nl;
+        } else if (c == '/' && i + 1 < s.size() && s[i + 1] == '*') {
+            const auto close = s.find("*/", i + 2);
+            i = close == std::string_view::npos ? s.size() : close + 2;
+        } else if (c == '"') {
+            const auto [e, closed] = literalEnd(s, i);
+            out.push_back({Token::Kind::Literal, s.substr(i, e - i)});
+            i = closed ? e + 1 : e;
+        } else if (identStart(c)) {
+            std::size_t j = i;
+            while (j < s.size() && identChar(s[j])) ++j;
+            out.push_back({Token::Kind::Ident, s.substr(i, j - i)});
+            i = j;
+        } else if (c >= '0' && c <= '9') {
+            std::size_t j = i;
+            while (j < s.size() && (identChar(s[j]) || s[j] == '.')) ++j;
+            out.push_back({Token::Kind::Number, s.substr(i, j - i)});
+            i = j;
+        } else {
+            out.push_back({Token::Kind::Punct, s.substr(i, 1)});
+            ++i;
+        }
+    }
+    return out;
+}
+
+bool isTypeName(std::string_view w)
+{
+    return w == "int" || w == "float" || w == "string" || w == "object" || w == "void";
+}
+
+} // namespace
+
+ScriptParamSets ScriptParamSets::build(std::string_view source)
+{
+    const std::vector<Token> toks = scriptTokens(source);
+    const auto punct = [&](std::size_t k, char c) { return k < toks.size() && toks[k].kind == Token::Kind::Punct && toks[k].text[0] == c; };
+
+    // Each definition's parameters (numbered across the script: nodes), and each place a body
+    // passes a parameter, as an argument's whole expression, into a call.
+    struct Function {
+        std::string_view name;
+        std::size_t first = 0; ///< its parameters' nodes: [first, first + count)
+        std::size_t count = 0;
+    };
+    struct Use {
+        std::size_t from = 0;    ///< the parameter's node
+        std::string_view callee; ///< the function called
+        std::size_t arg = 0;     ///< as which of its arguments
+    };
+    std::vector<Function> functions;
+    std::vector<Use> uses;
+    std::size_t nodes = 0;
+    int depth = 0;
+    for (std::size_t k = 0; k < toks.size(); ++k) {
+        if (punct(k, '{')) {
+            ++depth;
+            continue;
+        }
+        if (punct(k, '}')) {
+            depth = std::max(0, depth - 1);
+            continue;
+        }
+        // A definition, at the top: `type name(type a, type b) {`.
+        if (depth != 0 || toks[k].kind != Token::Kind::Ident || !isTypeName(toks[k].text) || k + 2 >= toks.size() ||
+            toks[k + 1].kind != Token::Kind::Ident || !punct(k + 2, '(')) {
+            continue;
+        }
+        std::vector<std::string_view> params;
+        std::string_view last; // (a parameter's name: the last word before its ',' or the ')')
+        std::size_t words = 0;
+        std::size_t m = k + 3;
+        bool ok = true;
+        for (; m < toks.size() && !punct(m, ')'); ++m) {
+            if (punct(m, ',')) {
+                params.push_back(last);
+                last = {};
+                words = 0;
+            } else if (toks[m].kind == Token::Kind::Ident) {
+                last = toks[m].text;
+                ++words;
+            } else if (punct(m, '(') || punct(m, '{') || punct(m, '}') || punct(m, ';')) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok || !punct(m + 1, '{')) {
+            continue; // (a prototype, or not a declaration)
+        }
+        if (!last.empty() && !(words == 1 && last == "void")) {
+            params.push_back(last);
+        }
+        const std::size_t first = nodes;
+        functions.push_back({toks[k + 1].text, first, params.size()});
+        nodes += params.size();
+
+        // The body: the calls round each argument, as argSiteAt follows them.
+        struct Frame {
+            std::string_view callee; ///< ("" for brackets)
+            std::size_t arg = 0;
+            std::size_t count = 0;   ///< the tokens of the argument so far (a call counts two)
+            std::string_view word;   ///< its identifier, when it is just that
+        };
+        std::vector<Frame> stack;
+        const auto finish = [&](const Frame& f) {
+            if (f.callee.empty() || f.count != 1 || f.word.empty()) return;
+            for (std::size_t p = 0; p < params.size(); ++p) {
+                if (params[p] == f.word) uses.push_back({first + p, f.callee, f.arg});
+            }
+        };
+        std::size_t b = m + 2;
+        for (int d = 1; b < toks.size(); ++b) {
+            const Token& t = toks[b];
+            if (punct(b, '{') || punct(b, ';')) {
+                d += punct(b, '{') ? 1 : 0;
+                stack.clear();
+            } else if (punct(b, '}')) {
+                stack.clear();
+                if (--d == 0) break;
+            } else if (t.kind == Token::Kind::Ident && punct(b + 1, '(')) {
+                if (!stack.empty()) stack.back().count += 2;
+                stack.push_back({t.text});
+                ++b;
+            } else if (punct(b, '(')) {
+                if (!stack.empty()) stack.back().count += 2;
+                stack.push_back({});
+            } else if (punct(b, ')')) {
+                if (!stack.empty()) {
+                    finish(stack.back());
+                    stack.pop_back();
+                }
+            } else if (punct(b, ',')) {
+                if (!stack.empty()) {
+                    finish(stack.back());
+                    Frame& f = stack.back();
+                    ++f.arg;
+                    f.count = 0;
+                    f.word = {};
+                }
+            } else if (!stack.empty()) {
+                Frame& f = stack.back();
+                ++f.count;
+                f.word = t.kind == Token::Kind::Ident ? t.text : std::string_view();
+            }
+        }
+        k = b; // (past the body: its closing brace, the top level again)
+    }
+
+    // Each parameter's set: what its uses reach, a builtin's parameter directly or through the
+    // script's functions' parameters, to a fixed point (a state only rises: none, one set, mixed).
+    std::unordered_map<std::string_view, std::size_t> byName;
+    for (std::size_t f = 0; f < functions.size(); ++f) {
+        byName.try_emplace(functions[f].name, f); // (a name defined twice: the first, as the compiler's error leaves it)
+    }
+    struct Edge {
+        std::size_t from = 0;
+        std::size_t to = SIZE_MAX;          ///< a parameter's node, or SIZE_MAX: a builtin's
+        std::optional<ValueSetId> builtin;  ///< (that builtin parameter's set)
+    };
+    std::vector<Edge> edges;
+    for (const Use& u : uses) {
+        Edge e{u.from};
+        if (const auto it = byName.find(u.callee); it != byName.end()) {
+            const Function& f = functions[it->second];
+            if (u.arg >= f.count) continue;
+            e.to = f.first + u.arg;
+        } else if (const auto b = findBuiltin(u.callee)) {
+            e.builtin = argValueSet(*b, u.arg);
+            if (!e.builtin) continue;
+        } else {
+            continue;
+        }
+        edges.push_back(e);
+    }
+    enum class State : std::uint8_t { None, One, Mixed };
+    std::vector<State> state(nodes, State::None);
+    std::vector<ValueSetId> set(nodes, ValueSetId::Effect);
+    const auto reach = [&](std::size_t n, State s, ValueSetId v) {
+        if (s == State::None || state[n] == State::Mixed) return false;
+        if (s == State::Mixed || (state[n] == State::One && set[n] != v)) {
+            state[n] = State::Mixed;
+            return true;
+        }
+        if (state[n] == State::One) return false;
+        state[n] = State::One;
+        set[n] = v;
+        return true;
+    };
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (const Edge& e : edges) {
+            changed |= e.to == SIZE_MAX ? reach(e.from, State::One, *e.builtin) : reach(e.from, state[e.to], set[e.to]);
+        }
+    }
+
+    ScriptParamSets out;
+    for (const Function& f : functions) {
+        auto [it, added] = out.functions_.try_emplace(std::string(f.name));
+        if (!added) continue;
+        it->second.resize(f.count);
+        for (std::size_t p = 0; p < f.count; ++p) {
+            if (state[f.first + p] == State::One) it->second[p] = set[f.first + p];
+        }
+    }
+    return out;
+}
+
+const ScriptParamSets::Params* ScriptParamSets::params(std::string_view function) const
+{
+    const auto it = functions_.find(function);
+    return it == functions_.end() ? nullptr : &it->second;
+}
+
+std::optional<ValueSetId> ScriptParamSets::paramSet(std::string_view function, std::size_t arg) const
+{
+    const Params* p = params(function);
+    return p && arg < p->size() ? (*p)[arg] : std::nullopt;
+}
+
 // ---- the caret ----------------------------------------------------------------------------------
 
-std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emptyToo)
+std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emptyToo, const ScriptParamSets* own)
 {
     caret = std::min(caret, s.size());
     struct Frame {
         std::optional<std::uint32_t> builtin;
+        const ScriptParamSets::Params* own = nullptr; ///< a call of the script's function `name`
+        std::string_view name;
         std::size_t arg = 0;
         std::size_t argStart = 0;
     };
     std::vector<Frame> stack;
-    std::string ident; // the last identifier (cleared by any other token)
+    std::string_view ident; // the last identifier (cleared by any other token)
     const auto blank = [&](std::size_t a, std::size_t b) {
         for (std::size_t k = a; k < b; ++k) {
             if (s[k] != ' ' && s[k] != '\t' && s[k] != '\r' && s[k] != '\n') return false;
@@ -644,12 +939,18 @@ std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emp
         return true;
     };
     const auto siteFor = [&](const Frame& f) -> std::optional<ArgSite> {
+        ArgSite site;
+        site.arg = f.arg;
+        if (f.own) {
+            if (f.arg >= f.own->size() || !(*f.own)[f.arg]) return std::nullopt;
+            site.function = std::string(f.name);
+            site.set = *(*f.own)[f.arg];
+            return site;
+        }
         if (!f.builtin) return std::nullopt;
         const auto set = argValueSet(*f.builtin, f.arg);
         if (!set) return std::nullopt;
-        ArgSite site;
         site.builtin = *f.builtin;
-        site.arg = f.arg;
         site.set = *set;
         return site;
     };
@@ -661,7 +962,7 @@ std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emp
             const std::size_t e = nl == std::string_view::npos ? s.size() : nl;
             if (caret <= e) return std::nullopt; // (in a comment)
             i = e;
-            ident.clear();
+            ident = {};
             continue;
         }
         if (c == '/' && i + 1 < s.size() && s[i + 1] == '*') {
@@ -669,17 +970,12 @@ std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emp
             const std::size_t e = close == std::string_view::npos ? s.size() : close + 2;
             if (caret < e) return std::nullopt;
             i = e;
-            ident.clear();
+            ident = {};
             continue;
         }
         if (c == '"') {
-            // A literal: to its closing quote, or (unclosed) to the line's end.
-            std::size_t j = i + 1;
-            while (j < s.size() && s[j] != '"' && s[j] != '\n') {
-                j += s[j] == '\\' && j + 1 < s.size() && s[j + 1] != '\n' ? 2 : 1;
-            }
-            j = std::min(j, s.size());
-            const bool closed = j < s.size() && s[j] == '"';
+            // A literal: to its closing quote, or (unclosed) the name typed in it, the rest code.
+            const auto [j, closed] = literalEnd(s, i);
             if (caret <= j) {
                 // The caret is in it: an argument with a set, the literal its first thing?
                 if (stack.empty() || !blank(stack.back().argStart, i)) return std::nullopt;
@@ -693,20 +989,27 @@ std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emp
                 return site;
             }
             i = closed ? j + 1 : j;
-            ident.clear();
+            ident = {};
             continue;
         }
         if (identStart(c)) {
             std::size_t j = i;
             while (j < s.size() && identChar(s[j])) ++j;
-            ident = std::string(s.substr(i, j - i));
+            ident = s.substr(i, j - i);
             i = j;
             continue;
         }
         switch (c) {
         case '(': {
             Frame f;
-            if (!ident.empty()) f.builtin = findBuiltin(ident);
+            if (!ident.empty()) {
+                f.own = own ? own->params(ident) : nullptr;
+                if (f.own) {
+                    f.name = ident;
+                } else {
+                    f.builtin = findBuiltin(ident);
+                }
+            }
             f.argStart = i + 1;
             stack.push_back(f);
             break;
@@ -727,7 +1030,7 @@ std::optional<ArgSite> argSiteAt(std::string_view s, std::size_t caret, bool emp
             break;
         }
         if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
-            ident.clear();
+            ident = {};
         }
         ++i;
     }

@@ -125,6 +125,7 @@ void CodeEditor::setLanguage(CodeLanguage language)
 
 void CodeEditor::restate()
 {
+    ++textVersion_; // (every change of the lines comes here)
     commentAtStart_.assign(lines_.size(), 0);
     std::uint8_t in = 0;
     longest_ = 0;

@@ -62,6 +62,9 @@ public:
     std::string text() const;
     /// Whether the user changed the text since the last call.
     bool takeChanged();
+    /// A number that changes with every change of the text, by the user or setText (a key for
+    /// what the owner makes from the text).
+    std::uint64_t textVersion() const noexcept { return textVersion_; }
     void setMarkers(std::vector<Marker> markers);
     void setReadOnly(bool readOnly) { readOnly_ = readOnly; }
     /// The text's language (its colouring and line comment); NoxScript until set.
@@ -143,6 +146,7 @@ private:
     TextPos anchor_;
     int wantVisual_ = -1; ///< the column up / down keep to
     bool changed_ = false;
+    std::uint64_t textVersion_ = 0;
     bool readOnly_ = false;
     bool focused_ = false;
     bool wantFocus_ = false;
