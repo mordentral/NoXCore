@@ -5,7 +5,6 @@
 #include "log_output.hpp"
 #include "mods_folder.hpp"
 
-#include "noxcore/io/wol_login.hpp"
 
 #include <algorithm>
 #include <array>
@@ -484,7 +483,7 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
         } else if (a == "--name") {
             opts.profile.name = next();
         } else if (a == "--account") {
-            opts.profile.account = next(); // (else the saved online login's: below)
+            opts.profile.account = next(); // (else the saved online login's: main.cpp)
         } else if (a == "--class") {
             const std::string_view c = next();
             opts.profile.playerClass = c == "wizard" ? 1 : c == "conjurer" ? 2 : 0;  // 0 warrior, 1 wizard, 2 conjurer
@@ -538,14 +537,6 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
         }
     }
 
-    // The account: --account, else the player's saved online login (the game's Westwood Online
-    // login screen keeps it), else none, as the game joins when not logged in.
-    if (opts.profile.account.empty()) {
-        if (const auto nicks = nox::io::savedOnlineNicks(); !nicks.empty()) {
-            opts.profile.account = nicks.front();
-        }
-    }
-    SDL_Log("account: %s", opts.profile.account.empty() ? "(none: no saved online login)" : opts.profile.account.c_str());
     return opts;
 }
 

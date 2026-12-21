@@ -76,6 +76,7 @@
 #include "noxcore/io/file.hpp"
 #include "noxcore/io/game_dir.hpp"
 #include "noxcore/io/png.hpp"
+#include "noxcore/io/wol_login.hpp"
 #include "noxcore/lobby/listing.hpp"
 #include "noxcore/modes/builtin.hpp"
 #include "noxcore/modes/registry.hpp"
@@ -714,6 +715,16 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         return SDL_APP_FAILURE;
     }
     SDL_Log("game folder: %s (%s)", nox::pathUtf8(app->gameDir).c_str(), gameDirReason.c_str());
+    // The account: --account, else the player's saved online login (the game's Westwood Online
+    // login screen keeps it), else none, as the game joins when not logged in. (Off Windows the
+    // logins are in the settings folder.)
+    nox::io::setLoginFile(backend::settingsDirectory(app->gameDir) / "noxcore_logins.cfg");
+    if (opts.profile.account.empty()) {
+        if (const auto nicks = nox::io::savedOnlineNicks(); !nicks.empty()) {
+            opts.profile.account = nicks.front();
+        }
+    }
+    SDL_Log("account: %s", opts.profile.account.empty() ? "(none: no saved online login)" : opts.profile.account.c_str());
     if (!opts.mapPicture.empty()) {
         try {
             const auto things = nox::things::loadThingDb(app->gameDir / "thing.bin");

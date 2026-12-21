@@ -2205,6 +2205,9 @@ The engine's logic is the exe's; these are where the output differs.
     login, "NoX" and six hex digits with the nick as its password (lobby::xwisGuestNick,
     Menus::hostLogin); before 2026-11-13 it was LAN only.
   - --browse opens Network's list.
+  - The saved logins are where the game keeps them, the registry, on Windows; elsewhere, with no
+    registry, in noxcore_logins.cfg beside noxcore.cfg, readable by its owner only
+    (noxcore/src/io/wol_login.cpp).
 - **Revert:** Options::servers left empty (no servers.txt); in Westwood Online's list,
   Options::lan off; Register's own screen back in place of Skip Login.
 

@@ -78,7 +78,7 @@ struct StartOptions {
     std::optional<std::string> accessibility;
 };
 
-/// Reads the command line (argv[1] on), and the account: --account, else the saved online login.
+/// Reads the command line (argv[1] on).
 StartOptions parseCommandLine(App& app, int argc, char* argv[]);
 
 } // namespace noxsdl

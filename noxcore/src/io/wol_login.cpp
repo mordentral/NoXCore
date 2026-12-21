@@ -1,4 +1,4 @@
-// Reading and writing the saved Westwood Online logins in the registry (see wol_login.hpp).
+// Reading and writing the saved Westwood Online logins, in the registry or a file (see wol_login.hpp).
 #include "noxcore/io/wol_login.hpp"
 
 #ifdef _WIN32
@@ -8,7 +8,11 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
+#include <fstream>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace nox::io {
 
@@ -55,20 +59,104 @@ bool setDefault(const std::wstring& key, const std::string& text)
     RegCloseKey(h);
     return r == ERROR_SUCCESS;
 }
+#else
+/// setLoginFile's.
+std::filesystem::path& loginFile()
+{
+    static std::filesystem::path file;
+    return file;
+}
 #endif
+
+/// Text the login file's lines can hold (no tab or line end).
+bool plainField(std::string_view text)
+{
+    return std::ranges::none_of(text, [](char c) { return static_cast<unsigned char>(c) < 0x20; });
+}
 
 } // namespace
 
+void setLoginFile([[maybe_unused]] std::filesystem::path file)
+{
+#ifndef _WIN32
+    loginFile() = std::move(file);
+#endif
+}
+
+std::vector<SavedLogin> readLoginFile(const std::filesystem::path& file)
+{
+    std::vector<SavedLogin> out(kUnsavedLoginSlot + 1);
+    std::ifstream in(file, std::ios::binary);
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        int slot = 0;
+        const auto [end, error] = std::from_chars(line.data(), line.data() + line.size(), slot);
+        const auto nickAt = static_cast<std::size_t>(end - line.data()) + 1;
+        const std::size_t tab = nickAt <= line.size() ? line.find('\t', nickAt) : std::string::npos;
+        if (error != std::errc{} || line[nickAt - 1] != '\t' || tab == std::string::npos || slot < 1 || slot > kUnsavedLoginSlot + 1) {
+            continue;
+        }
+        out[static_cast<std::size_t>(slot - 1)] = {line.substr(nickAt, tab - nickAt), line.substr(tab + 1)};
+    }
+    return out;
+}
+
+bool writeLoginFile(const std::filesystem::path& file, int index, const SavedLogin& login)
+{
+    namespace fs = std::filesystem;
+    if (file.empty() || index < 0 || index > kUnsavedLoginSlot || !plainField(login.nick) || !plainField(login.password)) {
+        return false;
+    }
+    std::vector<SavedLogin> slots = readLoginFile(file);
+    slots[static_cast<std::size_t>(index)] = login;
+    // Written beside it and put in its place, so a write cut short loses nothing; its owner's alone
+    // before anything is in it.
+    fs::path part = file;
+    part += ".part";
+    std::error_code ec;
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            return false;
+        }
+        fs::permissions(part, fs::perms::owner_read | fs::perms::owner_write, ec);
+        if (!ec) {
+            for (std::size_t i = 0; i < slots.size(); ++i) {
+                if (!slots[i].nick.empty()) {
+                    out << i + 1 << '\t' << slots[i].nick << '\t' << slots[i].password << '\n';
+                }
+            }
+            out.close();
+            if (!out) {
+                ec = std::make_error_code(std::errc::io_error);
+            }
+        }
+    }
+    if (!ec) {
+        fs::rename(part, file, ec);
+    }
+    if (ec) {
+        std::error_code ignored;
+        fs::remove(part, ignored);
+        return false;
+    }
+    return true;
+}
+
 std::vector<SavedLogin> savedLogins()
 {
-    std::vector<SavedLogin> out;
 #ifdef _WIN32
+    std::vector<SavedLogin> out;
     // Slots 1 to 129, the last being the unsaved-login slot.
     for (int n = 1; n <= kUnsavedLoginSlot + 1; ++n) {
         out.push_back({wchatText(n, L"Nick"), wchatText(n, L"Pass")});
     }
-#endif
     return out;
+#else
+    return readLoginFile(loginFile());
+#endif
 }
 
 bool saveLogin(int index, const SavedLogin& login)
@@ -80,9 +168,7 @@ bool saveLogin(int index, const SavedLogin& login)
     const std::wstring base = L"Software\\Classes\\Wchat\\Nick" + std::to_wstring(index + 1) + L"\\";
     return setDefault(base + L"Nick", login.nick) && setDefault(base + L"Pass", login.password);
 #else
-    (void)index;
-    (void)login;
-    return false;
+    return writeLoginFile(loginFile(), index, login);
 #endif
 }
 
@@ -119,6 +205,14 @@ std::vector<std::string> savedOnlineNicks()
             if (!nick.empty() && std::ranges::find(out, nick) == out.end()) {
                 out.push_back(nick);
             }
+        }
+    }
+#else
+    const std::vector<SavedLogin> slots = savedLogins();
+    for (int i = 0; i < kSavedLoginSlots; ++i) {
+        const std::string& nick = slots[static_cast<std::size_t>(i)].nick;
+        if (!nick.empty() && std::ranges::find(out, nick) == out.end()) {
+            out.push_back(nick);
         }
     }
 #endif
