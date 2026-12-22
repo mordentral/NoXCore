@@ -1127,7 +1127,7 @@ bool Spells::castFumble(std::uint32_t spell, ServerObject& source, ServerObject*
         Items{world, things, modifiers, rng, frame}.dropAll(*target);
         applyForce(world, *target, source.x, source.y, 50.0f);
     }
-    castSound(spell, *target);
+    castSound(spell, *target, 1); // (its effect: the whistle)
     return true;
 }
 
@@ -1288,7 +1288,7 @@ bool Spells::castCurePoison(std::uint32_t spell, ServerObject& caster, ServerObj
     if (target->player) {
         tell(*target, informStringBytes(said));
     }
-    castSound(spell, *target);
+    castSound(spell, *target, 1); // (its effect)
     return true;
 }
 
