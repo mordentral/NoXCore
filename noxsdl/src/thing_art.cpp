@@ -42,14 +42,18 @@ std::array<int, N> readInts(std::string_view text)
     return out;
 }
 
-// The animation's frame for the pose (null with no frames).
+// The animation's frame for the pose (null with no frames), and in `blend` the one after it.
 const nox::things::ImageRef* frameAt(const std::vector<nox::things::ImageRef>& frames, nox::things::AnimPlayback kind,
-                                     std::uint8_t delay, const Pose& pose)
+                                     std::uint8_t delay, const Pose& pose, FrameBlend* blend)
 {
     if (frames.empty()) {
         return nullptr;
     }
-    return &frames[animationFrame(kind, frames.size(), delay, pose)];
+    const AnimationStep step = animationStep(kind, frames.size(), delay, pose);
+    if (blend && step.phase > 0) {
+        *blend = {&frames[step.next], step.phase};
+    }
+    return &frames[step.frame];
 }
 
 /// A type's still, or null.
@@ -131,34 +135,56 @@ UpdateFn updateFnOf(std::string_view name)
 
 std::size_t animationFrame(nox::things::AnimPlayback kind, std::size_t frames, std::uint8_t frameDelay, const Pose& pose)
 {
+    return animationStep(kind, frames, frameDelay, pose).frame;
+}
+
+AnimationStep animationStep(nox::things::AnimPlayback kind, std::size_t frames, std::uint8_t frameDelay, const Pose& pose)
+{
+    const auto held = [](std::size_t frame) { return AnimationStep{frame, frame, 0}; };
+    // `at`: frames gone since the first, of an animation that goes round (or stops at its last).
+    const auto running = [frames](double at, bool round) {
+        const auto whole = static_cast<std::size_t>(at);
+        if (!round && whole >= frames - 1) {
+            return AnimationStep{frames - 1, frames - 1, 0};
+        }
+        return AnimationStep{whole % frames, (whole + 1) % frames, static_cast<float>(at - static_cast<double>(whole))};
+    };
     if (frames == 0) {
-        return 0;
+        return {};
     }
     if (pose.share >= 0) {
-        return std::min(static_cast<std::size_t>(pose.share * static_cast<float>(frames)), frames - 1);
+        return held(std::min(static_cast<std::size_t>(pose.share * static_cast<float>(frames)), frames - 1));
     }
     const double step = frameDelay + 1.0;
     switch (kind) {
     case nox::things::AnimPlayback::OneShot:
-    case nox::things::AnimPlayback::OneShotRemove: {
-        const double n = std::max(0.0, pose.time - pose.animStart) / step;
-        return std::min(static_cast<std::size_t>(n), frames - 1);
-    }
+    case nox::things::AnimPlayback::OneShotRemove:
+        return running(std::max(0.0, pose.time - pose.animStart) / step, false);
     case nox::things::AnimPlayback::Loop:
-        return static_cast<std::size_t>((pose.netCode + std::max(0.0, pose.time)) / step) % frames;
-    case nox::things::AnimPlayback::Slave:
-        return pose.variant % frames;
+        return running((pose.netCode + std::max(0.0, pose.time)) / step, true);
+    case nox::things::AnimPlayback::Slave: {
+        // The server steps it, a frame each `step`: on its way to the next one till that's overdue.
+        const std::size_t frame = pose.variant % frames;
+        const double gone = pose.time - pose.frameSince;
+        const bool last = pose.frameWay > 0 ? frame + 1 == frames : frame == 0;
+        if (pose.frameWay == 0 || last || gone <= 0 || gone >= step + kFrameLate) {
+            return held(frame);
+        }
+        // (Overdue: at the last moment before it.)
+        constexpr double kAlmost = 1.0 - 1.0 / 1024;
+        return {frame, pose.frameWay > 0 ? frame + 1 : frame - 1, static_cast<float>(std::min(gone / step, kAlmost))};
+    }
     case nox::things::AnimPlayback::Random: {
         // A new random frame every game frame in the game; a fixed hash here, so it only changes
         // with the game frame rather than with every render frame.
         const auto t = static_cast<std::uint32_t>(std::max(0.0, pose.time));
-        return ((t * 2654435761u) ^ (pose.netCode * 40503u)) % frames;
+        return held(((t * 2654435761u) ^ (pose.netCode * 40503u)) % frames);
     }
     case nox::things::AnimPlayback::LoopAndFade:
     case nox::things::AnimPlayback::Other:
         break;
     }
-    return 0;
+    return held(0);
 }
 
 SDL_Point doorLeaf(std::uint8_t angle)
@@ -184,7 +210,7 @@ std::size_t directionSlot(std::uint8_t direction)
     return direction < 4 ? direction : direction - 1u;
 }
 
-const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
+const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose, FrameBlend* blend)
 {
     using nox::things::DrawKind;
     const auto& d = art.draw;
@@ -210,7 +236,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
                 return nullptr;
             }
             return nox::client::generatorHoldsLast(pose.xStatus) ? &a.frames.back()
-                                                                  : frameAt(a.frames, a.playback, a.frameDelay, pose);
+                                                                  : frameAt(a.frames, a.playback, a.frameDelay, pose, blend);
         }
         if (!d.animations.empty()) {
             // ConditionalAnimateDraw plays its first animation while the object is
@@ -227,7 +253,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
                 const double t = std::max(0.0, pose.time - pose.animStart) / (a.frameDelay + 1.0);
                 return &a.frames[static_cast<std::size_t>(t) % a.frames.size()];
             }
-            if (auto img = frameAt(a.frames, a.playback, a.frameDelay, pose)) {
+            if (auto img = frameAt(a.frames, a.playback, a.frameDelay, pose, blend)) {
                 return img;
             }
         }
@@ -235,7 +261,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
     case DrawKind::Vector:
         if (d.directional) {
             const auto& a = *d.directional;
-            if (auto img = frameAt(a.directions[directionSlot(pose.direction)], a.playback, a.frameDelay, pose)) {
+            if (auto img = frameAt(a.directions[directionSlot(pose.direction)], a.playback, a.frameDelay, pose, blend)) {
                 return img;
             }
         }
@@ -256,7 +282,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
         }
         if (state) {
             const auto& a = state->animation;
-            if (auto img = frameAt(a.directions[directionSlot(pose.direction)], a.playback, a.frameDelay, pose)) {
+            if (auto img = frameAt(a.directions[directionSlot(pose.direction)], a.playback, a.frameDelay, pose, blend)) {
                 return img;
             }
         }
@@ -279,7 +305,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
         if (!a || a->frames.empty()) {
             return nullptr;
         }
-        return frameAt(a->frames, a->playback, a->frameDelay, p);
+        return frameAt(a->frames, a->playback, a->frameDelay, p, blend);
     }
     case DrawKind::None:
     case DrawKind::Player:
@@ -288,7 +314,7 @@ const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose)
     return stillOf(art);
 }
 
-const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose)
+const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose, FrameBlend* blend)
 {
     // MonsterGeneratorDraw, after its image, while 0x400 and 0x800 are clear (and its image
     // was drawn): the fifth animation by net code and game frame, whatever its kind.
@@ -297,12 +323,12 @@ const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose)
         return nullptr;
     }
     const auto& a = d.animations[4];
-    return frameAt(a.frames, nox::things::AnimPlayback::Loop, a.frameDelay, pose);
+    return frameAt(a.frames, nox::things::AnimPlayback::Loop, a.frameDelay, pose, blend);
 }
 
 const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t extent, std::optional<std::uint8_t> doorAngle,
                                             std::optional<std::uint8_t> frame, bool enabled, std::uint32_t xStatus,
-                                            double xStatusSince, double time)
+                                            double xStatusSince, double time, FrameBlend* blend)
 {
     using nox::things::DrawKind;
     const auto& images = art.draw.images;
@@ -324,7 +350,7 @@ const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t ex
         pose.animStart = xStatusSince;
         pose.enabled = enabled;
         pose.xStatus = xStatus;
-        const nox::things::ImageRef* picked = pickImage(art, pose);
+        const nox::things::ImageRef* picked = pickImage(art, pose, blend);
         if (!picked && kind == DrawKind::AnimateState) {
             return nullptr; // (a state without frames: nothing drawn)
         }

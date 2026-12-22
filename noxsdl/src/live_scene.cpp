@@ -463,6 +463,9 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             ended.push_back(netCode); // (not drawn, and dropped once the walk is done)
             continue;
         }
+        if (d.frame) {
+            noteFrame(track.steps, *d.frame, time);
+        }
         tracks[netCode] = track;
 
         Pose pose;
@@ -495,6 +498,10 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         pose.enabled = d.enabled || flagShownOff(*a, client.world().game().gameFlags);
         pose.xStatus = d.xStatus;
         pose.serverState = true;
+        if (d.frame) {
+            pose.frameWay = static_cast<std::int8_t>(track.steps.way);
+            pose.frameSince = track.steps.since;
+        }
         auto p = app.interpolator.position(netCode, d);
         // A script mode's draw scale on it (App::modeDrawScales: nox.setDrawScale), for its body's
         // images; looked up only while a mode has given any.
@@ -677,9 +684,12 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             const auto ghost = ghostLook(client, netCode, d);
             if (!(ghost && ghost->alpha == 0)) {
                 float clipBottom = 1e9f;
+                // (Between two frames: the HD pack's in-betweens, all its layers' or none.)
+                const auto between = blue ? std::nullopt : inBetweenLayers(*app.sprites, layers, materials);
                 for (std::size_t i = 0; i < layers.size(); ++i) {
-                    const Sprite* s = blue ? app.sprites->mono(layers[i].image, {0, 0xA0, 0xFF, 255})
-                                           : app.sprites->tinted(layers[i].image, materials[i]);
+                    const Sprite* s = blue      ? app.sprites->mono(layers[i].image, {0, 0xA0, 0xFF, 255})
+                                      : between ? (*between)[i]
+                                                : app.sprites->tinted(layers[i].image, materials[i]);
                     if (!s) {
                         continue;
                     }
@@ -808,8 +818,10 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             // Below the floor (riding an elevator down): every layer cut at the line the first one's
             // bottom makes, its depth up from where it's drawn (client_drawImg_bbb).
             float clipBottom = 1e9f;
+            // Between two frames of its animation: the HD pack's in-betweens, all its layers' or none.
+            const auto between = inBetweenLayers(*app.sprites, layers, materials);
             for (std::size_t i = 0; i < layers.size(); ++i) {
-                if (const Sprite* s = app.sprites->tinted(layers[i].image, materials[i])) {
+                if (const Sprite* s = between ? (*between)[i] : app.sprites->tinted(layers[i].image, materials[i])) {
                     if (p.z < 0 && clipBottom == 1e9f) {
                         clipBottom = sinkLine(y, s->gameBox(), p.z);
                     }
@@ -842,7 +854,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         }
 
         // Anything else: one image for this pose from its type's draw.
-        const auto image = pickImage(*a, pose);
+        FrameBlend blend;
+        const auto image = pickImage(*a, pose, &blend);
         Anchor anchor{p.x, p.y, x, y, std::nullopt, d.typeId, p.z, d.direction, d.buffs, d.animState, false,
                       effectsShown(client, netCode, d)};
         if (image) {
@@ -890,6 +903,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 light = kUnlit;
             }
         } else if (!player) {
+            // Between two frames: the HD pack's in-between, if it has one there.
+            s = s ? app.sprites->between(*image, blend, s, colours ? &*colours : nullptr) : nullptr;
             if (const auto status = statusLight(d.buffs, static_cast<std::uint32_t>(time))) {
                 light = status;
             }
@@ -950,11 +965,15 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             }
             // What its DRAW draws over that image through the same generic draw (MonsterGeneratorDraw's
             // fifth animation): the same marks, coloured alike.
-            if (const auto over = overImage(*a, pose)) {
+            FrameBlend overBlend;
+            if (const auto over = overImage(*a, pose, &overBlend)) {
                 const bool mono = drawn && ((creature && caged.count(netCode)) || (d.buffs & kFrozen));
                 const Sprite* s2 = mono       ? app.sprites->mono(*over, {0, 0xA0, 0xFF, 255})
                                    : colours ? app.sprites->tinted(*over, *colours)
                                              : app.sprites->get(*over);
+                if (s2 && !mono) {
+                    s2 = app.sprites->between(*over, overBlend, s2, colours ? &*colours : nullptr);
+                }
                 if (s2) {
                     MapView::SceneSprite second = out.back();
                     second.sprite = s2;

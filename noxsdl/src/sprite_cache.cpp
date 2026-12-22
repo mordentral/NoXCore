@@ -273,6 +273,8 @@ void SpriteCache::clear()
     mapJobs_.clear();
     askedTiles_.clear();
     askedComposites_.clear();
+    betweenAskedMs_.clear();
+    betweenFailed_.clear();
 }
 
 void SpriteCache::touch(Entry& entry)
@@ -668,6 +670,7 @@ void SpriteCache::install(DecodeResult&& r)
     const DecodeJob::Key key = r.job.key();
     const bool session = sessionWanted_.contains(key);
     const bool pin = pinWanted_.contains(key) || session; // (made if it's wanted, as the map's are)
+    const bool between = betweenAskedMs_.erase(key) != 0; // (an in-between: nothing stands in for it)
     if (preloadOutstanding_.erase(key)) {
         preloadDecodeMs_ += r.decodeMs;
         decoder_->cancelPreload(key); // (it may have come as asked for, its preload job still queued)
@@ -707,7 +710,7 @@ void SpriteCache::install(DecodeResult&& r)
     bool fresh = false;
     switch (r.job.kind) {
     case DecodeKind::Plain: {
-        auto [it, made] = pin ? sprites_.try_emplace(index) : std::pair{sprites_.find(index), false};
+        auto [it, made] = pin || between ? sprites_.try_emplace(index) : std::pair{sprites_.find(index), false};
         e = it != sprites_.end() ? &it->second : nullptr;
         fresh = made;
         break;
@@ -724,7 +727,7 @@ void SpriteCache::install(DecodeResult&& r)
         break;
     }
     case DecodeKind::Material: {
-        auto [it, made] = pin ? materials_.try_emplace(index) : std::pair{materials_.find(index), false};
+        auto [it, made] = pin || between ? materials_.try_emplace(index) : std::pair{materials_.find(index), false};
         e = it != materials_.end() ? &it->second : nullptr;
         fresh = made;
         break;
@@ -749,6 +752,9 @@ void SpriteCache::install(DecodeResult&& r)
     if (!made.sprite) {
         // Not to be had: the original it has stays (none for a new one).
         e->placeholder = false;
+        if (between) {
+            betweenFailed_.insert(static_cast<std::uint32_t>(index));
+        }
         if (fresh) {
             if (r.job.kind == DecodeKind::Plain) {
                 sprites_.erase(index);
@@ -919,6 +925,7 @@ void SpriteCache::beginMap(const MapImages& images)
     // wait, awaitAsked, sit out its whole deadline for a decode nobody asked for.)
     compositeAskedMs_.clear();
     tileAskedMs_.clear();
+    betweenAskedMs_.clear();
     askedTiles_.clear();
     askedComposites_.clear();
     decoder_->dropRequests();
@@ -1650,6 +1657,69 @@ std::int32_t SpriteCache::indexOf(const nox::things::ImageRef& ref)
 const Sprite* SpriteCache::get(const nox::things::ImageRef& ref)
 {
     return get(indexOf(ref));
+}
+
+InBetween SpriteCache::inBetween(std::int32_t from, std::int32_t to, float phase) const
+{
+    if (!hasInBetweens() || from < 0 || to < 0 || from == to || keptOriginal(from) || keptOriginal(to)) {
+        return {};
+    }
+    return inBetweenAt(*pack_, static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to), phase);
+}
+
+const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* materials)
+{
+    const auto index = static_cast<std::int32_t>(slot);
+    const auto* e = hdEntry(index);
+    const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
+    if (!e || betweenFailed_.contains(slot) || (material && !materialState_)) {
+        return nullptr;
+    }
+    // Made already, or no workers to make it: as any image of the pack's.
+    if (!decoder_ || (material ? materials_ : sprites_).contains(index)) {
+        return material ? tinted(index, *materials) : get(index);
+    }
+    askInBetween(slot, materials);
+    return nullptr;
+}
+
+void SpriteCache::askInBetween(std::uint32_t slot, const Materials* materials)
+{
+    if (slot == nox::video::kNoImage || !decoder_) {
+        return;
+    }
+    const auto index = static_cast<std::int32_t>(slot);
+    const auto* e = hdEntry(index);
+    const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
+    if (!e || betweenFailed_.contains(slot) || (material && !materialState_) ||
+        (material ? materials_ : sprites_).contains(index)) {
+        return;
+    }
+    const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, index);
+    const std::uint64_t now = SDL_GetTicks();
+    const auto [asked, fresh] = betweenAskedMs_.try_emplace(job.key(), now);
+    if (fresh || now - asked->second >= kReaskMs) {
+        asked->second = now;
+        decoder_->request(job, now);
+    }
+}
+
+const Sprite* SpriteCache::between(const nox::things::ImageRef& image, const FrameBlend& blend, const Sprite* key,
+                                   const Materials* materials)
+{
+    if (!blend.next || !hasInBetweens()) {
+        return key;
+    }
+    const InBetween shown = inBetween(indexOf(image), indexOf(*blend.next), blend.phase);
+    askInBetween(shown.coming, materials);
+    if (shown.at == 0) {
+        return key;
+    }
+    if (shown.slot == nox::video::kNoImage) {
+        return nullptr;
+    }
+    const Sprite* s = inBetweenSprite(shown.slot, materials);
+    return s ? s : key;
 }
 
 const Sprite* SpriteCache::mono(const nox::things::ImageRef& ref, SDL_Color colour)

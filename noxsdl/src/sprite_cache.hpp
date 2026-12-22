@@ -25,6 +25,8 @@
 #include "game_box.hpp"
 #include "gpu_atlas.hpp"
 #include "image_decoder.hpp"
+#include "in_between.hpp"
+#include "thing_art.hpp"
 
 #include "noxcore/things/thing_db.hpp"
 #include "noxcore/video/image_pack.hpp"
@@ -215,6 +217,23 @@ public:
     /// How many times the pack upscales a floor tile or edge (1: not at all), from its index alone.
     int hdTileScale(std::int32_t imageIndex) const;
     std::int32_t indexOf(const nox::things::ImageRef& ref);
+
+    /// Whether the pack has in-betweens at all (in_between.hpp).
+    bool hasInBetweens() const { return pack_ && !pack_->inBetweens().empty(); }
+    /// What the pack shows `phase` of the way from an animation's image `from` to its next, `to`
+    /// (inBetweenAt); nothing when either is drawn from video.bag though the pack has it (made to go
+    /// between the pack's own two).
+    InBetween inBetween(std::int32_t from, std::int32_t to, float phase) const;
+    /// An in-between's sprite, coloured as tinted() if `materials` are given; null while it isn't
+    /// decoded (asked of the workers: the key frame is drawn meanwhile), or if it can't be had
+    /// (also a tinted one without the material shader: a texture a set of colours each).
+    const Sprite* inBetweenSprite(std::uint32_t slot, const Materials* materials = nullptr);
+    /// Has the workers decode an in-between about to be shown, if it isn't in yet (kNoImage: nothing).
+    void askInBetween(std::uint32_t slot, const Materials* materials = nullptr);
+    /// The two together for one image of its own (a creature's, a torch's): its sprite just now,
+    /// `key` (the key frame's) when none is shown or it isn't in yet; null: nothing drawn just now.
+    const Sprite* between(const nox::things::ImageRef& image, const FrameBlend& blend, const Sprite* key,
+                          const Materials* materials = nullptr);
 
     /// Where a composite was found, kept by the caller (a floor tile) so the next call with the
     /// same key finds it without looking the key up: good while the cache has let go of no
@@ -502,6 +521,8 @@ private:
 
     // The workers (with a pack's path) and what's on the way from them.
     std::unique_ptr<ImageDecoder> decoder_;
+    std::map<DecodeJob::Key, std::uint64_t> betweenAskedMs_; ///< in-betweens on their way, when last asked for
+    std::set<std::uint32_t> betweenFailed_;                  ///< those that couldn't be had
     std::set<std::int32_t> tilePending_;                 ///< hdTile's being decoded
     std::map<std::int32_t, std::uint64_t> tileAskedMs_;  ///< and when each was last asked for
     std::map<std::string, std::uint64_t> compositeAskedMs_; ///< compositeLater's being built, when last asked for

@@ -15,6 +15,7 @@ namespace {
 constexpr std::uint8_t kIdle = 0;
 constexpr std::uint8_t kWalk = 4;
 constexpr std::uint8_t kRun = 6;
+constexpr std::uint8_t kPoint = 16;
 constexpr std::uint8_t kAxeStrike = 35;
 constexpr std::uint8_t kGreatSwordStrike = 37;
 constexpr std::uint8_t kHammerStrike = 39;
@@ -62,7 +63,11 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
     }
     const auto& state = *draw.playerStates[stateIndex];
     const std::size_t slot = directionSlot(pose.direction);
-    const std::size_t frame = animationFrame(state.playback, state.frames, state.frameDelay, pose);
+    AnimationStep step = animationStep(state.playback, state.frames, state.frameDelay, pose);
+    if (stateIndex == kPoint && state.playback == nox::things::AnimPlayback::Slave && step.frame == state.frames / 2u) {
+        step.phase = 0; // (pointing: the server holds the arm out at its middle frame)
+    }
+    const std::size_t frame = step.frame;
     const std::uint8_t dir = pose.direction;
     // The state the order tests read: the drawable's AnimInd (an NPC's is its monster state).
     const std::uint32_t order = npc ? *look.drawableState : stateIndex;
@@ -76,6 +81,10 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
             return false;
         }
         out.push_back({frames[std::min(frame, frames.size() - 1)], source, bit});
+        if (step.phase > 0) {
+            out.back().next = &frames[std::min(step.next, frames.size() - 1)];
+            out.back().phase = step.phase;
+        }
         return true;
     };
     // Armour piece `index` is class bit 1 << index.

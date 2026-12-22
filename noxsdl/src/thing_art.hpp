@@ -171,10 +171,37 @@ struct Pose {
     /// nothing, as the game's MonsterDraw (a frog or a wasp lying dead: no DEAD art, gone once its
     /// DIE has played). Off (the previews', which have no state): the first state with art.
     bool serverState = false;
+    /// A Slave animation's timing (its frame, `variant`, comes from the server): which way its
+    /// frames go, 1 or -1 (0: not known, the frame held), and the game frame `variant` was first
+    /// seen (anim_track_rules.hpp's FrameSteps). For what's drawn between two frames only.
+    std::int8_t frameWay = 0;
+    double frameSince = 0;
     /// A script mode's animation's share gone (nox.playAnim: 0-1): the frame at that share of the
     /// animation's frames, whatever its playback. Negative: none (by its playback).
     float share = -1;
 };
+
+/// Where an animation is: the frame it shows (animationFrame's), the one it shows next, and how
+/// far it is from the first to the second (0 up to 1; 0 too where it holds the frame: a one-shot's
+/// last, one the server holds, a random one).
+struct AnimationStep {
+    std::size_t frame = 0;
+    std::size_t next = 0;
+    float phase = 0;
+};
+
+/// The image after the one picked and how far on its way there the animation is (AnimationStep),
+/// for a pack's in-betweens (in_between.hpp). Null: the image is held.
+struct FrameBlend {
+    const nox::things::ImageRef* next = nullptr;
+    float phase = 0;
+};
+
+/// How long past its due time a Slave animation's next frame is still expected (game frames; the
+/// network's unevenness): then the server is holding the frame, and it's shown itself again.
+inline constexpr double kFrameLate = 3;
+
+AnimationStep animationStep(nox::things::AnimPlayback kind, std::size_t frames, std::uint8_t frameDelay, const Pose& pose);
 
 /// Frame index within an animation of `frames` frames, as the game picks it:
 /// OneShot and OneShotRemove run once from the state's start and hold the last frame, Loop cycles
@@ -194,12 +221,12 @@ std::size_t directionSlot(std::uint8_t direction);
 
 /// The image to draw for a pose (one of `art`'s own); see draw.hpp for the layouts. Not for
 /// PlayerDraw (player_art.hpp). Null: nothing to draw (an AnimateStateDraw state without frames),
-/// or no art at all.
-const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose);
+/// or no art at all. `blend`, if given: what comes next (FrameBlend).
+const nox::things::ImageRef* pickImage(const TypeArt& art, const Pose& pose, FrameBlend* blend = nullptr);
 
 /// What a DRAW function draws over the image pickImage gives, at the same spot, or null:
 /// MonsterGeneratorDraw's fifth animation, looping, while its xStatus has neither 0x400 nor 0x800.
-const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose);
+const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose, FrameBlend* blend = nullptr);
 
 /// The image the scene draws a map object with (MapView::drawScene and the 3D view alike): its
 /// door angle, slave frame or animation, a StaticRandomDraw's image by `frame` (MapView's pick at
@@ -207,7 +234,7 @@ const nox::things::ImageRef* overImage(const TypeArt& art, const Pose& pose);
 /// (an AnimateStateDraw state without frames).
 const nox::things::ImageRef* mapObjectImage(const TypeArt& art, std::uint32_t extent, std::optional<std::uint8_t> doorAngle,
                                             std::optional<std::uint8_t> frame, bool enabled, std::uint32_t xStatus,
-                                            double xStatusSince, double time);
+                                            double xStatusSince, double time, FrameBlend* blend = nullptr);
 
 class ThingArt {
 public:

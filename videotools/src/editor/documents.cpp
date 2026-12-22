@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <span>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
@@ -266,6 +267,17 @@ PackSaveResult PackDocument::save(const fs::path& source, std::uint32_t minSlots
             if (reader && i < reader->size() && reader->entry(i).present()) {
                 writer.putStored(i, reader->entry(i), reader->name(i), reader->readStored(i));
                 ++result.copied;
+            }
+        }
+        // The in-betweens go with it, but for those of an image taken out: the pair is then the
+        // game's own image and one of the pack's, and what was made to go between them isn't.
+        const auto removed = [&](std::uint32_t slot) {
+            const auto it = edits.find(slot);
+            return it != edits.end() && !it->second.encoded;
+        };
+        for (const auto& b : reader ? reader->inBetweens() : std::span<const nox::video::PackInBetween>{}) {
+            if (!removed(b.from) && !removed(b.to) && !removed(b.slot)) {
+                writer.addInBetween(b);
             }
         }
         writer.finish();

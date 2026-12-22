@@ -196,6 +196,7 @@ add_executable(noxsdl WIN32
     src/subtitles.cpp
     src/spell_limits.cpp
     src/sprite_cache.cpp
+    src/in_between.cpp
     src/stb_truetype.cpp
     src/text.cpp
     src/text_wrap.cpp

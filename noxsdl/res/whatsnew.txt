@@ -1,5 +1,8 @@
 # NoX Core: What's New. Shown once over the main menu the first time NoX Core starts after an update.
-# UTF-8. "build = 2026-12-22
+# UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
+# [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
+# features and new additions first, up to 6). A language without a section is shown English's.
+build = 2026-12-22
 
 [en]
 title = NoX Core 1.0.1

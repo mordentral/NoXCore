@@ -1598,7 +1598,8 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
         }
         return;
     }
-    const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, time_);
+    FrameBlend blend;
+    const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, time_, &blend);
     if (!image) {
         return;
     }
@@ -1609,6 +1610,9 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
     const std::uint32_t buffs = o.art->floorDecal ? 0u : o.buffs;
     const Sprite* frozen = (buffs & kFrozen) ? sprites.mono(*image, {0, 0xA0, 0xFF, 255}) : nullptr;
     const Sprite* s = frozen ? frozen : o.colours ? sprites.tinted(*image, *o.colours) : sprites.get(*image);
+    if (s && !frozen && !inFloor) {
+        s = sprites.between(*image, blend, s, o.colours ? &*o.colours : nullptr); // (the HD pack's in-between, if any)
+    }
     if (s) {
         // (How far its image reaches from its position: how far past the view to look.)
         const float x0 = s->offsetX - o.art->halfWidth;

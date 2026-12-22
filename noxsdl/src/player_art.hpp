@@ -63,6 +63,10 @@ struct PlayerLayer {
     LayerSource source = LayerSource::Body;
     std::uint32_t bit = 0; ///< armour or weapon class bit
     bool lent = false;     ///< a weapon a script mode's animation lent it (PlayerLook::lentWeapon)
+    /// Its image in the frame after this one and how far on its way there the animation is
+    /// (FrameBlend; the DrawSpec's own): for a pack's in-betweens (in_between.hpp). Null: held.
+    const nox::things::ImageRef* next = nullptr;
+    float phase = 0;
 };
 
 struct PlayerLook {

@@ -26,6 +26,7 @@
 #include <SDL3/SDL.h>
 
 #include "accessibility.hpp"
+#include "anim_track_rules.hpp"
 #include "audio.hpp"
 #include "bloom.hpp"
 #include "browser_screen.hpp"
@@ -142,6 +143,7 @@ struct AnimTrack {
     std::uint8_t state = 0;
     double start = 0;   ///< game frame (interpolated clock) the state was first seen
     double landed = -1; ///< a player's jump held past its landing: when the landing came (else -1)
+    FrameSteps steps;   ///< the server's frames of it (a Slave animation's)
 };
 
 /// A player's name over their head, anchored at their feet (x, y) in world units.
