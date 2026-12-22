@@ -149,7 +149,7 @@ Menus::Menus(gui::Resources res, std::filesystem::path gameDir, BrowserScreen& b
     if (gui::Window* loading = background_->find(99)) {
         loading->show(false); // "Loading..." is only for loading a game
     }
-    // Its draw function: the background, then the eyes' lids.
+    // Its draw function: the background, then the eyes.
     background_->draw = [this](gui::Window& w, gui::Painter& p) { drawBackground(w, p); };
     optsBack_ = gui_.load(windowDir_ / "OptsBack.wnd",
                           [this](gui::Window&, int message, gui::Window& from) {
@@ -1743,50 +1743,17 @@ void Menus::optionsClosed()
     });
 }
 
-void Menus::stepEyes()
-{
-    // The background's draw, a frame (Math_RandIntVisual's picks).
-    const auto rand = [this](int lo, int hi) {
-        eyeSeed_ = eyeSeed_ * 1103515245u + 12345u;
-        return lo + static_cast<int>((eyeSeed_ >> 16) % static_cast<std::uint32_t>(hi - lo + 1));
-    };
-    // Each eye a frame: the wait and rest count down (each frame of rest pushes the wait back to
-    // 60-120); at a spell's end it swaps between open and blinking; while the lid shows, a 24% chance of a rest.
-    for (auto& e : eyes_) {
-        if (e.wait != 0) {
-            --e.wait;
-        }
-        if (e.rest != 0) {
-            --e.rest;
-            e.wait = rand(60, 120);
-        }
-        if (--e.timer == 0) {
-            if (!e.open) {
-                e.open = true;
-                e.timer = rand(e.openMin, e.openMax);
-            } else {
-                e.open = false;
-                e.timer = rand(e.blinkMin, e.blinkMax);
-                e.wait = rand(60, 90);
-            }
-        } else if (!e.open && e.wait == 0 && e.rest == 0 && rand(0, 100) > 75) {
-            e.rest = rand(4, 8);
-        }
-    }
-}
-
 void Menus::drawBackground(gui::Window& w, gui::Painter& p)
 {
-    // MainBG's own image (MenuSystemBG), then each lid that's shut: in a blinking spell and not
-    // waiting.
+    // MainBG's own image (MenuSystemBG), then the eyes that are there and not in a blink.
     const SDL_Point pos = w.screenPos();
     const bool lit = (w.state & gui::kLit) != 0;
     const std::string& image = lit && !w.hiliteImage.empty() ? w.hiliteImage : w.backgroundImage;
     if ((w.status & nox::gui::status::Image) && !image.empty()) {
         p.image(image, pos.x + w.imageOffset.x, pos.y + w.imageOffset.y);
     }
-    for (const auto& e : eyes_) {
-        if (!e.open && e.wait == 0) {
+    for (const auto& e : eyes_.eyes()) {
+        if (e.shown()) {
             p.image(e.image, e.x, e.y);
         }
     }
@@ -1804,7 +1771,7 @@ void Menus::update(std::uint64_t nowMs)
     for (int n = 0; nowMs - eyesStepMs_ >= 33 && n < 30; ++n) {  // at most a second's steps per call
         eyesStepMs_ += 1000 / 30;
         if (!hidden) {
-            stepEyes();
+            eyes_.step();
         }
     }
     if (credits_) {

@@ -143,6 +143,7 @@ add_executable(noxsdl WIN32
     src/mods_folder.cpp
     src/menus_modes.cpp
     src/menus_restore.cpp
+    src/menu_eyes.cpp
     src/save_list.cpp
     src/menus_replays.cpp
     src/updater.cpp

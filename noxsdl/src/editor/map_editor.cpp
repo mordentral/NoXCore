@@ -1088,9 +1088,9 @@ void MapEditor::registerCommands()
     toolCmd("tool.select", NOX_TRC("editor.cmd.tool.select.label", "Select"), "1", Tool::Select, NOX_TRC("editor.cmd.tool.select.help", "Click, Shift-click to add, Ctrl-click to remove; drag to box-select or move."));
     toolCmd("tool.wall", NOX_TRC("editor.cmd.tool.wall.label", "Wall Tool"), "2", Tool::Wall, NOX_TRC("editor.cmd.tool.wall.help", "Draw, place, line, rectangle, outline and erase walls; wall properties."));
     toolCmd("tool.floor", NOX_TRC("editor.cmd.tool.floor.label", "Floor Tool"), "3", Tool::Floor, NOX_TRC("editor.cmd.tool.floor.help", "The floor brush: paint, erase, replace, fill, smooth, with auto-edges."));
-    toolCmd("tool.object", NOX_TRC("editor.cmd.tool.object.label", "Object Tool"), "4", Tool::Object, NOX_TRC("editor.cmd.tool.object.help", "Objects from the content browser (P2c)."));
-    toolCmd("tool.waypoint", NOX_TRC("editor.cmd.tool.waypoint.label", "Waypoint Tool"), "5", Tool::Waypoint, NOX_TRC("editor.cmd.tool.waypoint.help", "Place waypoints, link them (one way or both), unlink, move."));
-    toolCmd("tool.edge", NOX_TRC("editor.cmd.tool.edge.label", "Edge Tool"), "6", Tool::Edge, NOX_TRC("editor.cmd.tool.edge.help", "Floor edges by hand: add, remove, or auto-edge where clicked."));
+    toolCmd("tool.edge", NOX_TRC("editor.cmd.tool.edge.label", "Edge Tool"), "4", Tool::Edge, NOX_TRC("editor.cmd.tool.edge.help", "Floor edges by hand: add, remove, or auto-edge where clicked."));
+    toolCmd("tool.object", NOX_TRC("editor.cmd.tool.object.label", "Object Tool"), "5", Tool::Object, NOX_TRC("editor.cmd.tool.object.help", "Objects from the content browser (P2c)."));
+    toolCmd("tool.waypoint", NOX_TRC("editor.cmd.tool.waypoint.label", "Waypoint Tool"), "6", Tool::Waypoint, NOX_TRC("editor.cmd.tool.waypoint.help", "Place waypoints, link them (one way or both), unlink, move."));
     toolCmd("tool.polygon", NOX_TRC("editor.cmd.tool.polygon.label", "Polygon Tool"), "7", Tool::Polygon, NOX_TRC("editor.cmd.tool.polygon.help", "Draw polygons, drag, insert and delete their corners, move them."));
     add("tool.toggle", NOX_TRC("editor.cmd.tool.toggle.label", "Previous Tool"), "Tools", "`", NOX_TRC("editor.cmd.tool.toggle.help", "Back to the tool used before."), [this] { std::swap(tool_, lastTool_); });
     add("tool.eyedropper", NOX_TRC("editor.cmd.tool.eyedropper.label", "Eyedropper"), "Tools", "I",

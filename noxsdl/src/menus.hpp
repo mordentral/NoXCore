@@ -66,6 +66,7 @@
 #include "browser_screen.hpp"
 #include "gui.hpp"
 #include "join_wait.hpp"
+#include "menu_eyes.hpp"
 #include "mode_list.hpp"
 #include "options_trip.hpp"
 
@@ -482,32 +483,9 @@ private:
 
     gui::Gui gui_;
     std::filesystem::path windowDir_;
-    /// The background's blinking eyes (MainBG, the exe's table): each eye open for a
-    /// while (its lid not drawn), then a while blinking: its lid (BlinkEyeF / BlinkEyeD) drawn
-    /// whenever it isn't waiting, and each frame it shows a 24% chance of a rest of 4-8 frames
-    /// that pushes the wait to 60-120: so it shuts for a few frames every two to four seconds.
-    /// Stepped 30 times a second.
-    struct Eye {
-        const char* image;
-        int x, y;
-        bool open;             ///< the eye's long open spell (rec[4] 1)
-        int blinkMin, blinkMax; ///< how long a blinking spell lasts, in frames
-        int openMin, openMax;   ///< how long an open spell lasts
-        int timer;              ///< frames left of this spell
-        int rest = 0;           ///< frames of rest, each pushing the wait back (rec[10])
-        int wait = 0;           ///< frames before the lid shows again (rec[11])
-    };
-    void stepEyes();
     void drawBackground(gui::Window& w, gui::Painter& p);
-    std::array<Eye, 5> eyes_{{
-        {"BlinkEyeF", 184, 237, false, 120, 230, 105, 200, 1},
-        {"BlinkEyeD", 126, 377, true, 100, 206, 105, 196, 3},
-        {"BlinkEyeF", 455, 219, true, 100, 242, 87, 182, 5},
-        {"BlinkEyeD", 569, 313, true, 100, 197, 105, 188, 7},
-        {"BlinkEyeF", 548, 64, false, 80, 180, 132, 224, 8},
-    }};
+    MenuEyes eyes_; ///< the eyes behind the menu, stepped 30 times a second
     std::uint64_t eyesStepMs_ = 0;
-    std::uint32_t eyeSeed_ = 0xE7E5;
     std::filesystem::path gameDir_;
     std::filesystem::path saveDir_;
     std::filesystem::path saveRoot_;
