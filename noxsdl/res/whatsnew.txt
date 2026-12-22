@@ -1,41 +1,30 @@
 # NoX Core: What's New. Shown once over the main menu the first time NoX Core starts after an update.
-# UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
-# [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
-# features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-21-3
+# UTF-8. "build = 2026-12-22
 
 [en]
 title = NoX Core 1.0.1
-- Larger widescreen resolutions, up to 3840 x 2160 (Options)
-- A dedicated server, noxserver, comes with the download: SERVER_README.txt explains it
-- The magnifying glass works on a merchant's items, so you can look before you buy
-- Rugs, ice cracks and scorch marks are lit like the floor around them
-- Hosting: traps no longer shove you when you jump over them
-- Map editor: a new Simple View shows the map as flat shapes (View menu), and typing in the Script window works again
+- Click the map in your inventory to open the minimap
+- Scrolling the inventory with the mouse wheel makes a sound, and the scroll gem turns gold while you drag it
+- Flags on social maps are hidden again when teams are off
+- Fumble makes its whistling sound, and Cure Poison has its own sound too
 
 [ru]
 title = NoX Core 1.0.1
-- Новые широкоэкранные разрешения, до 3840 x 2160 (в настройках)
-- В комплекте выделенный сервер noxserver: как его запустить, написано в SERVER_README.txt
-- Лупа работает и на товарах торговца: можно посмотреть, прежде чем купить
-- Ковры, трещины во льду и следы гари освещаются так же, как пол вокруг
-- Хост: ловушки больше не толкают вас, когда вы через них прыгаете
-- Редактор карт: новый «Простой вид» показывает карту плоскими фигурами (меню «Вид»), а в окне скрипта снова можно печатать
+- Щелкните по карте в инвентаре, чтобы открыть миникарту
+- Прокрутка инвентаря колесиком мыши теперь со звуком, а камень на полосе прокрутки становится золотым, пока вы его тянете
+- На социальных картах флаги снова скрыты, когда команды выключены
+- «Неуклюжесть» теперь звучит со свистом, а у «Исцеления от яда» появился свой звук
 
 [ko]
 title = NoX Core 1.0.1
-- 더 큰 와이드 해상도를 최대 3840 x 2160까지 고를 수 있습니다 (옵션)
-- 전용 서버 noxserver가 함께 들어 있습니다. 사용법은 SERVER_README.txt에 있습니다
-- 돋보기로 상인의 물건도 살펴볼 수 있어, 사기 전에 확인할 수 있습니다
-- 깔개, 얼음 균열, 그을린 자국이 주변 바닥과 똑같이 빛을 받습니다
-- 호스트: 함정을 뛰어넘을 때 더 이상 밀려나지 않습니다
-- 맵 에디터: 새 "간단히 보기"가 맵을 단순한 도형으로 보여 주며(보기 메뉴), 스크립트 창에 다시 입력할 수 있습니다
+- 인벤토리의 지도를 클릭하면 미니맵이 열립니다
+- 마우스 휠로 인벤토리를 스크롤하면 소리가 나고, 스크롤 보석은 끄는 동안 금색으로 바뀝니다
+- 팀을 끄면 소셜 맵의 깃발이 다시 숨겨집니다
+- 헛손질 주문에서 휘파람 소리가 나고, 해독 주문도 고유한 소리가 납니다
 
 [zh]
 title = NoX Core 1.0.1
-- 新增更大的宽屏分辨率，最高 3840 x 2160（在选项中设置）
-- 下载包内附带专用服务器 noxserver，用法见 SERVER_README.txt
-- 放大镜可用于商人的物品，购买前先看清楚
-- 地毯、冰裂纹和焦痕的光照与周围地板一致
-- 当房主时，跳过陷阱不会再被推开
-- 地图编辑器：新增“简易视图”，用平面图形显示地图（“视图”菜单），脚本窗口也又能输入了
+- 点击物品栏里的地图即可打开小地图
+- 用鼠标滚轮滚动物品栏时会有声音，拖动滚动条上的宝石时它会变成金色
+- 关闭队伍时，社交地图上的旗帜重新隐藏
+- 失手术现在会发出哨声，解毒术也有了自己的音效
