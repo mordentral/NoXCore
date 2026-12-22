@@ -1392,6 +1392,10 @@ label = extent 재정렬
 help = 메인 메뉴로 돌아갑니다(저장하지 않은 변경 사항은 확인함). 세션을 호스팅 중이면 모두의 세션이 끝납니다(먼저 확인함). 다른 사람의 세션에서는 그 게임이 앞으로 나옵니다.
 label = 에디터 닫기
 
+[editor.cmd.file.move_to_maps]
+help = 내 폴더에 둔 맵이 완성되었을 때: Nox 맵 폴더에 저장하고 내 폴더에서는 제거합니다.
+label = Nox 맵으로 이동...
+
 [editor.cmd.file.new]
 help = 새 맵: 바닥 크기, 기본 바닥, 게임 타입을 정합니다.
 label = 새 맵...
@@ -1405,11 +1409,11 @@ help = 자동 저장이 쓴 마지막 복구 사본을 엽니다(새 이름으�
 label = 자동 저장 열기...
 
 [editor.cmd.file.save]
-help = 맵(.map, .nxz, 에디터의 .nxe)을 maps 폴더에 저장합니다.
+help = 맵(.map, .nxz, 편집기의 .nxe)을 해당 폴더에 저장합니다.
 label = 저장
 
 [editor.cmd.file.save_as]
-help = 새 이름으로 저장합니다. 원본 맵의 이름은 쓸 수 없습니다.
+help = 새 이름으로 또는 다른 폴더에 저장합니다. 기본 맵의 이름은 쓸 수 없습니다.
 label = 다른 이름으로 저장...
 
 [editor.cmd.file.validate]
@@ -2000,6 +2004,12 @@ title = 세션을 끝낼까요?
 [editor.dialog.error]
 title = 문제##err
 
+[editor.dialog.move]
+exists = 같은 이름의 맵이 이미 있습니다: 이동하면 바뀝니다.
+move = 이동
+question = {name} 맵을 {maps}에 저장하고 {folder}에서 제거할까요?
+title = Nox 맵으로 이동
+
 [editor.dialog.new_map]
 base_floor = 기본 바닥
 cells = {n} x {n}칸
@@ -2014,14 +2024,20 @@ player_start_help = 멀티플레이 맵에는 PlayerStart가 하나 이상 필�
 title = 새 맵
 
 [editor.dialog.open_map]
+add_folder_help = 내 폴더를 추가합니다: 만드는 중인 맵을 Nox 맵 폴더로 옮길 때까지 게임의 맵 목록에 나오지 않게 여기에 둘 수 있습니다.
 empty = 이 폴더에는 맵이 없습니다.
 filter_maps = Nox 맵
+nox_maps = Nox 맵
+remove_folder = 제거
+remove_folder_help = 이 폴더를 목록에서 뺍니다. 맵은 그대로 남습니다.
 search_hint = 맵 검색
 stock_note = (원본: 새 이름으로 저장됨)
 title = 맵 열기
 
 [editor.dialog.save_as]
+add_folder = 폴더 추가...
 exists = 이 이름의 맵이 있습니다. 저장하면 교체됩니다.
+folder = 폴더
 into = 저장 위치: {folder}
 map_name = 맵 이름
 own_name_bad = "{name}"은(는) 원래 이름으로 저장할 수 없습니다: {why}.
@@ -4751,6 +4767,8 @@ held_other = 다른 편집자가 편집 중
 layout_loaded = 레이아웃 {name}
 layout_saved = 레이아웃을 {name}(으)로 저장했습니다
 layout_unreadable = 레이아웃 {name}을(를) 읽을 수 없습니다
+moved = {name} 맵을 Nox 맵 폴더로 옮겼습니다
+moved_left = {name} 맵을 Nox 맵 폴더로 옮겼습니다. 일부 파일은 아직 {folder}에 있습니다.
 new_map = 새 맵
 new_map_floor = 새 맵 시작({n} x {n}칸 바닥)
 new_map_no_floor = 새 맵 시작(바닥 없음)

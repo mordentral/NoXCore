@@ -54,6 +54,8 @@ struct EditorSettings {
     static constexpr std::size_t kMaxRecent = 10;
 
     std::vector<std::string> recent; ///< map paths, newest first
+    std::vector<std::string> mapFolders; ///< the user's own map folders (map_folders.hpp)
+    std::string saveFolder;              ///< where Save As starts: one of mapFolders, or empty (the game's maps folder)
     float uiScale = 1.0f;
     /// "ui.theme=dark|medium|light". Settings from before it kept only "lightTheme=1|0": light
     /// stays Light, the old dark (now Medium) or nothing at all becomes the new default, Dark.

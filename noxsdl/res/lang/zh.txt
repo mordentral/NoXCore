@@ -1392,6 +1392,10 @@ label = 重排 extent
 help = 返回主菜单（会询问未保存的更改）。若你正在主持会话，会为所有人结束会话（会先询问）；若在他人的会话中，则切回其游戏画面。
 label = 关闭编辑器
 
+[editor.cmd.file.move_to_maps]
+help = 您自己文件夹中的地图已完成：将其保存到 Nox 地图文件夹，并从您的文件夹中移除。
+label = 移至 Nox 地图...
+
 [editor.cmd.file.new]
 help = 新地图：设置铺设地板的面积、基础地板和游戏类型。
 label = 新建地图...
@@ -1405,11 +1409,11 @@ help = 打开自动保存写入的最近一份恢复副本（以新名称保存�
 label = 打开自动保存...
 
 [editor.cmd.file.save]
-help = 将地图（.map、.nxz 及编辑器的 .nxe）保存到地图文件夹。
+help = 将地图（.map、.nxz 及编辑器的 .nxe）保存到其所在文件夹。
 label = 保存
 
 [editor.cmd.file.save_as]
-help = 以新名称保存。不能使用原版地图的名称。
+help = 以新名称保存，或保存到其他文件夹。不能使用原版地图的名称。
 label = 另存为...
 
 [editor.cmd.file.validate]
@@ -2000,6 +2004,12 @@ title = 结束会话？
 [editor.dialog.error]
 title = 问题##err
 
+[editor.dialog.move]
+exists = 已有同名地图：移动会将其替换。
+move = 移动
+question = 将 {name} 保存到 {maps} 并从 {folder} 中移除？
+title = 移至 Nox 地图
+
 [editor.dialog.new_map]
 base_floor = 基础地板
 cells = {n} x {n} 格
@@ -2014,14 +2024,20 @@ player_start_help = 多人地图至少需要一个 PlayerStart。
 title = 新建地图
 
 [editor.dialog.open_map]
+add_folder_help = 添加您自己的文件夹：制作中的地图可以放在那里，不会出现在游戏的地图列表中，直到您将其移至 Nox 地图文件夹。
 empty = 此文件夹中没有地图。
 filter_maps = Nox 地图
+nox_maps = Nox 地图
+remove_folder = 移除
+remove_folder_help = 将此文件夹从列表中移除。其中的地图保留在原处。
 search_hint = 搜索地图
 stock_note = （原版：将以新名称保存）
 title = 打开地图
 
 [editor.dialog.save_as]
+add_folder = 添加文件夹...
 exists = 已存在同名地图：保存将替换它。
+folder = 文件夹
 into = 保存到 {folder}
 map_name = 地图名称
 own_name_bad = “{name}”不能以原名保存：{why}。
@@ -4751,6 +4767,8 @@ held_other = 正被另一位编辑者编辑
 layout_loaded = 布局 {name}
 layout_saved = 布局已保存为 {name}
 layout_unreadable = 无法读取布局 {name}
+moved = 已将 {name} 移至 Nox 地图文件夹
+moved_left = 已将 {name} 移至 Nox 地图文件夹。部分文件仍在 {folder} 中。
 new_map = 新地图
 new_map_floor = 已新建地图（{n} x {n} 格地板）
 new_map_no_floor = 已新建地图（无地板）

@@ -93,6 +93,7 @@ void MapEditor::attachSession(nox::client::EditSessionClient* session, SessionHo
     session_->attach(&doc_);
     resetDocumentState();
     docPath_.clear();
+    docFolder_.clear();
     docName_ = session_->hello() ? session_->hello()->map : std::string();
     sidecar_ = {};
     self_ = session_->self();

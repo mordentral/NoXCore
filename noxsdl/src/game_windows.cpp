@@ -198,6 +198,7 @@ void makeGameWindows(App* app, const gui::Resources& res)
         saveSettings(*app);
     };
     optionCallbacks.onSound = [app](const OptionsWindow::SoundOn& on) {
+        app->soundOn = on;
         if (app->audio) {
             app->audio->setSwitches({on[0], on[1], on[2]});
         }

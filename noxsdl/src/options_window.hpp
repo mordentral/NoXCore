@@ -18,7 +18,8 @@
 //   Controller            (noxsdl's, under Input Config) closes this and opens the Controller screen
 //                         (controller_window.hpp): the game controller's buttons and settings.
 //   volume sliders        FXVolume, DialogVolume, MusicVolume (0-16384), live as they move; the
-//                         three checkboxes switch sound effects, speech and music on and off.
+//                         three checkboxes switch sound effects, speech and music on and off (kept
+//                         as volume 0: sound_parts.hpp).
 //                         A slider at 0 switches its part off, raised it switches it back on;
 //                         the effects slider plays a lever as a sample of the level.
 //   advanced options      AdVidOpt.wnd's checkboxes on their nox.cfg settings (client_advVideoOptsLoad):
@@ -121,6 +122,9 @@ public:
         /// Not shown here: (noxcpp) the build What's New was last shown for (noxcore.cfg's
         /// WhatsNewSeen; whats_new.hpp). Kept as it was when saved.
         std::string whatsNewSeen;
+        /// Not shown here: as read at start, the volumes of the parts switched off (App::volumesOff,
+        /// which is what's saved: sound_parts.hpp).
+        std::array<int, 3> volumesOff{};
         /// (noxcpp) Record Games (replay_file.hpp): every game played recorded into the replays
         /// folder; off unless set.
         bool recordGames = false;

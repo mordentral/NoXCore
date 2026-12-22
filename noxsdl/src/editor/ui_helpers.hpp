@@ -114,4 +114,11 @@ inline void saveFileDialog(FilePick& pick, SDL_Window* window, const SDL_DialogF
     SDL_ShowSaveFileDialog(storePickedFile, pick.ask(), window, filters, filterCount, start);
 }
 
+/// The system's dialog for a folder, its answer for `pick.take()` on a later frame.
+inline void openFolderDialog(FilePick& pick, SDL_Window* window, const char* start = nullptr)
+{
+    const auto answered = [](void* userdata, const char* const* folders, int) { FilePick::answer(userdata, folders); };
+    SDL_ShowOpenFolderDialog(answered, pick.ask(), window, start, false);
+}
+
 } // namespace noxsdl::editor

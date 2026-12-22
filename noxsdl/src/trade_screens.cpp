@@ -1475,7 +1475,8 @@ bool TradeScreens::handleEvent(const SDL_Event& event, const nox::client::World&
             const SDL_FPoint l = gui_.layoutPoint(m.x, m.y, w, h);
             const int dir = event.wheel.y > 0 ? -1 : event.wheel.y < 0 ? 1 : 0;  // wheel up scrolls up (negative step)
             if (shop_.open && shop_.mode == 2 && inRect(l, rectOf(shop_.window))) {
-                // The shop area's 0x13 / 0x14: the arrows' steps.
+                // The shop area's 0x13 / 0x14: the arrows pressed, their sound too.
+                sound(0x2FE); // ButtonPress
                 const int to = shop_.scroll + dir * kCell;
                 scrollStock(dir < 0 ? (to < 0 ? 0 : to - to % kCell) : std::min(kStockScrollMax, to - to % kCell));
                 return true;

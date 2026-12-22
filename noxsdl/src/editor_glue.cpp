@@ -51,6 +51,15 @@ bool gameInPanel(const App& app)
     return app.editor && app.live && (app.playTestEmbedded || app.sessionEmbedded);
 }
 
+/// The menus' or a play-test's music stopped while the editor is up without a game (one running has
+/// its own); toMainMenu starts the menus' again.
+static void editorMusicOff(App& app)
+{
+    if (app.audio && !app.live) {
+        app.audio->music(0);
+    }
+}
+
 /// Opens the map editor over everything (the mode lists' Map Editor, --map-editor), with `map`
 /// if given (a name in the maps folder, or a path), else its start dialog.
 void openEditor(App& app, const std::string& map)
@@ -202,6 +211,7 @@ void openEditor(App& app, const std::string& map)
     };
     c.hostSession = [&app] { showEditSessionSetup(app); };
     app.editor = std::make_unique<MapEditor>(std::move(c));
+    editorMusicOff(app);
     SDL_Log("map editor: open (maps in %s)", nox::pathUtf8(mapsDir).c_str());
     editorMouse(app);
     SDL_Log("map editor: pointer %s, mouse %s", SDL_CursorVisible() ? "shown" : "hidden",
@@ -563,6 +573,7 @@ void endPlayTest(App& app)
     useInstallData(app); // (a mod's own game data: the install's tables and added types again, its host let go first)
     if (app.editor) {
         app.editor->reapplyModData(); // (noxcpp: an open mod project's again: its content browser)
+        editorMusicOff(app);
     }
     if (app.playTest || app.sessionHosting) {
         app.mapCache = app.playTestSavedCache; // (the cache the test or our edit session swapped in)
@@ -1026,6 +1037,9 @@ SDL_AppResult toMainMenu(App& app)
         return SDL_APP_SUCCESS;
     }
     handMouseTo(app, MouseOwner::Menus);
+    if (app.audio) {
+        app.audio->music(25); // (the menus' music, stopped for the editor)
+    }
     SDL_StartTextInput(app.window); // (the menus' entry fields)
     if (std::exchange(app.editorFromList, false)) {
         app.menus->showGameBrowser();

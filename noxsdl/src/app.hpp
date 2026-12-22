@@ -839,6 +839,10 @@ struct App {
     std::unique_ptr<GameFonts> fontFaces;
     std::unique_ptr<Font> font;
     std::unique_ptr<Font> largeFont;
+    /// Options' sound effects, speech and music switches, and the volumes noxcore.cfg keeps for the
+    /// ones off (sound_parts.hpp).
+    std::array<bool, 3> soundOn{true, true, true};
+    std::array<int, 3> volumesOff{};
     /// Options' Original Style Fonts (noxcore.cfg's OriginalFonts): the Nox-style fonts, else Caudex.
     bool originalFonts = true;
     /// noxcore.cfg's CsfText (OptionsWindow::Extras::kCsfText*), and what nox.csf's letters said

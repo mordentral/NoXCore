@@ -33,6 +33,8 @@ void EditorSettings::load(const std::filesystem::path& file)
         return;
     }
     recent.clear();
+    mapFolders.clear();
+    saveFolder.clear();
     bindings.clear();
     sessionAlwaysEditors.clear();
     builtinPriorities.clear();
@@ -50,6 +52,8 @@ void EditorSettings::load(const std::filesystem::path& file)
         const std::string v = line.substr(eq + 1);
         const auto i = [&] { return std::atoi(v.c_str()); };
         if (k == "recent") recent.push_back(v);
+        else if (k == "mapFolder" && !v.empty()) mapFolders.push_back(v);
+        else if (k == "saveFolder") saveFolder = v;
         else if (k == "uiScale") uiScale = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.5f, 3.0f);
         else if (k == "ui.theme") themeSaved = themeFromKey(v, theme) || themeSaved;
         else if (k == "lightTheme") oldLight = flag(v); // (settings from before ui.theme)
@@ -114,6 +118,9 @@ void EditorSettings::load(const std::filesystem::path& file)
     if (recent.size() > kMaxRecent) {
         recent.resize(kMaxRecent);
     }
+    if (std::ranges::find(mapFolders, saveFolder) == mapFolders.end()) {
+        saveFolder.clear();
+    }
     if (!themeSaved) {
         // Settings from before the three themes: a chosen Light kept; the old dark (now Medium),
         // or no choice at all, gets the new default.
@@ -126,6 +133,8 @@ void EditorSettings::save(const std::filesystem::path& file) const
     std::ostringstream out;
     const auto b = [](bool v) { return v ? "1" : "0"; };
     for (const auto& r : recent) out << "recent=" << r << "\n";
+    for (const auto& f : mapFolders) out << "mapFolder=" << f << "\n";
+    if (!saveFolder.empty()) out << "saveFolder=" << saveFolder << "\n";
     out << "uiScale=" << uiScale << "\n" << "ui.theme=" << themeKey(theme) << "\n";
     out << "layer.view=" << layers.view << "\n" << "layer.floor=" << b(layers.floor) << "\n" << "layer.edges=" << b(layers.edges) << "\n"
         << "layer.walls=" << b(layers.walls) << "\n" << "layer.objects=" << b(layers.objects) << "\n"

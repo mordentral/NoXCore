@@ -2,6 +2,7 @@
 // map_editor_view.cpp, the panels and dialogs in map_editor_ui.cpp.
 #include "editor/map_editor.hpp"
 #include "editor/editor_text.hpp"
+#include "editor/map_folders.hpp"
 #include "editor/marker_tools.hpp"
 #include "editor/mod_panel.hpp"
 #include "editor/object_tools.hpp"
@@ -266,6 +267,7 @@ void MapEditor::newDocument(const me::NewMapOptions& options)
     resetDocumentState();
     docPath_.clear();
     docName_.clear();
+    docFolder_ = settings_.saveFolder;
     sidecar_ = {};
     if (scriptPanel_) scriptPanel_->documentOpened();
     loadPaintSettings();
@@ -287,6 +289,15 @@ bool MapEditor::open(const fs::path& path)
     docPath_ = path;
     // A stock map's edits always go under a new name (Save asks for one).
     docName_ = doc_.origin.stock ? std::string() : doc_.origin.name;
+    // Saved where it is: in one of the user's folders or the game's. One from anywhere else goes
+    // where Save As last did.
+    if (const auto own = editor::folderOf(path, settings_.mapFolders)) {
+        docFolder_ = settings_.mapFolders[*own];
+    } else if (!doc_.origin.stock && editor::folderOf(path, {pathText(ctx_.mapsDir), pathText(ctx_.gameDir / "maps")})) {
+        docFolder_.clear();
+    } else {
+        docFolder_ = settings_.saveFolder;
+    }
     sidecar_ = {};
     sidecar_.origin = doc_.origin.name;
     sidecar_.originStock = doc_.origin.stock;
@@ -328,7 +339,61 @@ bool MapEditor::save()
         saveAsOpen_ = true;
         return false;
     }
-    return saveAs(docName_);
+    return saveAs(docName_, docFolder_);
+}
+
+fs::path MapEditor::folderPath(const std::string& folder) const
+{
+    return folder.empty() ? ctx_.mapsDir : editor::u8path(folder);
+}
+
+void MapEditor::addMapFolder(const fs::path& folder)
+{
+    refreshMapList();
+    std::string text = pathText(folder);
+    if (editor::sameFolder(folder, ctx_.mapsDir) || editor::sameFolder(folder, ctx_.gameDir / "maps")) {
+        text.clear(); // (the game's own: its tab)
+    } else {
+        const auto have = std::ranges::find_if(settings_.mapFolders, [&](const std::string& f) { return editor::sameFolder(editor::u8path(f), folder); });
+        if (have != settings_.mapFolders.end()) {
+            text = *have;
+        } else {
+            settings_.mapFolders.push_back(text);
+            saveSettings();
+        }
+    }
+    selectTab_ = text;
+    saveAsFolder_ = text;
+}
+
+void MapEditor::showFolderMaps(const std::string& folder)
+{
+    openFolder_ = folder;
+    folderList_.clear();
+    for (auto& m : editor::mapsIn(editor::u8path(folder))) {
+        const bool stock = me::isStockMapName(m.name);
+        folderList_.push_back({std::move(m.name), std::move(m.path), stock});
+    }
+}
+
+bool MapEditor::moveToMaps()
+{
+    const fs::path old = docPath_.parent_path();
+    const std::string from = docFolder_;
+    const std::string was = pathText(docPath_);
+    const bool saved = !from.empty() && !docPath_.empty() && editor::folderOf(docPath_, {from});
+    if (!saveAs(docName_, {})) {
+        return false;
+    }
+    std::erase(settings_.recent, was);
+    saveSettings();
+    if (saved && !editor::removeMoved(old, docPath_.parent_path(), docName_)) {
+        status(format(NOX_TR("editor.status.moved_left", "Moved {name} to the Nox maps folder. Some files are still in {folder}."),
+                      {{"name", docName_}, {"folder", pathText(old)}}));
+    } else {
+        status(format(NOX_TR("editor.status.moved", "Moved {name} to the Nox maps folder"), {{"name", docName_}}));
+    }
+    return true;
 }
 
 bool MapEditor::saveNeedsName() const
@@ -346,7 +411,7 @@ std::string MapEditor::saveAsOffer() const
     return from.empty() ? std::string() : me::suggestedMapName(from);
 }
 
-bool MapEditor::saveAs(const std::string& name)
+bool MapEditor::saveAs(const std::string& name, const std::string& folder)
 {
     if (const auto problem = me::mapNameProblem(name)) {
         errorText_ = format(NOX_TR("editor.error.cant_save_as", "Can't save as \"{name}\": {why}"), {{"name", name}, {"why", *problem}});
@@ -361,9 +426,10 @@ bool MapEditor::saveAs(const std::string& name)
             side.origin = doc_.origin.name;
             side.originStock = doc_.origin.stock;
         }
-        const auto paths = me::saveDocument(doc_, things_, ctx_.mapsDir, name, &side);
+        const auto paths = me::saveDocument(doc_, things_, folderPath(folder), name, &side);
         sidecar_ = side;
         docName_ = name;
+        docFolder_ = folder;
         docPath_ = paths.map;
         history_.markSaved();
         settings_.addRecent(pathText(paths.map));
@@ -901,11 +967,14 @@ void MapEditor::registerCommands()
         [this] { guarded(Pending::New, [this] { newOpen_ = true; }); });
     add("file.open", NOX_TRC("editor.cmd.file.open.label", "Open..."), "File", "Ctrl+O", NOX_TRC("editor.cmd.file.open.help", "Open a map from the maps folder, or any .map / .nxz file."),
         [this] { guarded(Pending::Open, [this] { refreshMapList(); openOpen_ = true; }); });
-    add("file.save", NOX_TRC("editor.cmd.file.save.label", "Save"), "File", "Ctrl+S", NOX_TRC("editor.cmd.file.save.help", "Save the map (.map, .nxz and the editor's .nxe) into the maps folder."), [this] { save(); });
-    add("file.saveAs", NOX_TRC("editor.cmd.file.save_as.label", "Save As..."), "File", "Ctrl+Shift+S", NOX_TRC("editor.cmd.file.save_as.help", "Save under a new name. Stock maps' names are refused."), [this] {
+    add("file.save", NOX_TRC("editor.cmd.file.save.label", "Save"), "File", "Ctrl+S", NOX_TRC("editor.cmd.file.save.help", "Save the map (.map, .nxz and the editor's .nxe) into its folder."), [this] { save(); });
+    add("file.saveAs", NOX_TRC("editor.cmd.file.save_as.label", "Save As..."), "File", "Ctrl+Shift+S", NOX_TRC("editor.cmd.file.save_as.help", "Save under a new name or in another folder. Stock maps' names are refused."), [this] {
         std::snprintf(nameBuf_, sizeof nameBuf_, "%s", saveAsOffer().c_str());
         saveAsOpen_ = true;
     });
+    add("file.moveToMaps", NOX_TRC("editor.cmd.file.move_to_maps.label", "Move to Nox Maps..."), "File", "",
+        NOX_TRC("editor.cmd.file.move_to_maps.help", "A map kept in one of your own folders is finished: save it in the Nox maps folder and remove it from yours."),
+        [this] { moveOpen_ = true; }, [this] { return !session_ && !docFolder_.empty() && !saveNeedsName(); });
     add("file.validate", NOX_TRC("editor.cmd.file.validate.label", "Validate"), "File", "F7", NOX_TRC("editor.cmd.file.validate.help", "Check the map against what the game accepts (the Problems panel)."), [this] {
         validatedRevision_ = ~0ull;
         changedMs_ = 0;
@@ -1290,7 +1359,11 @@ void MapEditor::runStep(std::string step)
     } else if (step.starts_with("open:")) {
         open(fs::path(reinterpret_cast<const char8_t*>(step.c_str() + 5)));
     } else if (step.starts_with("save-as:")) {
-        saveAs(step.substr(8));
+        saveAs(step.substr(8), docFolder_);
+    } else if (step.starts_with("map-folder:")) {
+        // Tests: a map folder of the user's own, and Save's from here on.
+        addMapFolder(editor::u8path(step.substr(11)));
+        docFolder_ = settings_.saveFolder = saveAsFolder_;
     } else if (step == "new") {
         newDocument(newOptions_);
     } else if (const auto mm = numbersAfter(step, "mouse:", 2)) {
@@ -1539,6 +1612,9 @@ void MapEditor::frame()
         const fs::path path(reinterpret_cast<const char8_t*>(picked->c_str()));
         openOpen_ = false;
         guarded(Pending::Open, [this, path] { open(path); });
+    }
+    if (const auto folder = folderPick_.take()) {
+        addMapFolder(editor::u8path(*folder));
     }
     if (styleDirty_) {
         styleDirty_ = false;

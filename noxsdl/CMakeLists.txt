@@ -60,6 +60,7 @@ add_executable(noxsdl WIN32
     src/editor/commands.cpp
     src/editor/content_browser.cpp
     src/editor/editor_settings.cpp
+    src/editor/map_folders.cpp
     src/editor/map_editor.cpp
     src/editor/map_editor_tools.cpp
     src/editor/map_editor_ui.cpp

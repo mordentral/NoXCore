@@ -8,6 +8,7 @@
 #include "mod_hotkeys.hpp"
 #include "resolutions.hpp"
 #include "snapshot_pacing.hpp"
+#include "sound_parts.hpp"
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/things/object_class.hpp"
@@ -99,8 +100,12 @@ void saveSettings(App& app)
     }
     try {
         const auto& dir = backend::settingsDirectory(app.gameDir);
-        nox::config::saveConfig(dir, app.input->config());
+        nox::config::saveConfig(dir, soundparts::written(app.input->config(), app.soundOn));
         SDL_Log("saved %s", nox::pathUtf8(dir / "nox.cfg").c_str());
+        if (const auto off = soundparts::toKeep(app.input->config(), app.soundOn); off != app.volumesOff) {
+            app.volumesOff = off;
+            saveExtras(app, currentExtras(app));
+        }
     } catch (const std::exception& ex) {
         SDL_Log("nox.cfg: %s", ex.what());
     }
@@ -181,6 +186,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             e.language = nox::util::lowered(v);
         } else if (name == whatsnew::kSetting) {
             e.whatsNewSeen = nox::util::trim(std::string_view(line).substr(eq + 1)); // ((noxcpp) whats_new.hpp)
+        } else if (const auto off = std::ranges::find(soundparts::kKept, name); off != soundparts::kKept.end()) {
+            e.volumesOff[static_cast<std::size_t>(off - soundparts::kKept.begin())] = std::clamp(std::atoi(line.c_str() + eq + 1), 0, 0x4000);
         } else if (name == "HanSizeBump") {
             e.hanSizeBump = std::clamp(std::atoi(line.c_str() + eq + 1), 0, kHanSizeBumpMost);
         } else if (name == "Gamma") {
@@ -272,6 +279,11 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
     }
     if (!e.whatsNewSeen.empty()) {
         out << whatsnew::kSetting << " = " << e.whatsNewSeen << "\n"; // ((noxcpp) whats_new.hpp; only when set)
+    }
+    for (std::size_t i = 0; i < app.volumesOff.size(); ++i) {
+        if (app.volumesOff[i] != 0) {
+            out << soundparts::kKept[i] << " = " << app.volumesOff[i] << "\n"; // (only while the part is off)
+        }
     }
     for (std::size_t i = 0; i < e.modAbilityKeys.size(); ++i) {
         out << "ModAbilityKey" << (i + 1) << " = " << e.modAbilityKeys[i] << "\n";
@@ -693,12 +705,7 @@ void applyLanguage(App& app)
 void openOptions(App& app)
 {
     if (app.options && app.input) {
-        OptionsWindow::SoundOn sound{true, true, true};
-        if (app.audio) {
-            const auto s = app.audio->switches();
-            sound = {s.effects, s.dialog, s.music};
-        }
-        app.options->open(app.input->config(), app.live != nullptr, currentExtras(app), sound);
+        app.options->open(app.input->config(), app.live != nullptr, currentExtras(app), app.soundOn);
     }
 }
 

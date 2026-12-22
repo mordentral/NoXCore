@@ -1398,6 +1398,10 @@ label = Reorder Extents
 help = Back to the main menu (asks about unsaved changes). Hosting a session, it ends the session for everyone (asked first); in someone else's, its game comes in front.
 label = Close Editor
 
+[editor.cmd.file.move_to_maps]
+help = A map kept in one of your own folders is finished: save it in the Nox maps folder and remove it from yours.
+label = Move to Nox Maps...
+
 [editor.cmd.file.new]
 help = A new map: its floored size, base floor and game types.
 label = New Map...
@@ -1411,11 +1415,11 @@ help = Open the last recovery copy the autosave wrote (saved under a new name).
 label = Open Autosave...
 
 [editor.cmd.file.save]
-help = Save the map (.map, .nxz and the editor's .nxe) into the maps folder.
+help = Save the map (.map, .nxz and the editor's .nxe) into its folder.
 label = Save
 
 [editor.cmd.file.save_as]
-help = Save under a new name. Stock maps' names are refused.
+help = Save under a new name or in another folder. Stock maps' names are refused.
 label = Save As...
 
 [editor.cmd.file.validate]
@@ -2006,6 +2010,12 @@ title = End the Session?
 [editor.dialog.error]
 title = Problem##err
 
+[editor.dialog.move]
+exists = A map with this name is there: moving replaces it.
+move = Move
+question = Save {name} in {maps} and remove it from {folder}?
+title = Move to Nox Maps
+
 [editor.dialog.new_map]
 base_floor = Base floor
 cells = {n} x {n} cells
@@ -2020,14 +2030,20 @@ player_start_help = A multiplayer map needs at least one PlayerStart.
 title = New Map
 
 [editor.dialog.open_map]
+add_folder_help = Add a folder of your own: maps in progress can stay there, out of the game's map lists, till you move them to the Nox maps folder.
 empty = No maps in this folder.
 filter_maps = Nox maps
+nox_maps = Nox Maps
+remove_folder = Remove
+remove_folder_help = Take this folder off the list. Its maps stay where they are.
 search_hint = Search maps
 stock_note = (stock: saved under a new name)
 title = Open Map
 
 [editor.dialog.save_as]
+add_folder = Add a Folder...
 exists = A map with this name is there: saving replaces it.
+folder = Folder
 into = Into {folder}
 map_name = Map name
 own_name_bad = "{name}" can't be saved under its own name: {why}.
@@ -4792,6 +4808,8 @@ held_other = Being edited by another editor
 layout_loaded = Layout {name}
 layout_saved = Layout saved as {name}
 layout_unreadable = Layout {name} can't be read
+moved = Moved {name} to the Nox maps folder
+moved_left = Moved {name} to the Nox maps folder. Some files are still in {folder}.
 new_map = New map
 new_map_floor = Started a new map ({n} x {n} cells of floor)
 new_map_no_floor = Started a new map (no floor)

@@ -286,7 +286,18 @@ private:
     void newDocument(const nox::mapedit::NewMapOptions& options);
     void resetDocumentState();
     bool save();
-    bool saveAs(const std::string& name);
+    /// Saved as `name` into `folder` (one of the user's map folders; empty: the game's maps folder).
+    bool saveAs(const std::string& name, const std::string& folder);
+    /// The map saved in the game's maps folder and gone from the user's folder it was in.
+    bool moveToMaps();
+    /// docFolder_, or the game's maps folder where that's empty.
+    std::filesystem::path folderPath(const std::string& folder) const;
+    /// The user's folder picked in the system's dialog, added to the list (one already there chosen).
+    void addMapFolder(const std::filesystem::path& folder);
+    /// The Open Map dialog's list for a user's folder.
+    void showFolderMaps(const std::string& folder);
+    /// A user's folder's own name, for its tab.
+    std::string folderLabel(const std::string& folder) const;
     /// Whether Save asks for a name: none yet (a stock map's edits, a new map), or one the game's
     /// map lists can't show (over 8 characters: a map named before the limit still opens).
     bool saveNeedsName() const;
@@ -400,6 +411,7 @@ private:
     void openDialog();
     void newDialog();
     void saveAsDialog();
+    void moveDialog();
     void startDialog();
     void unsavedDialog();
     /// "End the session?" (hosting a session: Close Editor, the window's close button): End
@@ -432,6 +444,8 @@ private:
     nox::mapedit::LockTable locks_;
     nox::mapedit::PeerId self_ = 0;
     std::filesystem::path docPath_; ///< the file it came from or was saved to (empty: new)
+    /// The folder Save writes into: one of the user's map folders, or empty (the game's maps folder).
+    std::string docFolder_;
     std::string docName_;           ///< the name Save writes under (empty: Save asks; a stock map's edits)
     std::optional<nox::mapedit::Clip> clip_;
     std::uint64_t autosaveAt_ = 0;
@@ -523,7 +537,13 @@ private:
         std::filesystem::path path;
         bool stock = false;
     };
-    std::vector<MapEntry> mapList_;
+    std::vector<MapEntry> mapList_; ///< the game's maps folder's
+    std::vector<MapEntry> folderList_; ///< the Open Map dialog's, on a tab of the user's own folders
+    std::string openFolder_;           ///< which one (empty: mapList_ is shown)
+    std::optional<std::string> selectTab_; ///< the tab to bring to the front (as it opens, a folder just added)
+    std::string saveAsFolder_;         ///< the Save As dialog's choice
+    editor::FilePick folderPick_;
+    bool moveOpen_ = false; ///< the Move to Nox Maps dialog asked for
     std::optional<std::string> rebinding_; ///< a command waiting for its new shortcut
     Pending pending_ = Pending::None;
     std::function<void()> afterSave_;

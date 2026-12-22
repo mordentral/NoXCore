@@ -998,7 +998,8 @@ void Gui::drawByType(Window& w, Painter& p)
             const int at = sl ? (vertical ? sl->max - w.sliderValue : w.sliderValue - sl->min) : 0;
             const int tx = vertical ? x : x + (width - w.thumbLength) * at / range;
             const int ty = vertical ? y + (height - w.thumbLength) * at / range : y;
-            p.image(lit ? w.hiliteImage : w.enabledImage, tx + w.imageOffset.x, ty + w.imageOffset.y, dim);
+            // (Lit while it's held: the thumb doesn't track the mouse.)
+            p.image(lit || pressed ? w.hiliteImage : w.enabledImage, tx + w.imageOffset.x, ty + w.imageOffset.y, dim);
             return;
         }
         Color fillColor = on ? w.backgroundColor : w.disabledColor;
@@ -1173,7 +1174,7 @@ bool Gui::handleEvent(const SDL_Event& event, int width, int height)
         const SDL_Point at = layoutPoint(event.button.x, event.button.y);
         Window* h = hitTop(at.x, at.y, true);
         pressed_ = h;
-        if (h && h->enabled() && h->type == WindowType::PushButton) {
+        if (h && h->enabled() && (h->type == WindowType::PushButton || h->type == WindowType::VertSlider || h->type == WindowType::HorzSlider)) {
             h->state |= kPressed; // message 5
         }
         if (h && h->enabled() && h->type == WindowType::EntryField) {
@@ -1227,6 +1228,9 @@ bool Gui::handleEvent(const SDL_Event& event, int width, int height)
         // The release goes to the window that took the press; most kinds act only if it is still under the mouse.
         Window* w = pressed_;
         pressed_ = nullptr;
+        if (w && (w->type == WindowType::VertSlider || w->type == WindowType::HorzSlider)) {
+            w->state &= ~kPressed; // (its thumb unlit, whatever became of it while held)
+        }
         if (!w || !w->enabled()) {
             return h != nullptr;
         }

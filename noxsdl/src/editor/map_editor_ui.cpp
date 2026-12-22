@@ -216,6 +216,7 @@ void MapEditor::mainMenu()
         ImGui::Separator();
         menuItem("file.save");
         menuItem("file.saveAs");
+        menuItem("file.moveToMaps");
         ImGui::Separator();
         menuItem("file.validate");
         ImGui::Separator();
@@ -857,6 +858,7 @@ void MapEditor::dialogs()
     newDialog();
     openDialog();
     saveAsDialog();
+    moveDialog();
     unsavedDialog();
     endSessionDialog();
     if (!errorText_.empty()) {
@@ -986,20 +988,70 @@ void MapEditor::newDialog()
     ImGui::EndPopup();
 }
 
+namespace {
+/// A path on one line, its start left out when it is wider than `width` (the tooltip has it whole).
+void pathLine(const std::string& path, float width)
+{
+    std::string shown = path;
+    for (std::size_t at = 0; at < path.size() && ImGui::CalcTextSize(shown.c_str()).x > width;) {
+        do ++at;
+        while (at < path.size() && (static_cast<unsigned char>(path[at]) & 0xC0) == 0x80); // (whole characters)
+        shown = "..." + path.substr(at);
+    }
+    ImGui::TextDisabled("%s", shown.c_str());
+    if (shown != path && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", path.c_str());
+}
+} // namespace
+
 void MapEditor::openDialog()
 {
-    static int chosen = -1; // (a row of mapList_, refreshed as the dialog opens: none chosen then)
+    static int chosen = -1; // (a row of the list shown, read as the dialog opens: none chosen then)
     if (openOpen_) {
         ImGui::OpenPopup(NOX_TRI("editor.dialog.open_map.title", "Open Map"));
         openOpen_ = false;
         searchBuf_[0] = 0;
         chosen = -1;
+        selectTab_ = std::ranges::find(settings_.mapFolders, docFolder_) != settings_.mapFolders.end() ? docFolder_ : std::string();
     }
     ImGui::SetNextWindowSize(ImVec2(460 * imgui_->scale(), 520 * imgui_->scale()), ImGuiCond_Appearing);
     if (!ImGui::BeginPopupModal(NOX_TRI("editor.dialog.open_map.title", "Open Map"), nullptr)) {
         return;
     }
-    ImGui::TextDisabled("%s", pathText(ctx_.mapsDir).c_str());
+    // The game's maps folder, then the user's own (map_folders.hpp), a tab each.
+    std::string remove;
+    if (ImGui::BeginTabBar("##folders", ImGuiTabBarFlags_FittingPolicyScroll)) {
+        const auto tab = [&](const std::string& label, const std::string& folder) {
+            if (ImGui::BeginTabItem(label.c_str(), nullptr, selectTab_ == folder ? ImGuiTabItemFlags_SetSelected : 0)) {
+                if (openFolder_ != folder && !selectTab_) { // (one brought to the front shows from the next frame)
+                    showFolderMaps(folder);
+                    chosen = -1;
+                }
+                ImGui::EndTabItem();
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", pathText(folderPath(folder)).c_str());
+        };
+        tab(NOX_TR("editor.dialog.open_map.nox_maps", "Nox Maps") + "###nox", {});
+        for (const std::string& f : settings_.mapFolders) tab(folderLabel(f) + "###" + f, f);
+        if (ImGui::TabItemButton("+", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoTooltip)) editor::openFolderDialog(folderPick_, ctx_.window);
+        help(NOX_TRC("editor.dialog.open_map.add_folder_help", "Add a folder of your own: maps in progress can stay there, out of the game's map lists, till you move them to the Nox maps folder."));
+        ImGui::EndTabBar();
+    }
+    if (selectTab_) {
+        showFolderMaps(*selectTab_);
+        chosen = -1;
+        selectTab_.reset();
+    }
+    const bool own = !openFolder_.empty();
+    const auto& maps = own ? folderList_ : mapList_;
+    const char* removeText = NOX_TRI("editor.dialog.open_map.remove_folder", "Remove");
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float removeW = own ? ImGui::CalcTextSize(removeText, nullptr, true).x + st.FramePadding.x * 2 + st.ItemSpacing.x : 0.0f;
+    pathLine(pathText(folderPath(openFolder_)), ImGui::GetContentRegionAvail().x - removeW);
+    if (own) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton(removeText)) remove = openFolder_;
+        help(NOX_TRC("editor.dialog.open_map.remove_folder_help", "Take this folder off the list. Its maps stay where they are."));
+    }
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     ImGui::InputTextWithHint("##search", NOX_TRC("editor.dialog.open_map.search_hint", "Search maps"), searchBuf_, sizeof searchBuf_);
@@ -1007,8 +1059,8 @@ void MapEditor::openDialog()
     ImGui::BeginChild("##maps", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.4f), ImGuiChildFlags_Borders);
     const std::string q = lowered(searchBuf_);
     bool chosenShown = false; // (Open opens only a row the search shows)
-    for (int i = 0; i < static_cast<int>(mapList_.size()); ++i) {
-        const auto& e = mapList_[static_cast<std::size_t>(i)];
+    for (int i = 0; i < static_cast<int>(maps.size()); ++i) {
+        const auto& e = maps[static_cast<std::size_t>(i)];
         if (!q.empty() && lowered(e.name).find(q) == std::string::npos) continue;
         chosenShown = chosenShown || chosen == i;
         const std::string label = e.name + (e.stock ? "   " + NOX_TR("editor.dialog.open_map.stock_note", "(stock: saved under a new name)") : std::string());
@@ -1018,25 +1070,67 @@ void MapEditor::openDialog()
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) go = e.path;
         }
     }
-    if (mapList_.empty()) ImGui::TextDisabled("%s", NOX_TRC("editor.dialog.open_map.empty", "No maps in this folder."));
+    if (maps.empty()) ImGui::TextDisabled("%s", NOX_TRC("editor.dialog.open_map.empty", "No maps in this folder."));
     ImGui::EndChild();
-    ImGui::BeginDisabled(!chosenShown || chosen < 0 || chosen >= static_cast<int>(mapList_.size()));
-    if (ImGui::Button(NOX_TRI("editor.common.open", "Open"), ImVec2(100 * imgui_->scale(), 0))) go = mapList_[static_cast<std::size_t>(chosen)].path;
+    ImGui::BeginDisabled(!chosenShown || chosen < 0 || chosen >= static_cast<int>(maps.size()));
+    if (ImGui::Button(NOX_TRI("editor.common.open", "Open"), ImVec2(100 * imgui_->scale(), 0))) go = maps[static_cast<std::size_t>(chosen)].path;
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button(NOX_TRI("editor.common.browse", "Browse..."))) {
         // The system's file dialog, for a map anywhere (.map or the download's .nxz).
         static const SDL_DialogFileFilter filters[] = {{NOX_TRC("editor.dialog.open_map.filter_maps", "Nox maps"), "map;nxz"},
                                                        {NOX_TRC("editor.common.filter_all_files", "All files"), "*"}};
-        const std::string start = pathText(ctx_.mapsDir);
+        const std::string start = pathText(folderPath(openFolder_));
         editor::openFileDialog(filePick_, ctx_.window, filters, 2, start.c_str());
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
     if (ImGui::Button(NOX_TRI("editor.common.cancel", "Cancel")) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    if (!remove.empty()) {
+        std::erase(settings_.mapFolders, remove);
+        if (settings_.saveFolder == remove) settings_.saveFolder.clear();
+        saveSettings();
+        selectTab_ = std::string();
+    }
     if (go) {
         ImGui::CloseCurrentPopup();
         open(*go);
+    }
+    ImGui::EndPopup();
+}
+
+std::string MapEditor::folderLabel(const std::string& folder) const
+{
+    const fs::path p = editor::u8path(folder);
+    const std::string name = pathText(p.has_filename() ? p.filename() : p.parent_path().filename());
+    return name.empty() ? folder : name; // (a drive's root)
+}
+
+void MapEditor::moveDialog()
+{
+    if (moveOpen_) {
+        ImGui::OpenPopup(NOX_TRI("editor.dialog.move.title", "Move to Nox Maps"));
+        moveOpen_ = false;
+    }
+    if (!ImGui::BeginPopupModal(NOX_TRI("editor.dialog.move.title", "Move to Nox Maps"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
+    ImGui::TextUnformatted(nox::l10n::format(NOX_TR("editor.dialog.move.question", "Save {name} in {maps} and remove it from {folder}?"),
+                                             {{"name", docName_}, {"maps", pathText(ctx_.mapsDir)}, {"folder", pathText(folderPath(docFolder_))}})
+                               .c_str());
+    std::error_code ec;
+    if (fs::exists(ctx_.mapsDir / docName_, ec)) {
+        ImGui::TextColored(editor::themeColours().warning, "%s", NOX_TRC("editor.dialog.move.exists", "A map with this name is there: moving replaces it."));
+    }
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button(NOX_TRI("editor.dialog.move.move", "Move"), ImVec2(100 * imgui_->scale(), 0))) {
+        ImGui::CloseCurrentPopup();
+        moveToMaps();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(NOX_TRI("editor.common.cancel", "Cancel"), ImVec2(100 * imgui_->scale(), 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
 }
@@ -1046,11 +1140,26 @@ void MapEditor::saveAsDialog()
     if (saveAsOpen_) {
         ImGui::OpenPopup(NOX_TRI("editor.dialog.save_as.title", "Save As"));
         saveAsOpen_ = false;
+        saveAsFolder_ = docFolder_;
     }
     if (!ImGui::BeginPopupModal(NOX_TRI("editor.dialog.save_as.title", "Save As"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return;
     }
-    ImGui::TextDisabled("%s", nox::l10n::format(NOX_TR("editor.dialog.save_as.into", "Into {folder}"), {{"folder", pathText(ctx_.mapsDir)}}).c_str());
+    // The game's maps folder or one of the user's own.
+    const std::string noxMaps = NOX_TR("editor.dialog.open_map.nox_maps", "Nox Maps");
+    if (ImGui::BeginCombo(NOX_TRI("editor.dialog.save_as.folder", "Folder"), (saveAsFolder_.empty() ? noxMaps : folderLabel(saveAsFolder_)).c_str())) {
+        if (ImGui::Selectable((noxMaps + "###nox").c_str(), saveAsFolder_.empty())) saveAsFolder_.clear();
+        for (const std::string& f : settings_.mapFolders) {
+            if (ImGui::Selectable((folderLabel(f) + "###" + f).c_str(), saveAsFolder_ == f)) saveAsFolder_ = f;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", f.c_str());
+        }
+        ImGui::Separator();
+        if (ImGui::Selectable(NOX_TRI("editor.dialog.save_as.add_folder", "Add a Folder..."))) editor::openFolderDialog(folderPick_, ctx_.window);
+        ImGui::EndCombo();
+    }
+    const fs::path into = folderPath(saveAsFolder_);
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30); // (a long folder wraps; the window fits what it holds)
+    ImGui::TextDisabled("%s", nox::l10n::format(NOX_TR("editor.dialog.save_as.into", "Into {folder}"), {{"folder", pathText(into)}}).c_str());
     if (doc_.origin.stock) {
         ImGui::TextWrapped("%s", nox::l10n::format(NOX_TR("editor.dialog.save_as.stock",
                                                           "{name} is a stock map: its edits are saved under a new name, so nobody's own copy is overwritten."),
@@ -1058,12 +1167,11 @@ void MapEditor::saveAsDialog()
                                      .c_str());
     } else if (const std::string& own = !docName_.empty() ? docName_ : doc_.origin.name; !own.empty() && me::mapNameProblem(own)) {
         // (A map named before the limit opens as it is, but is saved only under a name that fits.)
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
         ImGui::TextWrapped("%s", nox::l10n::format(NOX_TR("editor.dialog.save_as.own_name_bad", "\"{name}\" can't be saved under its own name: {why}."),
                                                    {{"name", own}, {"why", *me::mapNameProblem(own)}})
                                      .c_str());
-        ImGui::PopTextWrapPos();
     }
+    ImGui::PopTextWrapPos();
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     const bool enter = ImGui::InputText(NOX_TRI("editor.dialog.save_as.map_name", "Map name"), nameBuf_, sizeof nameBuf_, ImGuiInputTextFlags_EnterReturnsTrue);
     const auto problem = me::mapNameProblem(nameBuf_);
@@ -1072,7 +1180,7 @@ void MapEditor::saveAsDialog()
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30);
         ImGui::TextColored(editor::themeColours().error, "%s", problem->c_str());
         ImGui::PopTextWrapPos();
-    } else if (fs::exists(ctx_.mapsDir / nameBuf_, ec) && nameBuf_ != docName_) {
+    } else if (fs::exists(into / nameBuf_, ec) && (nameBuf_ != docName_ || saveAsFolder_ != docFolder_)) {
         ImGui::TextColored(editor::themeColours().warning, "%s", NOX_TRC("editor.dialog.save_as.exists", "A map with this name is there: saving replaces it."));
     } else {
         ImGui::TextDisabled("%s", nox::l10n::format(NOX_TR("editor.dialog.save_as.writes", "Writes {name}\\{name}.map, .nxz and .nxe"), {{"name", nameBuf_}}).c_str());
@@ -1080,7 +1188,8 @@ void MapEditor::saveAsDialog()
     ImGui::BeginDisabled(problem.has_value());
     if (ImGui::Button(NOX_TRI("editor.common.save", "Save"), ImVec2(100 * imgui_->scale(), 0)) || (enter && !problem)) {
         ImGui::CloseCurrentPopup();
-        saveAs(nameBuf_);
+        settings_.saveFolder = saveAsFolder_; // (new maps start there too)
+        saveAs(nameBuf_, saveAsFolder_);
     }
     ImGui::EndDisabled();
     ImGui::SameLine();

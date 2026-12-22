@@ -61,6 +61,7 @@
 #include "new_game.hpp"
 #include "predicted_drop.hpp"
 #include "snapshot_pacing.hpp"
+#include "sound_parts.hpp"
 #include "startup_black.hpp"
 #include "view3d_app.hpp"
 #include "window_density.hpp"
@@ -933,6 +934,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 extras.pendingView = static_cast<int>(*opts.pendingViewArg); // (this run's)
             }
             applyExtras(*app, extras);
+            app->volumesOff = extras.volumesOff;
+            if (app->input) {
+                auto config = app->input->config();
+                app->soundOn = soundparts::started(config, app->volumesOff);
+                app->input->setConfig(config);
+            }
             // (noxcpp) The update check, on its own thread while the rest loads: with a release
             // package's updateloc.txt and the switch on (updater.hpp).
             const char* base = SDL_GetBasePath();
@@ -978,14 +985,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             };
         }
         if (app->audio) {
-            // nox.cfg's volumes; a part whose volume is 0 starts switched off.
-            const auto& config = app->input->config();
-            app->audio->setVolumes(config);
-            const auto on = [&](std::string_view name) {
-                const auto v = config.setting(name);
-                return !v || std::atoi(v->c_str()) != 0;
-            };
-            app->audio->setSwitches({on("FXVolume"), on("DialogVolume"), on("MusicVolume")});
+            // nox.cfg's volumes; a part whose volume is 0 starts switched off (sound_parts.hpp).
+            app->audio->setVolumes(app->input->config());
+            app->audio->setSwitches({app->soundOn[0], app->soundOn[1], app->soundOn[2]});
             // Each type's AUDIOLOOP sound by type id (ids count from 1: slot 0 stays empty).
             app->loopSounds.assign(app->things.things.size() + 1, 0);
             for (std::size_t i = 0; i < app->things.things.size(); ++i) {
