@@ -311,6 +311,7 @@ private:
     // The save / load menu (GUISave.c on selchar.wnd).
     void openLoadMenu();  ///< savegame_sub
     bool closeLoadMenu(); ///< (whether it was open)
+    void escape();        ///< Escape with the save menu or a box up
     void fillLoadMenu();  ///< savegame_sub
     bool onLoadMenu(gui::Window& from); ///< savegame_sub
     void loadSlot();      ///< savegame_sub

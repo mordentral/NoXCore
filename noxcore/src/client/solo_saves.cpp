@@ -197,26 +197,46 @@ std::string_view className(int cls)
     return cls >= 0 && cls < 3 ? kNames[cls] : std::string_view{};
 }
 
-std::string whenText(const std::array<std::uint16_t, 8>& t)
+std::string withoutYear(std::string pattern)
 {
+    const auto year = pattern.find('y');
+    if (year == std::string::npos) {
+        return pattern;
+    }
+    const auto after = pattern.find_first_of("dM", year);
+    if (after != std::string::npos) {
+        return pattern.erase(year, after - year);
+    }
+    const auto before = pattern.find_last_of("dM", year);
+    return pattern.substr(0, before == std::string::npos ? 0 : before + 1);
+}
+
+std::string whenText(const std::array<std::uint16_t, 8>& t, const std::array<std::uint16_t, 8>& now)
+{
+    const bool thisYear = t[0] == now[0];
 #ifdef _WIN32
     SYSTEMTIME st{t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]};
     char date[256] = {};
     char time[256] = {};
-    // The system's short date with its year in two digits: the column has no room for four.
     char format[80] = {};
     GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT, LOCALE_SSHORTDATE, format, sizeof format);
     std::string shortDate = format;
-    if (const auto year = shortDate.find("yyyy"); year != std::string::npos) {
+    if (thisYear) {
+        shortDate = withoutYear(std::move(shortDate));
+    } else if (const auto year = shortDate.find("yyyy"); year != std::string::npos) {
         shortDate.erase(year, 2);
     }
     GetDateFormatA(LOCALE_SYSTEM_DEFAULT, 0, &st, shortDate.empty() ? nullptr : shortDate.c_str(), date, sizeof date);
     GetTimeFormatA(LOCALE_SYSTEM_DEFAULT, TIME_NOSECONDS | TIME_NOTIMEMARKER | TIME_FORCE24HOURFORMAT, &st, nullptr, time,
                    sizeof time);
-    return std::string(date) + ", " + time + " ";
+    return std::string(date) + " " + time;
 #else
+    char year[8] = {};
+    if (!thisYear) {
+        std::snprintf(year, sizeof year, "/%02u", t[0] % 100u);
+    }
     char buf[64];
-    std::snprintf(buf, sizeof buf, "%u/%u/%02u, %u:%02u ", t[1], t[3], t[0] % 100u, t[4], t[5]);
+    std::snprintf(buf, sizeof buf, "%u/%u%s %u:%02u", t[1], t[3], year, t[4], t[5]);
     return buf;
 #endif
 }

@@ -9,7 +9,7 @@
 #include "campaign_line.hpp"
 #include "campaign_text.hpp"
 #include "console.hpp"
-#include "text_fit.hpp"
+#include "save_list.hpp"
 
 #include "noxcore/client/solo_menu.hpp"
 #include "noxcore/client/solo_saves.hpp"
@@ -203,6 +203,7 @@ void Menus::fillRestoreList()
     if (!lists || !kind || !name) {
         return;
     }
+    savelist::setColumns({lists, kind, name});
     lists->lines.clear();
     kind->lines.clear();
     name->lines.clear();
@@ -224,32 +225,29 @@ void Menus::fillRestoreList()
     }
     const nox::gui::Color color = paletteWindowColor(14);
     const std::string campaign = solo_ ? soloCampaignTitle() : std::string();
+    const std::array<std::uint16_t, 8> now = saves::localTime();
     for (const auto& copy : restoreCopies_) {
         const saves::Slot read = saves::readPlr(backups::plrOf(copy));
-        // (The date in the narrow column, the time before the rest: each copy one line. The save's own
-        // time, else the copy's: "2026-12-03 14:25".)
-        const std::string copied = backups::whenText(copy.when);
-        std::string date = copied.substr(0, copied.find(' '));
-        std::string time = copied.find(' ') == std::string::npos ? std::string() : copied.substr(copied.find(' ') + 1);
-        std::string line = "?";
+        // (The save's own time, else the copy's.)
+        std::array<std::uint16_t, 8> when = backups::timeOf(copy.when);
+        std::string who = "?";
+        std::string rest;
         if (read.exists && read.infoRead) {
             const int cls = static_cast<int>(read.info.characterClass);
-            const std::string className = gui_.text("nox.str:" + std::string(saves::className(cls)));
-            const std::string saved = saves::whenText(read.info.time); // ("%S, %S ")
-            if (const auto comma = saved.find(", "); comma != std::string::npos && read.info.time[0] != 0) {
-                date = saved.substr(0, comma);
-                time = saved.substr(comma + 2, saved.find_last_not_of(' ') + 1 - (comma + 2));
+            if (read.info.time[0] != 0) {
+                when = read.info.time;
             }
-            line = format(restore_.game ? "GUISave.c:the" : "GuiInv.c:ElaborateNameFormat",
-                          {nox::strings::toUtf8(read.info.name), className});
-            line += " - " + nox::l10n::format(NOX_TR("menus.restore.level", "level {level}"), {{"level", std::to_string(read.info.level)}});
+            who = nox::strings::toUtf8(read.info.name);
+            rest = nox::l10n::format(NOX_TR("menus.restore.level", "level {level}"), {{"level", std::to_string(read.info.level)}});
             if (restore_.game) {
-                line += " - " + campaignSavePlace(gui_.text(std::string(saves::stageLabel(read.info.questStage, cls))), read.info.mapName, campaign);
+                rest += " - " + campaignSavePlace(gui_.text(std::string(saves::stageLabel(read.info.questStage, cls))), read.info.mapName, campaign);
+            } else {
+                who = format("GuiInv.c:ElaborateNameFormat", {who, gui_.text("nox.str:" + std::string(saves::className(cls)))});
             }
         }
         lists->lines.push_back({" ", color});
-        kind->lines.push_back({fitToList(date, *kind), color});
-        name->lines.push_back({fitToList(time.empty() ? line : time + "  " + line, *name), color});
+        kind->lines.push_back({fitToList(when[0] == 0 ? copy.when : saves::whenText(when, now), *kind), color});
+        name->lines.push_back({rest.empty() ? who : savelist::fitLine(gui_, who, rest, *name), color});
     }
     const int selected = restoreCopies_.empty() ? -1 : 0;
     lists->selectedLine = kind->selectedLine = name->selectedLine = selected;

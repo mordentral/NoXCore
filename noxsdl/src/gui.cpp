@@ -973,12 +973,13 @@ void Gui::drawByType(Window& w, Painter& p)
             }
             // (a tab: the rest at the tab stop, draw_setTabWidth's)
             const std::string& line = w.lines[i].text;
+            const int textY = ly + 2 + w.textDrop;
             const Color lineColor = dim ? kDimText : w.lines[i].color;
             if (const auto tab = line.find('\t'); tab != std::string::npos) {
-                p.text(line.substr(0, tab), x + 5, ly + 2, w.largeFont, lineColor);
-                p.text(line.substr(tab + 1), x + 5 + w.tabWidth, ly + 2, w.largeFont, lineColor);
+                p.text(line.substr(0, tab), x + 5, textY, w.largeFont, lineColor);
+                p.text(line.substr(tab + 1), x + 5 + w.tabWidth, textY, w.largeFont, lineColor);
             } else {
-                p.text(line, x + 5, ly + 2, w.largeFont, lineColor,
+                p.text(line, x + 5, textY, w.largeFont, lineColor,
                        w.lines[i].height > listLineHeight(w) ? wrapWidth : 0);
             }
             ly += step;

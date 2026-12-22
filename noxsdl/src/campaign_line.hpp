@@ -29,6 +29,5 @@ void drawGoldLine(gui::Window& self, gui::Painter& p, const std::string& text);
 void addCampaignLine(nox::gui::WindowDef& def, const std::string& title, int x, int y, int width, int height);
 /// The line's window in `screen` (addCampaignLine's) drawing `title` ("Campaign: <title>").
 void drawCampaignLine(gui::Window* screen, const std::string& title);
-// (Its words, campaignSaveLine and campaignSavePlace: campaign_text.hpp.)
 
 } // namespace noxsdl

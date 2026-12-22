@@ -9,6 +9,7 @@
 #include "console.hpp"
 #include "menu_rules.hpp"
 #include "mode_ui.hpp"
+#include "save_list.hpp"
 #include "startup_black.hpp"
 #include "text_fit.hpp"
 #include "wol_screens.hpp"
@@ -995,51 +996,18 @@ void Menus::showLoading(bool on)
 
 void Menus::fillSoloList()
 {
-    // findAutosaves under game flag 0x800: the save menu's list on the screen's
-    // three lists: each of the 14 slots read, a line in each list per slot in its
-    // colour: 510 " ", 511 the date and time, 512 "<name> the <class>" with " - "
-    // and the place its stage names (AUTOSAVE: " " and "Auto Save"); an empty one " " / EmptySlot
-    // / EmptySlot, grey (AUTOSAVE's " " all three); the newest selected in the three. (Its Load
-    // and Delete switches are the save menu's window's: none here, so the buttons stay on.)
+    // findAutosaves under game flag 0x800: the save menu's list on the screen's three lists: each of
+    // the 14 slots read, a line in each list per slot in its colour, the newest selected in the
+    // three. (Its Load and Delete switches are the save menu's window's: none here, so the buttons
+    // stay on.) ((noxcpp) shorter lines than the exe's, each on one row: save_list.hpp.)
     gui::Window* lists = screen_ ? screen_->find(kCharLists) : nullptr;
     gui::Window* dates = screen_ ? screen_->find(kCharKind) : nullptr;
     gui::Window* names = screen_ ? screen_->find(kCharName) : nullptr;
     if (!lists || !dates || !names) {
         return;
     }
-    namespace saves = nox::client::solo_saves;
-    lists->lines.clear();
-    dates->lines.clear();
-    names->lines.clear();
-    lists->selectedLine = dates->selectedLine = names->selectedLine = -1;
-    soloSlots_ = saves::list(soloRoot());
-    const std::string campaign = soloCampaignTitle();
-    for (int i = 0; i < static_cast<int>(soloSlots_.size()); ++i) {
-        const auto& slot = soloSlots_[static_cast<std::size_t>(i)];
-        const nox::gui::Color c = paletteWindowColor(saves::lineColor(slot));
-        if (!slot.exists) {
-            const std::string empty = i == 0 ? " " : gui_.text("EmptySlot", "GUISave.c");
-            lists->lines.push_back({" ", c});
-            dates->lines.push_back({empty, c});
-            names->lines.push_back({empty, c});
-            continue;
-        }
-        const int cls = static_cast<int>(slot.info.characterClass);
-        std::string line = format("GUISave.c:the", {nox::strings::toUtf8(slot.info.name),
-                                                     gui_.text("nox.str:" + std::string(saves::className(cls)))});
-        if (slot.name == "AUTOSAVE") {
-            line += " " + gui_.text("AutoSaveLabel", "GUISave.c");
-        } else {
-            // (noxcpp: a mod's campaign's at the map it was saved on: campaign_text.hpp.)
-            line += " - " + campaignSavePlace(gui_.text(std::string(saves::stageLabel(slot.info.questStage, cls))), slot.info.mapName, campaign);
-        }
-        lists->lines.push_back({" ", c});
-        dates->lines.push_back({saves::whenText(slot.info.time), c});
-        names->lines.push_back({campaignSaveLine(std::move(line), campaign), c}); // (noxcpp: a mod's campaign's title after it)
-    }
-    if (const int newest = saves::latest(soloSlots_); newest != -1) {
-        lists->selectedLine = dates->selectedLine = names->selectedLine = newest;
-    }
+    soloSlots_ = nox::client::solo_saves::list(soloRoot());
+    savelist::fill(gui_, {lists, dates, names}, soloSlots_, soloCampaignTitle());
     markCopies(); // (noxcpp)
     if (dates->selectedLine < 0) {
         // (noxcpp) No saved game left but copies of one (Solo comes here for them): the first slot
@@ -2138,13 +2106,7 @@ void Menus::targetFor(const std::string& host)
 
 std::string Menus::fitToList(const std::string& text, const gui::Window& list)
 {
-    // (Measured as the list draws its lines: its font at its share; a line wider than the list
-    // less 7 would wrap there and stand taller than its row in the other lists. A little spare for
-    // the drawing's rounding at other sizes.)
-    gui::Painter measure(nullptr, gui_.resources(), 2.0f, 0.0f, 0.0f);
-    measure.setLargeScale(list.largeScale);
-    const int room = list.rect.w - 7 - 6;
-    return fitText(text, room, [&](const std::string& t) { return measure.textWidth(t, list.largeFont); }, true);
+    return savelist::fit(gui_, text, list);
 }
 
 void Menus::drawCharacterExtras()

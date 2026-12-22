@@ -20,6 +20,7 @@
 // A mod's saves\ is never read as the mod's (modes/mode.hpp), so its Backups folder isn't either.
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -79,8 +80,8 @@ struct Copy {
 std::vector<Copy> list(const std::filesystem::path& folder);
 /// The .plr of a copy to read its File Info from: the copy itself, or a slot's Player.plr.
 std::filesystem::path plrOf(const Copy& copy);
-/// `when` as "2026-12-03 14:25" (the date's order kept: it's a file name's).
-std::string whenText(const std::string& when);
+/// `when` as a SYSTEMTIME's fields (solo_saves::localTime's); all 0 when it isn't such a name.
+std::array<std::uint16_t, 8> timeOf(const std::string& when);
 
 /// `copy` (one of characterFolder(plr)'s) put in `plr`'s place, the file there now copied first.
 /// False: nothing changed (the copy unreadable, or the write failed).

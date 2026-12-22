@@ -64,11 +64,13 @@ std::string_view stageLabel(int stage, int characterClass);
 /// The class table (Warrior, Wizard, Conjurer), for "nox.str:%s".
 std::string_view className(int characterClass);
 
-/// The slot's date and time as the save menu shows them, "%S, %S ": GetDateFormatA
-/// (LOCALE_SYSTEM_DEFAULT, the short date) and GetTimeFormatA (no seconds, no time marker, 24
-/// hours); off Windows "M/D/YY, H:MM ". The year has two digits, as Windows' short date had in the
-/// game's day: with four, the longer dates wrap in the menu's narrow column.
-std::string whenText(const std::array<std::uint16_t, 8>& time);
+/// A Windows short date's pattern without its year and what sets the year off: "M/d/yyyy" gives
+/// "M/d", "yyyy-MM-dd" gives "MM-dd".
+std::string withoutYear(std::string pattern);
+/// A save's date and time as the save screens show them: the system's short date and the time (24
+/// hours, no seconds), "12/22 22:00"; the year, in two digits, only when it isn't `now`'s. (The
+/// exe's is the whole short date: too long for the menu's column with today's four-digit years.)
+std::string whenText(const std::array<std::uint16_t, 8>& time, const std::array<std::uint16_t, 8>& now);
 
 /// The local time as GetLocalTime's SYSTEMTIME (year, month, weekday, day, hour, minute, second,
 /// milliseconds).

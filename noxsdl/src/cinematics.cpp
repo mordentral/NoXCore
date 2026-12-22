@@ -7,6 +7,7 @@
 
 #include "console.hpp"
 #include "menu_rules.hpp"
+#include "save_list.hpp"
 #include "text_fit.hpp"
 
 #include "noxcore/client/movies.hpp"
@@ -1403,7 +1404,11 @@ bool Cinematics::handleEvent(const SDL_Event& event, int width, int height)
         return false;
     }
     if (loadMenu_ || dialog_) {
-        gui_.handleEvent(event, width, height);
+        if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !event.key.repeat) {
+            escape();
+        } else {
+            gui_.handleEvent(event, width, height);
+        }
         return true;
     }
     if (brief_.shown) {
@@ -1498,6 +1503,18 @@ void Cinematics::openLoadMenu()
     pauseHost(1, nox::server::PauseReason::Menu);
 }
 
+void Cinematics::escape()
+{
+    // The game's Escape: a box is answered with its Cancel, else the save menu is shut.
+    // ((noxcpp) Not over a briefing or a death screen: Cancel is Quit there, and the exe's Escape
+    // left the menu shut on a dead game.)
+    if (dialog_) {
+        deferred_.push_back([this] { dialogAnswer(false); });
+    } else if (!briefed_) {
+        deferred_.push_back([this] { closeLoadMenu(); });
+    }
+}
+
 bool Cinematics::closeLoadMenu()
 {
     // The load menu hidden, its input let go, unpaused (when it was up).
@@ -1514,58 +1531,21 @@ bool Cinematics::closeLoadMenu()
 
 void Cinematics::fillLoadMenu()
 {
-    // savegame_sub: the three lists emptied; each of the 14 slots read;
-    // a line in each list per slot, in its colour: 0x1FE " ", 0x1FF the date and
-    // time, 0x200 "<name> the <class>" with " - " and the place its stage names (AUTOSAVE: " "
-    // and "Auto Save"); an empty one " " / EmptySlot / EmptySlot, grey (AUTOSAVE's " " all
-    // three). Load on with a saved game, off without (Save as it was); the newest selected in the
-    // three. (noxcpp: Cancel / Quit always on. The exe turns it off with no saved game too, so
-    // after a death screen the menu couldn't be left: OB-148, fixed.)
-    gui::Window* lists = loadMenu_->find(kLists);
-    gui::Window* dates = loadMenu_->find(kNames);
-    gui::Window* names = loadMenu_->find(kInfo);
-    if (!lists || !dates || !names) {
+    // savegame_sub: the three lists emptied; each of the 14 slots read; a line in each list per slot,
+    // in its colour; Load on with a saved game, off without (Save as it was); the newest selected in
+    // the three. ((noxcpp) Shorter lines than the exe's, each on one row: save_list.hpp. Cancel /
+    // Quit always on. The exe turns it off with no saved game too, so after a death screen the menu
+    // couldn't be left: OB-148, fixed.)
+    const savelist::Lists lists{loadMenu_->find(kLists), loadMenu_->find(kNames), loadMenu_->find(kInfo)};
+    if (!lists) {
         return;
     }
-    lists->lines.clear();
-    dates->lines.clear();
-    names->lines.clear();
-    lists->selectedLine = dates->selectedLine = names->selectedLine = -1;
     slots_ = nox::client::solo_saves::list(saveRoot_.empty() ? gameDir_ : saveRoot_);
-    int saved = 0;
-    for (int i = 0; i < static_cast<int>(slots_.size()); ++i) {
-        const auto& slot = slots_[static_cast<std::size_t>(i)];
-        const nox::gui::Color c = paletteWindowColor(nox::client::solo_saves::lineColor(slot));
-        if (!slot.exists) {
-            const std::string empty = i == 0 ? " " : gui_.text("EmptySlot", "GUISave.c");
-            lists->lines.push_back({" ", c});
-            dates->lines.push_back({empty, c});
-            names->lines.push_back({empty, c});
-            continue;
-        }
-        ++saved;
-        const int cls = static_cast<int>(slot.info.characterClass);
-        std::string line = format(gui_.text("the", "GUISave.c"),
-                                  {nox::strings::toUtf8(slot.info.name),
-                                   text("nox.str:" + std::string(nox::client::solo_saves::className(cls)))});
-        if (slot.name == "AUTOSAVE") {
-            line += " " + gui_.text("AutoSaveLabel", "GUISave.c");
-        } else {
-            // (noxcpp: a mod's campaign's at the map it was saved on: campaign_text.hpp.)
-            line += " - " + campaignSavePlace(text(std::string(nox::client::solo_saves::stageLabel(slot.info.questStage, cls))), slot.info.mapName,
-                                              campaignTitle_);
-        }
-        lists->lines.push_back({" ", c});
-        dates->lines.push_back({nox::client::solo_saves::whenText(slot.info.time), c});
-        names->lines.push_back({campaignSaveLine(std::move(line), campaignTitle_), c}); // (noxcpp: a mod's campaign's title after it)
-    }
+    savelist::fill(gui_, lists, slots_, campaignTitle_);
+    const int saved = static_cast<int>(std::ranges::count(slots_, true, &nox::client::solo_saves::Slot::exists));
     const LoadMenuButtons buttons = loadMenuButtons(saved);
     enable(loadMenu_, kCancel, buttons.cancel);
     enable(loadMenu_, kLoad, buttons.load);
-    const int newest = nox::client::solo_saves::latest(slots_);
-    if (newest != -1) {
-        lists->selectedLine = dates->selectedLine = names->selectedLine = newest;
-    }
 }
 
 bool Cinematics::onLoadMenu(gui::Window& from)

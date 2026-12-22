@@ -187,6 +187,8 @@ public:
     int scroll = 0; ///< the first line shown
     /// Where a tab in a line puts the rest (draw_setTabWidth's width).
     int tabWidth = 100;
+    /// (noxsdl's) The lines' text this much lower in their rows: small text beside a list in the large font.
+    int textDrop = 0;
     // Sliders.
     int sliderValue = 0;
     /// How long the thumb is along the track (the slider's thumb size; 10 unless set).

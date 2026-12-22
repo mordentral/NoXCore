@@ -8,16 +8,6 @@
 
 namespace noxsdl {
 
-/// A saved game's line on those screens ("<name> the <class> - <place>") with its campaign's
-/// title after it; as it is for an empty `title`.
-inline std::string campaignSaveLine(std::string line, const std::string& title)
-{
-    if (!title.empty()) {
-        line += " - " + title;
-    }
-    return line;
-}
-
 /// Where a saved game is, as its line says it: the stage's label (`stage`, the game's own's) for the
 /// game's own campaign (`title` empty), exactly as always; for a mod's campaign the map it was saved
 /// on (`mapName`: the stock stages are the game's chapters, never a mod's maps), its label when the

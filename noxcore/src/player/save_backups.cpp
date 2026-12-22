@@ -356,12 +356,15 @@ fs::path plrOf(const Copy& copy)
     return fs::is_directory(copy.path, ec) ? copy.path / "Player.plr" : copy.path;
 }
 
-std::string whenText(const std::string& when)
+std::array<std::uint16_t, 8> timeOf(const std::string& when)
 {
     if (!isStamp(when)) {
-        return when;
+        return {};
     }
-    return when.substr(0, 10) + " " + when.substr(11, 2) + ":" + when.substr(14, 2);
+    const auto number = [&](std::size_t at, std::size_t digits) {
+        return static_cast<std::uint16_t>(std::stoi(when.substr(at, digits)));
+    };
+    return {number(0, 4), number(5, 2), 0, number(8, 2), number(11, 2), number(14, 2), number(17, 2), 0};
 }
 
 bool restoreCharacter(const fs::path& plr, const Copy& copy)

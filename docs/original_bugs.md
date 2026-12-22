@@ -1563,7 +1563,8 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   window procedure, which takes everything), onto a dead game. From the in-game menu Save still
   works (and shuts it).
 - **Ours:** Cancel (Quit) is always on, Load only with a saved game (cinematics.cpp fillLoadMenu,
-  menu_rules.hpp loadMenuButtons).
+  menu_rules.hpp loadMenuButtons). Escape shuts the in-game menu as the game's does, but does
+  nothing over a death screen or a briefing, where it would leave the same dead game.
 - **Fixed** 2026-11-04 by the owner's decision (VD-64).
 
 ### OB-149: AutoSave stays off for the rest of the game

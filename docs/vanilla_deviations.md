@@ -2590,12 +2590,14 @@ The engine's logic is the exe's; these are where the output differs.
 - **Revert:** in `ScriptHost::call`, drop the `resetStack`; in `callBlock`, call the first waiting
   handler whatever it is.
 
-### VD-93: A saved game's date has a two-digit year
+### VD-93: The save lists' lines are short, one row each
 
-- **Stock:** the save lists show Windows' short date, which had a two-digit year in the game's day.
-  Current Windows writes four digits, so a longer date ("10/30/2026, 14:37") wraps onto a second
-  line and the list's columns no longer line up.
-- **Ours (`solo_saves::whenText`):** the same short date, in the system's own order, with its year
-  in two digits.
-- **Why:** it reads as it did when the game came out.
-- **Revert:** in `whenText`, pass `DATE_SHORTDATE` and no format to `GetDateFormatA`.
+- **Stock:** each save's line has Windows' short date with the time, and "<name> the <class> -
+  <place>", all in the large font. With today's four-digit years, a long name or a long place the
+  line wraps, and the list's columns no longer line up.
+- **Ours (`save_list.cpp`, `solo_saves::whenText`):** the date and time in the small font, the year
+  only for a save from another year; "<name> - <place>", with the class only when the saved games
+  are of more than one and it fits; a line still too long is cut with "...", a long name before its place. The
+  same on the Load Game screen, the in-game Save/Load menu and the list of backups.
+- **Why:** every save stays on one row and reads at a glance.
+- **Revert:** in `savelist::fill`, make the lines as the stock ones and leave out `setColumns`.
