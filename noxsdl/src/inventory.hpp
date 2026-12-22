@@ -130,6 +130,8 @@ public:
     /// weapon taken from its cell is dropped out of the inventory, worn or quick-clicked (the exe's
     /// drag start did it at once, a move within the inventory too: OB-156, fixed).
     void setClearSecondary(std::function<void()> clear) { clearSecondary_ = std::move(clear); }
+    /// The map square pressed: the minimap shown or hidden, with its sound (client_toggleMap).
+    void setToggleMap(std::function<void()> toggle) { toggleMap_ = std::move(toggle); }
     /// The drag's cancel (Gui_CancelDragAndDrop's): a thing dragged from a cell put back at its
     /// stack's end; the drag over.
     void cancelDrag();
@@ -354,6 +356,7 @@ private:
     std::map<std::uint16_t, std::uint32_t> filed_;
     /// clientSetAltWeapon(0) (the client's secondary weapon none, the server told).
     std::function<void()> clearSecondary_;
+    std::function<void()> toggleMap_;
     int state_ = 0;       ///< 0 closed, 1 opening, 2 open, 3 closing
     int slide_ = -225;    ///< the panel's top
     int scroll_ = 0;      ///< tray scroll in pixels, 0-850

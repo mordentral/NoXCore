@@ -807,17 +807,7 @@ void ScriptHost::setOn(ServerObject& o, bool on)
         addEvent({ScriptEvent::Kind::ObjectSound, 0, {}, o.extent, o.x, o.y, 0, 0, on ? kSoundElevatorOn : kSoundElevatorOff, 0});
         playSound(world_, static_cast<std::uint32_t>(on ? kSoundElevatorOn : kSoundElevatorOff), o);
     }
-    setOnOff(o, on); // (unitSetOnOff: clients told)
-    if (o.classes & 0x10042000u) {
-        if (on) {
-            o.flags &= ~ObjFlag::NoCollide;
-        } else {
-            o.flags |= ObjFlag::NoCollide;
-        }
-    }
-    if (on && !(o.classes & oc::Missile)) {
-        queueMotion(world_, o); // (objectSetOn's unitHasCollideOrUpdateFn)
-    }
+    switchObject(world_, o, on);
 }
 
 void ScriptHost::effect(std::string_view name, float x1, float y1, float x2, float y2, int ox, int oy)

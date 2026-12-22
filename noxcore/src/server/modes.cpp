@@ -1665,10 +1665,7 @@ void setTeamBases(World& world, bool on)
     // toggleAllTeamFlags: each team's base on (objectSetOn) or off.
     for (ServerTeam& t : world.teams) {
         if (ServerObject* base = t.active && t.base ? world.byExtent(t.base) : nullptr) {
-            setOnOff(*base, on);
-            if (on) {
-                queueMotion(world, *base); // (objectSetOn's unitHasCollideOrUpdateFn)
-            }
+            switchObject(world, *base, on); // (a flag that's off stands in nobody's way)
         }
     }
 }
@@ -1731,12 +1728,7 @@ void setupMode(Fight& fight, std::uint32_t mapFlags, std::uint32_t chosen)
                 }
             }
             if (!(world.gameplayFlags & 2u) && !(world.gameFlags & 0x8000u)) {
-                for (ServerTeam& t : world.teams) {
-                    if (ServerObject* base = t.active && t.base ? world.byExtent(t.base) : nullptr) {
-                        setOnOff(*base, true);
-                        queueMotion(world, *base); // (objectSetOn's unitHasCollideOrUpdateFn)
-                    }
-                }
+                setTeamBases(world, true);
             }
         }
         return;

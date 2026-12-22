@@ -3151,7 +3151,7 @@ void View3D::addThings(const Frame& f)
     if (f.client && f.art) {
         for (const auto& [netCode, d] : f.client->world().drawables()) {
             const TypeArt* a = f.art->get(d.typeId);
-            if (!a || hiddenWhileOff(*a, d.enabled) || a->editorOnly) {
+            if (!a || hiddenWhileOff(*a, d.enabled, f.client->world().game().gameFlags) || a->editorOnly) {
                 continue;
             }
             const ModelPack::Entry* model = modelFor(*a);

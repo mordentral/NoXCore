@@ -879,7 +879,8 @@ void Inventory::draw(SDL_Renderer* r, const nox::client::World& world, std::uint
     if (slider_.most() != std::max(1, scrollMax())) {
         slider_.set(scroll_, scrollMax());
     }
-    drawNamed(r, "InventorySliderButton", px + InventorySlider::kX, py + slider_.imageTop(), s);
+    // Gold while it's held (not under the mouse alone: the slider's thumb has no hover look).
+    drawNamed(r, slider_.held() ? "InventorySliderButtonLit" : "InventorySliderButton", px + InventorySlider::kX, py + slider_.imageTop(), s);
     drawNamed(r, lit(522, 2, 20, 25) ? "InventoryUpButtonLit" : "InventoryUpButton", px + 522, py + 2, s);
     drawNamed(r, lit(522, 148, 20, 25) ? "InventoryDownButtonLit" : "InventoryDownButton", px + 522, py + 148, s);
     // The page buttons show the page they go to.
@@ -1173,7 +1174,12 @@ bool Inventory::mouseDown(float x, float y, int w, int h, const nox::client::Wor
         return true; // (the journal's page has no cells)
     }
     if (in(kSpecial, px, py)) {
-        return true; // (the magnifier works on release)
+        // The map's square shows or hides the minimap at the press (the magnifier works on
+        // release); not in a shop's sell or repair mode, whose presses are the shop's.
+        if ((static_cast<int>(py) - 13) / kCell == 2 && shopMode_ == ShopMode::None && toggleMap_) {
+            toggleMap_();
+        }
+        return true;
     }
     // In a shop's sell or repair mode a press on a cell asks the shop about it instead.
     if (shopMode_ != ShopMode::None) {
@@ -1578,6 +1584,10 @@ bool Inventory::padAccept(const PadSpot& spot, int w, int h, SDL_Point ground, c
             toggleIdentify(); // the magnifier
             return true;
         }
+        if (spot.index == 2 && !journal_ && !identify_ && shopMode_ == ShopMode::None && toggleMap_) {
+            toggleMap_(); // the map
+            return true;
+        }
         return false;
     case PadSpotKind::Journal:
     case PadSpotKind::Secondary:
@@ -1660,12 +1670,13 @@ bool Inventory::wheel(float x, float y, int w, int h, int dir)
     if (state_ != 2 || !contains(x, y, w, h)) {
         return false;
     }
-    // Wheel up / down press the arrows (the inventory window's cases 0x13 / 0x14).
+    // Wheel up / down press the arrows (the inventory window's cases 0x13 / 0x14), their sound too.
     if (dir > 0) {
         scrollUp();
     } else {
         scrollDown();
     }
+    sound(0x2FE); // ButtonPress
     return true;
 }
 

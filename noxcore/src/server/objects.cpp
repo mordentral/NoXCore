@@ -437,6 +437,21 @@ void setOnOff(ServerObject& o, bool on)
     owe(o, o.enableOwed);
 }
 
+void switchObject(World& world, ServerObject& o, bool on)
+{
+    setOnOff(o, on); // (unitSetOnOff: clients told)
+    if (o.classes & 0x10042000u) {
+        if (on) {
+            o.flags &= ~ObjFlag::NoCollide;
+        } else {
+            o.flags |= ObjFlag::NoCollide;
+        }
+    }
+    if (on && !(o.classes & things::ObjectClass::Missile)) {
+        queueMotion(world, o); // (objectSetOn's unitHasCollideOrUpdateFn)
+    }
+}
+
 void setXStatus(ServerObject& o, std::uint32_t bits)
 {
     o.xStatus |= bits;

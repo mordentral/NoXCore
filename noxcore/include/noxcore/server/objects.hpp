@@ -62,6 +62,9 @@ std::int32_t createMover(World& world, const things::ThingDb& things, ServerObje
 void markAnimFrame(ServerObject& o, std::uint32_t frame);
 /// Turned on or off, owed to the players (unitSetOnOff).
 void setOnOff(ServerObject& o, bool on);
+/// objectSetOn / objectSetOff but an elevator's sound (ScriptHost::setOn's): setOnOff, a flag, fire or
+/// the like (classes 0x10042000) not colliding while off, and a thing turned on back in the motion queue.
+void switchObject(World& world, ServerObject& o, bool on);
 /// xStatus bits set / cleared, owed to the players (unitSetXStatus,
 /// unitUnsetXStatus; bit 1 is never sent).
 void setXStatus(ServerObject& o, std::uint32_t bits);

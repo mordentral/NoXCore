@@ -129,6 +129,23 @@ inline bool hiddenWhileOff(const TypeArt& art, bool enabled)
     return !enabled && (art.classes & (oc::Fire | oc::Readable)) != 0;
 }
 
+/// Whether a flag moves, or is drawn at all, while off: only in Capture the Flag (AnimateDraw's
+/// loop, which FlagDraw ends with). Anywhere else a flag that's off isn't drawn: a social map's
+/// two while its game has no teams (issue #85).
+inline bool flagShownOff(const TypeArt& art, std::uint32_t gameFlags)
+{
+    constexpr std::uint32_t kCaptureTheFlag = 0x20;
+    return (art.classes & nox::things::ObjectClass::Flag) != 0 && (gameFlags & kCaptureTheFlag) != 0;
+}
+
+/// hiddenWhileOff for the server's drawables, with the game's flags: the flags among them (never the
+/// map's own objects: the server sends every flag) go by flagShownOff.
+inline bool hiddenWhileOff(const TypeArt& art, bool enabled, std::uint32_t gameFlags)
+{
+    return hiddenWhileOff(art, enabled) ||
+           (!enabled && (art.classes & nox::things::ObjectClass::Flag) != 0 && !flagShownOff(art, gameFlags));
+}
+
 /// A map object's flags as the client has them once loaded: a new drawable starts enabled
 /// (Cli_CreateDrawableAt sets 0x1000000) and only a header with details replaces that
 /// (spriteLoadFromMap). Most maps' flames and torches have no details. (MapView's and the map

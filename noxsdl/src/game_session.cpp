@@ -762,6 +762,7 @@ void setUpLiveSession(App& app, const std::string& host)
     app.inventory = std::make_unique<Inventory>(app.things, *app.art, app.modifiers, app.strings.get(), *app.sprites,
                                                 app.font.get());
     app.inventory->setSound([&app](std::uint32_t id) { uiSound(app, id); });
+    app.inventory->setToggleMap([&app] { toggleMinimap(app); });
     app.inventory->setClearSecondary([&app] { app.live->client().setSecondaryWeapon(0); });
     app.summon = std::make_unique<SummonWindow>(app.things, app.strings.get(), *app.sprites, app.font.get());
     app.summon->setSound([&app](std::uint32_t id) { uiSound(app, id); });

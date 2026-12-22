@@ -61,6 +61,14 @@ void talkOrTrade(App& app, bool talk, std::uint16_t netCode)
     }
 }
 
+void toggleMinimap(App& app)
+{
+    if (app.minimap) {
+        app.minimap->toggle();
+        uiSound(app, app.minimap->shown() ? 0x310 : 0x311); // MapOpen / MapClose
+    }
+}
+
 /// Live: what a control does when its key is pressed (Cli_ProcessControlEvents and its
 /// local actions). The held ones (MoveForward, Action, the map zoom) are read every frame instead,
 /// in SDL_AppIterate (Action sent once a press there). Returns whether it did anything.
@@ -126,10 +134,7 @@ bool liveControl(App& app, std::string_view control)
         return true;
     }
     if (control == "ToggleMap") {
-        if (app.minimap) {
-            app.minimap->toggle();
-            uiSound(app, app.minimap->shown() ? 0x310 : 0x311); // MapOpen / MapClose
-        }
+        toggleMinimap(app);
         return true;
     }
     if (control == "Jump") {

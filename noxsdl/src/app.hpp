@@ -1143,6 +1143,8 @@ void useWithHand(App& app, std::optional<std::uint32_t> useableExtent, std::opti
 void talkOrTrade(App& app, bool talk, std::uint16_t netCode);
 /// Live: what a control does when its key is pressed; whether it did anything.
 bool liveControl(App& app, std::string_view control);
+/// The minimap shown or hidden, with its sound (client_toggleMap): the map key, the inventory's map square.
+void toggleMinimap(App& app);
 /// The controls a key or button press fired; whether there were any.
 bool liveControls(App& app, const std::vector<std::string>& controls);
 /// (noxcpp) A key, mouse button or wheel step no binding has: Select Spell Set N run when it's that
