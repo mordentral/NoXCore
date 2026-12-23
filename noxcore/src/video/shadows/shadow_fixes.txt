@@ -631,3 +631,7 @@ use WoodenChair6 image
 use WoodenChair7 image
 use WoodenChair8 image
 use WoundedWarrior IDLE
+
+# A dying player gone to dust: the black figure in it is the effect, and casts nothing. (A redrawn one is as dark
+# as new art's shadows.)
+skip NewPlayer DUST/NAKED

@@ -20,6 +20,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <thread>
 
 namespace nox::shadows {
@@ -34,6 +35,7 @@ struct Animation {
     Tables::Way otherWay;                        ///< with way.like: the other thing's
     const std::vector<Touch>* touches = nullptr; ///< its own, as boxes in `first`
     std::int32_t first = -1;                     ///< its first image
+    bool newArt = false; ///< the HD pack has it redrawn, not enlarged: some frame there has a crop of its own
 };
 
 /// An image to find the shadow of.
@@ -84,8 +86,8 @@ struct Seen {
 
 /// An HD picture at the original's scale, for the finder, which goes by one exact colour with a hard edge: a pixel
 /// is `key` where at least half of what it stands for is (nearly: BC7 and an upscaler's edges aren't exact), else the
-/// rest's average, and never quite `key`.
-Seen reduced(video::PackImage hd, const Colour& originalKey)
+/// rest's average, and never quite `key`. `newArt`: it's of a redrawn animation (Animation::newArt).
+Seen reduced(video::PackImage hd, const Colour& originalKey, bool newArt)
 {
     const auto w = static_cast<std::size_t>(hd.width), h = static_cast<std::size_t>(hd.height);
     const auto across = static_cast<std::size_t>(hd.pixelWidth), down = static_cast<std::size_t>(hd.pixelHeight);
@@ -95,7 +97,7 @@ Seen reduced(video::PackImage hd, const Colour& originalKey)
     const auto coloured = [&](std::size_t i) { return !hd.material.empty() && hd.material[i] != 0; };
     Seen out;
     out.key = originalKey;
-    if (hd.original && originalKey != kNewShadow) { // (a crop of its own: new art, not the original's enlarged)
+    if (newArt && originalKey != kNewShadow) {
         std::size_t theirs = 0, news = 0;
         for (std::size_t i = 0; i < across * down; ++i) {
             if (hd.rgba[i * 4 + 3] >= 128 && !coloured(i)) {
@@ -175,12 +177,14 @@ public:
         }
     }
 
-    /// `key`: the original's shadow's colour; `own`: video.bag's picture, whatever the pack has.
-    Seen look(std::int32_t image, const Colour& key, bool own)
+    /// `key`: the original's shadow's colour; `own`: video.bag's picture, whatever the pack has; `newArt`: what the
+    /// pack has is of a redrawn animation (it is too if it has a crop of its own).
+    Seen look(std::int32_t image, const Colour& key, bool own, bool newArt)
     {
         if (!own && pack_ && inHd(*pack_, image)) {
             if (auto hd = pack_->read(static_cast<std::size_t>(image))) {
-                return reduced(std::move(*hd), key);
+                const bool redrawn = newArt || hd->original.has_value();
+                return reduced(std::move(*hd), key, redrawn);
             }
         }
         return {bag_.decode(image), key, std::nullopt};
@@ -219,7 +223,7 @@ Bits find(const Job& job, const Seen& seenAs, Pictures& source, const std::vecto
     const Picture picture = pictureOf(image);
     if (job.other >= 0) {
         Tables::Way theirs = job.of->otherWay;
-        const Seen otherAs = source.look(job.other, theirs.key, own);
+        const Seen otherAs = source.look(job.other, theirs.key, own, job.of->newArt);
         const video::DecodedImage& other = otherAs.image;
         theirs.key = otherAs.key;
         const Bits seen = seenPixels(picture);
@@ -281,9 +285,9 @@ bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& h
     return both * 100 >= either * 75 && dark * 100 >= shadow * 90;
 }
 
-/// The shadow of new art (a crop of its own, or an in-between), in its own pixels: all that's of its one flat colour,
-/// which the art's makers keep out of the figure itself, as they do anything darker. A few pixels alone in the figure aren't it, though: that's
-/// BC7's doing.
+/// The shadow of new art (a redrawn animation's, or an in-between), in its own pixels: all that's of its one flat colour,
+/// which the art's makers keep out of the figure itself, as they do anything darker. A few pixels alone inside the figure
+/// aren't it, though: that's BC7's doing.
 Bits newShadow(const video::PackImage& hd, const Colour& key)
 {
     constexpr int kNearly = 3, kFew = 6;
@@ -303,39 +307,62 @@ Bits newShadow(const video::PackImage& hd, const Colour& key)
             }
             patch.assign(1, {x0, y0});
             seen.set(x0, y0);
-            bool byFigure = false;
+            bool byFigure = false, outside = false;
             for (std::size_t n = 0; n < patch.size(); ++n) {
                 const auto [px, py] = patch[n];
-                for (int y = std::max(py - 1, 0); y <= std::min(py + 1, out.h - 1); ++y) {
-                    for (int x = std::max(px - 1, 0); x <= std::min(px + 1, out.w - 1); ++x) {
-                        if (isKey(x, y)) {
+                for (int y = py - 1; y <= py + 1; ++y) {
+                    for (int x = px - 1; x <= px + 1; ++x) {
+                        if (!out.inside(x, y) || hd.rgba[index(x, y) * 4 + 3] < 128) {
+                            outside = true;
+                        } else if (isKey(x, y)) {
                             if (!seen.get(x, y)) {
                                 seen.set(x, y);
                                 patch.emplace_back(x, y);
                             }
                         } else {
-                            byFigure = byFigure || hd.rgba[index(x, y) * 4 + 3] >= 128;
+                            byFigure = true;
                         }
                     }
                 }
             }
-            if (!byFigure || patch.size() >= static_cast<std::size_t>(kFew)) {
+            if (!byFigure || outside || patch.size() >= static_cast<std::size_t>(kFew)) {
                 for (const auto& [x, y] : patch) {
                     out.set(x, y);
                 }
             }
         }
     }
-    // Its rim, where BC7 has mixed it with what's beside it: as dark, or see-through.
-    const Bits core = out;
+    // Then where BC7 has mixed it with what's beside it, under a sole above all. A picture with material bytes says by
+    // them which pixels are the figure's, so there every dark one that hangs on the shadow goes; a creature may be as
+    // dark itself, and only gives up the shadow's rim.
+    const bool told = !hd.material.empty();
+    const int dark = key[0] + (told ? 16 : 6);
+    const auto brightest = [&](std::size_t i) { return std::max({hd.rgba[i * 4], hd.rgba[i * 4 + 1], hd.rgba[i * 4 + 2]}); };
+    std::vector<std::pair<int, int>> edge;
     for (int y = 0; y < out.h; ++y) {
         for (int x = 0; x < out.w; ++x) {
-            const std::size_t i = index(x, y) * 4;
-            if (core.get(x, y) || hd.rgba[i + 3] == 0 || (hd.rgba[i + 3] >= 128 && std::max({hd.rgba[i], hd.rgba[i + 1], hd.rgba[i + 2]}) > key[0] + 6) ||
-                std::max({hd.rgba[i], hd.rgba[i + 1], hd.rgba[i + 2]}) > key[0] + 16) {
-                continue;
+            if (out.get(x, y)) {
+                edge.emplace_back(x, y);
             }
-            if (core.get(x - 1, y) || core.get(x + 1, y) || core.get(x, y - 1) || core.get(x, y + 1)) {
+        }
+    }
+    for (std::size_t n = 0, core = edge.size(); n < (told ? edge.size() : core); ++n) {
+        const auto [px, py] = edge[n];
+        for (int y = std::max(py - 1, 0); y <= std::min(py + 1, out.h - 1); ++y) {
+            for (int x = std::max(px - 1, 0); x <= std::min(px + 1, out.w - 1); ++x) {
+                const std::size_t i = index(x, y);
+                if ((told || x == px || y == py) && !out.get(x, y) && hd.rgba[i * 4 + 3] >= 128 && (!told || hd.material[i] == 0) &&
+                    brightest(i) <= dark) {
+                    out.set(x, y);
+                    edge.emplace_back(x, y);
+                }
+            }
+        }
+    }
+    // And its see-through edge.
+    for (const auto& [px, py] : edge) {
+        for (const auto& [x, y] : {std::pair{px - 1, py}, std::pair{px + 1, py}, std::pair{px, py - 1}, std::pair{px, py + 1}}) {
+            if (out.inside(x, y) && hd.rgba[index(x, y) * 4 + 3] > 0 && hd.rgba[index(x, y) * 4 + 3] < 128 && brightest(index(x, y)) <= key[0] + 16) {
                 out.set(x, y);
             }
         }
@@ -631,6 +658,15 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
         made.imagePack = video::imagePackId(hdPack);
         made.imageCount = pack->size();
         jobs = hdJobs(jobs, *pack);
+        std::set<const Animation*> redrawn;
+        for (const Job& job : jobs) {
+            if (job.of && pack->entry(static_cast<std::size_t>(job.image)).sourceBox) {
+                redrawn.insert(job.of);
+            }
+        }
+        for (Animation& a : animations) {
+            a.newArt = redrawn.contains(&a);
+        }
     }
 
     Workers workers(game, hdPack, threads, told);
@@ -654,7 +690,7 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
             bag, these->size(), [&](std::size_t i) { return (*these)[i].image; },
             [&](Pictures& source, std::size_t i) {
                 Body& body = (*these)[i];
-                const auto naked = source.look(body.image, kNewShadow, these == &bodies).image;
+                const auto naked = source.look(body.image, kNewShadow, these == &bodies, false).image;
                 body = {body.image, naked.offsetX, naked.offsetY, seenPixels(pictureOf(naked))};
             });
     }
@@ -691,12 +727,13 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
             bool redrawn = false; // (its shadow found in the HD picture alone)
             Bits traced;          // (at its own size)
             if (pack) {
-                Seen hd = source.look(job.image, key, false);
+                const bool newArt = job.of && job.of->newArt;
+                Seen hd = source.look(job.image, key, false, newArt);
                 if (!hd.hd) {
                     return;
                 }
-                redrawn = mask.w == 0 || !sameAs(seenAs.image, mask, hd);
-                if (redrawn && hd.key == kNewShadow && (hd.hd->original || mask.w == 0)) {
+                redrawn = mask.w == 0 || newArt || !sameAs(seenAs.image, mask, hd);
+                if (redrawn && hd.key == kNewShadow && (newArt || hd.hd->original || mask.w == 0)) {
                     traced = newShadow(*hd.hd, hd.key);
                 } else if (redrawn) {
                     mask = find(job, hd, source, hdBodies, false);
