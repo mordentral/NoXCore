@@ -383,6 +383,11 @@ void applyDisplay(App& app)
     if (!ok) {
         SDL_Log("display: %s", SDL_GetError());
     }
+    // (Fullscreen alone sets the monitor's mode, which can leave it black a while: a movie waits for it.)
+    app.screenSwitchedMs = ok && app.display == 2 ? SDL_GetTicks() : 0;
+    if (app.movie) {
+        app.movie->setScreenSwitched(app.screenSwitchedMs);
+    }
     SDL_Log("display: %s, vsync %s", app.display == 2 ? "fullscreen" : app.display == 1 ? "fullscreen windowed" : "windowed",
             app.vsync ? "on" : "off");
 }

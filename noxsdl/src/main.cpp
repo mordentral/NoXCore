@@ -1003,6 +1003,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             app->movie = std::make_unique<MoviePlayer>(app->renderer, app->audio.get(), gameDir, hdDir);
             app->movie->setDisabled(opts.noMovies);
             app->movie->setHdAllowed(!opts.noHdMovies);
+            app->movie->setScreenSwitched(app->screenSwitchedMs); // (set as the settings were applied, above)
         }
         app->hud = std::make_unique<Hud>(app->things, *app->art);
         app->hud->setGameData(&app->gameData); // the trap costs, cooldowns

@@ -545,6 +545,7 @@ struct App {
     bool updatePackaged = false; ///< ...and an updateloc.txt beside the exe for it to act on (else greyed)
     /// Options' Display (0 windowed, 1 fullscreen windowed, 2 fullscreen) and VSync: applyDisplay.
     int display = 0;
+    std::uint64_t screenSwitchedMs = 0; ///< when applyDisplay last switched to full screen (SDL_GetTicks; 0: never)
     bool vsync = true;
     struct KillLine {
         std::uint16_t attacker = 0;

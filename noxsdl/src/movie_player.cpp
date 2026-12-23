@@ -272,6 +272,9 @@ void MoviePlayer::update(std::uint64_t nowMs)
         return;
     }
     case State::Waiting:
+        if (movieAwaitsScreen(screenSwitchedMs_, nowMs)) {
+            return;
+        }
         // Starts once the music and speech have gone quiet, or after kMaxWaitMs at most.
         if (!audio_ || audio_->quietForMovie() || nowMs - waitSince_ >= kMaxWaitMs) {
             start(nowMs);

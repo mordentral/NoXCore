@@ -847,6 +847,9 @@ frames and sound are its decoder's (noxcore video/vqa.hpp). Where noxsdl differs
 - **Scaled to the window:** the exe switches the display to 640 x 480 for a movie and puts the
   640 x 400 picture at y 40; noxsdl draws that 640 x 480 scaled to fit the window and centred, as
   it draws the menus (smoothly filtered). The pointer isn't drawn, as the exe hides it.
+- **After a switch to full screen** (Options' Display: Fullscreen), a movie begins only 3 s later, with
+  clicks and keys ignored till then: the monitor can be black a while as its mode is set, and the
+  start-up's first logo played unseen.
 - **Frames by the mixer:** frame n shows once the mixer has played n / 15 s of the movie's sound
   (the exe times frames by its own DirectSound buffer), and none is dropped (the exe
   drops frames only when it falls behind). The sound plays on our mixer at full volume beside the

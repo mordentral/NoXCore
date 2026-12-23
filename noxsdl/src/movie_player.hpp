@@ -48,6 +48,9 @@ public:
     void setDisabled(bool off) { disabled_ = off; }
     /// The HD versions aren't looked for (--no-hd-movies).
     void setHdAllowed(bool on) { hdAllowed_ = on; }
+    /// The display was switched to full screen at `ms` (SDL_GetTicks; 0: never): a movie begins only
+    /// once it's had time to come back (movie_clock.hpp), and isn't skipped by a click meanwhile.
+    void setScreenSwitched(std::uint64_t ms) { screenSwitchedMs_ = ms; }
 
     /// game_setMovieFile: whether `name` (e.g. "NoxLogo.vqa") is there to play, as a
     /// VQA or in HD.
@@ -88,6 +91,7 @@ private:
     nox::client::movies::Skip skip_ = nox::client::movies::Skip::AnyInput;
     std::function<void()> done_;
     std::uint64_t waitSince_ = 0;
+    std::uint64_t screenSwitchedMs_ = 0;
     std::uint64_t startMs_ = 0;
     double soundAt_ = 0;          ///< the sound's position last seen
     std::uint64_t soundAtMs_ = 0; ///< and when
