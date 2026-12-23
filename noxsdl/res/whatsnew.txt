@@ -2,40 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-23
+build = 2026-12-23-2
 
 [en]
-title = NoX Core 1.0.1
+title = NoX Core 1.0.2
 - Dynamic shadows, made by smacks: walls and doors stop the light, and people, creatures and objects cast shadows that move with it
 - You turn them on in Options, on the Lighting page. Sunlight, bounced light, mist and more can be added one by one
 - Items that time out on the ground fade away again
-- Save lists always show the class
+- Online: you stay logged in to XWIS while you play, and others can see which game you are in
 - Map editor: an outline shows where the map ends, and opening or closing a mod no longer crashes it
 - The intro movies show in full screen
 
 [ru]
-title = NoX Core 1.0.1
+title = NoX Core 1.0.2
 - Динамические тени, автор — smacks: стены и двери останавливают свет, а люди, существа и предметы отбрасывают тени, которые движутся вместе с ним
 - Включаются они в настройках, на странице «Освещение». Солнечный и отражённый свет, туман и другое можно добавить по отдельности
 - Предметы, пролежавшие на земле свой срок, снова плавно исчезают
-- В списках сохранений всегда виден класс
+- Игра по сети: во время игры вы остаётесь в сети XWIS, и другие видят, в какой вы игре
 - Редактор карт: рамка показывает, где кончается карта, а открытие и закрытие мода больше не приводит к вылету
 - Вступительные ролики показываются и в полноэкранном режиме
 
 [ko]
-title = NoX Core 1.0.1
+title = NoX Core 1.0.2
 - 동적 그림자(제작: smacks): 벽과 문이 빛을 막고, 사람과 생물, 물건의 그림자가 빛을 따라 움직입니다
 - 옵션의 조명 페이지에서 켤 수 있습니다. 햇빛, 반사광, 안개 등도 하나씩 더할 수 있습니다
 - 바닥에 놓인 채 시간이 다 된 아이템이 다시 서서히 사라집니다
-- 저장 목록에 항상 직업이 나옵니다
+- 온라인: 게임 중에도 XWIS 로그인이 유지되고, 어느 게임에 있는지 다른 사람에게 보입니다
 - 맵 에디터: 맵이 끝나는 곳에 테두리가 보이고, 모드를 열거나 닫을 때 더 이상 튕기지 않습니다
 - 인트로 영상이 전체 화면에서도 나옵니다
 
 [zh]
-title = NoX Core 1.0.1
+title = NoX Core 1.0.2
 - 动态阴影，由 smacks 制作：墙壁和门会挡住光，人物、生物和物品的影子会随光移动
 - 在选项的“光照”页中开启。阳光、反射光、薄雾等效果可以逐个添加
 - 地上到时间的物品会重新慢慢淡出
-- 存档列表始终显示职业
+- 联机：游戏时会保持 XWIS 登录，其他人能看到你在哪个游戏里
 - 地图编辑器：边框标出地图的尽头，打开或关闭模组时不再崩溃
 - 全屏模式下也能看到开场动画

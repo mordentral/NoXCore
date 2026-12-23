@@ -11,6 +11,10 @@
 //   RequestChannelJoin      "JOIN #name key" (a listed channel's own key: XWIS takes
 //                           any for a lobby); refused while in one (0x800401FC).
 //   RequestChannelLeave     "PART #name", the channel forgotten at once.
+//   RequestChannelJoin      a listed game's: "JOINGAME #<host>'s_game 1 <key>" (no key: the word
+//                           left empty), before the host is sent its TRY_JOIN; answered by the
+//                           JOINGAME echoed.
+//   RequestChannelCreate    our own game's: "JOINGAME #<nick>'s_game 1 32 37 3 1 1 <place> <key>".
 //   RequestUserList         "NAMES #name"; the 353 lines ("@" an op, "+"
 //                           a voice, ours flagged 0x8000) and 366 (OnUserList).
 //   RequestPublicMessage    "PRIVMSG #name :text"; RequestPublicAction "PRIVMSG #name :\1ACTION
@@ -127,6 +131,23 @@ public:
     bool requestChannelList(int type);
     bool requestChannelJoin(const std::string& name);
     bool requestChannelLeave();
+    /// Into a listed game's channel (GameListing::channel, with its '#'), as a guest does before it
+    /// sends the host its TRY_JOIN; the lobby or other game we were in left first. False while a
+    /// join is under way, or in it already.
+    bool requestGameJoin(const std::string& channel);
+    /// Our own game's channel made and joined, at map place `place` (xwis_host.hpp).
+    bool requestGameCreate(std::uint32_t place);
+    /// Our game's topic (xwisGameTopic), once in its channel.
+    bool requestGameTopic(const std::string& topic);
+    /// In a game's channel (a listed one's or our own), not a lobby.
+    bool inGameChannel() const;
+    /// No answer to a channel join in time: waited for no more (a late one still puts us in it).
+    void giveUpJoin() noexcept { joining_ = false; }
+    /// A channel join sent, not yet answered.
+    bool joining() const noexcept { return joining_; }
+    /// XWIS answered the login's version check (379). It closes the connection on a guest's
+    /// JOINGAME that comes without it.
+    bool versionChecked() const noexcept { return versionChecked_; }
     bool requestUserList();
     bool requestPublicMessage(std::string_view wireText);
     bool requestPublicAction(std::string_view wireText);
@@ -159,7 +180,8 @@ private:
     std::vector<Event> events_;
     std::string motd_;
     std::string channel_;
-    bool joining_ = false; ///< a JOIN sent, not yet answered
+    bool joining_ = false; ///< a JOIN or JOINGAME sent, not yet answered
+    bool versionChecked_ = false;
     std::vector<User> users_;
     /// findUser's index: each name of users_ folded as sameName folds it, its first place there.
     /// Made again at the next look after users_ changed (usersMoved_: set by every writer of it).

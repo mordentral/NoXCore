@@ -249,6 +249,10 @@ public:
     const std::optional<nox::io::SavedLogin>& wolLogin() const { return wolLogin_; }
     /// The login a game we host is posted to XWIS under: the WOL login, else Skip Login's
     /// generated one (lobby::xwisGuestNick, its password the nick); none in Network's list.
+    /// The WOL login's connection while there is one: a hosted game is posted on it.
+    const std::shared_ptr<nox::lobby::WolChat>& wolConnection() const { return wol_; }
+    /// Keeps the WOL login going while the menus aren't running (a game, the editor).
+    void keepWolLogin(std::uint64_t nowMs);
     const std::optional<nox::io::SavedLogin>& hostLogin() const { return wolLogin_ ? wolLogin_ : guestLogin_; }
     /// Whether the game list is Network's (LAN play: no XWIS listed, nothing posted there),
     /// not Westwood Online's (logged in, or Skip Login). --browse's list is Network's.
@@ -330,6 +334,11 @@ private:
     /// Pumps the WOL connection and acts on its news (each frame's).
     void pollWol();
     void chatEvent(const nox::lobby::WolChatSession::Event& e);
+    /// A listed game's XWIS channel asked for on the login; false when there's nothing to wait for
+    /// (no login, XWIS would refuse, in it already).
+    bool enterGameChannel(const std::string& channel);
+    /// The chosen game joined (or hosted): callbacks_.join.
+    void joinNow(const nox::client::PlayerProfile& profile);
     /// A line at the messages' end in palette colour `color`.
     void chatLine(const std::string& text, int color);
     void chatTitle(bool inLobby = true); ///< (false: as given 0)
@@ -590,7 +599,8 @@ private:
     int pendingSlot_ = -1;             ///< where it's saved once it works (-1: not kept)
 
     // The WOL connection and its chat.
-    std::optional<nox::lobby::WolChat> wol_; ///< the game's IChat: the login's connection
+    /// The game's IChat: the login's connection, kept through a game (a hosted one posts on it).
+    std::shared_ptr<nox::lobby::WolChat> wol_;
     bool wolLoggingIn_ = false;   ///< the login screen's "Connecting..." waits on it
     int wolState_ = 0;            ///< the WOL state: 7 the chat, 8 the game list; 0 neither
     bool wolMode_ = false;        ///< the game list came from the chat (back to it after a game)
@@ -602,7 +612,8 @@ private:
     std::optional<int> wolListWanted_;
     nox::lobby::WolLobbyLists wolLists_;
     std::string wolMotd_;         ///< the welcome's (its text table's slot 0), shown as the chat opens
-    std::optional<nox::client::PlayerProfile> joinAfterLogOff_; ///< a join waiting for the log-off
+    std::optional<nox::client::PlayerProfile> joinAfterChannel_; ///< a join waiting to be in the game's channel
+    std::uint64_t channelAskedMs_ = 0;                           ///< since when
     std::uint32_t wolRandom_ = 0x1234; ///< (randInt's picks of a lobby)
 };
 

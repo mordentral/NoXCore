@@ -228,6 +228,7 @@ void Menus::showMainMenu()
     startUpBlack_ = false;   // ((noxcpp) the start-up's black over by now: the legal screen's end)
     reset();
     showLoading(false);
+    logOffWol(); // (Westwood Online left)
     stack_.clear();
     enter(State::MainMenu);
 }
@@ -240,12 +241,12 @@ void Menus::showGameBrowser()
     reset();
     stack_ = {State::MainMenu, State::Online};
     if (wolMode_ && wolLogin_ && !skippedLogin_) {
-        // Out of the chat: logged in again (the connection was let go for the game), its Back the
-        // chat's.
+        // Out of the chat, its Back the chat's; the login still there from before the game (made
+        // again if it was lost meanwhile).
         stack_.push_back(State::Login);
         stack_.push_back(State::Chat);
         if (!wol_) {
-            wol_.emplace(wolLogin_->nick, wolLogin_->password, static_cast<std::uint32_t>(nowMs_));
+            wol_ = std::make_shared<nox::lobby::WolChat>(wolLogin_->nick, wolLogin_->password, static_cast<std::uint32_t>(nowMs_));
         }
     }
     enter(State::Browser);
@@ -255,8 +256,7 @@ void Menus::showJoinWait(std::function<void()> onCancel)
 {
     // The character screen gone, the game list back under the dialog (the join from SelChar's Load
     // or SelColor's Accept destroys their screens: the world window is what shows), not fetched
-    // again; logged off WOL for the join, it isn't logged in again till the list comes back
-    // (showGameBrowser).
+    // again (keepList_).
     nowMs_ = SDL_GetTicks();
     reset();
     stack_ = {State::MainMenu, State::Online};
@@ -1324,7 +1324,7 @@ void Menus::startLogin()
     }
     // The connection the chat and the game list go on with (WOLAPI's one session).
     wol_.reset();
-    wol_.emplace(pendingLogin_.nick, pendingLogin_.password, static_cast<std::uint32_t>(nowMs_));
+    wol_ = std::make_shared<nox::lobby::WolChat>(pendingLogin_.nick, pendingLogin_.password, static_cast<std::uint32_t>(nowMs_));
     wolLoggingIn_ = true;
     // "Connecting...", with Cancel.
     wolDialog(gui_.text("WolProg.wnd:Connecting"), gui_.text("Wolchat.c:PleaseWait"), 2, {}, [this] {
@@ -2217,14 +2217,21 @@ void Menus::chooseCharacter(const std::string& host)
 
 void Menus::join(const nox::client::PlayerProfile& profile)
 {
-    if (wol_ && !wolLoggingIn_) {
-        // Logged off WOL first (WOLAPI's connection isn't kept through the game here: a hosted
-        // game posts itself with the same login), the join once the server has closed it.
-        joinAfterLogOff_ = profile;
-        logOffWol();
-        wolDialog(gui_.text("Wolchat.c:PleaseWait"), gui_.text("WolChat.c:LoggingOff"), 0, {});
+    // The WOL login goes on through the game, as WOLAPI's one session does: a hosted game is its
+    // channel on it (XwisHost); a listed one's channel is joined first, the host sent its
+    // TRY_JOIN once XWIS has said we're in.
+    const auto* entry = browser_.entryFor(pendingHost_);
+    if (entry && !entry->game.channel.empty() && enterGameChannel(entry->game.channel)) {
+        joinAfterChannel_ = profile;
+        channelAskedMs_ = SDL_GetTicks();
+        showJoinWait([this] { joinAfterChannel_.reset(); });
         return;
     }
+    joinNow(profile);
+}
+
+void Menus::joinNow(const nox::client::PlayerProfile& profile)
+{
     if (callbacks_.join && !pendingHost_.empty()) {
         // A listed quest game is joined as a quest client (CLIENT_ACCEPT's flags bit 7); our own
         // hosted quest isn't one yet when its client joins (the quest begins after).

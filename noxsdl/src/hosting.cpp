@@ -8,6 +8,7 @@
 #include "noxcore/client/solo_saves.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/lobby/listing.hpp"
+#include "noxcore/lobby/wol_chat.hpp"
 #include "noxcore/net/messages.hpp"
 #include "noxcore/strings/l10n.hpp"
 
@@ -76,7 +77,10 @@ void postToXwis(App& app)
 /// channel and topic, xwis_host.hpp), from the next frame's postToXwis on.
 void startXwisPost(App& app, const nox::io::SavedLogin& login)
 {
-    app.xwisHost = std::make_unique<nox::lobby::XwisHost>(login.nick, login.password, static_cast<std::uint32_t>(SDL_GetTicks()));
+    // (On the menus' connection when it's this login's, else a login of its own: Skip Login's.)
+    const auto& chat = app.menus ? app.menus->wolConnection() : nullptr;
+    app.xwisHost = std::make_unique<nox::lobby::XwisHost>(chat && chat->session().nick() == login.nick ? chat : nullptr, login.nick,
+                                                          login.password, static_cast<std::uint32_t>(SDL_GetTicks()));
     app.xwisRecordAt = 0;
     app.xwisPosted = false;
     app.xwisError.clear();

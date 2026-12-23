@@ -23,6 +23,7 @@
 #include "noxcore/net/tcp_socket.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -30,6 +31,8 @@
 #include <vector>
 
 namespace nox::lobby {
+
+class WolChat;
 
 /// noxworld's map place live hosts use (192, 212).
 inline constexpr std::uint32_t kXwisDefaultPlace = 192u | 212u << 16;
@@ -75,10 +78,14 @@ private:
 /// An XwisHostSession over a connection to the chat server servserv names (servserv.hpp), polled;
 /// it reconnects (servserv asked again) 30 s after the connection fails, or after a login that
 /// isn't in its channel kXwisChatTimeoutMs after the chat connection started is given up.
+/// Given a login that's already there (the menus' WolChat), the game is its channel on that one
+/// connection, as WOLAPI's one session has it; a login of its own only once that one is gone.
 class XwisHost {
 public:
     XwisHost(std::string nick, std::string apgarPassword, std::uint32_t nowMs, std::uint32_t place = kXwisDefaultPlace,
              XwisRoute route = {});
+    XwisHost(std::shared_ptr<WolChat> login, std::string nick, std::string apgarPassword, std::uint32_t nowMs,
+             std::uint32_t place = kXwisDefaultPlace, XwisRoute route = {});
     ~XwisHost();
     XwisHost(const XwisHost&) = delete;
     XwisHost& operator=(const XwisHost&) = delete;
@@ -88,13 +95,15 @@ public:
     /// Leaves XWIS (the game off the list); polling after does nothing.
     void stop();
 
-    bool hosting() const noexcept { return session_ && session_->state() == XwisHostSession::State::Hosting; }
+    bool hosting() const;
     const std::string& error() const noexcept { return error_; }
     /// The routes to the chat server, as "XWIS: ..." lines, since the last call (the last 16).
     std::vector<std::string> takeLog();
 
 private:
     void connect(std::uint32_t nowMs);
+    void pollLogin(std::uint32_t nowMs);
+    bool inOwnChannel() const;
     void flush();
     void keepLog();
 
@@ -102,6 +111,10 @@ private:
     std::string password_;
     std::uint32_t place_;
     XwisRoute route_;
+    std::shared_ptr<WolChat> login_;     ///< the menus' login while it lasts; else our own below
+    std::uint32_t polledAt_ = 0;         ///< the last poll's time
+    std::optional<std::uint32_t> askedAt_; ///< when the channel was asked for on login_
+    std::string topicSent_;              ///< the topic last sent on login_
     std::optional<XwisConnection> socket_;
     std::optional<XwisHostSession> session_;
     std::vector<std::string> log_;

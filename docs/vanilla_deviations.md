@@ -1198,8 +1198,10 @@ The engine's logic is the exe's; these are where the output differs.
   or a sysop loads one.
 - **Ours (on unless switched off: the General page's Map Vote, noxcore.cfg's ServerMapVote;
   never in a quest or a solo game):**
-  - At a match's end the server picks up to four maps the game's mode can be played on (the
-    cycle's next first, the map just played left out) and announces them in chat as numbered
+  - At a match's end, with the map cycle on, the server picks up to four of the cycle's maps for
+    the game's mode (its next first, the map just played left out), or of all its maps for the
+    mode when the cycle lists none for it (fewer than two to pick from: no vote). With the cycle
+    off no vote comes up by itself: the same map again, as stock. It announces them in chat as numbered
     lines. Players vote by saying a number; noxsdl players also see a window with each map drawn
     from above (noxsdl/src/map_thumbnail.cpp, map_vote_window.cpp) and click one; an arrow at
     the window's top right folds it to its title line (at the top of the screen) and back. The vote runs
@@ -2192,7 +2194,7 @@ The engine's logic is the exe's; these are where the output differs.
 
 ## Menus: Westwood Online (no effect on the wire)
 
-### VD-25: The WOL connection is let go for a game, and made again after it
+### VD-25: A game whose XWIS channel can't be joined is joined all the same
 
 - **Vanilla:** WOLAPI's one session lasts from the login through the chat, the game list and the
   game (a host's game is its channel on that session; a guest stays logged in too), till the
@@ -2202,16 +2204,21 @@ The engine's logic is the exe's; these are where the output differs.
   the host's own game code does nothing when a guest joins its channel (no check of the channel's
   users at its TRY_JOIN, nothing sent to the guest), and WOLAPI sends no UDP of its own (its pings
   are ICMP).
-- **Ours (the join):** noxsdl never joins a game's channel: logged off, it sends the TRY_JOIN to the
-  listed address at once. A host behind something that lets in only the players in its channel
-  (a community tool, not GAME.EXE) would never hear it; not settled (2026-11-13).
-- **Ours:** noxsdl logs off (QUIT, then waits up to 3 seconds for XWIS to close) before it joins
-  or hosts a game (Menus::join), since a hosted game posts itself on a connection of its own with
-  the same nick (lobby/xwis_host) and the menus aren't run during a game to answer XWIS's pings.
-  Back from a game out of the chat, it logs in again (Menus::showGameBrowser) and the game list's
-  Back is the chat's again.
-- **Revert:** keep `wol_` through the game, pumped from the game loop, and give XwisHost the
-  session instead of its own login.
+- **Ours:** the same one login, kept through the game (Menus::wol_; Menus::keepWolLogin while the
+  menus don't run): a guest joins the channel first (Menus::enterGameChannel), stays in it for the
+  game and leaves it back at the game list; a hosted game is its channel on that login (XwisHost).
+  Beside that:
+  - Refused, or unanswered for 5 seconds, the TRY_JOIN goes to the host anyway: the host doesn't
+    look at its channel, and says itself when it's full or closed.
+  - The channel isn't asked for when XWIS never answered the login's version check (numeric 379):
+    it closes the connection on a guest's JOINGAME then. (Seen 2026-11-13 on logins a few minutes
+    after the last one from the same address.)
+  - The login lost during a game, a hosted game logs in by itself, under the same nick, and is
+    posted again; a guest is logged in again back at the game list.
+  - Skip Login has no login to join a channel on; its hosted game's is its own.
+- **Before 2026-12-23** NoX Core logged off XWIS before every game and never joined a game's
+  channel, so whatever counts a server's players by its channel missed ours.
+- **Revert:** drop the versionChecked and kChannelWaitMs fallbacks in noxsdl/src/menus_wolchat.cpp.
 
 ### VD-26: The chat's Clans and Ladder buttons are off
 

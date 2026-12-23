@@ -23,6 +23,8 @@
 #include "console.hpp"
 #include "menu_rules.hpp"
 
+#include "noxcore/util/text.hpp"
+
 #include <algorithm>
 
 namespace noxsdl {
@@ -44,6 +46,8 @@ struct ListParts {
 constexpr ListParts kChatLists[3] = {
     {kChatMessages, 1917, 1918, 1919}, {kChatChannels, 1920, 1921, 1922}, {kChatUsers, 1923, 1924, 1925}};
 // The lines' colours (0x400D's palette indices).
+/// The longest a join waits for XWIS to let us into the game's channel (it answers at once).
+constexpr std::uint64_t kChannelWaitMs = 5000;
 constexpr int kSystemColor = 9;   ///< the joins, leaves and kicks
 constexpr int kPublicColor = 6;   ///< what's said in the lobby
 constexpr int kPrivateColor = 7;
@@ -152,7 +156,7 @@ void Menus::setupChat()
     focusChatEntry();
     if (!wol_ && wolLogin_) {
         // (The connection lost since: logged in again.)
-        wol_.emplace(wolLogin_->nick, wolLogin_->password, static_cast<std::uint32_t>(nowMs_));
+        wol_ = std::make_shared<nox::lobby::WolChat>(wolLogin_->nick, wolLogin_->password, static_cast<std::uint32_t>(nowMs_));
     }
     if (wol_ && !wol_->session().channel().empty()) {
         wol_->session().requestChannelLeave(); // (back from the game list)
@@ -633,6 +637,28 @@ void Menus::logOffWol()
     }
 }
 
+bool Menus::enterGameChannel(const std::string& channel)
+{
+    return wol_ && !wolLoggingIn_ && wol_->state() == nox::lobby::WolChat::State::Ready && !wol_->loggingOff() &&
+           wol_->session().versionChecked() && wol_->session().requestGameJoin(channel);
+}
+
+void Menus::keepWolLogin(std::uint64_t nowMs)
+{
+    if (!wol_) {
+        return;
+    }
+    wol_->poll(static_cast<std::uint32_t>(nowMs));
+    for (const auto& line : wol_->takeLog()) {
+        SDL_Log("%s", line.c_str());
+    }
+    wol_->session().takeEvents(); // (nothing shows them here)
+    if (wol_->state() == nox::lobby::WolChat::State::Failed || wol_->state() == nox::lobby::WolChat::State::Closed) {
+        SDL_Log("XWIS: the login ended: %s", wol_->error().c_str()); // (made again back at the game list)
+        wol_.reset();
+    }
+}
+
 void Menus::pollWol()
 {
     using WolState = nox::lobby::WolChat::State;
@@ -658,7 +684,7 @@ void Menus::pollWol()
         } else if (wol_->state() == WolState::Failed) {
             SDL_Log("WOL: %s", wol_->error().c_str());
             wol_.reset();
-            if (!joinAfterLogOff_ && !stack_.empty() && !leaving_) {
+            if (!joinWaitUp_ && !stack_.empty() && !leaving_) {
                 if (stack_.back() == State::Chat) {
                     // Lost: back to the login, which says so (Wollogin.c:Discon).
                     closeDialog();
@@ -677,22 +703,25 @@ void Menus::pollWol()
             wolListWanted_.reset();
         }
     }
-    if (!wol_) {
-        if (joinAfterLogOff_) {
-            // Logged off: on into the game.
-            closeDialog();
-            const nox::client::PlayerProfile profile = *joinAfterLogOff_;
-            joinAfterLogOff_.reset();
-            if (callbacks_.join && !pendingHost_.empty()) {
-                callbacks_.join(pendingHost_, profile);
+    if (joinAfterChannel_) {
+        // In the game's channel, or refused, or no answer (or the login lost): on into the game
+        // either way. The host itself doesn't look at who is in its channel.
+        const bool waiting = wol_ && wol_->state() == WolState::Ready && wol_->session().joining();
+        if (!waiting || nowMs_ - channelAskedMs_ > kChannelWaitMs) {
+            if (wol_) {
+                SDL_Log("XWIS: %s", wol_->session().inGameChannel() ? "in the game's channel" : "not let into the game's channel; joining anyway");
+                wol_->session().giveUpJoin();
             }
+            joinNow(*std::exchange(joinAfterChannel_, std::nullopt));
         }
-        return;
     }
-    if (wol_->state() != WolState::Ready || wol_->loggingOff()) {
+    if (!wol_ || wol_->state() != WolState::Ready || wol_->loggingOff()) {
         return;
     }
     Session& s = wol_->session();
+    if (!joinWaitUp_ && s.inGameChannel() && !nox::util::equalsNoCase(nox::lobby::hostOfChannel("#" + s.channel()), s.nick())) {
+        s.requestChannelLeave(); // (back from the game; our own game's is its XwisHost's to leave)
+    }
     // A list asked for earlier goes out once nothing else is being listed.
     if (wolListWanted_ && !s.listing() && s.requestChannelList(*wolListWanted_)) {
         wolListWanted_.reset();

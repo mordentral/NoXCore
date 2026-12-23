@@ -2858,6 +2858,9 @@ void runConsoleScript(App& app)
 SDL_AppResult SDL_AppIterate(void* appstate)
 {
     auto* app = static_cast<App*>(appstate);
+    if (app->menus && !app->joinWaiting && (app->live || app->editor)) {
+        app->menus->keepWolLogin(SDL_GetTicks()); // (the menus don't run now)
+    }
     LocalHost::pumpRetired(); // (hosts that left their game, gone once their players acked)
     writeExtras(*app, SDL_GetTicks());
     tickHost(*app);

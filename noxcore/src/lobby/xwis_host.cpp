@@ -1,12 +1,12 @@
 // Posting a hosted game to XWIS: the login, the game channel and its topic; see xwis_host.hpp.
 #include "noxcore/lobby/xwis_host.hpp"
 
+#include "noxcore/lobby/wol_chat.hpp"
 #include "noxcore/net/udp_socket.hpp" // (net::Endpoint)
 
 #include "irc.hpp"
 
 #include <cctype>
-#include <cstdio>
 #include <exception>
 #include <utility>
 
@@ -104,11 +104,9 @@ void XwisHostSession::line(std::string_view text)
         state_ = State::Failed;
         error_ = std::string(text);
     } else if (command == "376" && state_ == State::LoggingIn) {
-        // Logged in: the game's channel (WOLAPI's JOINGAME; the key, none, after the reserved word).
+        // Logged in: the game's channel.
         state_ = State::Joining;
-        char buf[160];
-        std::snprintf(buf, sizeof buf, "JOINGAME %s %d %d %d %d %d %d %u ", channel_.c_str(), 1, 32, 37, 3, 1, 1, place_);
-        outgoing_.emplace_back(buf);
+        outgoing_.push_back(detail::createGameLine(channel_, place_));
     } else if ((command == "JOIN" || command == "JOINGAME") && state_ == State::Joining && sameName(from, nick_)) {
         // Our own join echoed back: in the channel, so the record goes up as its topic.
         state_ = State::Hosting;
@@ -129,6 +127,66 @@ XwisHost::XwisHost(std::string nick, std::string apgarPassword, std::uint32_t no
     , route_(std::move(route))
 {
     connect(nowMs);
+}
+
+XwisHost::XwisHost(std::shared_ptr<WolChat> login, std::string nick, std::string apgarPassword, std::uint32_t nowMs,
+                   std::uint32_t place, XwisRoute route)
+    : nick_(std::move(nick))
+    , password_(std::move(apgarPassword))
+    , place_(place)
+    , route_(std::move(route))
+    , login_(std::move(login))
+    , polledAt_(nowMs)
+{
+    if (!login_) {
+        connect(nowMs);
+    }
+}
+
+bool XwisHost::inOwnChannel() const
+{
+    return login_ && login_->state() == WolChat::State::Ready && !login_->loggingOff() &&
+           sameName(login_->session().channel(), nick_ + "'s_game");
+}
+
+bool XwisHost::hosting() const
+{
+    return login_ ? inOwnChannel() : session_ && session_->state() == XwisHostSession::State::Hosting;
+}
+
+// On the menus' login: the channel asked for (again 30 s after a refusal), then the record as its
+// topic whenever it changed. That login lost, or never answering, a login of our own from then on.
+void XwisHost::pollLogin(std::uint32_t nowMs)
+{
+    login_->poll(nowMs);
+    const auto state = login_->state();
+    if (state == WolChat::State::Failed || state == WolChat::State::Closed) {
+        log_.push_back("XWIS: the login ended" + (login_->error().empty() ? std::string() : " (" + login_->error() + ")") +
+                       "; the game logs in by itself");
+        login_.reset();
+        connect(nowMs);
+        return;
+    }
+    if (state != WolChat::State::Ready || login_->loggingOff()) {
+        return;
+    }
+    WolChatSession& s = login_->session();
+    if (inOwnChannel()) {
+        if (const std::string topic = xwisGameTopic(record_); !record_.empty() && topic != topicSent_ && s.requestGameTopic(topic)) {
+            topicSent_ = topic;
+        }
+    } else if (s.joining() && askedAt_) {
+        if (nowMs - *askedAt_ > kXwisChatTimeoutMs) {
+            login_->logOff(nowMs); // (then a login of our own, once it has closed)
+        }
+    } else if (!askedAt_ || nowMs - *askedAt_ > kRetryMs) {
+        s.giveUpJoin(); // (a lobby's or another game's, asked for before this one)
+        if (s.requestGameCreate(place_)) {
+            askedAt_ = nowMs;
+            topicSent_.clear();
+        }
+    }
+    login_->poll(nowMs); // (what was asked for sent now)
 }
 
 std::vector<std::string> XwisHost::takeLog()
@@ -197,6 +255,11 @@ void XwisHost::poll(std::uint32_t nowMs)
     if (stopped_) {
         return;
     }
+    polledAt_ = nowMs;
+    if (login_) {
+        pollLogin(nowMs);
+        return;
+    }
     if (socket_ && session_) {
         if (socket_->poll(nowMs)) {
             retryAt_ = nowMs + kRetryMs; // (counted from the chat server's connection)
@@ -256,6 +319,14 @@ void XwisHost::stop()
         return;
     }
     stopped_ = true;
+    if (login_) {
+        // The channel left; the login goes on.
+        if (inOwnChannel() && login_->session().requestChannelLeave()) {
+            login_->poll(polledAt_);
+        }
+        login_.reset();
+        return;
+    }
     if (socket_ && session_ && socket_->state() == net::TcpSocket::State::Connected) {
         session_->quit();
         flush();

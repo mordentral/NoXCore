@@ -41,6 +41,13 @@ inline std::vector<std::string> xwisLoginLines(const std::string& nick, std::str
     };
 }
 
+/// The line that makes and joins a hosted game's channel (WOLAPI's JOINGAME; the key, none, after
+/// the reserved word, which is the map place): 1 to 32 users, Nox's game code.
+inline std::string createGameLine(const std::string& channel, std::uint32_t place)
+{
+    return "JOINGAME " + channel + " 1 32 37 3 1 1 " + std::to_string(place) + " ";
+}
+
 /// The most bytes a server's line may have before its LF (its CR counted). IRC allows 512 with the
 /// CR LF; this is far past anything a server sends. A longer line is dropped whole, however its
 /// bytes arrive: a server that never ends one can't make the waiting part grow without end.

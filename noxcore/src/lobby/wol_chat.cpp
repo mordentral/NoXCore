@@ -265,6 +265,43 @@ bool WolChatSession::requestChannelLeave()
     return true;
 }
 
+bool WolChatSession::requestGameJoin(const std::string& channel)
+{
+    const std::string_view name = dropHash(channel);
+    if (state_ != State::Ready || joining_ || name.empty() || sameName(name, channel_)) {
+        return false;
+    }
+    requestChannelLeave();
+    outgoing_.push_back("JOINGAME #" + std::string(name) + " 1 ");
+    joining_ = true;
+    return true;
+}
+
+bool WolChatSession::requestGameCreate(std::uint32_t place)
+{
+    if (state_ != State::Ready || joining_) {
+        return false;
+    }
+    requestChannelLeave();
+    outgoing_.push_back(detail::createGameLine("#" + nick_ + "'s_game", place));
+    joining_ = true;
+    return true;
+}
+
+bool WolChatSession::requestGameTopic(const std::string& topic)
+{
+    if (state_ != State::Ready || !inGameChannel()) {
+        return false;
+    }
+    outgoing_.push_back("TOPIC #" + channel_ + " :" + topic);
+    return true;
+}
+
+bool WolChatSession::inGameChannel() const
+{
+    return !hostOfChannel("#" + channel_).empty();
+}
+
 bool WolChatSession::requestUserList()
 {
     if (state_ != State::Ready || channel_.empty()) {
@@ -357,6 +394,10 @@ void WolChatSession::line(std::string_view text)
             }
             return;
         }
+        if (command == "379") {
+            versionChecked_ = true;
+            return;
+        }
         if (command == "376") {
             state_ = State::Ready;
             events_.push_back({Event::Kind::Motd, {}, {}, {}, std::exchange(motd_, {})});
@@ -371,6 +412,10 @@ void WolChatSession::line(std::string_view text)
     }
     // 321 starts a channel list: nothing to do until its lines.
     if (command == "321") {
+        return;
+    }
+    if (command == "379") {
+        versionChecked_ = true;
         return;
     }
     if (command == "403" || command == "471" || command == "473" || command == "474" || command == "475") {
@@ -416,8 +461,8 @@ void WolChatSession::line(std::string_view text)
         events_.push_back(std::move(e));
         return;
     }
-    if (command == "JOIN") {
-        // ":nick!u@h JOIN :0,0 #Lob_37_0"
+    if (command == "JOIN" || command == "JOINGAME") {
+        // ":nick!u@h JOIN :0,0 #Lob_37_0", ":nick!u@h JOINGAME 1 32 37 1 0 <ip> 1 :#host's_game"
         const auto space = rest.rfind(' ');
         std::string_view name = rest.substr(space == std::string_view::npos ? 0 : space + 1);
         if (!name.empty() && name.front() == ':') {
