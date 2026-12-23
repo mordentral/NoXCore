@@ -830,6 +830,7 @@ void dropReplayBacklog(App& app)
     (void)client.takeBookEvents();
     (void)client.takeEvents();
     app.effects->clear();
+    app.dynamic.clear();
 }
 
 /// (noxcpp) The replay's session made (its first start, or again for a seek back) and played from

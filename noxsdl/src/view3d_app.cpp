@@ -70,7 +70,7 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
         // (A ride's old place lit as the light map above, over its own area; our own light, a glow,
         // where we were.)
         frame3d.lightAt = [&app, &liveCodes](LightMap& map, const Camera& area) {
-            std::vector<LightSource> lights = frameLights(app, liveCodes, &area);
+            std::vector<LightSource> lights = frameLights(app, liveCodes, nullptr, &area);
             for (auto& l : lights) {
                 if (app.live && l.seed == app.live->client().netCode()) {
                     l.x = area.x;

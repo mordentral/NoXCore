@@ -192,6 +192,12 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
     std::vector<std::uint8_t> rgba = std::move(p.rgba);
     std::vector<std::uint8_t> labels = std::move(p.material);
     const bool hasMaterial = labels.size() == static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    if (job.without) {
+        // (The mask is of video.bag's image, whose box an HD one's own crop isn't.)
+        const PictureCrop crop = p.original ? PictureCrop{p.offsetX - p.original->offsetX, p.offsetY - p.original->offsetY, p.width, p.height}
+                                            : PictureCrop{};
+        erasePaintedShadow(rgba, hasMaterial ? std::span<const std::uint8_t>(labels) : std::span<const std::uint8_t>(), w, h, *job.without, crop);
+    }
     if (job.kind == DecodeKind::Mono) {
         // Brightness as 0.30 R + 0.59 G + 0.11 B in 8-bit fixed point (0x4C, 0x96, 0x1C of 256),
         // times the colour.
@@ -519,21 +525,23 @@ void ImageDecoder::run()
             } else {
                 std::optional<nox::video::PackImage> image;
                 try {
-                    if (job.index >= 0 && haveReader() && static_cast<std::uint32_t>(job.index) < reader->size()) {
-                        image = reader->read(static_cast<std::size_t>(job.index), false, job.blocks);
+                    const std::int32_t slot = originalImage(job.index);
+                    if (slot >= 0 && haveReader() && static_cast<std::uint32_t>(slot) < reader->size()) {
+                        image = reader->read(static_cast<std::size_t>(slot), false, job.blocks);
                     }
                 } catch (const std::exception& ex) {
-                    SDL_Log("image pack slot %d: %s", job.index, ex.what());
+                    SDL_Log("image pack slot %d: %s", originalImage(job.index), ex.what());
                 }
                 r = buildDecodeResult(job, std::move(image));
                 r.job.build = nullptr;
+                r.job.without = nullptr;
             }
         } catch (...) {
             // Anything else (out of memory on a big image's levels, a builder's own throw): a
             // failed result all the same, so its key leaves busy_ (else it's never asked for again
             // and a floor waiting for it waits each frame) and the drawing draws the SD one. Out
             // of the thread it would end the program.
-            SDL_Log("image decoder: slot %d (%s) failed", job.index, job.cacheKey.c_str());
+            SDL_Log("image decoder: slot %d (%s) failed", originalImage(job.index), job.cacheKey.c_str());
             r = DecodeResult{};
             r.job.kind = job.kind;
             r.job.index = job.index;

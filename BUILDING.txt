@@ -111,6 +111,31 @@ build/<preset>/videotools/noxcontent). To build it alone:
 Put it beside noxcore.exe; it finds the game the way the client does. How to use it:
 videotools/CONTENT_EDITOR.txt.
 
+The shadow masks
+----------------
+Nox's art has each thing's shadow painted into its picture. Dynamic shadows draw the pictures without
+them, by a file that says which pixels they are: video_shadows.nxs, beside noxcore.exe, in the game
+folder or in the player's settings folder (or anywhere, with --shadow-masks FILE). It's made from the
+game's own video.bag, which is only read, and the tables in noxcore/src/video/shadows; the HD images go
+by their originals' masks. The file also says which HD image pack it was made for.
+
+The game makes the file itself when it has to: when Dynamic Shadows are turned on and there is none, or
+the one there is was made for another HD image pack (or other game files). It asks the player first, as
+it may take some time (noxsdl/src/shadow_setup.hpp).
+
+An HD image pack's release spares its players that with a file made for it, which goes in the same zip
+as video_hd.nxp. noxshadows, built with the content editor and not shipped, makes it, from the finished
+pack (any change to the pack after that, and the game asks again). From the source folder:
+
+  cmake --build --preset msvc-release --target noxshadows
+  build\msvc-release\videotools\noxshadows.exe --game-dir "C:\GOG Games\Nox" --pack video_hd.nxp --out video_shadows.nxs --small
+
+--small spends a few seconds more to make the file a sixth smaller; what it holds is the same.
+
+Where a picture loses too much or too little, noxcore/src/video/shadows/shadow_fixes.txt is the place
+to put it right (what its lines mean: noxcore/include/noxcore/video/shadows/shadow_tables.hpp). Try it
+with --tables noxcore\src\video\shadows, or build the tool again, which has the tables compiled in.
+
 The dedicated server
 --------------------
 noxserver hosts a game with no window. It is built with the client, to

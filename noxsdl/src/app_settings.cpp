@@ -139,6 +139,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
     }
     std::ifstream in(file);
     std::string line;
+    bool perPixel = true; // Lighting: two lines, PerPixelLight as ever and DynamicShadows with it alone
+    bool shadows = false;
     while (std::getline(in, line)) {
         const auto eq = line.find('=');
         if (eq == std::string::npos) {
@@ -157,7 +159,20 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
         } else if (name == "Bloom") {
             e.bloom = on;
         } else if (name == "PerPixelLight") {
-            e.perPixelLight = on;
+            perPixel = on;
+        } else if (name == "DynamicShadows") {
+            shadows = on;
+        } else if (name == "AmbientLight") {
+            e.ambientLight = a11y::stepped(std::atoi(line.c_str() + eq + 1), OptionsWindow::kAmbientMin, OptionsWindow::kAmbientMax,
+                                           OptionsWindow::kAmbientStep);
+        } else if (name == "AutoAmbient") {
+            e.autoAmbient = on;
+        } else if (name == "LightLooks") {
+            std::string v = line.substr(eq + 1); // (as --light-looks: light_looks.hpp)
+            std::erase_if(v, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
+            if (LightLooks looks; looks.set(v)) {
+                e.looks = looks;
+            }
         } else if (name == "SmoothEffects") {
             e.smoothEffects = on;
         } else if (name == "HDSpellFX") {
@@ -251,6 +266,7 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             }
         }
     }
+    e.lighting = !perPixel ? e.kLightGrid : shadows ? e.kLightShadows : e.kLightPixel;
     return e;
 }
 
@@ -258,7 +274,10 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
 void saveExtras(const App& app, const OptionsWindow::Extras& e)
 {
     std::ofstream out(backend::settingsDirectory(app.gameDir) / "noxcore.cfg", std::ios::trunc);
-    out << "FrameRate = " << e.frameRate << "\nBloom = " << e.bloom << "\nPerPixelLight = " << e.perPixelLight
+    out << "FrameRate = " << e.frameRate << "\nBloom = " << e.bloom << "\nPerPixelLight = " << (e.lighting != e.kLightGrid)
+        << "\nDynamicShadows = " << (e.lighting == e.kLightShadows) << "\nAmbientLight = " << e.ambientLight
+        << "\nAutoAmbient = " << e.autoAmbient
+        << "\nLightLooks = " << e.looks.text()
         << "\nSmoothEffects = " << e.smoothEffects << "\nHDSpellFX = " << e.hdSpellFx << "\nSmoothing = " << e.smoothing
         << "\nHDImages = " << e.hdImages << "\nOriginalFonts = " << e.originalFonts << "\nGamma = " << e.gamma << "\nMouseAccel = " << e.mouseAccel
         << "\nMouseSpeed = " << e.mouseSpeed << "\nMouseSpeed3D = " << e.mouseSpeed3D << "\nKillFeed = " << e.killFeed << "\nDisplay = " << e.display
@@ -308,7 +327,10 @@ OptionsWindow::Extras currentExtras(const App& app)
     OptionsWindow::Extras e;
     e.frameRate = app.showFps;
     e.bloom = app.bloom != nullptr;
-    e.perPixelLight = app.light.perPixel();
+    e.lighting = app.light.shadows() || app.shadowSetup.waiting ? e.kLightShadows : app.light.perPixel() ? e.kLightPixel : e.kLightGrid;
+    e.ambientLight = app.dynamic.ambientLight;
+    e.autoAmbient = app.dynamic.autoAmbientOn;
+    e.looks = app.dynamic.looks;
     e.smoothEffects = fxdraw::smoothOn();
     e.hdSpellFx = fxdraw::spellFxOn();
     e.smoothing = app.smoothing;
@@ -509,7 +531,7 @@ void setOtherUnits(App& app)
 void preloadMap(App& app, const std::string& name)
 {
     if (app.sprites && app.sprites->usingPack() && app.view && app.art) {
-        app.sprites->beginMap(app.view->preloadList(app.map, *app.art, *app.sprites, name));
+        app.sprites->beginMap(app.view->preloadList(app.map, *app.art, *app.sprites, name, app.light.shadows()));
     } else if (app.sprites) {
         app.sprites->beginMap({}); // (no pack: only the last map's decoded pixels go)
     }
@@ -522,10 +544,27 @@ void preloadSession(App& app)
     if (app.sprites && app.sprites->usingPack() && app.art) {
         const std::uint64_t start = SDL_GetTicksNS();
         std::string counts;
-        const auto images = sessionImages(app.things, *app.art, *app.sprites, &counts);
+        const auto images = sessionImages(app.things, *app.art, *app.sprites, app.light.shadows(), &counts);
         SDL_Log("session images: %zu HD (%s), listed in %.1f ms", images.images.size(), counts.c_str(),
                 static_cast<double>(SDL_GetTicksNS() - start) / 1e6);
         app.sprites->beginSession(images);
+    }
+}
+
+/// Every picture dropped and made again as it's drawn: from the HD image pack (as they were, if it can't be
+/// used), or from video.bag.
+void remakePictures(App& app, bool hdImages)
+{
+    if (!hdImages) {
+        app.sprites->setPack(nullptr);
+        SDL_Log("images: video.bag");
+        return;
+    }
+    bool checkSources = false; // (another video.idx's pack with source keys: setPack checks each slot)
+    if (auto pack = SpriteCache::openPack(app.imagePack, app.gameDir / "video.idx", &checkSources)) {
+        app.sprites->setPack(std::move(pack), app.hdDecodeSync ? fs::path() : app.imagePack, checkSources);
+        preloadSession(app);
+        preloadMap(app, app.viewMap);
     }
 }
 
@@ -573,18 +612,31 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.interpolator.setScrolling(app.smoothScrolling);
     app.interpolator.setPrediction(app.predictMovement);
     setOtherUnits(app);
+    app.dynamic.ambientLight = e.ambientLight;
+    app.dynamic.autoAmbientOn = e.autoAmbient;
+    app.dynamic.looks = e.looks;
+    // (The lights before the images: what's drawn without its painted shadow is wanted that way too.)
+    const bool shadows = app.light.shadows();
+    bool wantsShadows = app.shaders && app.white && e.lighting == e.kLightShadows;
+    if (!wantsShadows) {
+        shadowMasksNotWanted(app);
+    } else if (!shadowMasksReady(app, e.hdImages && !app.imagePack.empty())) {
+        wantsShadows = false; // (Pixel Light, till the player has said whether to make the masks)
+    }
+    if (app.shaders && app.white) {
+        app.light.setPerPixel(e.lighting != e.kLightGrid ? app.shaders->light() : nullptr, app.white);
+        app.light.setShadows(app.renderer, wantsShadows ? app.shaders->lightShadow() : nullptr);
+        app.light.setSkyBlur(app.shaders->blur());
+    }
     // Use HD Images: the pack's images (upscaled ones and the originals), or video.bag's.
     if (app.sprites && e.hdImages != app.sprites->usingPack()) {
-        if (e.hdImages && !app.imagePack.empty()) {
-            bool checkSources = false; // (another video.idx's pack with source keys: setPack checks each slot)
-            if (auto pack = SpriteCache::openPack(app.imagePack, app.gameDir / "video.idx", &checkSources)) {
-                app.sprites->setPack(std::move(pack), app.hdDecodeSync ? fs::path() : app.imagePack, checkSources);
-                preloadSession(app);
-                preloadMap(app, app.viewMap);
-            }
-        } else if (!e.hdImages) {
-            app.sprites->setPack(nullptr);
-            SDL_Log("images: video.bag");
+        if (!e.hdImages || !app.imagePack.empty()) {
+            remakePictures(app, e.hdImages);
+        }
+    } else if (app.light.shadows() != shadows && app.sprites && app.sprites->usingPack()) {
+        preloadSession(app); // (its images without their painted shadows, or no more of those)
+        if (app.view) {
+            preloadMap(app, app.viewMap);
         }
     }
     // Original Style Fonts, and the HD Nox-style fonts with the HD images.
@@ -602,7 +654,6 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     } else if (!e.bloom) {
         app.bloom.reset();
     }
-    app.light.setPerPixel(e.perPixelLight ? app.shaders->light() : nullptr, app.white);
     fxdraw::smooth() = e.smoothEffects
                            ? fxdraw::Smooth{app.white, app.shaders->disc(), app.shaders->rect(), app.shaders->glow(),
                                             app.shaders->puff(), app.shaders->glowLine()}
@@ -653,9 +704,9 @@ void applyTextCodepage(App& app)
     }
 }
 
-/// noxcore.cfg's Language line set to app.language, the file's other lines as they are (not the
-/// whole file rewritten: this run's command line switches aren't settings).
-static void rememberLanguage(const App& app)
+/// noxcore.cfg's `name` line set to `value`, the file's other lines as they are (not the whole file
+/// rewritten: this run's command line switches aren't settings).
+void rememberSetting(const App& app, std::string_view name, const std::string& value)
 {
     const fs::path file = backend::settingsDirectory(app.gameDir) / "noxcore.cfg";
     std::string kept;
@@ -663,19 +714,15 @@ static void rememberLanguage(const App& app)
         std::string line;
         while (std::getline(in, line)) {
             const auto eq = line.find('=');
-            if (eq != std::string::npos && nox::util::trim(std::string_view(line).substr(0, eq)) == "Language") {
+            if (eq != std::string::npos && nox::util::trim(std::string_view(line).substr(0, eq)) == name) {
                 continue;
             }
             kept += line + "\n";
         }
     }
     std::ofstream out(file, std::ios::trunc);
-    out << kept << "Language = " << app.language << "\n";
-    if (out) {
-        SDL_Log("noxcore.cfg: Language = %s (the system's)", app.language.c_str());
-    } else {
-        SDL_Log("noxcore.cfg: couldn't write Language = %s", app.language.c_str());
-    }
+    out << kept << name << " = " << value << "\n";
+    SDL_Log("noxcore.cfg: %s%s = %s", out ? "" : "couldn't write ", std::string(name).c_str(), value.c_str());
 }
 
 /// NoX Core's own text's language, once at start after applyTextCodepage (language_pick.hpp):
@@ -696,7 +743,7 @@ void applyLanguage(App& app)
     // noxcore.cfg's Language: never overruled here.
     if ((app.language.empty() || app.language == "auto") && nox::l10n::language() == "zh") {
         app.language = "zh";
-        rememberLanguage(app);
+        rememberSetting(app, "Language", app.language); // (the system's)
     }
     applyFonts(app); // (noxcpp: the Han faces' place follows the language)
 }

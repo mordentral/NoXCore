@@ -83,8 +83,8 @@ std::optional<std::vector<std::string>> parseFileList(std::string_view text);
 /// Whether `path` (a package path, '/'-separated) is the player's, never written by an update
 /// whatever a list says: Save\, a mod's saves\ (mods\<id>\saves\) and a file loose in mods\,
 /// replays\, moddata\, maps\, screenshots\, HDVideo\, the updater's own folder, the settings
-/// (noxcore.cfg, nox.cfg), the log, any .plr, .cfg or .nxp (the HD images pack is updated on its own)
-/// or .bmp (a screenshot).
+/// (noxcore.cfg, nox.cfg), the log, any .plr, .cfg, .nxp or .nxs (the HD images pack and its shadow masks
+/// are updated on their own) or .bmp (a screenshot).
 bool protectedPath(std::string_view path);
 
 /// What an update puts in place from a package listing `listed`, into `installDir`.

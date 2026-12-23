@@ -78,10 +78,15 @@ void Effects::addTwinkle(const SparkType& type, int x, int y, int z, int zBase, 
     s.lightColor = light;
 }
 
-std::optional<LightSource> Effects::drawableLight(std::uint16_t netCode) const
+std::optional<LightSource> Effects::drawableLight(std::uint16_t netCode, bool even) const
 {
     const auto it = drawableFx_.find(netCode);
-    return it != drawableFx_.end() ? it->second.light : std::nullopt;
+    if (it == drawableFx_.end() || !it->second.light) {
+        return std::nullopt;
+    }
+    LightSource light = *it->second.light;
+    light.intensity = even ? it->second.evenLight : light.intensity;
+    return light;
 }
 
 std::optional<float> Effects::drawableZ(std::uint16_t netCode, std::uint16_t typeId) const
@@ -282,6 +287,9 @@ void Effects::stepDrawables(std::uint32_t frame)
             // updDrawManabombCharge: violet sparks popping up all over the blast radius, and in its first 10
             // frames, every other frame, five pairs of orbs spiralling in from the edge.
             const int radius = manaBombOutRadius_; // (gamedata ManaBombOutRadius: setGameData)
+            if (!a.lingering) {
+                manaCharges_[netCode] = {ix, iy, frame};
+            }
             if ((frame & 1) && frame - d.firstSeen < 10) {
                 // Five spawn angles 51 apart, turned by the frame so each pair starts somewhere new.
                 for (int angle = static_cast<int>(frame % 51); angle < 256; angle += 51) {
@@ -321,6 +329,8 @@ void Effects::stepDrawables(std::uint32_t frame)
             light.color = draw == DrawFn::Magic ? Rgb{200, 200, 255} : Rgb{255, 180, 50};
             light.intensity = static_cast<float>(random(0, 100));
             d.light = light;
+            // (43 on average, as the picks are once capped, give or take 10.)
+            d.evenLight += (std::min(light.intensity, LightSource::kMaxIntensity) - d.evenLight) * 0.1f;
         } else if (draw == DrawFn::Pixie) {
             // Bobs up and down at random between 0 and 35 units.
             if (random(0, 100) < 50) {

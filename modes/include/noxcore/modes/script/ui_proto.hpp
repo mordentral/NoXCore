@@ -21,7 +21,7 @@
 // level 3 or above (kUiApi3Level) that named ModeUi and ModeUi2; the bytes are API 2's.
 // and, only to a client at client level 1 or above that named ModeUi (any script mode, UI or none:
 // nox.weather; weather.hpp), the weather it draws:
-//   kWeather    u8 kind (0 none, 1 rain, 2 snow, 3 storm; another: none), u8 strength, u16 the
+//   kWeather    u8 kind (0 none, 1 rain, 2 snow, 3 storm, 4 fog; another: none), u8 strength, u16 the
 //               wind's angle (1/65536 of a turn, clockwise on screen, 0 up), u8 its speed,
 //               u16 fade (server frames)                                    (7 bytes)
 // and, only to a client at client level 2 or above (kBookLevel) that named ModeUi, from a script

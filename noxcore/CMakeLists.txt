@@ -194,8 +194,14 @@ add_library(noxcore
     src/things/sound_sets.cpp
     src/things/spell_ids.cpp
     src/things/thing_db.cpp
+    src/video/catalog.cpp
     src/video/image_pack.cpp
+    src/video/image_source.cpp
     src/video/nxz.cpp
+    src/video/shadow_pack.cpp
+    src/video/shadows/make_masks.cpp
+    src/video/shadows/shadow_mask.cpp
+    src/video/shadows/shadow_tables.cpp
     src/video/sprite.cpp
     src/video/sprite_encode.cpp
     src/video/tile_edges.cpp
@@ -210,19 +216,22 @@ add_library(noxcore
 add_library(nox::core ALIAS noxcore)
 
 # The NoxScript builtins' documentation and stock-map usage (script/builtin_docs.hpp), compiled in
-# from their text files so the editor needs no data files of its own.
-foreach(doc IN ITEMS builtin_docs:kBuiltinDocsText builtin_usage:kBuiltinUsageText)
+# from their text files so the editor needs no data files of its own; and what the shadow masks are made by
+# (video/shadows/shadow_tables.hpp).
+foreach(doc IN ITEMS script/builtin_docs.txt:kBuiltinDocsText script/builtin_usage.txt:kBuiltinUsageText
+                     video/shadows/shadow_keys.csv:kShadowKeysText video/shadows/shadow_fixes.txt:kShadowFixesText)
     string(REPLACE ":" ";" parts "${doc}")
-    list(GET parts 0 docFile)
+    list(GET parts 0 docPath)
+    get_filename_component(docFile "${docPath}" NAME_WE)
     list(GET parts 1 docSymbol)
-    set(docIn "${CMAKE_CURRENT_SOURCE_DIR}/src/script/${docFile}.txt")
+    set(docIn "${CMAKE_CURRENT_SOURCE_DIR}/src/${docPath}")
     set(docOut "${CMAKE_CURRENT_BINARY_DIR}/embedded_${docFile}.cpp")
     add_custom_command(
         OUTPUT ${docOut}
         COMMAND ${CMAKE_COMMAND} -DINPUT=${docIn} -DOUTPUT=${docOut} -DSYMBOL=${docSymbol}
                 -P ${PROJECT_SOURCE_DIR}/cmake/NoxEmbedFile.cmake
         DEPENDS ${docIn} ${PROJECT_SOURCE_DIR}/cmake/NoxEmbedFile.cmake
-        COMMENT "Embedding ${docFile}.txt"
+        COMMENT "Embedding ${docPath}"
         VERBATIM
     )
     target_sources(noxcore PRIVATE ${docOut})

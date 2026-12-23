@@ -5855,6 +5855,7 @@ slain = {n} slain
 stage = Stage {n}
 
 [options]
+ambient_light = Ambient Light {percent}%
 controller = Controller
 interface_size = HUD x{size}
 language = Language
@@ -5870,8 +5871,14 @@ windowed = Windowed
 
 [options.label]
 display = Display
+lighting = Lighting
 smoothing = Smoothing
 weather = Weather Effects
+
+[options.lighting]
+grid = Grid
+pixel = Pixel Light
+shadows = Dynamic Shadows
 
 [options.smoothing]
 match_server = Match Server
@@ -5880,28 +5887,37 @@ network = Smooth Network
 off = Off
 
 [options.switch]
+auto_ambient = Auto Ambient
 bloom = Bloom
+bounced_light = Bounced Light
 colour_blind = Colour-Blind Colours
 exact_maths = Exact Original Maths
 frame_rate = Frame Rate
 hd_images = Use HD Images
 hd_spell_fx = HD FX
 kill_feed = Kill Feed
+light_in_air = Light in the Air
 mouse_accel = Win Mouse Accel
 original_fonts = Original Style Fonts
-pixel_light = Pixel Light
 record_games = Record Games
+relief = Relief
+richer_light = Richer Light
 smooth_fx = Smooth Spell FX
 subtitles = Subtitles
+sun_and_moon = Sun and Moon
 update_check = Check for Updates
 vsync = VSync
 
 [options.tab]
 general = General
+lighting = Lighting
 more = More
 
 [options.tip]
+ambient_light = The map's own light, away from its lamps and fires, with\nDynamic Shadows: from 20% of it to all of it.\n+ Darker: lights, spells and shadows stand out more.\n- Darker: harder to see what's away from a light.\n- Greyed with Auto Ambient on, and without Dynamic Shadows.
+auto_ambient = Darkens bright places, most where there are lamps and\nfires to see by, and leaves dark ones as they are.\nUsed instead of the Ambient Light slider.\n+ Lights, spells and shadows stand out on every map.\n- Harder to see what's away from a light.\n- Greyed without Dynamic Shadows.
 bloom = A soft glow round bright effects and lights.\n+ Spells and fire look brighter.\n- A little more work for the graphics card.
+bounced_light = Light goes on from the floor it falls on, round corners,\nin that floor's colours.\n- Greyed without Dynamic Shadows.
 colour_blind = Team colours (names, the map's markers, flags and the\ndots over a team's creatures) and the map's friend and\nenemy dots in colours told apart with red-green and\nblue-yellow colour blindness.\nOnly on your screen: other players see their own colours.
 display = How the game is shown: in a window, filling the screen\nas a borderless window, or fullscreen.
 display_fullscreen = Fullscreen: the screen is the game's alone, at your\ndesktop's resolution and refresh rate.\n+ The least latency.\n- Alt+Tab switches the screen's mode.
@@ -5914,11 +5930,17 @@ hd_spell_fx = Spells drawn anew in place of the original's sprites:\nthe poison 
 interface_size = The game's HUD and windows larger (the bars, the inventory,\nthe book, shops and dialogs), as far as the original's\nsmallest screen still fits your window, so nothing is cut off.\nThe menus fill the window already.
 kill_feed = Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.
 language = The language of NoX Core's text and of the game's,\nfrom the next start.
+light_in_air = Low mist and drifting dust, seen where a light\ncatches them.\n- Greyed without Dynamic Shadows.
+lighting = How lights shine on the world: over the original's coarse\ngrid, on every pixel, or on every pixel with shadows.\n- Greyed without the GPU renderer.
+lighting_grid = Grid: the original's lighting, on a coarse grid of points.\n- Its edges look blocky.
+lighting_pixel = Pixel Light: lights shade every pixel.\n+ Smooth lighting with no blocky edges.
+lighting_shadows = Dynamic Shadows: Pixel Light, but walls and doors stop it,\nand objects and creatures cast shadows in it.\n+ Shadows turn and stretch as lights and creatures move.\n- Some places are darker than in the original.\n- More work for the graphics card.
 mouse_accel = Windows' pointer speed and acceleration (Enhance Pointer\nPrecision) on the mouse's raw movement.\nOff: the raw movement alone, one count a game pixel,\nas the original read it (at Mouse x1.00).
 mouse_speed = How fast the cursor moves: x0.25 to x3. At x1.00 one count\nof the mouse moves the cursor one pixel of the game's screen,\nas the original. The cursor stays in the window while the\ngame has the focus, as the original's did.
 original_fonts = The game's text in Nox-style fonts: the original's letters,\ndrawn smooth with Use HD Images.\nOff: Caudex, a book face, with Noto Sans for what it lacks.
-pixel_light = Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.
 record_games = Records every game you play (solo, hosted or joined) as a\nreplay, to watch again under Multiplay > Replays.\nThe last 20 are kept in the replays folder; mark one Keep\nthere (or press F8 in the game) to keep it for good.\nA replay shows what the game sent you: chat included.
+relief = Creatures, things, walls and floors lit pixel by pixel,\nfrom the side each light is on.\n- Greyed without Dynamic Shadows.
+richer_light = Flames shine warm and shade is cool, strong lights get\nbrighter than the art, and there's soft shade where\nthings and walls meet the floor.\n- Greyed without Dynamic Shadows.
 smooth_fx = Sparks, rays, glows, lines and dots drawn smooth at\nyour screen's resolution, and a smoke blast as soft dust.\n+ Cleaner sparks, rays and glows.\n- Off: the original's pixel shapes.\nThe poison cloud and Force Field are HD FX\n(on the More page).
 smoothing = How movement between the server's 30 updates a second is drawn.\nOff: in the server's 30 steps a second, at your frame rate.\nSmooth Movement: each step spread over the frames between updates.\nSmooth Network: everything drawn between updates (adds latency).\nMatch Server: follow server updates; normally 60 FPS in solo play.
 smoothing_match_server = Match Server: normally a 60 FPS lock in single-player.\nNo interpolation. Draw when a server update arrives,\nincluding extra movement updates (30-120 per second).\nMenus use their normal frame rate.
@@ -5926,12 +5948,14 @@ smoothing_movement = Smooth Movement: when the server moves something, it glides
 smoothing_network = Smooth Network: everything you see is drawn smoothly\nbetween the server's updates.\n+ The smoothest picture: best for roleplay, video capture\n  and for-fun servers.\n- Everything is shown about 50 ms late (adapts to your\n  connection), on top of your ping: lead moving targets.
 smoothing_off = Off: everything is drawn where the server last said,\nin its 30 steps a second, with no added delay.\n- Above 30 FPS the steps can look uneven.
 subtitles = A story's spoken lines written at the bottom of the screen\nwhile they're said, when no dialog or chat bubble shows\nthem already. In your language.
+sun_and_moon = Outdoors, the map's own light comes from one side, as\nthe sun's or the moon's: long shadows, and clouds' shade.\n- Greyed without Dynamic Shadows.
 tab_general = The everyday settings.
+tab_lighting = What Dynamic Shadows add to the light, each with its\nown switch: to see a place with and without it.
 tab_more = Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects, the original style fonts, and the\naccessibility options: colour-blind colours, subtitles\nand the interface and text sizes.
 text_size = The text over the world larger: names and chat bubbles, the\nmessages in the middle, the kill feed, the console,\ntooltips and subtitles. The windows' own text grows\nwith Interface Size.
 update_check = At start, asks the NoX Core site whether a newer release\n(or newer HD images) is out, and offers to update.\nNothing is downloaded unless you say so.\n- Greyed in a build without the release's updateloc.txt.
 vsync = Frames wait for the screen's refresh.\n+ No tearing.\n- Up to a refresh's more latency.\nOff: as many frames as the computer can draw.
-weather = Rain, snow, storms and wind that a mod's game turns on,\ndrawn over the world (they never change the game).\n- Greyed without the GPU renderer.
+weather = Rain, snow, storms, fog and wind that a mod's game turns on,\ndrawn over the world (they never change the game).\n- Greyed without the GPU renderer.
 weather_off = Off: no weather is drawn.
 weather_on = On: the weather as the mod sets it, with lightning\nflashes in storms.
 weather_reduced = Reduced: fewer raindrops and flakes, and soft, gentle\nlightning with no flicker.\n+ Easier on slow graphics cards and on the eyes.
@@ -6054,6 +6078,17 @@ double_nat = the router is behind another NAT (its address {address})
 no_router = no UPnP router found
 not_connected = the UPnP router isn't connected
 refused = the router refused the mapping ({why})
+
+[shadow_setup]
+again = The HD image pack or the game's pictures have changed. Find the shadows painted into them again?\n\nThis may take some time.
+cancel = Cancel
+failed = The painted shadows couldn't be found: {why}\n\nThe pictures keep them.
+first = The game's pictures have shadows painted into them. To draw real ones instead, NoX Core has to find those first.\n\nThis is done once, and may take some time.
+not_now = Not Now
+ok = OK
+start = Start
+title = Dynamic Shadows
+working = Finding the painted shadows: {percent}%
 
 [update]
 checking = Checking for updates

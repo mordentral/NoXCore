@@ -286,7 +286,7 @@ void MapEditor::renderMap()
             drawSimpleMap(ghosts);
         } else {
             // The scene sorted first: the floor's decals go into the floor, lit with it.
-            view_->sortScene(camera_, ghosts);
+            view_->sortScene(camera_, *ctx_.sprites, ghosts);
             view_->drawFloor(ctx_.renderer, camera_, *ctx_.sprites, light);
             view_->drawScene(ctx_.renderer, camera_, *ctx_.sprites, ghosts, nullptr, light);
         }

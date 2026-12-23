@@ -23,6 +23,8 @@
 // Walls and objects are drawn together back to front by y, a wall at its cell's centre.
 #pragma once
 
+#include "bounce_light.hpp"
+#include "auto_ambient.hpp"
 #include "camera.hpp"
 #include "hd_water.hpp"
 #include "lighting.hpp"
@@ -33,6 +35,7 @@
 #include "scene_order.hpp"
 #include "seen_walls.hpp"
 #include "sight.hpp"
+#include "relief.hpp"
 #include "sprite_cache.hpp"
 #include "thing_art.hpp"
 #include "wall_grid.hpp"
@@ -101,6 +104,15 @@ public:
     /// What a drawable of `art` at world y sorts by in the scene (scene::sortKey).
     static float sortKey(const TypeArt& art, float y, bool plate) { return scene::sortKey(art.hanging, art.floorDecal, art.below, plate, y); }
 
+    /// With dynamic shadows, a thing to be lit: its type, where it stands (a door's hinge and angle).
+    /// No type: lit as the floor is (a puff, a dead creature).
+    struct LitAs {
+        const TypeArt* art = nullptr;
+        float x = 0, y = 0, z = 0;
+        std::uint8_t doorAngle = 0;
+        bool lying = false; ///< a dead creature (with no type), at x, y: it has the relief of what lies on the floor
+        bool operator==(const LitAs&) const = default;
+    };
     /// A sprite to sort into the scene; (x, y) is its origin before the image's own offset, and
     /// (lightX, lightY) the point its light is sampled at (its base).
     struct SceneSprite {
@@ -130,6 +142,8 @@ public:
         float sightZ = 0;
         std::uint8_t sightDoorAngle = 0;
         nox::client::DrawnImage* drawnImage = nullptr;
+        /// With dynamic shadows, the thing it's lit as (light_receivers.hpp).
+        LitAs litAs;
         /// A body image the generic drawable draw draws: drawn, its size is noted (drawnImage).
         bool notesImage = false;
         /// A drawable's body: its Fade Objects marks (client/fade.hpp), which the scene's sort and
@@ -189,6 +203,10 @@ public:
     /// a first look over a big map fills in over a few frames instead of stopping in one. 0 (the
     /// game's): everything in view made at once.
     void setFloorMakeBudget(double ms) { floorMakeBudgetMs_ = ms; }
+    /// Dynamic shadows' relief, which drawFloor and drawScene note what they draw for; null: none (relief.hpp).
+    void setRelief(Relief* relief) { relief_ = relief; }
+    /// And their bounced light, which drawFloor gives the floor; null: none (bounce_light.hpp).
+    void setBounce(BounceLight* bounce) { bounce_ = bounce; }
     /// Whether drawScene notes the sprites for the bloom.
     void setCollectBloom(bool on) { collectBloom_ = on; }
     /// The game frame drawScene animates the map's objects at (flames, torches: AnimateDraw), and
@@ -205,6 +223,9 @@ public:
     /// Fade Objects (nox.cfg FadeObjects): the live drawables seen that leave sight linger a game
     /// second, fading out (SceneSprite::fade).
     void setFadeObjects(bool on) { fadeObjects_ = on; }
+    /// Dynamic shadows are on: the map's own things that cast one are drawn without the shadow painted
+    /// into their pictures. (Never set on the map editor's views.)
+    void setWithoutShadows(bool on) { withoutShadows_ = on; }
     /// Where our player stands (none: no player of ours in the world), for the doors' places in
     /// the scene's sort (scene::doorSortKey).
     void setSortSelf(std::optional<SDL_FPoint> at) { sortSelf_ = at; }
@@ -240,8 +261,8 @@ public:
     /// The scene's sort for this frame's drawScene (what's in view and drawn, and in what order),
     /// made before drawFloor so the floor's decals go into the floor; the next drawScene draws it
     /// (taking the same camera, extra, live codes and sight) and its own arguments are not sorted again.
-    void sortScene(const Camera& camera, std::span<const SceneSprite> extra = {}, const std::set<std::uint32_t>* liveCodes = nullptr,
-                   const SightMap* sight = nullptr) const;
+    void sortScene(const Camera& camera, SpriteCache& sprites, std::span<const SceneSprite> extra = {},
+                   const std::set<std::uint32_t>* liveCodes = nullptr, const SightMap* sight = nullptr) const;
 
     /// The walls as they stand: the map's, less the broken and open ones, plus Wall-spell walls.
     const std::vector<nox::map::Wall>& walls() const { return walls_; }
@@ -364,6 +385,36 @@ public:
     /// (SightMap::Blocker::id), so the sight comes out as from all of them.
     void sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<std::uint32_t>* liveCodes = nullptr,
                        const std::array<float, 4>* area = nullptr) const;
+
+    /// One of the map's objects as it stands and is drawn (dynamic shadows: light_occluders.hpp).
+    struct PlacedObject {
+        std::uint32_t extent = 0;
+        float x = 0;
+        float y = 0;
+        const TypeArt& art;
+        std::uint8_t doorAngle = 0; ///< a door's (0-31)
+        std::uint32_t xStatus = 0;
+        std::size_t index = 0; ///< its place in the map's list
+    };
+    /// The image it's drawn with now, less its painted shadow while that's left out (setWithoutShadows); -1: none.
+    std::int32_t pictureOf(const PlacedObject& o, SpriteCache& sprites) const;
+    /// Whether it's drawn as seen with this sight.
+    bool seen(const PlacedObject& o, const SightMap* sight) const { return objectSeen(o.index, sight); }
+    /// Those that may stand within the world rectangle, or as far out of it as any of them is wide,
+    /// each to `fn(const PlacedObject&)`: those a session's pending edits hide left out, and those
+    /// hidden while they're off (hiddenWhileOff; drawScene draws neither).
+    template <class Fn>
+    void objectsNear(float left, float top, float right, float bottom, Fn&& fn) const
+    {
+        objectGrid_.find(left - objectWidest_, top - objectWidest_, right + objectWidest_, bottom + objectWidest_, near_);
+        for (const std::size_t i : near_) {
+            const Object& o = objects_[i];
+            if ((i < pendingHideObject_.size() && pendingHideObject_[i]) || hiddenWhileOff(*o.art, o.enabled)) {
+                continue;
+            }
+            fn(PlacedObject{o.extent, o.x, o.y, *o.art, o.doorAngle.value_or(0), o.xStatus, i});
+        }
+    }
 
     /// Window walls (the map's WindowWalls), keyed by wallKey(x, y).
     const std::set<std::uint16_t>& windows() const { return windows_; }
@@ -512,6 +563,14 @@ public:
     /// view is in forgotten. Null `ambient`: the map has no AmbientData.
     void setAmbient(const nox::map::AmbientData* ambient, const nox::map::Polygons& polygons);
 
+    /// With dynamic shadows: the lights of its floor's crystal tiles (mana_glow.hpp).
+    const std::vector<LightSource>& crystalLights() const;
+    /// And where it's under the open sky (outdoors.hpp), with another serial each time it's worked out.
+    const std::vector<std::uint8_t>& openSky() const;
+    std::uint64_t openSkySerial() const { return openSkySerial_; }
+    /// And how much light its lamps and fires give round about (auto_ambient.hpp), those lit when it's first asked for.
+    const Lamplight& lamplight() const;
+
     /// World-space centre of the tiled area, for the initial camera.
     SDL_FPoint centre() const { return centre_; }
 
@@ -520,9 +579,10 @@ public:
     /// pieces), its doors (every angle), the scenery and objects it places (every frame of their
     /// draw), then its monsters and NPCs (every animation) with its generators' monsters.
     /// `map` is the file this view was made from: every object it places counts, the ones the
-    /// server sends included.
+    /// server sends included. `withoutShadows`: what casts a shadow is drawn without the one painted
+    /// into its pictures (they're wanted that way too).
     SpriteCache::MapImages preloadList(const nox::map::MapFile& map, ThingArt& art, SpriteCache& sprites,
-                                       std::string name) const;
+                                       std::string name, bool withoutShadows = false) const;
     /// The HD floor round `camera`'s view asked for from the sprite cache's workers, nothing
     /// drawn (while the map is held back, so its first frame has them). Returns whether any in
     /// view is still on its way.
@@ -609,6 +669,10 @@ private:
     /// The drawable sight test for the map's object `index` (SightMap::drawableSeen, or with
     /// `onScreen` SightMap::drawableSeenOnScreen); seen without `sight`.
     bool objectSeen(std::size_t index, const SightMap* sight, bool onScreen = false) const;
+    /// Whether its pictures are drawn without the shadow painted into them (setWithoutShadows).
+    bool goesWithoutShadow(const Object& o, SpriteCache& sprites) const;
+    /// The image a picture of the object's is drawn from.
+    std::int32_t pictureOf(const Object& o, const nox::things::ImageRef& ref, SpriteCache& sprites) const;
     void drawPlate(SDL_Renderer* renderer, const Camera& camera, const Object& o) const;
 
     /// `hd`: the pack's upscaled tiles where it has them (drawFloor: not below sdFloorBelow_).
@@ -634,6 +698,7 @@ private:
     /// columns [clipLeft, clipRight]. `look`: a session's pending look (its alpha, and the pending
     /// shader or, without it, the CPU's copy of video.bag image `image`). `scale`: drawn that much
     /// larger about world (pivotX, pivotY) (NaN: the image's middle; a mode's draw scale; 1 as it is).
+    /// (With dynamic shadows' relief it's noted too, as what stand_ says it is.)
     void drawSprite(SDL_Renderer* renderer, SpriteCache& sprites, const Camera& camera, const Sprite& s, float x,
                     float y, Rgb light, float clipLeft = -1e9f, float clipRight = 1e9f, std::uint8_t alpha = 255,
                     bool bloom = false, float clipBottom = 1e9f, std::uint8_t look = 0, std::int32_t image = -1,
@@ -677,6 +742,10 @@ private:
     /// them (tileGridStale_).
     mutable PointGrid tileGrid_;
     mutable bool tileGridStale_ = true;
+    mutable std::optional<std::vector<LightSource>> crystalLights_; ///< crystalLights, till a tile changes
+    mutable std::optional<std::vector<std::uint8_t>> openSky_;      ///< openSky, likewise
+    mutable std::uint64_t openSkySerial_ = 0;
+    mutable std::optional<Lamplight> lamplight_; ///< lamplight, likewise
     /// tileGrid_ made again if stale; the tiles whose corner may be in [left, right] x [top, bottom]
     /// into near_ (tiles_ indexes, ascending).
     void tilesNear(float left, float top, float right, float bottom) const;
@@ -724,6 +793,7 @@ private:
     /// places never change after the load): the per-frame draws, the sight's blockers, the
     /// frame's lights and the sounds heard visit only those near.
     PointGrid objectGrid_;
+    float objectWidest_ = 32; ///< how far any of objects_ reaches from its place by its extent (a door's leaf: 32)
     PointGrid shadowGrid_;
     PointGrid lightGrid_;
     PointGrid soundGrid_;
@@ -758,8 +828,14 @@ private:
     std::array<const nox::things::ImageRef*, 4> lockImages_{};
     double time_ = 0;
     bool fadeObjects_ = false;
+    bool withoutShadows_ = false; ///< setWithoutShadows
     std::optional<SDL_FPoint> sortSelf_;
     bool translucentFrontWalls_ = true;
+    Relief* relief_ = nullptr;
+    BounceLight* bounce_ = nullptr;
+    mutable Relief::Stand stand_;                          ///< how the next sprite drawn stands, for the relief
+    mutable std::optional<Relief::Stand> standRight_;      ///< a corner's wall: right of its middle
+    mutable float standSplit_ = 0;                         ///< (world x)
     mutable std::vector<BloomSprite> bloom_; ///< drawScene's light-source sprites this frame
     /// drawScene's sorted list: a see-through wall, an object or a scene sprite (with a lingering
     /// drawable's fade over its own alpha, -1 its own), or a session's pending wall.
@@ -782,10 +858,11 @@ private:
     /// The sorted scene's floor decals drawn on `camera` (drawFloor's target's), unlit: the floor's
     /// light goes over them after.
     void drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const;
+    class SceneLight; ///< the light on what the scene draws, and where each is looked at for it (map_view.cpp)
     /// One of the scene's map objects or sprites (not a wall) drawn: lit at its base by `light`
-    /// (none: unlit); `inFloor`, drawn into the floor's target (no bloom: it's under everything).
+    /// (of none: unlit); `inFloor`, drawn into the floor's target (no bloom: it's under everything).
     void drawSceneThing(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, const SceneItem& item,
-                        const LightMap* light, bool inFloor) const;
+                        SceneLight& light, bool inFloor) const;
     /// A map object's image made (batchImages_: made before any is drawn), nothing drawn.
     void prepareSceneObject(const Object& o, SpriteCache& sprites) const;
     // drawTiles' lists, likewise.
@@ -836,8 +913,8 @@ private:
 /// of their draw, their icons), thing.bin's named images and animations, the spell and ability
 /// icons, then the interface's art (the pack's HD images nothing in thing.bin names, smallest
 /// first, the loading screens left out: noxsdl doesn't show them). `counts` (if given) gets how many
-/// of each, for the log.
-SpriteCache::MapImages sessionImages(const nox::things::ThingDb& things, ThingArt& art, SpriteCache& sprites,
+/// of each, for the log. `withoutShadows`: as preloadList's, for the players'.
+SpriteCache::MapImages sessionImages(const nox::things::ThingDb& things, ThingArt& art, SpriteCache& sprites, bool withoutShadows,
                                      std::string* counts = nullptr);
 
 } // namespace noxsdl

@@ -81,6 +81,14 @@ struct TypeArt {
     /// FLAGS has AIRBORNE and NO_COLLIDE, not EDIT_VISIBLE: a wall hanging (shields,
     /// banners, torches), drawn after the back walls and before every sorted object.
     bool hanging = false;
+    bool airborne = false;   ///< FLAGS has AIRBORNE: a flying creature, or a thing fixed on a wall
+    /// Something bumps into it and stops: a COLLIDE function but a pickup's, and no NO_COLLIDE or
+    /// ALLOW_OVERLAP (a trap's glyph, a plate, an arch) in its FLAGS.
+    bool solid = false;
+    mutable float standing = -1; ///< standingHeight's answer (light_receivers.hpp), once it's been asked for
+    mutable std::optional<bool> casts; ///< castsShadow's (light_occluders.hpp), likewise
+    mutable std::optional<bool> castersShadow; ///< shadowOfCaster's, likewise
+    mutable std::optional<bool> outlined; ///< throwsOutline's (shadow_outlines.hpp), likewise
     /// A BELOW thing the scene draws with the floor's decals (the scene's second list: StaticDraw
     /// or StaticRandomDraw, not PICKUP or VISIBLE_ENABLE, ALLOW_OVERLAP, NO_COLLIDE or IMMOBILE,
     /// not OWNER_VISIBLE): Fade Objects never fades it.

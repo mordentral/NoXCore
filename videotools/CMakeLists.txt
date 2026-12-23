@@ -55,7 +55,6 @@ file(COPY ${nlohmann_json_header_SOURCE_DIR}/json.hpp DESTINATION ${VIDEOTOOLS_J
 # videotools_core: what the editor GUI needs (the catalog and its export, video.bag and image pack
 # editing, PNG and BC7). No AI tools, no network, no accounts: it can go out with the GUI.
 add_library(videotools_core STATIC
-    src/catalog.cpp
     src/exporter.cpp
     src/image_source.cpp
     src/png_write.cpp
@@ -128,3 +127,8 @@ add_custom_command(TARGET noxcontent POST_BUILD
             $<TARGET_FILE_DIR:noxcontent>/fonts/NotoSansSC-SemiBold-Hans.ttf
     VERBATIM
 )
+
+# noxshadows: makes the shadow masks' pack (video_shadows.nxs) that dynamic shadows draw by; a command
+# line tool for whoever puts an HD image pack's release together, not shipped (the game can make its own).
+add_executable(noxshadows src/noxshadows.cpp)
+target_link_libraries(noxshadows PRIVATE videotools_core nox_warnings)

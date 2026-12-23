@@ -47,6 +47,20 @@ void intoGameArea(const App& app, float& x, float& y)
                        pointermap::Area{app.gameArea.x, app.gameArea.y, app.gameArea.w, app.gameArea.h}, app.letterboxed);
 }
 
+/// An event with its mouse point there, for what's drawn in the game's area.
+SDL_Event eventInGameArea(const App& app, const SDL_Event& event)
+{
+    SDL_Event e = event;
+    if (mapsPointer(app)) {
+        if (e.type == SDL_EVENT_MOUSE_MOTION) {
+            intoGameArea(app, e.motion.x, e.motion.y);
+        } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            intoGameArea(app, e.button.x, e.button.y);
+        }
+    }
+    return e;
+}
+
 /// The mouse in window pixels (or --mouse's point).
 SDL_FPoint mousePos(const App& app)
 {
@@ -203,11 +217,13 @@ bool ownDeadFlag(App& app)
     return app.live && (app.live->client().world().self().statusFlags & 0x8000u) != 0;
 }
 
-/// The Escape menu or a window it opens over the game (Options, the key bindings) is up.
+/// The Escape menu or a window it opens over the game (Options, the key bindings) is up, or the box dynamic
+/// shadows ask in.
 bool menuWindowUp(const App& app)
 {
     return (app.quitMenu && app.quitMenu->isOpen()) || (app.options && app.options->isOpen()) ||
-           (app.inputConfig && app.inputConfig->isOpen()) || (app.controllerWindow && app.controllerWindow->isOpen());
+           (app.inputConfig && app.inputConfig->isOpen()) || (app.controllerWindow && app.controllerWindow->isOpen()) ||
+           shadowSetupAsking(app);
 }
 
 /// A world on the view: a game's once it's in (not over a map's load), or the map viewer's.

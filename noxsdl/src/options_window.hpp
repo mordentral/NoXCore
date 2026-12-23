@@ -26,25 +26,29 @@
 //                         Soft Shadow Edge, RenderGlow, Fade Objects, RenderBubbles and RenderGUI
 //                         act here and are shown; the others are kept in the file but have
 //                         nothing to switch, so they're left out of the panel.
-//   noxsdl's switches     below those: the frame-rate counter, bloom, per-pixel lighting, smooth
+//   noxsdl's switches     below those: the frame-rate counter, bloom, smooth
 //                         effects, HD spell effects, HD images, the kill feed, Windows' mouse
-//                         acceleration, VSync and the original style fonts (Extras), in the panel's own checkbox style; the mouse's speed, a
-//                         slider; then two drop-downs: Smoothing (Off / Smooth Movement / Smooth
+//                         acceleration, VSync and the original style fonts (Extras), in the panel's own checkbox style; then
+//                         three drop-downs: Lighting (Grid / Pixel Light / Dynamic
+//                         Shadows), Smoothing (Off / Smooth Movement / Smooth
 //                         Network / Match Server) and Display (Windowed / Fullscreen Windowed /
-//                         Fullscreen); and on More, Weather Effects (On / Reduced / Off), and
+//                         Fullscreen); the mouse's speed, a slider; and on More, Weather Effects (On / Reduced / Off), and
 //                         the accessibility options (accessibility.hpp): Colour-Blind Colours and
 //                         Subtitles, switches, and Interface Size and Text Size, sliders.
-//   the panel's tabs      (noxsdl's) General and More along its top, in the game's tab look (the
+//   the panel's tabs      (noxsdl's) General, More and Lighting along its top, in the game's tab look (the
 //                         Server Settings' tabs, servopts.wnd): More has the rarely changed
 //                         switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), HD
 //                         Spell FX and Original Style Fonts (General is full), General the rest.
-//                         It opens on General each time.
+//                         It opens on General each time. Lighting has what goes with dynamic
+//                         shadows, greyed without them: Auto Ambient, the Ambient Light slider and a
+//                         switch for each of their extra looks (light_looks.hpp).
 //
 // Changes apply at once (onChange); nox.cfg is written when the window closes.
 #pragma once
 
 #include "accessibility.hpp"
 #include "gui.hpp"
+#include "light_looks.hpp"
 #include "options_trip.hpp"
 #include "spell_set_keys.hpp"
 
@@ -57,6 +61,7 @@
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace noxsdl {
@@ -68,7 +73,22 @@ public:
     struct Extras {
         bool frameRate = true;     ///< the frame-rate counter
         bool bloom = true;         ///< bloom round bright effects and lights
-        bool perPixelLight = true; ///< per-pixel lighting (off: the game's light grid)
+        /// Lighting: the game's light grid, per-pixel lighting, or that with dynamic shadows (walls and
+        /// objects stop the lights: light_occluders.hpp), which are off by default (by decision,
+        /// 2026-12-20). All but the grid need the GPU renderer's shaders.
+        static constexpr int kLightGrid = 0;
+        static constexpr int kLightPixel = 1;
+        static constexpr int kLightShadows = 2;
+        int lighting = kLightPixel;
+        /// Ambient Light: how much of a map's own light, away from its lamps and fires, there is with dynamic
+        /// shadows, percent (kAmbientMin-Max, in steps of kAmbientStep). Darker, lights and shadows show more.
+        int ambientLight = kAmbientMax;
+        /// Auto Ambient: instead of that, by the place: bright ones are darkened, the more the brighter and where
+        /// there are lamps to see by, and dark ones aren't (auto_ambient.hpp).
+        bool autoAmbient = false;
+        /// Either, from "60" or "auto"; whether it's one of them.
+        bool setAmbient(std::string_view text);
+        LightLooks looks; ///< the Lighting page's: dynamic shadows' extra looks that are on
         bool smoothEffects = true; ///< effects drawn smooth at the screen's resolution (sparks, rays, glows)
         /// HD Spell FX (the More page): the poison cloud and Force Field drawn as noxsdl's own shader
         /// effects instead of the game's sprites (the Reflective Shield's is off for now, to be
@@ -178,6 +198,7 @@ public:
         bool charactersModeOnlyLocal = false;
     };
     static constexpr int kMouseSpeedMin = 25, kMouseSpeedMax = 300;
+    static constexpr int kAmbientMin = 20, kAmbientMax = 100, kAmbientStep = 5;
     /// Sound effects, speech and music on (the checkboxes; not kept in nox.cfg, whose volumes say
     /// whether each starts on).
     using SoundOn = std::array<bool, 3>;
@@ -202,11 +223,13 @@ public:
     void close();
     /// Open, or still sliding out.
     bool isOpen() const { return life_.isOpen(); }
+    /// The lighting changed from outside (Extras::lighting), shown if the window is open.
+    void lightingChanged(int lighting);
     /// The tooltip for what's under the mouse: noxsdl's switches say what they do, with their
     /// upsides and downsides (the game's own have none).
     std::string tooltip() const;
 
-    /// (noxcpp) Tests (--open-options): the panel turned to page `page` (0 General, 1 More).
+    /// (noxcpp) Tests (--open-options): the panel turned to page `page` (0 General, 1 More, 2 Lighting).
     void showPageForTest(int page) { showPage(page); }
 
     void update(std::uint64_t nowMs);
@@ -239,8 +262,8 @@ private:
         std::span<const nox::l10n::Key> names;
         int Extras::*value;
     };
-    /// The drop-downs, Smoothing, Display, then Weather Effects (on the More page).
-    static const std::array<DropDown, 3>& drops();
+    /// The drop-downs: Lighting, Smoothing, Display, then Weather Effects (on the More page).
+    static const std::array<DropDown, 4>& drops();
     /// A drop-down's choices shown under it, or not; its button's text.
     void showDrop(const DropDown& d, bool open);
     void setDropText(const DropDown& d);
@@ -254,9 +277,13 @@ private:
     void setLanguageText();
     /// The mouse speed's label, with the speed ("Mouse x1.25").
     void setMouseText();
+    /// Ambient Light's label, with how much ("Ambient Light 70%"), it and its slider greyed without dynamic shadows.
+    void setAmbientText();
+    /// The Lighting page's switches greyed without dynamic shadows.
+    void setLooksUsable();
     /// (noxcpp) Interface Size's and Text Size's labels, with their sizes ("Text x1.50").
     void setSizeTexts();
-    /// The panel's page shown (0 General, 1 More): its tab lit, its rows shown, the other's hidden.
+    /// The panel's page shown (0 General, 1 More, 2 Lighting): its tab lit, its rows shown, the others' hidden.
     void showPage(int page);
 
     gui::Gui gui_;

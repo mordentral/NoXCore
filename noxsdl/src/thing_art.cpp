@@ -451,7 +451,10 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                         at = end + 1;
                     }
                     a.hanging = airborne && noCollide && !a.editorOnly;
+                    a.airborne = airborne;
                 }
+                const std::string_view collide = def->lastAttribute("COLLIDE").value_or("NoCollide");
+                a.solid = !noCollide && !allowOverlap && !collide.starts_with("NoCollide") && !collide.starts_with("PickupCollide");
                 // EXTENT CIRCLE r, or BOX w h: the collision shape (a box's radius: half its larger side).
                 // (Its whole numbers: pick::Extent's; the hover's shape below takes its decimals.)
                 const std::optional<pick::Extent> extent = pick::extentOf(*def);

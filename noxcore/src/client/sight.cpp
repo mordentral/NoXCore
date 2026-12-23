@@ -392,6 +392,11 @@ bool SightRegion::excused(float sx, int row, const ColumnsFor& self) const
     return o->kind == kWall && o->cellX == self.cellX && o->cellY == self.cellY;
 }
 
+std::uint8_t wallArms(std::uint8_t direction)
+{
+    return direction < kArms.size() ? kArms[direction] : std::uint8_t{0};
+}
+
 std::array<float, 8> SightRegion::boxCorners(float width, float height)
 {
     constexpr float kBoxHalf = 0.35355339f; // 1 / (2 sqrt 2)
