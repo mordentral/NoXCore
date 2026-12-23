@@ -42,6 +42,7 @@
 #include "editor/map_editor.hpp"
 #include "editor/session_setup.hpp"
 #include "effects.hpp"
+#include "dynamic_lighting.hpp"
 #include "gpu_shaders.hpp"
 #include "host_listing.hpp"
 #include "hud.hpp"
@@ -84,6 +85,7 @@
 #include "replay_view.hpp"
 #include "screen_particles.hpp"
 #include "server_options.hpp"
+#include "shadow_setup.hpp"
 #include "sight.hpp"
 #include "spell_chant.hpp"
 #include "subtitles.hpp"
@@ -240,7 +242,7 @@ struct App {
     std::unique_ptr<GpuShaders> shaders; ///< our shaders on SDL's GPU renderer
     SDL_Texture* white = nullptr;        ///< the white pixel smooth effects draw on
     std::unique_ptr<Bloom> bloom;        ///< the effects' bloom (GPU renderer; --no-bloom)
-    /// nox.weather's rain, snow, storm and wind (weather.hpp; null without the GPU renderer's
+    /// nox.weather's rain, snow, storm, fog and wind (weather.hpp; null without the GPU renderer's
     /// shaders: none drawn), and Options' Weather Effects (0 On, 1 Reduced, 2 Off).
     std::unique_ptr<WeatherFx> weather;
     int weatherEffects = 0;
@@ -708,6 +710,7 @@ struct App {
     std::uint32_t fxDemoFrame = 0;    ///< the last frame the demo sent its held beams
     std::string fxDemoOnly;           ///< --fx-demo-only: one group of effects
     LightMap light;
+    DynamicLighting dynamic; ///< dynamic shadows' part of it (dynamic_lighting.hpp)
     bool lighting = true; ///< L toggles
     /// The frame-rate counter in the top right (--no-fps hides it; an Options setting later).
     bool showFps = true;
@@ -724,6 +727,7 @@ struct App {
     /// The HD image pack Options' Use HD Images draws from (empty: none found): --image-pack, else
     /// video_hd.nxp beside noxcore.exe, else in the game folder.
     std::filesystem::path imagePack;
+    ShadowSetup shadowSetup; ///< the masks dynamic shadows take the painted shadows out by
     std::uint64_t fpsSince = 0; ///< SDL_GetTicks() when the current count started
     int fpsFrames = 0;
     /// --frame-stats: every 5 s the frame times (average, 99th percentile, worst, how many over
@@ -972,6 +976,7 @@ bool gameHudShown(const App& app);
 /// Whether intoGameArea changes a window point (letterboxed, or the pixel density over 1).
 bool mapsPointer(const App& app);
 void intoGameArea(const App& app, float& x, float& y);
+SDL_Event eventInGameArea(const App& app, const SDL_Event& event);
 SDL_FPoint mousePos(const App& app);
 std::optional<std::string> tableText(const App& app, std::string_view id);
 std::uint16_t typeIdOf(const nox::things::ThingDb& things, std::string_view name);
@@ -1003,11 +1008,13 @@ void storeConfig(App& app, const nox::config::Config& c);
 OptionsWindow::Extras loadExtras(const std::filesystem::path& gameDir);
 void saveExtras(const App& app, const OptionsWindow::Extras& e);
 OptionsWindow::Extras currentExtras(const App& app);
+void rememberSetting(const App& app, std::string_view name, const std::string& value);
 void applyMouse(App& app);
 void handMouseTo(App& app, MouseOwner owner);
 void setOtherUnits(App& app);
 void preloadMap(App& app, const std::string& name);
 void preloadSession(App& app);
+void remakePictures(App& app, bool hdImages);
 void applyExtras(App& app, const OptionsWindow::Extras& e);
 void applyFonts(App& app);
 void applyTextCodepage(App& app);
@@ -1108,6 +1115,9 @@ void bookSpellToSlot(App& app, std::uint32_t id, int slot);
 
 // live_scene.cpp
 void syncWalls(App& app);
+/// How high over the floor a drawable at height `z` is drawn: a falling fist or meteor's own, and a
+/// script mode's leap (App::modeLifts) on top.
+float drawnHeight(const App& app, std::uint16_t netCode, const nox::client::Drawable& d, float z);
 /// The live drawables' sight blockers, added to `out`.
 void sightBlockers(App& app, std::vector<SightMap::Blocker>& out);
 std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>& unsprited, std::vector<HealthBar>& bars);
@@ -1118,8 +1128,10 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
 void feedWaterRipples(App& app);
 void soundLoops(App& app, const std::set<std::uint32_t>& liveCodes);
 /// This frame's lights: the map's near `around` (null: the light map's own area, the view's), the
-/// effects', the modes' and the drawables'.
-std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& liveCodes, const Camera* around = nullptr);
+/// effects', the modes' and the drawables'. `sight` (null: all's seen) is for the ones the original
+/// doesn't have (missile_lights.hpp).
+std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& liveCodes, const SightMap* sight,
+                                     const Camera* around = nullptr);
 
 // overlays.cpp
 void drawFps(App& app);
@@ -1242,6 +1254,20 @@ bool padModeAsking(const App& app);
 /// keyboard's (the pad ignored). Not kept between runs.
 void setInputMode(App& app, bool pad);
 
+// shadow_setup.cpp
+/// Dynamic shadows are wanted, with the HD images or not: whether they can be on now, with the masks there
+/// are. False: there are none, and the player is asked whether to make them.
+bool shadowMasksReady(App& app, bool hdImages);
+/// They aren't: nothing to ask.
+void shadowMasksNotWanted(App& app);
+/// Each frame (menus and game), before anything of it is made (new masks drop every picture there is): the
+/// question once something may ask it, and the work's progress and end.
+void shadowSetupFrame(App& app);
+/// Whether its box is up; it then has every event (true: taken), and is drawn over everything.
+bool shadowSetupAsking(const App& app);
+bool shadowSetupEvent(App& app, const SDL_Event& event);
+void drawShadowSetup(App& app);
+
 // test_drive.cpp
 void pickupTest(App& app);
 void fakeScreen(App& app, int which);
@@ -1270,6 +1296,8 @@ void drawCursor(App& app, CursorType type, float scale);
 
 // editor_glue.cpp
 bool gameInPanel(const App& app);
+/// The map editor has the keyboard and mouse: its own panels, or a play-test in one of them that hasn't been given them.
+bool editorHasInput(const App& app);
 void openEditor(App& app, const std::string& map);
 void editorMouse(App& app);
 void playTestJump(App& app);

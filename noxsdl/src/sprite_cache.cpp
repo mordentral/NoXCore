@@ -6,6 +6,7 @@
 #include "sprite_cache.hpp"
 
 #include "hd_kept_originals.hpp"
+#include "mana_glow.hpp"
 #include "pending_look.hpp"
 
 #include "noxcore/io/byte_reader.hpp"
@@ -58,6 +59,10 @@ constexpr std::size_t kTilePreloadCap = std::size_t{96} << 20;
 constexpr std::size_t kTileBudget = std::size_t{192} << 20;
 // The session's images (beginSession) kept, at most this much texture memory by estimate.
 constexpr std::size_t kSessionCap = std::size_t{160} << 20;
+// With dynamic shadows: the pictures drawn without their painted shadow, four times the size (they
+// can't be BC7), have a cap of their own in each of the two, on top of it and of kBudget, so they
+// push nothing else out.
+constexpr std::size_t kWithoutShadowCap = std::size_t{112} << 20;
 
 // The decodes: a placeholder asks again at most this often while it's drawn (a request not
 // asked again for kStaleMs is dropped), and a frame puts in place at most kUploadBudgetNs worth
@@ -184,6 +189,21 @@ void drawSprite(SDL_Renderer* renderer, const Sprite& sprite, const SDL_FRect* s
     SDL_RenderTexture(renderer, mip.texture, &scaled, &dst);
 }
 
+SpritePart spritePart(SDL_Renderer* renderer, const Sprite& sprite, const SDL_FRect& src, const SDL_FRect& dst)
+{
+    const float w = sprite.imageWidth();
+    const float h = sprite.rect.h;
+    const int level = mipLevel(renderer, sprite, src.w, dst);
+    if (level == 0) {
+        return {sprite.texture, {sprite.rect.x, sprite.rect.y, w, h}, sprite.source(&src)};
+    }
+    const SpriteLevel& mip = sprite.mips[static_cast<std::size_t>(level - 1)];
+    const float mw = sprite.tint && !sprite.labelTexture ? mip.rect.w / 2 : mip.rect.w;
+    const float mh = mip.rect.h;
+    return {mip.texture, {mip.rect.x, mip.rect.y, mw, mh},
+            {mip.rect.x + src.x * mw / w, mip.rect.y + src.y * mh / h, src.w * mw / w, src.h * mh / h}};
+}
+
 namespace {
 
 /// The last composites' epoch any cache took (SpriteCache::compositeEpoch_).
@@ -257,6 +277,9 @@ void SpriteCache::clear()
     materials_.clear();
     shaderTints_.clear();
     decoded_.clear();
+    withoutAskedMs_.clear();
+    mapWithoutBytes_ = 0;
+    sessionWithoutBytes_ = 0;
     hdTiles_.clear();
     tilePending_.clear();
     tileAskedMs_.clear();
@@ -471,7 +494,7 @@ void SpriteCache::endFrame(std::uint64_t nowMs)
     }
     std::ranges::sort(candidates, {}, &Candidate::usedMs);
     std::size_t total = textureBytes();
-    const std::size_t budget = pack_ ? kBudget : kSdBudget;
+    const std::size_t budget = (pack_ ? kBudget : kSdBudget) + mapWithoutBytes_ + sessionWithoutBytes_;
     for (const Candidate& c : candidates) {
         // Stop at the first that may stay: idle under kForgetMs, and either the cache is within budget
         // or it was used in the last kKeepMs.
@@ -518,6 +541,7 @@ void SpriteCache::endFrame(std::uint64_t nowMs)
 
 bool SpriteCache::decodesLater(std::int32_t index) const
 {
+    index = originalImage(index);
     return (placeholders_ || deferHd_) && decoder_ && index >= 0 && static_cast<std::size_t>(index) < bag_.images().size();
 }
 
@@ -526,6 +550,7 @@ DecodeJob SpriteCache::jobFor(DecodeKind kind, std::int32_t index) const
     DecodeJob job;
     job.kind = kind;
     job.index = index;
+    // (One without its painted shadow is past every slot: never as blocks, which can't be edited.)
     if (atlas_ && pack_ && index >= 0 && static_cast<std::uint32_t>(index) < pack_->size() &&
         pack_->entry(static_cast<std::size_t>(index)).codec == nox::video::kCodecBc7) {
         // The blocks as they are for the BC7 pages: a plain image, or a material one when the
@@ -541,7 +566,7 @@ SpriteCache::Entry SpriteCache::makeNow(const DecodeJob& job)
     // (Wanted this frame: with a failed BC7 batch waiting and a flush's worth staged, decoded to
     // RGBA textures of its own instead of joining it.)
     const bool blocks = job.blocks && !(atlas_ && atlas_->stagingBlocked());
-    Entry e = makeHdEntry(buildDecodeResult(job, packImage(job.index, blocks)));
+    Entry e = makeHdEntry(buildDecodeResult(complete(job), packImage(job.index, blocks)));
     ++loadStats_.misses;
     loadStats_.missMs += static_cast<double>(SDL_GetTicksNS() - start) / 1e6;
     return e;
@@ -554,7 +579,142 @@ void SpriteCache::ask(Entry& entry, const DecodeJob& job)
         return;
     }
     entry.askedMs = now;
-    decoder_->request(job, now);
+    decoder_->request(complete(job), now);
+}
+
+DecodeJob SpriteCache::complete(DecodeJob job)
+{
+    if (job.index >= kWithoutShadow) {
+        if (const auto* mask = shadowMask(job.index)) {
+            job.without = std::make_shared<const nox::video::ShadowMask>(shadowMasks_->mask(*mask));
+        }
+    }
+    return job;
+}
+
+void SpriteCache::lookAt(std::int32_t imageIndex, const std::function<void(const nox::video::DecodedImage&)>& at)
+{
+    const bool kept = decoded_.contains(imageIndex);
+    if (const auto* image = decoded(imageIndex)) {
+        at(*image);
+    }
+    if (!kept) {
+        decoded_.erase(imageIndex);
+    }
+}
+
+void SpriteCache::setShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures)
+{
+    shadowMasks_ = std::move(masks);
+    checkPictures_ = checkPictures;
+    samePicture_.clear();
+}
+
+const nox::video::ShadowPack::Entry* SpriteCache::shadowMask(std::int32_t index)
+{
+    index = originalImage(index);
+    const auto image = static_cast<std::size_t>(index);
+    if (!shadowMasks_ || index < 0 || image >= bag_.images().size()) {
+        return nullptr; // (a mod's own picture has none)
+    }
+    const auto* mask = shadowMasks_->find(static_cast<std::uint32_t>(index));
+    if (!mask || !checkPictures_) {
+        return mask;
+    }
+    const auto [same, fresh] = samePicture_.try_emplace(index, false);
+    if (fresh) {
+        try {
+            const auto& info = bag_.images()[image];
+            const auto& data = segment(info.segment);
+            same->second = std::size_t{info.offset} + info.size <= data.size() &&
+                           nox::video::packCrc(std::span(data).subspan(info.offset, info.size)) == mask->guard;
+        } catch (const std::exception& ex) {
+            SDL_Log("image %d: %s", index, ex.what());
+        }
+    }
+    return same->second ? mask : nullptr;
+}
+
+std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
+{
+    if (imageIndex < 0 || imageIndex >= kWithoutShadow || !shadowMask(imageIndex)) {
+        return imageIndex;
+    }
+    const std::int32_t without = imageIndex + kWithoutShadow;
+    const auto* hd = hdEntry(imageIndex);
+    if (!hd || !decoder_ || decodesLater(imageIndex)) {
+        return without; // (made as it's asked for, as any other image)
+    }
+    // An HD one is from the workers alone: here and now it would hold the frame up. One that couldn't
+    // be made stays the image it is.
+    const bool material = tinted && materialState_ && (hd->planes & nox::video::kPlaneMaterial);
+    const auto& made = material ? materials_ : sprites_;
+    if (const auto it = made.find(without); it != made.end()) {
+        return it->second.sprite ? without : imageIndex;
+    }
+    const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, without);
+    const std::uint64_t now = SDL_GetTicks();
+    const auto [asked, first] = withoutAskedMs_.try_emplace(job.key(), now);
+    if (first || now - asked->second >= kReaskMs) {
+        asked->second = now;
+        decoder_->request(complete(job), now);
+    }
+    return imageIndex;
+}
+
+const Sprite* SpriteCache::original(std::int32_t imageIndex, bool tinted)
+{
+    imageIndex = originalImage(imageIndex);
+    if (imageIndex < 0) {
+        return nullptr;
+    }
+    const std::int32_t index = shadowMask(imageIndex) ? imageIndex + kWithoutShadow : imageIndex;
+    if (!hdEntry(imageIndex)) {
+        return tinted ? this->tinted(index, Materials{}) : get(index); // (the scene's own texture)
+    }
+    // (Cached with the composites, as pendingCopy's.)
+    const auto [it, fresh] = composites_.try_emplace("original:" + std::to_string(index));
+    Entry& e = it->second;
+    if (fresh) {
+        lookAt(index, [&](const nox::video::DecodedImage& d) {
+            if (!d.rgba.empty()) {
+                e = makeEntry(d.rgba, d.width, d.height, static_cast<float>(d.offsetX), static_cast<float>(d.offsetY), true);
+            }
+        });
+    }
+    if (!e.sprite) {
+        return nullptr;
+    }
+    touch(e);
+    return &*e.sprite;
+}
+
+const Sprite* SpriteCache::manaHalo(std::int32_t imageIndex)
+{
+    imageIndex = originalImage(imageIndex);
+    if (imageIndex < 0) {
+        return nullptr;
+    }
+    // (Cached with the composites, as pendingCopy's.)
+    const auto [it, fresh] = composites_.try_emplace("halo:" + std::to_string(imageIndex));
+    Entry& e = it->second;
+    if (fresh) {
+        lookAt(imageIndex, [&](const nox::video::DecodedImage& d) {
+            if (const auto pixels = noxsdl::manaHalo(d); !pixels.empty()) {
+                e = makeEntry(pixels, ManaHalo::sizeFor(d.width), ManaHalo::sizeFor(d.height), static_cast<float>(d.offsetX - ManaHalo::kReach),
+                              static_cast<float>(d.offsetY - ManaHalo::kReach), true);
+            }
+        });
+        if (e.sprite) {
+            e.sprite->width *= ManaHalo::kShrunk;
+            e.sprite->height *= ManaHalo::kShrunk;
+        }
+    }
+    if (!e.sprite) {
+        return nullptr;
+    }
+    touch(e);
+    return &*e.sprite;
 }
 
 SpriteCache::Entry SpriteCache::makeAtlasEntry(const DecodeResult& result, GpuAtlas::Pool pool)
@@ -658,7 +818,7 @@ SpriteCache::Entry SpriteCache::makeHdEntry(const DecodeResult& result, GpuAtlas
     ownBytes_ += e.bytes;
     ++made_;
     if (++hdLoaded_ <= 3) {
-        SDL_Log("image pack: %d (%s) in high definition, %dx%d for %.0fx%.0f", result.job.index, result.name.c_str(),
+        SDL_Log("image pack: %d (%s) in high definition, %dx%d for %.0fx%.0f", originalImage(result.job.index), result.name.c_str(),
                 result.job.kind == DecodeKind::Material ? top.width / 2 : top.width, top.height, result.width,
                 result.height);
     }
@@ -671,6 +831,7 @@ void SpriteCache::install(DecodeResult&& r)
     const bool session = sessionWanted_.contains(key);
     const bool pin = pinWanted_.contains(key) || session; // (made if it's wanted, as the map's are)
     const bool between = betweenAskedMs_.erase(key) != 0; // (an in-between: nothing stands in for it)
+    const bool wanted = withoutAskedMs_.erase(key) > 0 || between || pin; // (and as withoutShadow's are)
     if (preloadOutstanding_.erase(key)) {
         preloadDecodeMs_ += r.decodeMs;
         decoder_->cancelPreload(key); // (it may have come as asked for, its preload job still queued)
@@ -710,7 +871,7 @@ void SpriteCache::install(DecodeResult&& r)
     bool fresh = false;
     switch (r.job.kind) {
     case DecodeKind::Plain: {
-        auto [it, made] = pin || between ? sprites_.try_emplace(index) : std::pair{sprites_.find(index), false};
+        auto [it, made] = wanted ? sprites_.try_emplace(index) : std::pair{sprites_.find(index), false};
         e = it != sprites_.end() ? &it->second : nullptr;
         fresh = made;
         break;
@@ -727,7 +888,7 @@ void SpriteCache::install(DecodeResult&& r)
         break;
     }
     case DecodeKind::Material: {
-        auto [it, made] = pin || between ? materials_.try_emplace(index) : std::pair{materials_.find(index), false};
+        auto [it, made] = wanted ? materials_.try_emplace(index) : std::pair{materials_.find(index), false};
         e = it != materials_.end() ? &it->second : nullptr;
         fresh = made;
         break;
@@ -755,7 +916,8 @@ void SpriteCache::install(DecodeResult&& r)
         if (between) {
             betweenFailed_.insert(static_cast<std::uint32_t>(index));
         }
-        if (fresh) {
+        // (Where the original can't stand in, withoutShadow keeps to it by the empty entry.)
+        if (fresh && (index < kWithoutShadow || decodesLater(index))) {
             if (r.job.kind == DecodeKind::Plain) {
                 sprites_.erase(index);
             } else {
@@ -801,6 +963,7 @@ void SpriteCache::pump(std::uint64_t nowMs)
     };
     if (!sessionLogged_ && sessionOutstanding_.empty()) {
         sessionLogged_ = true;
+        sessionJobs_.clear(); // (all in: none is queued again)
         std::size_t bytes = 0;
         std::size_t images = 0;
         for (const auto& [index, e] : sprites_) {
@@ -817,11 +980,12 @@ void SpriteCache::pump(std::uint64_t nowMs)
         }
         SDL_Log("session images: %zu in, %zu MB of textures (estimated %zu MB), %llu ms (workers' decode time %.0f ms); "
                 "textures %s",
-                images, bytes >> 20, sessionEstimate_ >> 20, static_cast<unsigned long long>(nowMs - sessionStartMs_),
+                images, bytes >> 20, (sessionEstimate_ + sessionWithoutBytes_) >> 20, static_cast<unsigned long long>(nowMs - sessionStartMs_),
                 sessionDecodeMs_, textureSummary().c_str());
     }
     if (!preloadLogged_ && preloadOutstanding_.empty()) {
         preloadLogged_ = true;
+        mapJobs_.clear();
         // What the map keeps: its pinned textures (pages of floor composites made so far included).
         std::size_t bytes = 0;
         std::size_t images = 0;
@@ -928,6 +1092,7 @@ void SpriteCache::beginMap(const MapImages& images)
     betweenAskedMs_.clear();
     askedTiles_.clear();
     askedComposites_.clear();
+    withoutAskedMs_.clear();
     decoder_->dropRequests();
     // The last map's floor tiles' pixels go (what this map shares stays).
     std::set<std::int32_t> tiles;
@@ -949,43 +1114,44 @@ void SpriteCache::beginMap(const MapImages& images)
     std::size_t wantedImageBytes = 0; // (all of them, for the log)
     std::size_t wantedTileBytes = 0;
     preloadEstimate_ = 0;
+    mapWithoutBytes_ = 0;
     preloadBeyondCap_ = 0;
     preloadDecodeMs_ = 0;
     std::vector<DecodeJob> jobs;
     std::set<DecodeJob::Key> seen;
-    for (const auto& img : images.images) {
+    const auto queue = [&](const MapImages::Image& img) {
         DecodeJob job;
         job.index = img.index;
         std::size_t bytes = 0;
         if (img.tile) {
             if (hdTileScale(img.index) <= 1) {
-                continue;
+                return;
             }
             job.kind = DecodeKind::Tile;
             job.blocks = false; // (its pixels decoded: the floor composites from them)
             if (!seen.insert(job.key()).second) {
-                continue;
+                return;
             }
             // (CPU pixels, kept for compositing: their composites have the textures' reserve.)
             const std::size_t pixels = pack_->entry(static_cast<std::size_t>(img.index)).rawSize;
             wantedTileBytes += pixels;
             if (tileBudget + pixels > kTilePreloadCap) {
                 ++preloadBeyondCap_;
-                continue;
+                return;
             }
             tileBudget += pixels;
             pinWanted_.insert(job.key());
             if (const auto it = hdTiles_.find(job.index); it != hdTiles_.end() && it->second.image) {
                 it->second.pinned = true;
-                continue; // (in already)
+                return; // (in already)
             }
             preloadOutstanding_.insert(job.key());
             jobs.push_back(std::move(job));
-            continue;
+            return;
         } else {
             const auto* e = hdEntry(img.index);
             if (!e) {
-                continue;
+                return;
             }
             // A tinted thing's image with material pixels goes to the material shader (its CPU tints
             // are by colours: those come on demand).
@@ -995,27 +1161,40 @@ void SpriteCache::beginMap(const MapImages& images)
         }
         const auto key = job.key();
         if (!seen.insert(key).second) {
-            continue;
+            return;
         }
         if (sessionWanted_.contains(key)) {
-            continue; // (the session's: kept already, or on its way)
+            return; // (the session's: kept already, or on its way)
         }
         wantedImageBytes += bytes;
-        if (budget + bytes > kPreloadCap) {
+        const bool without = img.index >= kWithoutShadow;
+        std::size_t& used = without ? mapWithoutBytes_ : budget;
+        if (used + bytes > (without ? kWithoutShadowCap : kPreloadCap)) {
             ++preloadBeyondCap_;
-            continue;
+            return;
         }
-        budget += bytes;
+        used += bytes;
         preloadEstimate_ += bytes;
         pinWanted_.insert(key);
         // Already in (HD from before): kept from now on; else decoded.
         auto& map = job.kind == DecodeKind::Material ? materials_ : sprites_;
         if (const auto it = map.find(job.index); it != map.end() && it->second.sprite && it->second.sprite->hd) {
             it->second.pinned = true;
-            continue;
+            return;
         }
         preloadOutstanding_.insert(key);
-        jobs.push_back(std::move(job));
+        jobs.push_back(complete(std::move(job)));
+    };
+    for (const auto& img : images.images) {
+        queue(img);
+    }
+    // Then those drawn without their painted shadow.
+    for (const auto& img : images.images) {
+        if (img.casts && hdEntry(img.index) && shadowMask(img.index)) {
+            auto without = img;
+            without.index += kWithoutShadow;
+            queue(without);
+        }
     }
     preloadName_ = images.name;
     preloadStartMs_ = SDL_GetTicks();
@@ -1065,42 +1244,55 @@ void SpriteCache::beginSession(const MapImages& images)
     sessionWanted_.clear();
     sessionOutstanding_.clear();
     sessionEstimate_ = 0;
+    sessionWithoutBytes_ = 0;
     sessionDecodeMs_ = 0;
     std::size_t wanted = 0;
     std::size_t beyond = 0;
     std::size_t already = 0;
-    for (const auto& img : images.images) {
+    const auto queue = [&](const MapImages::Image& img) {
         const auto* e = hdEntry(img.index);
         if (!e) {
-            continue; // (not upscaled: video.bag's, made as it's drawn)
+            return; // (not upscaled: video.bag's, made as it's drawn)
         }
         const bool material = img.tinted && materialState_ && (e->planes & nox::video::kPlaneMaterial);
         DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, img.index);
         if (sessionWanted_.contains(job.key())) {
-            continue;
+            return;
         }
         const std::size_t bytes = estimateBytes(*e, material, job.blocks);
         wanted += bytes;
-        if (sessionEstimate_ + bytes > kSessionCap) {
+        const bool without = img.index >= kWithoutShadow;
+        std::size_t& used = without ? sessionWithoutBytes_ : sessionEstimate_;
+        if (used + bytes > (without ? kWithoutShadowCap : kSessionCap)) {
             ++beyond;
-            continue;
+            return;
         }
-        sessionEstimate_ += bytes;
+        used += bytes;
         sessionWanted_.insert(job.key());
         auto& map = material ? materials_ : sprites_;
         if (const auto it = map.find(job.index); it != map.end() && it->second.sprite && it->second.sprite->hd) {
             it->second.session = true;
             ++already;
-            continue;
+            return;
         }
         sessionOutstanding_.insert(job.key());
-        sessionJobs_.push_back(std::move(job));
+        sessionJobs_.push_back(complete(std::move(job)));
+    };
+    for (const auto& img : images.images) {
+        queue(img);
+    }
+    for (const auto& img : images.images) {
+        if (img.casts && hdEntry(img.index) && shadowMask(img.index)) {
+            auto without = img; // (the same without its painted shadow)
+            without.index += kWithoutShadow;
+            queue(without);
+        }
     }
     sessionStartMs_ = SDL_GetTicks();
     sessionLogged_ = sessionOutstanding_.empty();
     queuePreloads(); // (a map's preload, if any, goes on after these)
     SDL_Log("session images: %zu queued (%zu kept already), %zu MB of textures by estimate of the %zu MB wanted; %zu past the cap",
-            sessionJobs_.size(), already, sessionEstimate_ >> 20, wanted >> 20, beyond);
+            sessionJobs_.size(), already, (sessionEstimate_ + sessionWithoutBytes_) >> 20, wanted >> 20, beyond);
 }
 
 int SpriteCache::hdTileScale(std::int32_t imageIndex) const
@@ -1265,6 +1457,7 @@ std::unique_ptr<nox::video::ImagePackReader> SpriteCache::openPack(const std::fi
 
 std::optional<nox::video::PackImage> SpriteCache::packImage(std::int32_t index, bool blocks)
 {
+    index = originalImage(index);
     if (!pack_ || index < 0 || static_cast<std::uint32_t>(index) >= pack_->size() ||
         !pack_->entry(static_cast<std::size_t>(index)).present()) {
         return std::nullopt;
@@ -1290,6 +1483,7 @@ std::vector<std::int32_t> SpriteCache::hdImages() const
 
 const nox::video::PackEntry* SpriteCache::hdEntry(std::int32_t index) const
 {
+    index = originalImage(index);
     if (!pack_ || index < 0 || static_cast<std::uint32_t>(index) >= pack_->size()) {
         return nullptr;
     }
@@ -1312,30 +1506,29 @@ void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
     }
     // The last set's pictures let go (a new set's numbers name others), everything else kept: what
     // holds a sprite of the game's (a window's, the HUD's) holds it still.
-    const std::int32_t base = nox::things::kModImageBase;
-    for (auto it = sprites_.lower_bound(base); it != sprites_.end(); it = sprites_.erase(it)) {
-        release(it->second);
-    }
-    for (auto it = materials_.lower_bound(base); it != materials_.end(); it = materials_.erase(it)) {
-        release(it->second);
-    }
-    std::erase_if(mono_, [&](auto& kv) {
-        if (kv.first.first < base) {
-            return false;
-        }
-        release(kv.second);
-        return true;
-    });
-    std::erase_if(shaderTints_, [&](const auto& kv) { return kv.second.first >= base; });
-    // The CPU's tints of them ("t<image>:...") and the editor's pending copies ("pending:<image>:..."),
-    // whose keys name the picture by number.
+    const auto modImage = [](std::int32_t index) { return originalImage(index) >= nox::things::kModImageBase; };
+    const auto drop = [&](auto& map, const auto& indexOfKey) {
+        std::erase_if(map, [&](auto& kv) {
+            if (!modImage(indexOfKey(kv.first))) {
+                return false;
+            }
+            release(kv.second);
+            return true;
+        });
+    };
+    drop(sprites_, [](std::int32_t index) { return index; });
+    drop(materials_, [](std::int32_t index) { return index; });
+    drop(mono_, [](const auto& key) { return key.first; });
+    std::erase_if(shaderTints_, [&](const auto& kv) { return modImage(kv.second.first); });
+    // The CPU's tints of them ("t<image>:..."), the editor's pending copies ("pending:<image>:...") and their halos
+    // ("halo:<image>"), whose keys name the picture by number.
     const auto modKey = [&](const std::string& key) {
-        const std::size_t at = key.starts_with("pending:") ? 8 : key.starts_with('t') ? 1 : std::string::npos;
+        const std::size_t at = key.starts_with("pending:") ? 8 : key.starts_with("halo:") ? 5 : key.starts_with('t') ? 1 : std::string::npos;
         std::int32_t image = -1;
         if (at != std::string::npos) {
             std::from_chars(key.data() + at, key.data() + key.size(), image);
         }
-        return image >= base;
+        return modImage(image);
     };
     if (std::erase_if(composites_, [&](auto& kv) {
             if (!modKey(kv.first)) {
@@ -1346,7 +1539,7 @@ void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
         }) != 0) {
         compositesLetGo();
     }
-    decoded_.erase(decoded_.lower_bound(base), decoded_.end());
+    std::erase_if(decoded_, [&](const auto& kv) { return modImage(kv.first); });
     std::erase_if(segments_, [](const auto& s) { return (s.first & kModSegment) != 0; });
     modImages_ = std::move(images);
 }
@@ -1522,6 +1715,18 @@ const nox::video::DecodedImage* SpriteCache::decoded(std::int32_t imageIndex)
     // Only what the pack improves comes from it: a slot video.bag has is read from video.bag
     // unless the pack holds it in high definition (get()); a same-size frame the pack adds after
     // video.bag's images (an in-between) is read here.
+    if (imageIndex >= kWithoutShadow) {
+        auto [it, created] = decoded_.try_emplace(imageIndex);
+        if (created) {
+            lookAt(originalImage(imageIndex), [&](const nox::video::DecodedImage& d) {
+                it->second = d;
+                if (const auto* mask = shadowMask(imageIndex)) {
+                    erasePaintedShadow(it->second->rgba, d.material, d.width, d.height, shadowMasks_->mask(*mask));
+                }
+            });
+        }
+        return it->second ? &*it->second : nullptr;
+    }
     if (imageIndex >= nox::things::kModImageBase) {
         // (noxcpp, client level 18) A mod's own picture: from its video.bag alone.
         const auto i = static_cast<std::size_t>(imageIndex - nox::things::kModImageBase);
@@ -1609,7 +1814,7 @@ const Sprite* SpriteCache::get(std::int32_t imageIndex)
         // Else the original from video.bag (or a same-size frame the pack adds), on a page.
         if (!e.sprite) {
             if (const auto* image = decoded(imageIndex)) {
-                const bool keepPixels = image->type == 0 || image->type == 1 || !image->material.empty();
+                const bool keepPixels = (image->type == 0 || image->type == 1 || !image->material.empty()) && imageIndex < kWithoutShadow;
                 e = makeEntry(image->rgba, image->width, image->height, static_cast<float>(image->offsetX),
                               static_cast<float>(image->offsetY), true);
                 // Sprites are drawn from their texture from now on; tiles, edges and material-shaded
@@ -1705,12 +1910,17 @@ void SpriteCache::askInBetween(std::uint32_t slot, const Materials* materials)
 }
 
 const Sprite* SpriteCache::between(const nox::things::ImageRef& image, const FrameBlend& blend, const Sprite* key,
-                                   const Materials* materials)
+                                   const Materials* materials, bool withoutShadow)
 {
     if (!blend.next || !hasInBetweens()) {
         return key;
     }
-    const InBetween shown = inBetween(indexOf(image), indexOf(*blend.next), blend.phase);
+    const std::int32_t from = indexOf(image);
+    const std::int32_t to = indexOf(*blend.next);
+    if (withoutShadow && (hasPaintedShadow(from) || hasPaintedShadow(to))) {
+        return key;
+    }
+    const InBetween shown = inBetween(from, to, blend.phase);
     askInBetween(shown.coming, materials);
     if (shown.at == 0) {
         return key;
@@ -1724,7 +1934,11 @@ const Sprite* SpriteCache::between(const nox::things::ImageRef& image, const Fra
 
 const Sprite* SpriteCache::mono(const nox::things::ImageRef& ref, SDL_Color colour)
 {
-    const std::int32_t index = indexOf(ref);
+    return mono(indexOf(ref), colour);
+}
+
+const Sprite* SpriteCache::mono(std::int32_t index, SDL_Color colour)
+{
     const std::uint32_t rgb = (std::uint32_t{colour.r} << 16) | (std::uint32_t{colour.g} << 8) | colour.b;
     DecodeJob job;
     job.kind = DecodeKind::Mono;
@@ -1736,7 +1950,7 @@ const Sprite* SpriteCache::mono(const nox::things::ImageRef& ref, SDL_Color colo
     if (!created) {
         return serve(e, job);
     }
-    const Sprite* base = get(index);
+    const Sprite* base = get(originalImage(index)); // (where it goes and its size: the original's)
     if (!base) {
         return nullptr;
     }
@@ -1758,6 +1972,9 @@ const Sprite* SpriteCache::mono(const nox::things::ImageRef& ref, SDL_Color colo
     std::vector<std::uint8_t> rgba = d->rgba;
     const int w = d->width;
     const int h = d->height;
+    if (index >= kWithoutShadow) {
+        decoded_.erase(index); // (a copy made for this alone)
+    }
     for (std::size_t i = 0; i + 3 < rgba.size(); i += 4) {
         // Brightness as 0.30 R + 0.59 G + 0.11 B in 8-bit fixed point (0x4C, 0x96, 0x1C of 256).
         const unsigned lum = (rgba[i] * 0x4Cu + rgba[i + 1] * 0x96u + rgba[i + 2] * 0x1Cu) >> 8;
@@ -1887,6 +2104,9 @@ const Sprite* SpriteCache::tinted(std::int32_t imageIndex, const Materials& mate
                 if (e.sprite) {
                     e.placeholder = hd; // (the HD one asked for below)
                 }
+                if (imageIndex >= kWithoutShadow) {
+                    decoded_.erase(imageIndex); // (a copy made for this alone)
+                }
             }
         }
         tintIndex_.emplace(tint, it);
@@ -1901,7 +2121,7 @@ const Sprite* SpriteCache::tinted(std::int32_t imageIndex, const Materials& mate
     if (fresh) {
         // The pack's for an upscaled image (from the workers when the original can stand in
         // meanwhile), else the original's.
-        if (hd && !decodesLater(imageIndex)) {
+        if (hd && !decodesLater(imageIndex) && (hdEntry(imageIndex)->planes & nox::video::kPlaneMaterial)) {
             m = makeNow(job);
         }
         if (!m.sprite) {
@@ -1916,6 +2136,9 @@ const Sprite* SpriteCache::tinted(std::int32_t imageIndex, const Materials& mate
                     m.sprite->height = static_cast<float>(h);
                     m.placeholder = hd && decodesLater(imageIndex);
                 }
+            }
+            if (imageIndex >= kWithoutShadow) {
+                decoded_.erase(imageIndex); // (a copy made for this alone)
             }
         }
     }

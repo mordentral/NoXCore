@@ -7,10 +7,12 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 namespace noxsdl {
@@ -55,10 +57,10 @@ constexpr std::int32_t kClose = 371;
 constexpr std::int32_t kAdvancedClose = 2099;
 constexpr std::int32_t kAdvancedTemplate = 2040; // Render GUI: the checkbox noxsdl's are copied from
 // noxsdl's switches, added below them
-constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kPerPixelLight = 2902, kSmoothEffects = 2903, kHdSpellFx = 2904,
+constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kSmoothEffects = 2903, kHdSpellFx = 2904,
                        kHdImages = 2905, kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
                        kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962, kColourBlind = 2963,
-                       kSubtitles = 2964;
+                       kSubtitles = 2964, kAutoAmbient = 2985;
 /// Those switches in the order they're stacked: their label (not a string-table id) and the
 /// Extras field each turns on and off.
 using Extras = OptionsWindow::Extras;
@@ -70,7 +72,6 @@ struct Switch {
 constexpr std::array<Switch, 15> kSwitches{{
     {kFrameRate, NOX_TRK("options.switch.frame_rate", "Frame Rate"), &Extras::frameRate},
     {kBloom, NOX_TRK("options.switch.bloom", "Bloom"), &Extras::bloom},
-    {kPerPixelLight, NOX_TRK("options.switch.pixel_light", "Pixel Light"), &Extras::perPixelLight},
     {kSmoothEffects, NOX_TRK("options.switch.smooth_fx", "Smooth Spell FX"), &Extras::smoothEffects},
     {kHdSpellFx, NOX_TRK("options.switch.hd_spell_fx", "HD FX"), &Extras::hdSpellFx},
     {kHdImages, NOX_TRK("options.switch.hd_images", "Use HD Images"), &Extras::hdImages},
@@ -83,14 +84,23 @@ constexpr std::array<Switch, 15> kSwitches{{
     {kRecordGames, NOX_TRK("options.switch.record_games", "Record Games"), &Extras::recordGames},
     {kColourBlind, NOX_TRK("options.switch.colour_blind", "Colour-Blind Colours"), &Extras::colourBlind},
     {kSubtitles, NOX_TRK("options.switch.subtitles", "Subtitles"), &Extras::subtitles},
+    {kAutoAmbient, NOX_TRK("options.switch.auto_ambient", "Auto Ambient"), &Extras::autoAmbient}, // (the Lighting page's first)
 }};
 // Mouse speed: its label (with the speed) and slider (Extras::mouseSpeed, percent; with the 3D
 // view on, Extras::mouseSpeed3D)
 constexpr std::int32_t kMouseLabel = 2920, kMouseSlider = 2921;
+// Ambient Light: the same, on the Lighting page (Extras::ambientLight, percent)
+constexpr std::int32_t kAmbientLabel = 2926, kAmbientSlider = 2927;
+constexpr nox::gui::Color kSliderTrack{150, 110, 40};
 // (noxcpp) Interface Size and Text Size (the More page): the same, each its label and slider
 // (Extras::interfaceSize, ::textSize, percent: accessibility.hpp)
 constexpr std::int32_t kInterfaceLabel = 2922, kInterfaceSlider = 2923, kTextLabel = 2924, kTextSlider = 2925;
-// Smoothing: its label, the drop-down's button and its choices (Extras::smoothing)
+// Lighting: its label, the drop-down's button and its choices (Extras::lighting)
+constexpr std::int32_t kLightLabel = 2970, kLightBox = 2971, kLightItem = 2972;
+constexpr std::array<nox::l10n::Key, 3> kLightNames{NOX_TRK("options.lighting.grid", "Grid"),
+                                                    NOX_TRK("options.lighting.pixel", "Pixel Light"),
+                                                    NOX_TRK("options.lighting.shadows", "Dynamic Shadows")};
+// Smoothing: the same (Extras::smoothing)
 constexpr std::int32_t kSmoothLabel = 2910, kSmoothBox = 2911, kSmoothItem = 2912;
 constexpr std::array<nox::l10n::Key, 4> kSmoothNames{
     NOX_TRK("options.smoothing.off", "Off"), NOX_TRK("options.smoothing.movement", "Smooth Movement"),
@@ -107,11 +117,29 @@ constexpr std::array<nox::l10n::Key, 3> kWeatherNames{NOX_TRK("options.weather.o
                                                       NOX_TRK("options.weather.off", "Off")};
 // The panel's tabs (noxsdl's), and the Server Settings' Game tab whose look they copy
 // (servopts.wnd: a radio button drawn with UITabs3, lit UITabs1)
-constexpr std::int32_t kTabGeneral = 2940, kTabMore = 2941;
+constexpr std::int32_t kTabGeneral = 2940, kTabMore = 2941, kTabLighting = 2942;
+constexpr std::array<std::int32_t, 3> kTabs{kTabGeneral, kTabMore, kTabLighting}; // (by page)
+constexpr int kTabAcross = 66, kTabStep = 60; // (three fit across the panel, a little over each other)
 constexpr std::int32_t kServOptsGameTab = 10160;
 constexpr int kTabHeight = 20;
 constexpr int kTabGroup = 0x7A;
 constexpr int kPageTop = 3 + kTabHeight + 2; // the pages' first row, under the tabs
+
+// Dynamic shadows' extra looks (Extras::looks), on the Lighting page: each switch's label and
+// the looks it turns on and off together (Richer Light has two).
+struct LookSwitch {
+    std::int32_t id;
+    nox::l10n::Key label;
+    std::array<bool LightLooks::*, 2> looks;
+};
+constexpr std::int32_t kRicherLight = 2980, kRelief = 2981, kBouncedLight = 2982, kLightInAir = 2983, kSunAndMoon = 2984;
+constexpr std::array<LookSwitch, 5> kLooks{{
+    {kRicherLight, NOX_TRK("options.switch.richer_light", "Richer Light"), {&LightLooks::mood, &LightLooks::contact}},
+    {kRelief, NOX_TRK("options.switch.relief", "Relief"), {&LightLooks::relief, &LightLooks::relief}},
+    {kBouncedLight, NOX_TRK("options.switch.bounced_light", "Bounced Light"), {&LightLooks::bounce, &LightLooks::bounce}},
+    {kLightInAir, NOX_TRK("options.switch.light_in_air", "Light in the Air"), {&LightLooks::mist, &LightLooks::mist}},
+    {kSunAndMoon, NOX_TRK("options.switch.sun_and_moon", "Sun and Moon"), {&LightLooks::sun, &LightLooks::sun}},
+}};
 
 /// The page a row of the panel is on: the rarely changed switches on the second (More). HD Spell FX
 /// and Original Style Fonts are there too: the first page is full (a row more and the Smoothing and
@@ -119,6 +147,9 @@ constexpr int kPageTop = 3 + kTabHeight + 2; // the pages' first row, under the 
 /// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
+    if (id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
+        return 2;
+    }
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
                    id == kOriginalFonts || id == kUpdateCheck || id == kRecordGames || id == kWeatherLabel || id == kWeatherBox ||
                    id == kColourBlind || id == kSubtitles || id == kInterfaceLabel || id == kInterfaceSlider || id == kTextLabel ||
@@ -171,9 +202,69 @@ std::string_view extraTooltip(std::int32_t id)
     case kBloom:
         return NOX_TR("options.tip.bloom",
                       "A soft glow round bright effects and lights.\n+ Spells and fire look brighter.\n- A little more work for the graphics card.");
-    case kPerPixelLight:
-        return NOX_TR("options.tip.pixel_light",
-                      "Lights shade every pixel, smoothly.\n+ Smooth lighting with no blocky edges.\n- Off: the original's coarser light grid.");
+    case kLightLabel:
+    case kLightBox:
+        return NOX_TR("options.tip.lighting",
+                      "How lights shine on the world: over the original's coarse\n"
+                      "grid, on every pixel, or on every pixel with shadows.\n"
+                      "- Greyed without the GPU renderer.");
+    case kLightItem:
+        return NOX_TR("options.tip.lighting_grid",
+                      "Grid: the original's lighting, on a coarse grid of points.\n"
+                      "- Its edges look blocky.");
+    case kLightItem + 1:
+        return NOX_TR("options.tip.lighting_pixel",
+                      "Pixel Light: lights shade every pixel.\n"
+                      "+ Smooth lighting with no blocky edges.");
+    case kLightItem + 2:
+        return NOX_TR("options.tip.lighting_shadows",
+                      "Dynamic Shadows: Pixel Light, but walls and doors stop it,\n"
+                      "and objects and creatures cast shadows in it.\n"
+                      "+ Shadows turn and stretch as lights and creatures move.\n"
+                      "- Some places are darker than in the original.\n"
+                      "- More work for the graphics card.");
+    case kAmbientLabel:
+    case kAmbientSlider:
+        return NOX_TR("options.tip.ambient_light",
+                      "The map's own light, away from its lamps and fires, with\n"
+                      "Dynamic Shadows: from 20% of it to all of it.\n"
+                      "+ Darker: lights, spells and shadows stand out more.\n"
+                      "- Darker: harder to see what's away from a light.\n"
+                      "- Greyed with Auto Ambient on, and without Dynamic Shadows.");
+    case kAutoAmbient:
+        return NOX_TR("options.tip.auto_ambient",
+                      "Darkens bright places, most where there are lamps and\n"
+                      "fires to see by, and leaves dark ones as they are.\n"
+                      "Used instead of the Ambient Light slider.\n"
+                      "+ Lights, spells and shadows stand out on every map.\n"
+                      "- Harder to see what's away from a light.\n"
+                      "- Greyed without Dynamic Shadows.");
+    case kRicherLight:
+        return NOX_TR("options.tip.richer_light",
+                      "Flames shine warm and shade is cool, strong lights get\n"
+                      "brighter than the art, and there's soft shade where\n"
+                      "things and walls meet the floor.\n"
+                      "- Greyed without Dynamic Shadows.");
+    case kRelief:
+        return NOX_TR("options.tip.relief",
+                      "Creatures, things, walls and floors lit pixel by pixel,\n"
+                      "from the side each light is on.\n"
+                      "- Greyed without Dynamic Shadows.");
+    case kBouncedLight:
+        return NOX_TR("options.tip.bounced_light",
+                      "Light goes on from the floor it falls on, round corners,\n"
+                      "in that floor's colours.\n"
+                      "- Greyed without Dynamic Shadows.");
+    case kLightInAir:
+        return NOX_TR("options.tip.light_in_air",
+                      "Low mist and drifting dust, seen where a light\n"
+                      "catches them.\n"
+                      "- Greyed without Dynamic Shadows.");
+    case kSunAndMoon:
+        return NOX_TR("options.tip.sun_and_moon",
+                      "Outdoors, the map's own light comes from one side, as\n"
+                      "the sun's or the moon's: long shadows, and clouds' shade.\n"
+                      "- Greyed without Dynamic Shadows.");
     case kSmoothEffects:
         return NOX_TR("options.tip.smooth_fx",
                       "Sparks, rays, glows, lines and dots drawn smooth at\n"
@@ -326,7 +417,7 @@ std::string_view extraTooltip(std::int32_t id)
     case kWeatherLabel:
     case kWeatherBox:
         return NOX_TR("options.tip.weather",
-                      "Rain, snow, storms and wind that a mod's game turns on,\n"
+                      "Rain, snow, storms, fog and wind that a mod's game turns on,\n"
                       "drawn over the world (they never change the game).\n"
                       "- Greyed without the GPU renderer.");
     case kWeatherItem:
@@ -357,9 +448,39 @@ std::string_view extraTooltip(std::int32_t id)
                       "weather effects, the original style fonts, and the\n"
                       "accessibility options: colour-blind colours, subtitles\n"
                       "and the interface and text sizes.");
+    case kTabLighting:
+        return NOX_TR("options.tip.tab_lighting",
+                      "What Dynamic Shadows add to the light, each with its\n"
+                      "own switch: to see a place with and without it.");
     default:
         return {};
     }
+}
+
+/// A tab narrower than the game's tab art (95 across, servopts.wnd): the art's left end and its right end, each clipped
+/// to its half of the tab, and the text centred.
+void drawNarrowTab(gui::Window& w, gui::Painter& p)
+{
+    constexpr int kArtAcross = 95;
+    const SDL_Point at = w.screenPos();
+    SDL_Renderer* r = p.renderer();
+    SDL_Rect was{};
+    const bool clipped = SDL_RenderClipEnabled(r);
+    SDL_GetRenderClipRect(r, &was);
+    const int half = w.rect.w / 2;
+    for (const auto& [from, to, art] : {std::array{0, half, 0}, std::array{half, w.rect.w, w.rect.w - kArtAcross}}) {
+        const SDL_FRect f = p.toOutput(at.x + from, at.y, to - from, w.rect.h);
+        const int x0 = static_cast<int>(std::lround(f.x)), y0 = static_cast<int>(std::lround(f.y));
+        const SDL_Rect clip{x0, y0, static_cast<int>(std::lround(f.x + f.w)) - x0, static_cast<int>(std::lround(f.y + f.h)) - y0};
+        SDL_SetRenderClipRect(r, &clip);
+        p.image(w.backgroundImage, at.x + art, at.y);
+        if (gui::isChecked(w)) {
+            p.image(w.selectedImage, at.x + art, at.y);
+        }
+    }
+    SDL_SetRenderClipRect(r, clipped ? &was : nullptr);
+    const bool large = w.largeFont && p.textWidth(w.text, true) <= w.rect.w - 6;
+    p.text(w.text, at.x + (w.rect.w - p.textWidth(w.text, large)) / 2, at.y + (w.rect.h - p.fontHeight(large)) / 2, large, w.textColor);
 }
 
 } // namespace
@@ -394,6 +515,45 @@ void OptionsWindow::setMouseText()
     }
 }
 
+bool OptionsWindow::Extras::setAmbient(std::string_view text)
+{
+    constexpr std::string_view kAuto = "auto";
+    if (text == kAuto) {
+        autoAmbient = true;
+        return true;
+    }
+    int percent = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), percent);
+    if (error != std::errc{} || end != text.data() + text.size()) {
+        return false;
+    }
+    autoAmbient = false;
+    ambientLight = a11y::stepped(percent, kAmbientMin, kAmbientMax, kAmbientStep);
+    return true;
+}
+
+void OptionsWindow::setAmbientText()
+{
+    const bool usable = extras_.lighting == Extras::kLightShadows && !extras_.autoAmbient;
+    setExtraEnabled(kAmbientLabel, usable);
+    setExtraEnabled(kAmbientSlider, usable);
+    if (gui::Window* w = advanced_ ? advanced_->find(kAmbientSlider) : nullptr) {
+        w->enabledColor = usable ? kSliderTrack : nox::gui::Color{70, 70, 70}; // (its thumb's too while it's off)
+    }
+    if (gui::Window* w = advanced_ ? advanced_->find(kAmbientLabel) : nullptr) {
+        w->text = nox::l10n::format(NOX_TR("options.ambient_light", "Ambient Light {percent}%"),
+                                    {{"percent", std::to_string(extras_.ambientLight)}});
+    }
+}
+
+void OptionsWindow::setLooksUsable()
+{
+    setExtraEnabled(kAutoAmbient, extras_.lighting == Extras::kLightShadows);
+    for (const LookSwitch& l : kLooks) {
+        setExtraEnabled(l.id, extras_.lighting == Extras::kLightShadows);
+    }
+}
+
 // (noxcpp) Interface Size's and Text Size's labels: their sizes as multiples.
 void OptionsWindow::setSizeTexts()
 {
@@ -409,9 +569,11 @@ void OptionsWindow::setSizeTexts()
 }
 
 // The drop-downs: their label, button and first choice's ids, their names, and the Extras field.
-const std::array<OptionsWindow::DropDown, 3>& OptionsWindow::drops()
+const std::array<OptionsWindow::DropDown, 4>& OptionsWindow::drops()
 {
-    static const std::array<DropDown, 3> kDrops{{
+    // (In the order they're stacked. Lighting first: a list closed under it never gives it back its button.)
+    static const std::array<DropDown, 4> kDrops{{
+        {kLightLabel, kLightBox, kLightItem, kLightNames, &Extras::lighting},
         {kSmoothLabel, kSmoothBox, kSmoothItem, kSmoothNames, &Extras::smoothing},
         {kDisplayLabel, kDisplayBox, kDisplayItem, kDisplayNames, &Extras::display},
         {kWeatherLabel, kWeatherBox, kWeatherItem, kWeatherNames, &Extras::weather},
@@ -430,26 +592,24 @@ void OptionsWindow::showDrop(const DropDown& d, bool open)
     }
     // The choices are drawn over the rows below (the panel's first children) but a click finds
     // the last children first: a drop-down's button the list covers is off while it's open.
+    // (NoInput too: the mouse over a choice would find the button under it, with its tooltip.)
     const gui::Window* box = advanced_ ? advanced_->find(d.box) : nullptr;
+    const auto cover = [&](gui::Window& below, bool greyed) {
+        below.status = open || greyed ? below.status & ~nox::gui::status::Enabled : below.status | nox::gui::status::Enabled;
+        below.status = open ? below.status | nox::gui::status::NoInput : below.status & ~nox::gui::status::NoInput;
+    };
     // ((noxcpp) The More page's sliders under Weather Effects the same: a click finds them first.)
     for (const std::int32_t id : {kInterfaceSlider, kTextSlider}) {
         gui::Window* below = advanced_ ? advanced_->find(id) : nullptr;
         if (box && below && below->rect.y > box->rect.y) {
-            if (open) {
-                below->status &= ~nox::gui::status::Enabled;
-            } else {
-                below->status |= nox::gui::status::Enabled;
-            }
+            cover(*below, false);
         }
     }
     for (const DropDown& other : drops()) {
         gui::Window* below = advanced_ && other.box != d.box ? advanced_->find(other.box) : nullptr;
+        const bool greyed = !extras_.gpu && (other.box == kLightBox || other.box == kWeatherBox); // (they need the shaders)
         if (box && below && below->rect.y > box->rect.y) {
-            if (open) {
-                below->status &= ~nox::gui::status::Enabled;
-            } else {
-                below->status |= nox::gui::status::Enabled;
-            }
+            cover(*below, greyed);
         }
     }
 }
@@ -503,6 +663,22 @@ void OptionsWindow::setDropText(const DropDown& d)
     if (gui::Window* w = advanced_ ? advanced_->find(d.box) : nullptr) {
         w->text = nox::l10n::tr(d.names[static_cast<std::size_t>(std::clamp(extras_.*d.value, 0, static_cast<int>(d.names.size()) - 1))]);
     }
+}
+
+void OptionsWindow::lightingChanged(int lighting)
+{
+    extras_.lighting = lighting;
+    if (!isOpen()) {
+        return;
+    }
+    for (const DropDown& d : drops()) {
+        if (d.value == &Extras::lighting) {
+            showDrop(d, false);
+            setDropText(d);
+        }
+    }
+    setAmbientText();
+    setLooksUsable();
 }
 
 OptionsWindow::OptionsWindow(gui::Resources res, std::filesystem::path windowDir, Callbacks callbacks)
@@ -704,10 +880,10 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             const auto a = std::ranges::find(kAdvanced, d.id, &Advanced::id);
             return a != kAdvanced.end() && !a->acts;
         });
-        // Two pages under the tabs, each its rows 20 apart: the rarely changed switches on the
-        // second (pageOf), the rest on the first.
+        // Three pages under the tabs, each its rows 20 apart: the rarely changed switches on the
+        // second (pageOf), dynamic shadows' looks on the third, the rest on the first.
         paged_.clear();
-        std::array<int, 2> rows{};
+        std::array<int, kTabs.size()> rows{};
         const auto place = [&](std::int32_t id, int page) {
             paged_.emplace_back(id, page);
             return kPageTop + 20 * rows[static_cast<std::size_t>(page)]++;
@@ -718,22 +894,26 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             }
         }
         // noxsdl's switches: copies of the Render GUI checkbox, a row each below.
-        for (const Switch& s : kSwitches) {
+        const auto addSwitch = [&](std::int32_t id) {
             nox::gui::WindowDef d = base;
-            d.id = s.id;
-            d.y = place(s.id, pageOf(s.id));
+            d.id = id;
+            d.y = place(id, pageOf(id));
             d.text.clear();
             advancedDef.children.push_back(std::move(d));
+        };
+        for (const Switch& s : kSwitches) {
+            addSwitch(s.id);
         }
-        // The tabs: copies of the Server Settings' Game tab (the game's tab art), overlapping as
-        // its two do, along the panel's top.
+        // The tabs: copies of the Server Settings' Game tab (the game's tab art, narrower: drawNarrowTab),
+        // overlapping as its two do, along the panel's top.
         const auto servOpts = nox::gui::loadWindowFile(windowDir_ / "servopts.wnd");
         if (const nox::gui::WindowDef* tab = servOpts.find(kServOptsGameTab)) {
-            for (const auto& [id, x] : {std::pair{kTabGeneral, 0}, std::pair{kTabMore, 85}}) {
+            for (std::size_t i = 0; i < kTabs.size(); ++i) {
                 nox::gui::WindowDef t = *tab;
-                t.id = id;
-                t.x = x;
+                t.id = kTabs[i];
+                t.x = static_cast<int>(i) * kTabStep;
                 t.y = 0;
+                t.width = kTabAcross;
                 t.height = kTabHeight;
                 t.status = st::Image | st::Enabled;
                 t.group = kTabGroup; // (a group of their own: a click turns only the other off)
@@ -764,37 +944,48 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         label.width = 64;
         const nox::gui::Color none{0, 0, 0, true};
         label.enabledColor = label.disabledColor = label.backgroundColor = label.hiliteColor = none;
-        // The mouse's speed: a label with the speed, and a slider across (the game's are all
+        // A slider's row: a label with its value, and a slider across (the game's are all
         // upright volume sliders, too tall for a row).
-        const int mouseY = place(kMouseLabel, 0);
-        paged_.emplace_back(kMouseSlider, 0);
-        nox::gui::WindowDef mouseLabel = label;
-        mouseLabel.id = kMouseLabel;
-        mouseLabel.y = mouseY;
-        mouseLabel.width = 90;
-        advancedDef.children.push_back(mouseLabel);
         nox::gui::WindowDef slider = plain;
-        slider.id = kMouseSlider;
         slider.type = nox::gui::WindowType::HorzSlider;
         slider.typeName = "HORZSLIDER";
         slider.status = st::Enabled | st::NoFocus;
         slider.style = nox::gui::style::HorzSlider | nox::gui::style::MouseTrack;
-        slider.data = nox::gui::SliderData{kMouseSpeedMin, kMouseSpeedMax};
-        slider.x = base.x + 92;
-        slider.y = mouseY + 1;
-        slider.width = 88;
         slider.height = 13;
-        slider.enabledColor = {150, 110, 40};
+        slider.enabledColor = kSliderTrack;
         slider.hiliteColor = {240, 180, 42};
         slider.backgroundColor = {16, 12, 8};
         slider.selectedColor = {240, 180, 42};
         slider.disabledColor = {24, 24, 24};
-        advancedDef.children.push_back(slider);
-        // Smoothing and Display: the game has no combo box, so a label, a button showing the
+        const auto placeSlider = [&](std::int32_t labelId, std::int32_t sliderId, int least, int most) {
+            constexpr int kLabelWidth = 90;
+            const int page = pageOf(labelId);
+            const int y = place(labelId, page);
+            paged_.emplace_back(sliderId, page);
+            nox::gui::WindowDef l = label;
+            l.id = labelId;
+            l.y = y;
+            l.width = kLabelWidth;
+            advancedDef.children.push_back(std::move(l));
+            nox::gui::WindowDef s = slider;
+            s.id = sliderId;
+            s.data = nox::gui::SliderData{least, most};
+            s.x = base.x + kLabelWidth + 2;
+            s.y = y + 1;
+            s.width = 180 - kLabelWidth - 2;
+            advancedDef.children.push_back(std::move(s));
+        };
+        placeSlider(kMouseLabel, kMouseSlider, kMouseSpeedMin, kMouseSpeedMax);
+        // The Lighting page: under Auto Ambient, what it's instead of, then the extra looks.
+        placeSlider(kAmbientLabel, kAmbientSlider, kAmbientMin, kAmbientMax);
+        for (const LookSwitch& l : kLooks) {
+            addSwitch(l.id);
+        }
+        // Lighting, Smoothing and Display: the game has no combo box, so a label, a button showing the
         // choice and the choices as buttons under it while it's open, in the panel's colours.
         // (The choices go first in the panel: its first child is on top, drawn last, so an open
         // list covers the rows below it; the mouse finds the last first, so showDrop turns the
-        // other drop-down's button off under it.)
+        // other drop-downs' buttons off under it.)
         std::vector<nox::gui::WindowDef> lists;
         for (const DropDown& d : drops()) {
             const int y = place(d.label, pageOf(d.label));
@@ -833,23 +1024,10 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         }
         advancedDef.children.insert(advancedDef.children.begin(), std::make_move_iterator(lists.begin()),
                                     std::make_move_iterator(lists.end()));
-        // (noxcpp) Interface Size and Text Size: the mouse's label and slider again, the last rows of
-        // the More page (under Weather Effects, whose list opens over them: showDrop).
-        for (const auto& [labelId, sliderId, least, most] :
-             {std::tuple{kInterfaceLabel, kInterfaceSlider, a11y::kInterfaceMin, a11y::kInterfaceMax},
-              std::tuple{kTextLabel, kTextSlider, a11y::kTextMin, a11y::kTextMax}}) {
-            const int y = place(labelId, 1);
-            paged_.emplace_back(sliderId, 1);
-            nox::gui::WindowDef l = mouseLabel;
-            l.id = labelId;
-            l.y = y;
-            advancedDef.children.push_back(l);
-            nox::gui::WindowDef sl = slider;
-            sl.id = sliderId;
-            sl.y = y + 1;
-            sl.data = nox::gui::SliderData{least, most};
-            advancedDef.children.push_back(sl);
-        }
+        // (noxcpp) Interface Size and Text Size: the last rows of the More page (under Weather
+        // Effects, whose list opens over them: showDrop).
+        placeSlider(kInterfaceLabel, kInterfaceSlider, a11y::kInterfaceMin, a11y::kInterfaceMax);
+        placeSlider(kTextLabel, kTextSlider, a11y::kTextMin, a11y::kTextMax);
     }
     advanced_ = gui_.load(advancedDef, proc);
     for (const Switch& s : kSwitches) {
@@ -857,7 +1035,13 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             w->text = nox::l10n::tr(s.label); // (not string-table ids)
         }
     }
-    for (const auto& [id, label] : {std::pair{kSmoothLabel, NOX_TRC("options.label.smoothing", "Smoothing")},
+    for (const LookSwitch& l : kLooks) {
+        if (gui::Window* w = advanced_->find(l.id)) {
+            w->text = nox::l10n::tr(l.label);
+        }
+    }
+    for (const auto& [id, label] : {std::pair{kLightLabel, NOX_TRC("options.label.lighting", "Lighting")},
+                                    std::pair{kSmoothLabel, NOX_TRC("options.label.smoothing", "Smoothing")},
                                     std::pair{kDisplayLabel, NOX_TRC("options.label.display", "Display")},
                                     std::pair{kWeatherLabel, NOX_TRC("options.label.weather", "Weather Effects")}}) {
         if (gui::Window* w = advanced_->find(id)) {
@@ -867,7 +1051,8 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // ((noxcpp) The labels beside a list or slider, on both pages, one line each in the small font
     // alike, whatever their lengths: none falls to the small font by its length while the one
     // beside it stays large.)
-    for (const std::int32_t id : {kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
+    for (const std::int32_t id :
+         {kLightLabel, kAmbientLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true;
             w->largeFont = false;
@@ -886,9 +1071,11 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         }
     }
     for (const auto& [id, label] : {std::pair{kTabGeneral, NOX_TRC("options.tab.general", "General")},
-                                    std::pair{kTabMore, NOX_TRC("options.tab.more", "More")}}) {
+                                    std::pair{kTabMore, NOX_TRC("options.tab.more", "More")},
+                                    std::pair{kTabLighting, NOX_TRC("options.tab.lighting", "Lighting")}}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->text = label;
+            w->draw = drawNarrowTab;
         }
     }
     advanced_->status |= nox::gui::status::Above; // (a child of the Options window in the game, over it)
@@ -961,6 +1148,9 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     for (const Switch& s : kSwitches) {
         gui::setChecked(advanced_->find(s.id), extras_.*s.field);
     }
+    for (const LookSwitch& l : kLooks) {
+        gui::setChecked(advanced_->find(l.id), std::ranges::any_of(l.looks, [this](auto look) { return extras_.looks.*look; }));
+    }
     for (const DropDown& d : drops()) {
         setDropText(d);
     }
@@ -968,6 +1158,11 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         s->sliderValue = std::clamp(extras_.sliderSpeed(), kMouseSpeedMin, kMouseSpeedMax);
     }
     setMouseText();
+    if (gui::Window* sl = advanced_->find(kAmbientSlider)) {
+        sl->sliderValue = extras_.ambientLight;
+    }
+    setAmbientText();
+    setLooksUsable();
     if (gui::Window* sl = advanced_->find(kInterfaceSlider)) {
         sl->sliderValue = a11y::interfacePercent(extras_.interfaceSize);
     }
@@ -977,7 +1172,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     setSizeTexts();
     setExtraEnabled(kHdImages, extras_.hdAvailable); // greyed without an image pack
     setExtraEnabled(kUpdateCheck, extras_.updateLocation); // (noxcpp) greyed without updateloc.txt
-    for (const auto id : {kBloom, kPerPixelLight, kSmoothEffects, kHdSpellFx, kWeatherBox}) {
+    for (const auto id : {kBloom, kLightBox, kSmoothEffects, kHdSpellFx, kWeatherBox}) {
         if (!extras_.gpu) {
             setExtraEnabled(id, false); // they need the GPU renderer's shaders (off with --no-gpu)
         }
@@ -986,8 +1181,8 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     showPage(0); // (it opens on General)
     // (noxcpp) The game controller's LB / RB: the panel's tabs.
     gui_.setNavTabs([this](int step) {
-        const std::array<gui::Window*, 2> tabs{advanced_ ? advanced_->find(kTabGeneral) : nullptr,
-                                               advanced_ ? advanced_->find(kTabMore) : nullptr};
+        std::array<gui::Window*, kTabs.size()> tabs{};
+        std::ranges::transform(kTabs, tabs.begin(), [this](std::int32_t id) { return advanced_ ? advanced_->find(id) : nullptr; });
         return gui_.stepTabs(tabs, step);
     });
 
@@ -1024,15 +1219,16 @@ void OptionsWindow::showPage(int page)
             w->show(on == page);
         }
     }
-    gui::setChecked(advanced_->find(kTabGeneral), page == 0);
-    gui::setChecked(advanced_->find(kTabMore), page == 1);
-    // The lit tab over the other where they overlap: the earlier child is drawn last.
+    const std::int32_t lit = kTabs[static_cast<std::size_t>(std::clamp(page, 0, static_cast<int>(kTabs.size()) - 1))];
+    for (const std::int32_t id : kTabs) {
+        gui::setChecked(advanced_->find(id), id == lit);
+    }
+    // The lit tab over the others where they overlap: the earlier child is drawn last.
     auto& kids = advanced_->children;
-    const auto at = [&](std::int32_t id) { return std::ranges::find_if(kids, [id](const auto& c) { return c->id == id; }); };
-    const auto lit = at(page == 1 ? kTabMore : kTabGeneral);
-    const auto other = at(page == 1 ? kTabGeneral : kTabMore);
-    if (lit != kids.end() && other != kids.end() && other < lit) {
-        std::iter_swap(lit, other);
+    const auto first = std::ranges::find_if(kids, [](const auto& c) { return std::ranges::find(kTabs, c->id) != kTabs.end(); });
+    const auto shown = std::ranges::find_if(kids, [lit](const auto& c) { return c->id == lit; });
+    if (first != kids.end() && shown != kids.end()) {
+        std::iter_swap(first, shown);
     }
 }
 
@@ -1119,6 +1315,19 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         }
         return true;
     }
+    // Ambient Light, in its steps, applied as it moves.
+    if (message == gui::SliderChanged && from.id == kAmbientSlider) {
+        const int percent = a11y::stepped(from.sliderValue, kAmbientMin, kAmbientMax, kAmbientStep);
+        from.sliderValue = percent;
+        if (percent != extras_.ambientLight) {
+            extras_.ambientLight = percent;
+            setAmbientText();
+            if (callbacks_.onExtras) {
+                callbacks_.onExtras(extras_);
+            }
+        }
+        return true;
+    }
     // (noxcpp) Interface Size and Text Size, in their steps, applied as they move.
     if (message == gui::SliderChanged && (from.id == kInterfaceSlider || from.id == kTextSlider)) {
         const bool ui = from.id == kInterfaceSlider;
@@ -1182,8 +1391,8 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         return false;
     }
     gui_.resources().sound(inAdvanced ? 0x2FE : 0x399);
-    if (from.id == kTabGeneral || from.id == kTabMore) {
-        showPage(from.id == kTabMore ? 1 : 0);
+    if (const auto tab = std::ranges::find(kTabs, from.id); tab != kTabs.end()) {
+        showPage(static_cast<int>(tab - kTabs.begin()));
         return true;
     }
     // The drop-downs: a button opens and shuts its list (shutting the other), a choice takes and
@@ -1205,6 +1414,8 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
             showDrop(d, false);
             gui_.padFocus(advanced_->find(d.box));
             setDropText(d);
+            setAmbientText(); // (Lighting's: there with dynamic shadows alone)
+            setLooksUsable();
             if (callbacks_.onExtras) {
                 callbacks_.onExtras(extras_);
             }
@@ -1275,6 +1486,16 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
     }
     if (const auto s = std::ranges::find(kSwitches, from.id, &Switch::id); s != kSwitches.end()) {
         extras_.*s->field = (from.state & gui::kPressed) != 0;
+        setAmbientText(); // (greyed with Auto Ambient)
+        if (callbacks_.onExtras) {
+            callbacks_.onExtras(extras_);
+        }
+        return true;
+    }
+    if (const auto l = std::ranges::find(kLooks, from.id, &LookSwitch::id); l != kLooks.end()) {
+        for (const auto look : l->looks) {
+            extras_.looks.*look = (from.state & gui::kPressed) != 0;
+        }
         if (callbacks_.onExtras) {
             callbacks_.onExtras(extras_);
         }

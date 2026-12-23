@@ -9,7 +9,8 @@
 // player's: update.hpp's protectedPath) to a staging folder, swaps them in (the old ones moved aside,
 // every move undone if one fails) and starts the new program; or Skip. Then, with the HD images pack
 // installed, a newer pack is offered the same way (its size said): downloaded beside the pack in
-// use and put in its place at the next start (Restart Now, or Later).
+// use and put in its place at the next start (Restart Now, or Later), and with it the shadow masks made
+// for it (video_shadows.nxs: noxcore/video/shadow_pack.hpp), where its release has them.
 #pragma once
 
 #include "noxcore/update/install.hpp"

@@ -387,7 +387,7 @@ std::vector<Console::Command> consoleCommands(App& app)
     c.push_back({"nx", Console::kNoxsdl, "noxcpp's test commands on a game NoX Core hosts (nx help)", hostOnly});
     // (Tests) a weather drawn here as a mod's nox.weather would set it, in place of the server's.
     c.push_back({"weather", Console::kNoxsdl,
-                 "rain|snow|storm|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off: the weather drawn here (tests)",
+                 "rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off: the weather drawn here (tests)",
                  [&app, &con](const Args& a) {
                      namespace wx = nox::modes::script::weather;
                      const std::string kind = a.empty() ? std::string() : a[0];
@@ -396,9 +396,9 @@ std::vector<Console::Command> consoleCommands(App& app)
                          con.print("weather: the server's", Yellow);
                          return;
                      }
-                     const wx::Kind k = kind == "rain" ? wx::Kind::Rain : kind == "snow" ? wx::Kind::Snow : kind == "storm" ? wx::Kind::Storm : wx::Kind::None;
+                     const wx::Kind k = kind == "rain" ? wx::Kind::Rain : kind == "snow" ? wx::Kind::Snow : kind == "storm" ? wx::Kind::Storm : kind == "fog" ? wx::Kind::Fog : wx::Kind::None;
                      if (k == wx::Kind::None && kind != "none") {
-                         con.print("weather rain|snow|storm|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off", Grey);
+                         con.print("weather rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off", Grey);
                          return;
                      }
                      const auto number = [&a](std::size_t i, double fallback) { return a.size() > i ? std::strtod(a[i].c_str(), nullptr) : fallback; };
@@ -644,8 +644,35 @@ std::vector<Console::Command> consoleCommands(App& app)
         {"gridlight", Console::kNoxsdl, "[on|off]: the game's light grid instead of per-pixel (--grid-light)",
          [&app, onOff, says, extras](const Args& a) {
              const bool grid = onOff(a, !app.light.perPixel());
-             extras([grid](OptionsWindow::Extras& e) { e.perPixelLight = !grid; });
+             extras([grid](OptionsWindow::Extras& e) { e.lighting = grid ? e.kLightGrid : std::max(e.lighting, e.kLightPixel); });
              says("gridlight", !app.light.perPixel());
+         }},
+        {"dynamicshadows", Console::kNoxsdl, "[on|off]: walls and objects stop the lights (--dynamic-shadows)",
+         [&app, &con, onOff, says, extras](const Args& a) {
+             const bool on = onOff(a, app.light.shadows());
+             extras([on](OptionsWindow::Extras& e) { e.lighting = on ? e.kLightShadows : std::min(e.lighting, e.kLightPixel); });
+             if (app.shadowSetup.waiting) {
+                 con.print("dynamicshadows on, once their masks are made (it's asked about now)", Yellow);
+                 return;
+             }
+             says("dynamicshadows", app.light.shadows());
+         }},
+        {"lightlooks", Console::kNoxsdl, "[LIST]: dynamic shadows' extra looks: names, all, none, or -name,+name (--light-looks)",
+         [&app, &con](const Args& a) {
+             if (!a.empty() && !app.dynamic.looks.set(a[0])) {
+                 LightLooks all;
+                 all.set("all");
+                 con.print("lightlooks: names are " + all.text(), Grey);
+             }
+             con.print("lightlooks " + app.dynamic.looks.text() + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
+         }},
+        {"ambientlight", Console::kNoxsdl, "[20-100|auto]: how much of a map's own light dynamic shadows leave, percent, or by the place (--ambient-light)",
+         [&app, &con, extras](const Args& a) {
+             if (!a.empty()) {
+                 extras([&a](OptionsWindow::Extras& e) { e.setAmbient(a[0]); });
+             }
+             const std::string now = app.dynamic.autoAmbientOn ? "auto (" + std::to_string(app.dynamic.autoAmbient.percent()) + "% here)" : std::to_string(app.dynamic.ambientLight);
+             con.print("ambientlight " + now + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
          }},
         {"stockeffects", Console::kNoxsdl, "[on|off]: the effects' pixel shapes and sprites: Smooth Spell FX and HD FX off (--stock-effects)",
          [onOff, says, extras](const Args& a) {

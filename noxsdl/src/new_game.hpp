@@ -40,6 +40,7 @@ void freshGameState(App& app)
     app.flightFrame = 0;
     app.npcPicks.clear();
     app.animTracks.clear();
+    app.dynamic.clear();
     app.boulderRolls.clear();
     app.anchors.clear();
     app.centred.clear();

@@ -12,6 +12,7 @@ file noxsdl/src/console_commands.cpp   # the developer console's commands and re
 file noxsdl/src/console.cpp            # the developer console
 file noxsdl/src/command_line.cpp       # command line switches and their help
 file noxsdl/src/log_output.cpp         # the log
+file noxsdl/src/outdoors.cpp           # parts of thing.bin's floor, wall and thing names
 
 # (noxcpp) The updater's reasons for a failed update, technical, as noxcore's own (update/install.cpp): shown
 # after the translated "The update didn't go through:" and in the log.
@@ -22,3 +23,13 @@ noxsdl/src/updater.cpp: "can't write "
 # the 3D view's model pack: an entry name it looks up, and the game's own flame thing name
 noxsdl/src/view3d.cpp: "Wall_%s_%02u_v%u"
 noxsdl/src/view3d.cpp: "Flame"
+# the light of the game's missiles, by their thing names
+noxsdl/src/missile_lights.cpp: "Pixie"
+noxsdl/src/missile_lights.cpp: "Fireball"
+noxsdl/src/missile_lights.cpp: "Explosion"
+# the shadows that are things of their own, found by their things' names
+noxsdl/src/light_occluders.cpp: "Shadow"
+noxsdl/src/light_occluders.cpp: "Tall"
+noxsdl/src/light_occluders.cpp: "Back"
+# noxcore.cfg's names
+noxsdl/src/app_settings.cpp: "Language"

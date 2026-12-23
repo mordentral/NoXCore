@@ -1,16 +1,10 @@
-// video.bag images decoded on request, keeping a few decompressed segments (neighbouring frames
-// usually share one). Not thread-safe: give each thread its own.
+// Where the game's files are, and video.bag's images decoded on request (noxcore/video/image_source.hpp).
 #pragma once
 
-#include "noxcore/video/sprite.hpp"
-#include "noxcore/video/video_bag.hpp"
+#include "noxcore/video/image_source.hpp"
 
-#include <cstdint>
 #include <filesystem>
-#include <list>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 namespace videotools {
 
@@ -35,22 +29,9 @@ std::filesystem::path locateGameDir(const std::filesystem::path& exeDir);
 /// `name` (video_export, ai) beside the build's NOX_GAME_DIR; empty if that was left empty.
 std::filesystem::path besideConfiguredGameDir(std::string_view name);
 
-class ImageSource {
+class ImageSource : public nox::video::ImageSource {
 public:
-    explicit ImageSource(const GamePaths& paths);
-
-    const nox::video::VideoBag& bag() const { return bag_; }
-
-    /// Decodes one image. Throws FormatError / std::system_error.
-    nox::video::DecodedImage decode(std::int32_t index);
-    /// One image's bytes as stored. Throws FormatError / std::system_error.
-    std::vector<std::uint8_t> imageBytes(std::int32_t index);
-
-private:
-    const std::vector<std::uint8_t>& segment(std::uint32_t index);
-
-    nox::video::VideoBag bag_;
-    std::list<std::pair<std::uint32_t, std::vector<std::uint8_t>>> segments_; // most recent first
+    explicit ImageSource(const GamePaths& paths) : nox::video::ImageSource(paths.bag, paths.idx) {}
 };
 
 } // namespace videotools

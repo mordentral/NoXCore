@@ -27,6 +27,8 @@
 //   bloom_bright  the bright parts of light sources' sprites, for the bloom.
 //   fx_light   the game's light formula per screen pixel (lighting.hpp; --grid-light keeps the
 //              game's 23-unit grid).
+//   fx_light_shadow  fx_light with the walls and objects in each light's way (dynamic shadows:
+//              light_shadow.hpp). Optional: without it the lights shine through everything, as ever.
 //   pending    a map editor session's pending edits greyed, and what they remove as hatched
 //              ghosts (SpriteCache::renderPending). Optional:
 //              without it SpriteCache::pendingCopy makes the same look on the CPU.
@@ -90,9 +92,17 @@ public:
     /// nox.weather's rain, snow, storm and wind (shaders/weather.frag.hlsl); null if it couldn't
     /// be made (no weather is drawn then).
     SDL_GPURenderState* weather() const { return weather_; }
+    /// Its haze in the air (shaders/haze.frag.hlsl; air_light.hpp); null likewise.
+    SDL_GPURenderState* haze() const { return haze_; }
     /// HD Spell FX's water (shaders/fx_water.frag.hlsl): no render state of its own (HdWater makes
     /// one, which binds the water's base as its second texture). Null if it couldn't be made.
     SDL_GPUShader* water() const { return water_; }
+    /// Dynamic shadows' light (shaders/fx_light_shadow.frag.hlsl): no render state of its own either
+    /// (LightMap makes one, which binds its shadow table). Null if it couldn't be made.
+    SDL_GPUShader* lightShadow() const { return lightShadow_; }
+    /// A shader for a render state its user makes (dynamic shadows' extra looks: light_looks.hpp), kept here till the
+    /// others go. Null (logged) if it couldn't be made.
+    SDL_GPUShader* make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers);
 
 private:
     GpuShaders() = default;
@@ -117,7 +127,9 @@ private:
     SDL_GPURenderState* gamma_ = nullptr;
     SDL_GPURenderState* pending_ = nullptr;
     SDL_GPURenderState* weather_ = nullptr;
+    SDL_GPURenderState* haze_ = nullptr;
     SDL_GPUShader* water_ = nullptr;
+    SDL_GPUShader* lightShadow_ = nullptr;
 };
 
 } // namespace noxsdl

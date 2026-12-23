@@ -451,7 +451,10 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                         at = end + 1;
                     }
                     a.hanging = airborne && noCollide && !a.editorOnly;
+                    a.airborne = airborne;
                 }
+                const std::string_view collide = def->lastAttribute("COLLIDE").value_or("NoCollide");
+                a.solid = !noCollide && !allowOverlap && !collide.starts_with("NoCollide") && !collide.starts_with("PickupCollide");
                 // EXTENT CIRCLE r, or BOX w h: the collision shape (a box's radius: half its larger side).
                 // (Its whole numbers: pick::Extent's; the hover's shape below takes its decimals.)
                 const std::optional<pick::Extent> extent = pick::extentOf(*def);
@@ -519,6 +522,8 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                     a.classes |= nox::things::ObjectClass::Pickup; // the client's WEIGHT reader
                 }
                 a.visibleEnable = (a.classes & nox::things::ObjectClass::VisibleEnable) != 0;
+                // (Candles and lanterns are what's turned on and off of the things with a weight; the torches aren't.)
+                a.foundByGlow = (a.classes & nox::things::ObjectClass::Pickup) && !a.visibleEnable && !a.name.starts_with("Torch");
                 a.floorDecal = scene::floorDecal(a.below, a.editorOnly, a.drawName, a.classes, allowOverlap, noCollide, ownerVisible);
                 a.fades = nox::client::drawFades(a.drawName);
                 // (By its kind: a type a mod or content pack made like one of these looks as it.)

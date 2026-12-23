@@ -2,6 +2,7 @@
 #include "weather.hpp"
 
 #include "audio.hpp"
+#include "render_target.hpp"
 
 #include "noxcore/audio/sound_names.hpp"
 
@@ -56,6 +57,7 @@ WeatherFx::Mix WeatherFx::mixOf(const wx::State& s)
         m.rain = k;
         m.storm = k;
         break;
+    case wx::Kind::Fog: m.fog = k; break;
     case wx::Kind::None: break;
     }
     // (Clockwise on screen from straight up: up is -y on the screen and on the ground.)
@@ -76,7 +78,7 @@ float WeatherFx::random()
 
 bool WeatherFx::active() const
 {
-    return mix_.rain > 0 || mix_.snow > 0 || mix_.storm > 0 || mix_.windX != 0 || mix_.windY != 0 || !rain_.empty() || !snow_.empty() ||
+    return mix_.rain > 0 || mix_.snow > 0 || mix_.storm > 0 || mix_.fog > 0 || mix_.windX != 0 || mix_.windY != 0 || !rain_.empty() || !snow_.empty() ||
            !splashes_.empty() || !motes_.empty() || !gusts_.empty() || flash_ > 0;
 }
 
@@ -107,7 +109,7 @@ void WeatherFx::update(const wx::Told& told, std::uint64_t nowNs, const Camera& 
         fadeAt_ += dt;
         const float k = smooth(fadeAt_ / fadeLength_);
         mix_ = {lerp(from_.rain, target_.rain, k), lerp(from_.snow, target_.snow, k), lerp(from_.storm, target_.storm, k),
-                lerp(from_.windX, target_.windX, k), lerp(from_.windY, target_.windY, k)};
+                lerp(from_.fog, target_.fog, k), lerp(from_.windX, target_.windX, k), lerp(from_.windY, target_.windY, k)};
     }
     if (level != level_) {
         level_ = level;
@@ -121,6 +123,7 @@ void WeatherFx::update(const wx::Told& told, std::uint64_t nowNs, const Camera& 
     }
     if (level_ == Level::Off || !active()) {
         flash_ = 0;
+        flashLight_.reset();
         thunderPending_ = false;
         return;
     }
@@ -128,6 +131,9 @@ void WeatherFx::update(const wx::Told& told, std::uint64_t nowNs, const Camera& 
     // The wind comes in waves.
     const auto t = static_cast<float>(std::fmod(clock_, 10000.0));
     gust_ = 0.9f + 0.22f * std::sin(t * 0.83f + 1.7f * std::sin(t * 0.29f)) + 0.13f * std::sin(t * 2.3f + 0.6f * std::sin(t * 0.71f));
+    // (The fog goes with the wind; without one it still creeps.)
+    driftX_ += (mix_.windX * gust_ * 70 + 7) * dt;
+    driftY_ += (mix_.windY * gust_ * 70 + 3) * dt;
     lightning(dt);
     simulate(dt, camera);
 }
@@ -153,6 +159,10 @@ void WeatherFx::lightning(float dt)
             flashAge_ = 0;
             flashPower_ = between(0.65f, 1.0f) * (0.45f + 0.55f * std::min(storm, 1.0f));
             doubleFlash_ = random() < 0.6f;
+            // From up the screen, more or less, so its shadows come towards us; never straight down it.
+            // (Not one of random()'s, which the drops go by.)
+            const std::uint32_t h = seed_ * 2654435761u;
+            flashAngle_ = (0.35f + 0.8f * static_cast<float>(h >> 9 & 0x3FFu) / 1023.0f) * (h >> 31 ? 1.0f : -1.0f);
             thunderIn_ = between(0.35f, 2.4f);
             thunderNear_ = thunderIn_ < 1.1f;
             thunderPending_ = true;
@@ -405,8 +415,9 @@ void WeatherFx::simulate(float dt, const Camera& camera)
     }
 }
 
-Rgb WeatherFx::ambient(Rgb base)
+Rgb WeatherFx::ambient(Rgb base, bool shadows)
 {
+    flashLight_.reset();
     if (level_ == Level::Off || !active()) {
         brightness_ = static_cast<float>(std::max({base[0], base[1], base[2]})) / 255.0f;
         return base;
@@ -420,12 +431,58 @@ Rgb WeatherFx::ambient(Rgb base)
     float g = base[1] * dark * (1 - 0.03f * wet) * (1 - 0.015f * snow);
     float b = base[2] * dark;
     const float f = std::clamp(flash_, 0.0f, 1.0f);
-    r += (255 - r) * f * 0.8f;
-    g += (255 - g) * f * 0.86f;
-    b += (255 - b) * f * 0.95f;
+    // With dynamic shadows this much of it is everywhere, the rest where nothing's in its way.
+    const float even = shadows ? 0.22f : 1.0f;
+    const float moreR = (255 - r) * f * 0.8f, moreG = (255 - g) * f * 0.86f, moreB = (255 - b) * f * 0.95f;
+    if (shadows && f > 0.01f) {
+        SkyLight::Source s;
+        // (Stronger than the even flash it's in place of: against its own shadows it can be.)
+        const float strong = (1 - even) * 1.3f / 255;
+        s.color = {moreR * strong, moreG * strong, moreB * strong};
+        s.dirX = std::sin(flashAngle_);
+        s.dirY = std::cos(flashAngle_);
+        flashLight_ = s;
+    }
+    r += moreR * even;
+    g += moreG * even;
+    b += moreB * even;
     brightness_ = std::max({r, g, b}) / 255.0f;
     const auto byte = [](float v) { return static_cast<std::uint8_t>(std::clamp(std::lround(v), 0L, 255L)); };
     return {byte(r), byte(g), byte(b)};
+}
+
+float WeatherFx::haze() const
+{
+    return level_ == Level::Off ? 0.0f : std::clamp(mix_.fog + 0.6f * mix_.snow, 0.0f, 1.0f);
+}
+
+float WeatherFx::cover() const
+{
+    return level_ == Level::Off ? 0.0f : std::clamp(mix_.fog + mix_.rain + mix_.storm + 0.8f * mix_.snow, 0.0f, 1.0f);
+}
+
+AirLight::Haze WeatherFx::air(bool shadows) const
+{
+    AirLight::Haze h;
+    if (level_ == Level::Off) {
+        return h;
+    }
+    // Each kind's thickness, and what it shows: together while one turns into another.
+    const float fog = 0.62f * std::clamp(mix_.fog, 0.0f, 1.0f);
+    const float snow = shadows ? 0.34f * std::clamp(mix_.snow, 0.0f, 1.0f) : 0.0f;
+    // (Lightning shows in the rain.)
+    const float rain = shadows ? 0.2f * std::clamp(std::max(mix_.rain, mix_.storm), 0.0f, 1.0f) + 0.16f * std::clamp(flash_, 0.0f, 1.0f) : 0.0f;
+    h.thick = fog + snow + rain;
+    if (h.thick > 0) {
+        const auto of = [&](float f, float s, float r) { return (f * fog + s * snow + r * rain) / h.thick; };
+        h.ambient = of(0.8f, 0.25f, 0);
+        h.lights = of(0.95f, 1.2f, 1);
+        h.patchy = of(1, 0.35f, 0);
+        h.color = {of(0.80f, 0.88f, 0.84f), of(0.86f, 0.93f, 0.92f), of(0.92f, 1, 1)};
+    }
+    h.driftX = driftX_;
+    h.driftY = driftY_;
+    return h;
 }
 
 void WeatherFx::quad(SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FPoint d, SDL_FColor color)
@@ -466,18 +523,30 @@ void WeatherFx::flush(SDL_Renderer* renderer, int shape, float z, float w)
     if (vertices_.empty()) {
         return;
     }
-    const float uniforms[4] = {static_cast<float>(shape), static_cast<float>(std::fmod(clock_, 3600.0)), z, w};
+    const float uniforms[12] = {static_cast<float>(shape), static_cast<float>(std::fmod(clock_, 3600.0)), z, w,
+                                air_[0], air_[1], air_[2], air_[3], air_[4], air_[5], air_[6], air_[7]};
+    SDL_Texture* on = airLight_ ? airLight_ : white_;
     SDL_SetGPURenderStateFragmentUniforms(state_, 0, uniforms, sizeof(uniforms));
-    SDL_SetTextureBlendMode(white_, SDL_BLENDMODE_BLEND);
+    const BlendAs blend(on, SDL_BLENDMODE_BLEND);
     SDL_SetGPURenderState(renderer, state_);
-    SDL_RenderGeometry(renderer, white_, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(), static_cast<int>(indices_.size()));
+    SDL_RenderGeometry(renderer, on, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(), static_cast<int>(indices_.size()));
     SDL_SetGPURenderState(renderer, nullptr);
     vertices_.clear();
     indices_.clear();
 }
 
-void WeatherFx::draw(SDL_Renderer* renderer, const Camera& camera, bool lit, const SightMap* sight)
+void WeatherFx::draw(SDL_Renderer* renderer, const Camera& camera, bool lit, const SightMap* sight, SDL_Texture* airLight, Rgb mapLight)
 {
+    airLight_ = airLight;
+    std::ranges::fill(air_, 0.0f);
+    if (airLight) {
+        air_[0] = 1 / static_cast<float>(std::max(camera.viewWidth, 1));
+        air_[1] = 1 / static_cast<float>(std::max(camera.viewHeight, 1));
+        air_[2] = 1;
+        for (std::size_t i = 0; i < 3; ++i) {
+            air_[4 + i] = static_cast<float>(mapLight[i]) / 255;
+        }
+    }
     if (level_ == Level::Off || !state_ || !white_ || !active()) {
         return;
     }
@@ -648,8 +717,9 @@ void WeatherFx::draw(SDL_Renderer* renderer, const Camera& camera, bool lit, con
         }
     }
 
-    if (flash_ > 0.01f) {
-        // The flash over everything (the light pass has the most of it when it's on).
+    if (flash_ > 0.01f && !airLight_) {
+        // The flash over everything (the light pass has the most of it when it's on; with dynamic shadows it's
+        // the rain in the air that shows it: air()).
         const float f = flash_ * (lit ? 0.18f : 0.38f);
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
         SDL_SetRenderDrawColorFloat(renderer, f * 0.82f, f * 0.88f, f, 1);

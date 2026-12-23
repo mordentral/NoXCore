@@ -7,7 +7,8 @@
 namespace noxsdl {
 
 std::optional<std::vector<const Sprite*>> inBetweenLayers(SpriteCache& sprites, std::span<const PlayerLayer> layers,
-                                                          std::span<const SpriteCache::Materials> materials)
+                                                          std::span<const SpriteCache::Materials> materials,
+                                                          bool withoutShadow)
 {
     if (!sprites.hasInBetweens() || layers.empty()) {
         return std::nullopt;
@@ -24,6 +25,9 @@ std::optional<std::vector<const Sprite*>> inBetweenLayers(SpriteCache& sprites, 
         }
         const std::int32_t from = sprites.indexOf(layer.image);
         const std::int32_t to = sprites.indexOf(*layer.next);
+        if (withoutShadow && (sprites.hasPaintedShadow(from) || sprites.hasPaintedShadow(to))) {
+            return std::nullopt;
+        }
         if (from == to) {
             without.push_back(i);
             continue;

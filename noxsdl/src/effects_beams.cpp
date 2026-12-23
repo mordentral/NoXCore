@@ -12,8 +12,11 @@
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
+#include <span>
+#include <utility>
 
 namespace noxsdl {
 
@@ -189,6 +192,94 @@ void Effects::addPointRay(Ray::Kind kind, int x1, int y1, int x2, int y2, std::u
     r.mid = SDL_Point{(x2 - x1) / 2 + x1, (y2 - y1) / 2 + y1};
     r.fade = nox::client::madeAt(frame_.value_or(0));
     rays_.push_back(r);
+}
+
+bool Effects::placeRay(Ray& ray) const
+{
+    if (!ray.mid) {
+        // Made once both its ends are known (the game makes none without them).
+        const auto a = endPoint(ray.from);
+        const auto b = endPoint(ray.to);
+        if (!a || !b) {
+            return false;
+        }
+        const int ax = static_cast<int>(a->x);
+        const int ay = static_cast<int>(a->y);
+        ray.mid = SDL_Point{(static_cast<int>(b->x) - ax) / 2 + ax, (static_cast<int>(b->y) - ay) / 2 + ay};
+    }
+    return true;
+}
+
+// None near another's (a chain's beams): they'd light up each other's shadows.
+void Effects::moveBeamLights(bool on, const SightMap* sight)
+{
+    if (!on) {
+        beamLights_.clear();
+        return;
+    }
+    constexpr float kApart = 130;
+    constexpr float kTwoFrom = 200; // how long a beam has two
+    constexpr float kComesUp = 2;   // (game frames)
+    constexpr float kDies = 7;
+    constexpr float kGlides = 5;
+    const auto passed = static_cast<float>(std::clamp(time_ - std::exchange(beamLightsAt_, time_), 0.0, 1.5)); // (no jump after a hitch)
+    for (BeamLight& b : beamLights_) {
+        b.lit = false;
+    }
+    for (Ray& r : rays_) {
+        Rgb color;
+        float intensity = 54;
+        switch (r.kind) {
+        case Ray::Kind::Lightning:
+        case Ray::Kind::ChainLightning:
+            color = {150, 165, 255};
+            break;
+        case Ray::Kind::GreenBolt:
+            color = {150, 220, 150};
+            break;
+        case Ray::Kind::EnergyBolt:
+            color = {255, 225, 105};
+            intensity = std::min(50.0f + r.width, 58.0f);
+            break;
+        default:
+            continue;
+        }
+        const auto a = endPoint(r.from);
+        const auto b = endPoint(r.to);
+        const float length = a && b ? std::hypot(b->x - a->x, b->y - a->y) : 0;
+        if (length < 1 || !placeRay(r)) {
+            continue;
+        }
+        // (As the scene's sort is about to test it: the whole beam is drawn or none of it.)
+        const TypeArt* art = rayArt(static_cast<int>(r.kind));
+        const auto midX = static_cast<float>(r.mid->x);
+        const auto midY = static_cast<float>(r.mid->y);
+        if (sight && !(art ? sight->drawableSeen(*art, 0, midX, midY, 0, 0, {}) : sight->visible(midX, midY))) {
+            continue;
+        }
+        const SDL_FPoint way{(b->x - a->x) / length, (b->y - a->y) / length};
+        static constexpr std::array<float, 1> kOne{0.55f};
+        static constexpr std::array<float, 2> kTwo{0.25f, 0.85f};
+        for (const float part : length > kTwoFrom ? std::span<const float>(kTwo) : std::span<const float>(kOne)) {
+            const SDL_FPoint at{a->x + way.x * length * part, a->y + way.y * length * part};
+            const auto distance = [&](const BeamLight& l) { return std::hypot(l.at.x - at.x, l.at.y - at.y); };
+            const auto near = std::ranges::min_element(beamLights_, {}, distance);
+            if (near == beamLights_.end() || distance(*near) >= kApart) {
+                beamLights_.push_back({at, way, color, intensity, 0, beamLightsMade_ += 4, true});
+            } else if (!near->lit) {
+                const float glide = std::min(passed / kGlides, 1.0f);
+                near->at = {std::lerp(near->at.x, at.x, glide), std::lerp(near->at.y, at.y, glide)};
+                near->way = way;
+                near->color = color;
+                near->intensity = intensity;
+                near->lit = true;
+            }
+        }
+    }
+    for (BeamLight& b : beamLights_) {
+        b.strength = std::clamp(b.strength + (b.lit ? passed / kComesUp : -passed / kDies), 0.0f, 1.0f);
+    }
+    std::erase_if(beamLights_, [](const BeamLight& b) { return !b.lit && b.strength <= 0; });
 }
 
 void Effects::spawnOrb(std::string_view type, int x, int y, int targetX, int targetY, std::optional<int> speed)

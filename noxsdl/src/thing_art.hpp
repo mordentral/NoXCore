@@ -63,6 +63,8 @@ struct TypeArt {
     /// fireplaces, the gauntlet exits); nullopt: all round.
     std::optional<lightcone::Cone> lightCone;
     bool flicker = false;        ///< FLAGS has FLICKER
+    /// Its light is only there for it to be found by: what can be picked up, but for the lamps (candles, lanterns, torches).
+    bool foundByGlow = false;
     bool editorOnly = false;     ///< FLAGS has EDIT_VISIBLE: markers such as PlayerStart
     bool visibleEnable = false;  ///< CLASS has VISIBLE_ENABLE: told when it's turned on or off (drawn off: hiddenWhileOff)
     /// The DRAW and CLIENTUPDATE function names: effects.hpp runs the ones that make effects.
@@ -81,6 +83,14 @@ struct TypeArt {
     /// FLAGS has AIRBORNE and NO_COLLIDE, not EDIT_VISIBLE: a wall hanging (shields,
     /// banners, torches), drawn after the back walls and before every sorted object.
     bool hanging = false;
+    bool airborne = false;   ///< FLAGS has AIRBORNE: a flying creature, or a thing fixed on a wall
+    /// Something bumps into it and stops: a COLLIDE function but a pickup's, and no NO_COLLIDE or
+    /// ALLOW_OVERLAP (a trap's glyph, a plate, an arch) in its FLAGS.
+    bool solid = false;
+    mutable float standing = -1; ///< standingHeight's answer (light_receivers.hpp), once it's been asked for
+    mutable std::optional<bool> casts; ///< castsShadow's (light_occluders.hpp), likewise
+    mutable std::optional<bool> castersShadow; ///< shadowOfCaster's, likewise
+    mutable std::optional<bool> outlined; ///< throwsOutline's (shadow_outlines.hpp), likewise
     /// A BELOW thing the scene draws with the floor's decals (the scene's second list: StaticDraw
     /// or StaticRandomDraw, not PICKUP or VISIBLE_ENABLE, ALLOW_OVERLAP, NO_COLLIDE or IMMOBILE,
     /// not OWNER_VISIBLE): Fade Objects never fades it.

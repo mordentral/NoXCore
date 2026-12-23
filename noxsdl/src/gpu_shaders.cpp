@@ -38,6 +38,26 @@ bool GpuShaders::add(SDL_Renderer* renderer, const char* name, ShaderId id, std:
     return true;
 }
 
+SDL_GPUShader* GpuShaders::make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers)
+{
+    const ShaderCode code = embeddedShader(id, format_);
+    SDL_GPUShaderCreateInfo info{};
+    info.code = code.code;
+    info.code_size = code.size;
+    info.entrypoint = code.entrypoint;
+    info.format = format_;
+    info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    info.num_samplers = samplers;
+    info.num_uniform_buffers = uniformBuffers;
+    SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
+    if (shader) {
+        shaders_.push_back(shader);
+    } else {
+        SDL_Log("gpu: %s shader: %s", name, SDL_GetError());
+    }
+    return shader;
+}
+
 std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
 {
 #if defined(NOXSDL_HAVE_DXIL) || defined(NOXSDL_HAVE_SPIRV)
@@ -77,6 +97,10 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
     if (!out->add(renderer, "weather", ShaderId::weather, 1, out->weather_)) {
         out->weather_ = nullptr;
     }
+    // The haze in the air under it: on its own too (without it there's no fog).
+    if (!out->add(renderer, "haze", ShaderId::haze, 1, out->haze_)) {
+        out->haze_ = nullptr;
+    }
     // The material shader for BC7 images: no render state of its own (GpuAtlas makes one per
     // material page, which binds the page as its second texture).
     const ShaderCode splitCode = embeddedShader(ShaderId::material_split, format);
@@ -111,6 +135,10 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
     } else {
         SDL_Log("gpu: fx_water shader: %s (HD Spell FX draws the water floors as they are)", SDL_GetError());
     }
+    // Dynamic shadows' light: on its own, its render state made with its table (LightMap::setShadows).
+    // Without it the lights shine through everything, as ever.
+    // (Its samplers: the white pixel SDL binds, the table, the outlines' masks.)
+    out->lightShadow_ = out->make("fx_light_shadow", ShaderId::fx_light_shadow, 3, 1);
     SDL_Log("gpu: shaders on %s", SDL_GetGPUDeviceDriver(device));
     return out;
 #else
@@ -121,7 +149,7 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
 
 GpuShaders::~GpuShaders()
 {
-    for (SDL_GPURenderState* state : {material_, disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_}) {
+    for (SDL_GPURenderState* state : {material_, disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_}) {
         if (state) {
             SDL_DestroyGPURenderState(state);
         }

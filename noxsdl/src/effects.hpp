@@ -150,7 +150,11 @@ public:
     /// The light every effect gives: they're all LIGHT things. `glowLights` (per-pixel lighting):
     /// also a light under every glowing particle and spark and along lightning and energy bolts,
     /// which the game's glows don't give, so effects light what's round them.
-    void lights(std::vector<LightSource>& out, bool glowLights = false) const;
+    /// `dynamicShadows`: what blows up in fire flares and dies away (missile_lights.hpp).
+    void lights(std::vector<LightSource>& out, bool glowLights = false, bool dynamicShadows = false) const;
+    /// Dynamic shadows, before lights(): the light or two on each lightning or energy bolt, moved on to now. Only one
+    /// that's drawn has them: in `sight` (null: all are). `on` false: there are none.
+    void moveBeamLights(bool on, const SightMap* sight);
 
     /// Screen shake (MSG_FX_JIGGLE): world units to add to the camera's y this game frame.
     int jiggle() const { return jiggle_; }
@@ -312,6 +316,17 @@ private:
         nox::client::FadeState fade;
         bool shown = true;
     };
+    /// Dynamic shadows: a light on a beam that throws shadows (its row of small ones light up each other's). It lives
+    /// on between frames, so it glides along as the bolt finds another target, and dies away after it.
+    struct BeamLight {
+        SDL_FPoint at{};       ///< on the straight line between the beam's ends
+        SDL_FPoint way{};      ///< the beam's direction
+        Rgb color{};
+        float intensity = 0;
+        float strength = 0;    ///< 0-1: how far it has come up or died away
+        std::uint32_t seed = 0;
+        bool lit = false;      ///< there's a beam there this frame
+    };
     /// A glow orb flying to a point (LinearOrbUpdateDraw + GlowOrbDraw): drain mana, heal and
     /// charm orbs.
     struct Orb {
@@ -353,6 +368,7 @@ private:
         std::uint32_t firstSeen = 0;  ///< the step it appeared
         int magicSize = 0;            ///< MagicDraw / MagicMissileDraw's size this frame
         std::optional<LightSource> light; ///< set by its DRAW function each frame
+        float evenLight = 43; ///< the same light's intensity evened out over its last frames (dynamic shadows)
         std::uint32_t seen = 0;           ///< the last step it was there
         /// A fist or meteor's fall (MSG_FX_DELTAZ_SPELL_START, then FistUpdateDraw /
         /// MeteorUpdateDraw): its height and speed, which replace the drawable's Z.
@@ -496,6 +512,8 @@ private:
     void spawnOrb(std::string_view type, int x, int y, int targetX, int targetY, std::optional<int> speed = {});
     void lightningParticles(std::string_view spark, SDL_FPoint from, SDL_FPoint to, std::uint32_t frame);
     void stepRays(std::uint32_t frame);
+    /// Where `ray`'s drawable stands (Ray::mid), once both its ends are known. False: not yet.
+    bool placeRay(Ray& ray) const;
     /// `drawnOnly`: only the orbs whose DRAW moves them (a paused game's drawn frame).
     void stepOrbs(std::uint32_t frame, bool drawnOnly = false);
     SDL_FPoint killerPosition(const UndeadKiller& k, double frame) const;
@@ -513,8 +531,9 @@ private:
 
 public:
     /// The light a drawable's DRAW function gives it this frame (a missile's flicker), if it
-    /// sets one; use it instead of the type's.
-    std::optional<LightSource> drawableLight(std::uint16_t netCode) const;
+    /// sets one; use it instead of the type's. `even`: evened out over the last frames, for dynamic
+    /// shadows (the shadows it throws would flicker with it).
+    std::optional<LightSource> drawableLight(std::uint16_t netCode, bool even) const;
     /// The height a falling fist or meteor is drawn at (its client update sets it), blended
     /// between game frames; nullopt for other drawables.
     std::optional<float> drawableZ(std::uint16_t netCode, std::uint16_t typeId) const;
@@ -560,6 +579,17 @@ private:
     std::uint32_t puffSeed_ = 1;
     std::vector<Spawner> spawners_;
     std::vector<Ray> rays_;
+    std::vector<BeamLight> beamLights_;
+    std::uint32_t beamLightsMade_ = 0;
+    double beamLightsAt_ = 0; ///< time_ when they were last moved
+    /// Dynamic shadows: where a mana bomb was last seen charging (by its charge's net code), and its burst's place when
+    /// the flash came.
+    struct ManaBomb {
+        std::int32_t x = 0, y = 0;
+        std::uint32_t frame = 0;
+    };
+    std::unordered_map<std::uint16_t, ManaBomb> manaCharges_;
+    std::vector<ManaBomb> manaBursts_;
     std::vector<Orb> orbs_;
     std::vector<SentryRay> sentryRays_;
     std::unordered_map<std::uint16_t, DrawableFx> drawableFx_;

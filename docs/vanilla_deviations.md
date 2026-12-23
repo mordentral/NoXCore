@@ -286,8 +286,44 @@ Options switch unless noted.
   our last one is still out (spell_limits.cpp). Vanilla fails the cast silently. Always on.
 - **Soft puffs:** smoke blasts as particle puffs (Smooth FX); toxic clouds likewise, with HD Spell
   FX (VD-48).
-- **Per-pixel lighting, smooth effects, glows and bloom:** noxsdl's own (Options' Pixel Light,
-  Smooth FX and Bloom); the original draws none of them.
+- **Per-pixel lighting, smooth effects, glows and bloom:** noxsdl's own (Options' Lighting: Pixel
+  Light, Smooth FX and Bloom); the original draws none of them.
+- **Dynamic shadows:** noxsdl's own (Options' Lighting: Dynamic Shadows, off by default;
+  light_shadow.hpp, light_occluders.hpp). Walls and shut doors stop each light, and solid objects
+  and creatures cast shadows in it, where the original's lights shine through them all: people,
+  creatures, trees and poles their own outlines, as the light sees them (shadow_outlines.hpp),
+  other things a wedge as wide as they are. What casts a
+  shadow is drawn without the one painted into its picture, by the finished masks of video_shadows.nxs
+  (noxcore/video/shadow_pack.hpp), which comes with the HD image pack or is made once from the game's
+  files, the player asked first (shadow_setup.hpp), and a painted
+  shadow that's an object of its own (a street lamp's) isn't drawn. Cones of light have soft sides. Glowing missiles seen on the screen (pixies, fireballs, energy bolts) light what
+  they pass, further than in the original (missile_lights.hpp), and magic missiles' random light is
+  evened out. Torches, candles, fireplaces and flames, and whatever else has thing.bin's FLICKER but
+  missiles, stir smoothly (a light's reach about its middle one, a little brighter and dimmer, and
+  swaying a little where no wall or thing is near), where the original gives each another strength at
+  random every game frame, up to a quarter over its own (fire_lights.hpp, `burnEvenly`). Lights carry
+  further (the walls and things take more light than the maps were made
+  for), and where several overlap their sum is eased towards the art's own brightness, not cut off
+  at it, and a shadow takes its light's part of the outcome, or the others would drown it. The glow the
+  game gives players, monsters and what can be picked up doesn't fill the outlines other lights
+  throw, and a monster's or an item's throws no shadows. Creatures the player can't see cast none. Obelisks, mana
+  crystals and floors and walls of crystal glow blue (mana_glow.hpp). Options' Ambient Light leaves
+  20-100% of a map's ambient light (all of it by default), or with Auto Ambient (off by default)
+  darkens bright places, not dark ones, most where there are lamps, fading from one place to the
+  next (auto_ambient.hpp). In a mod's weather (nox.weather), fog and
+  snow soften the lights: paler shadows with softer edges, pools of light that fade sooner, and the
+  air glowing round each light (air_light.hpp); rain and flakes take the colour of the lights near
+  them, and a storm's lightning comes from one side, throwing the shadows of walls, trees and
+  creatures for as long as it lasts (sky_light.hpp). Not in the 3D view. Extra looks go with it, each
+  with a switch of its own (light_looks.hpp; the console's noxsdl lightlooks): soft shade on the floor
+  along walls and round what stands on it (contact_shade.hpp); cooler shade, warmer lamps that waver a little, and
+  strong lights that take the floor past its art's own brightness (light_mood.hpp); and creatures,
+  things, walls and floors lit pixel by pixel by where the lights are, their shape taken from their
+  own pictures, with a bright edge on what stands near a light (relief.hpp); light carried on
+  from the floor it falls on, in the floor's colours, round corners and into the shade (bounce_light.hpp);
+  a little low mist and dust that show where a light catches them, more on dark maps (ground_mist.hpp);
+  and outdoors, which is worked out from the floors, walls and trees (outdoors.hpp), a part of the map's
+  own light from one way: a sun, or a moon on dark maps, with long shadows and the shade of clouds (sun.hpp).
 - **Escape closes an open inventory** first (as it does the all-sets bar and the spell book),
   before the in-game menu (2026-10-07).
 - **The view is drawn behind the newest snapshot** for smooth motion, by a delay that adapts to
@@ -450,10 +486,11 @@ Options switch unless noted.
   and 3840 x 2160 show more of the world than any of the original's, in every kind of game. A
   VideoMode of another size is held to 1024 x 768, or 1376 x 576 when wider than 1024 (viewSizeOf).
   Revert: those rows out of kResolutions.
-- **Options' advanced panel has two tabs** (2026-10-14): General and More
-  along its top, drawn as the Server Settings' tabs (servopts.wnd's UITabs art); More holds the
-  rarely changed switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), General the
-  rest. The game's panel (AdVidOpt.wnd) is one list. It opens on General every time.
+- **Options' advanced panel has three tabs** (2026-10-14; Lighting with dynamic shadows): General, More
+  and Lighting along its top, drawn as the Server Settings' tabs (servopts.wnd's UITabs art); More holds
+  the rarely changed switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), Lighting what
+  goes with dynamic shadows, General the rest. The game's panel (AdVidOpt.wnd) is one list. It opens on
+  General every time.
 - **HD images are loaded ahead, and the map waits for them** (2026-10-13; only with the HD
   image pack): an image the pack holds in HD is never drawn as its
   SD original. At start-up the images any map can need (players' bodies, armour and weapons in

@@ -139,7 +139,7 @@ double numberField(lua_State* L, int t, const char* key, double fallback, double
 
 int noxWeather(lua_State* L)
 {
-    // nox.weather(peer | nil, {kind = "rain" | "snow" | "storm" | "none", strength = 0..1,
+    // nox.weather(peer | nil, {kind = "rain" | "snow" | "storm" | "fog" | "none", strength = 0..1,
     // wind = {angle = degrees, speed = 0..1}, fade = frames}): nothing back; bad arguments an
     // error.
     std::optional<std::uint8_t> peer;
@@ -159,8 +159,10 @@ int noxWeather(lua_State* L)
         kind = weather::Kind::Snow;
     } else if (k == "storm") {
         kind = weather::Kind::Storm;
+    } else if (k == "fog") {
+        kind = weather::Kind::Fog; // (a client from before it draws none)
     } else if (k != "none") {
-        luaL_error(L, "nox.weather: kind is \"rain\", \"snow\", \"storm\" or \"none\"");
+        luaL_error(L, "nox.weather: kind is \"rain\", \"snow\", \"storm\", \"fog\" or \"none\"");
     }
     lua_pop(L, 1);
     const double strength = numberField(L, 2, "strength", 1.0, 0.0, 1.0, "strength is a number 0-1");

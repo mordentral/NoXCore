@@ -136,15 +136,7 @@ bool padModeEvent(App& app, const SDL_Event& event)
         if (event.type == SDL_EVENT_QUIT || (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST)) {
             return false;
         }
-        SDL_Event e = event;
-        if (mapsPointer(app)) {
-            if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                intoGameArea(app, e.motion.x, e.motion.y);
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                intoGameArea(app, e.button.x, e.button.y);
-            }
-        }
-        app.padModeAsk->handleEvent(e, app.camera.viewWidth, app.camera.viewHeight);
+        app.padModeAsk->handleEvent(eventInGameArea(app, event), app.camera.viewWidth, app.camera.viewHeight);
         return true;
     }
     // The pad's mode: the mouse is nobody's (the pad's own clicks aside; the editor keeps it).

@@ -357,6 +357,10 @@ private:
     bool finished_ = false;
 };
 
+/// What tells a pack from any other: the CRC-32 of its index, which has each image's own CRC, size and place
+/// in the file. Never 0. Reads no more than the index. Throws FormatError / std::system_error.
+std::uint32_t imagePackId(const std::filesystem::path& pack);
+
 /// CRC-32 (the standard reflected one) of `data`.
 std::uint32_t packCrc(std::span<const std::uint8_t> data);
 

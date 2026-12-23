@@ -1,0 +1,183 @@
+// A light from the sky and its shadows (sky_light.hpp).
+#include "sky_light.hpp"
+
+#include "render_target.hpp"
+#include "shadow_outlines.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace noxsdl {
+
+namespace {
+
+constexpr int kRound = 12; // a circle's corners
+/// The shadows' texture is half the view's size; its edges are softened over about this many of its pixels.
+constexpr int kDivisor = 2;
+constexpr float kSoft = 0.6f;
+
+} // namespace
+
+void SkyLight::release()
+{
+    for (SDL_Texture** t : {&shadows_, &spare_}) {
+        if (*t) {
+            SDL_DestroyTexture(*t);
+            *t = nullptr;
+        }
+    }
+}
+
+// A convex face of a shadow.
+void SkyLight::face(std::initializer_list<SDL_FPoint> corners)
+{
+    const int first = static_cast<int>(solid_.size());
+    for (const SDL_FPoint& p : corners) {
+        solid_.push_back({p, {0, 0, 0, 1}, {0, 0}});
+    }
+    for (int i = 2; i < static_cast<int>(corners.size()); ++i) {
+        solidIndices_.insert(solidIndices_.end(), {first, first + i - 1, first + i});
+    }
+}
+
+void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
+                      ShadowOutlines* outlines)
+{
+    source_ = source;
+    walls_ = walls;
+    solid_.clear();
+    solidIndices_.clear();
+    masks_.clear();
+    maskIndices_.clear();
+    const float dx = source.dirX * source.stretch;
+    const float dy = source.dirY * source.stretch;
+    for (const lightshadow::Segment& s : walls) {
+        const float x = dx * kWallTop;
+        const float y = dy * kWallTop;
+        face({{s.x0, s.y0}, {s.x1, s.y1}, {s.x1 + x, s.y1 + y}, {s.x0 + x, s.y0 + y}});
+    }
+    for (const lightshadow::Caster& c : casters) {
+        const float top = c.endless ? kHighest : std::min(c.top, kHighest);
+        if (!(top > 0) || !(c.radius > 0)) {
+            continue;
+        }
+        if (const auto seen = outlines && c.outline >= 0 ? outlines->seenAlong(c.outline, source.dirX, source.dirY) : std::nullopt) {
+            // Its picture laid down from its feet: across it as it is, up it along the light's way.
+            for (std::size_t i = 0; i < 2; ++i) {
+                const float part = seen->strength * (i == 0 ? 1 - seen->blend : seen->blend);
+                if (!(part > 0.01f)) {
+                    continue;
+                }
+                const int first = static_cast<int>(masks_.size());
+                for (const auto& [u, h] : {std::pair{-seen->left, seen->top}, {seen->right, seen->top}, {seen->right, -seen->below}, {-seen->left, -seen->below}}) {
+                    masks_.push_back({{c.x - source.dirY * u + dx * h, c.y + source.dirX * u + dy * h},
+                                      {0, 0, 0, part},
+                                      {(seen->feet[i].x + u) / ShadowOutlines::kWidth, (seen->feet[i].y - h) / ShadowOutlines::kHeight}});
+                }
+                maskIndices_.insert(maskIndices_.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+            }
+            continue;
+        }
+        // Its foot pushed along: each side's band, then the foot itself and its top's place.
+        std::array<SDL_FPoint, kRound> foot{};
+        const std::size_t corners = c.box ? 4 : kRound;
+        for (std::size_t i = 0; i < corners; ++i) {
+            const float turn = static_cast<float>(i) * 2 * SDL_PI_F / kRound;
+            foot[i] = c.box ? SDL_FPoint{c.x + c.corners[i * 2], c.y + c.corners[i * 2 + 1]}
+                            : SDL_FPoint{c.x + std::cos(turn) * c.radius, c.y + std::sin(turn) * c.radius};
+        }
+        const float x = dx * top;
+        const float y = dy * top;
+        for (std::size_t i = 0; i < corners; ++i) {
+            const SDL_FPoint a = foot[i];
+            const SDL_FPoint b = foot[(i + 1) % corners];
+            face({a, b, {b.x + x, b.y + y}, {a.x + x, a.y + y}});
+            face({{c.x, c.y}, a, b});
+            face({{c.x + x, c.y + y}, {a.x + x, a.y + y}, {b.x + x, b.y + y}});
+        }
+    }
+}
+
+SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur)
+{
+    const int w = camera.viewWidth / kDivisor;
+    const int h = camera.viewHeight / kDivisor;
+    if (!renderTarget(renderer, shadows_, w, h, false) || !renderTarget(renderer, spare_, w, h, false)) {
+        return nullptr;
+    }
+    const float scaleX = static_cast<float>(w) / static_cast<float>(camera.viewWidth) * camera.zoom;
+    const float scaleY = static_cast<float>(h) / static_cast<float>(camera.viewHeight) * camera.zoom;
+    const auto place = [&](const std::vector<SDL_Vertex>& from) {
+        onScreen_ = from;
+        for (SDL_Vertex& v : onScreen_) {
+            v.position = {(v.position.x - camera.left()) * scaleX, (v.position.y - camera.top()) * scaleY};
+        }
+    };
+    SDL_Texture* previous = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, shadows_);
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    SDL_RenderClear(renderer);
+    SDL_BlendMode was = SDL_BLENDMODE_BLEND;
+    SDL_GetRenderDrawBlendMode(renderer, &was);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    if (!solidIndices_.empty()) {
+        place(solid_);
+        SDL_RenderGeometry(renderer, nullptr, onScreen_.data(), static_cast<int>(onScreen_.size()), solidIndices_.data(), static_cast<int>(solidIndices_.size()));
+    }
+    if (atlas && !maskIndices_.empty()) {
+        place(masks_);
+        SDL_BlendMode atlasWas = SDL_BLENDMODE_BLEND;
+        SDL_GetTextureBlendMode(atlas, &atlasWas);
+        SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
+        SDL_RenderGeometry(renderer, atlas, onScreen_.data(), static_cast<int>(onScreen_.size()), maskIndices_.data(), static_cast<int>(maskIndices_.size()));
+        SDL_SetTextureBlendMode(atlas, atlasWas);
+    }
+    SDL_SetRenderDrawBlendMode(renderer, was);
+    if (blur) {
+        const auto pass = [&](SDL_Texture* from, SDL_Texture* to, float x, float y) {
+            SDL_SetRenderTarget(renderer, to);
+            const float params[4] = {x, y, 0, 0};
+            SDL_SetGPURenderStateFragmentUniforms(blur, 0, params, sizeof(params));
+            SDL_SetTextureBlendMode(from, SDL_BLENDMODE_NONE);
+            SDL_SetGPURenderState(renderer, blur);
+            SDL_RenderTexture(renderer, from, nullptr, nullptr);
+            SDL_SetGPURenderState(renderer, nullptr);
+        };
+        pass(shadows_, spare_, kSoft / static_cast<float>(w), 0);
+        pass(spare_, shadows_, 0, kSoft / static_cast<float>(h));
+    }
+    SDL_SetRenderTarget(renderer, previous);
+    return shadows_;
+}
+
+float SkyLight::share(float x, float y, float low, float high) const
+{
+    // Back along the light's way: a wall `t` units off hides what's below its top less t / stretch.
+    const float furthest = std::max(kWallTop - low, 0.0f) * source_.stretch;
+    float hidden = -1; // up to this high
+    for (const lightshadow::Segment& s : walls_) {
+        const float ax = s.x0 - x;
+        const float ay = s.y0 - y;
+        if (std::abs(ax) > furthest + 40 || std::abs(ay) > furthest + 40) {
+            continue; // (no wall's arm or door's leaf is longer)
+        }
+        const float ex = s.x1 - s.x0;
+        const float ey = s.y1 - s.y0;
+        const float cross = source_.dirY * ex - source_.dirX * ey;
+        if (std::abs(cross) < 1e-4f) {
+            continue;
+        }
+        // (x, y) - dir t = the arm's start + e k
+        const float t = (ax * ey - ay * ex) / cross;
+        const float k = (ax * source_.dirY - ay * source_.dirX) / -cross;
+        if (t > 0 && k >= 0 && k <= 1) {
+            hidden = std::max(hidden, kWallTop - t / source_.stretch);
+        }
+    }
+    if (high > low) {
+        return 1 - std::clamp((hidden - low) / (high - low), 0.0f, 1.0f);
+    }
+    return hidden > low ? 0.0f : 1.0f;
+}
+
+} // namespace noxsdl

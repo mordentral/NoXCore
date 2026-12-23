@@ -39,6 +39,7 @@ add_executable(noxsdl WIN32
     src/app.cpp
     src/app_settings.cpp
     src/audio.cpp
+    src/air_light.cpp
     src/bloom.cpp
     src/browser_screen.cpp
     src/server_list_files.cpp
@@ -122,8 +123,20 @@ add_executable(noxsdl WIN32
     src/spell_set_keys.cpp
     src/summon_window.cpp
     src/trade_screens.cpp
+    src/baked_shadow.cpp
+    src/shadow_setup.cpp
     src/light_cone.cpp
+    src/dynamic_lighting.cpp
+    src/render_target.cpp
+    src/light_occluders.cpp
+    src/light_receivers.cpp
+    src/light_shadow.cpp
     src/lighting.cpp
+    src/missile_lights.cpp
+    src/fire_lights.cpp
+    src/mana_glow.cpp
+    src/shadow_outlines.cpp
+    src/spell_lights.cpp
     src/legal_screen.cpp
     src/live_controls.cpp
     src/live_scene.cpp
@@ -214,6 +227,15 @@ add_executable(noxsdl WIN32
     src/view3d_gpu.cpp
     src/view3d_models.cpp
     src/view3d_app.cpp
+    src/sky_light.cpp
+    src/contact_shade.cpp
+    src/light_mood.cpp
+    src/auto_ambient.cpp
+    src/relief.cpp
+    src/bounce_light.cpp
+    src/ground_mist.cpp
+    src/outdoors.cpp
+    src/sun.cpp
     src/weather.cpp
 )
 # The program is noxcore.exe (Linux: noxcore); the target keeps its name, noxsdl, for the build
@@ -306,10 +328,14 @@ endif()
 set(NOXSDL_SHADERS
     material.frag material_split.frag fx_disc.frag fx_rect.frag fx_glow.frag fx_glowline.frag fx_puff.frag
     fx_barrier.frag fx_ripple.frag fx_water.frag bloom_blur.frag bloom_bright.frag fx_light.frag gamma.frag
+    # Dynamic shadows: fx_light reading each light's row of the shadow table (light_shadow.hpp).
+    fx_light_shadow.frag
     # A map editor session's pending edits.
     pending.frag
-    # nox.weather's rain, snow, storm and wind (weather.cpp).
-    weather.frag
+    # nox.weather's rain, snow, storm and wind (weather.cpp), and the haze of its fog and snow (air_light.cpp).
+    weather.frag haze.frag
+    # Dynamic shadows' extra looks (src/light_looks.hpp).
+    contact.frag relief.frag relief_who.frag relief_edge.frag light_way.frag bounce.frag mist.frag sun.frag
     view3d_scene.frag view3d_material.frag view3d_particle.frag
     # The 3D view's vertex shader (view3d_gpu.cpp draws with its own pipelines, not SDL's).
     view3d_scene.vert)

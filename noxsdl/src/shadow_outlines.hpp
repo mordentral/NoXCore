@@ -1,0 +1,117 @@
+// Dynamic shadows: the outlines of creatures and tall thin things, for the shadows they throw on the floor.
+//
+// A barrel's shadow is a wedge as wide as the barrel (light_shadow.hpp's rays). A person's or a tree's is its
+// outline: its picture stood up at its feet, turned to face the light and thrown on the floor in perspective
+// (lightshadow::throwOutline). A creature's picture is the one of its 8 facings the light sees, so one that
+// a light shines on from the side throws its side; near the step from one facing to the next, both are
+// mixed. A thing's picture is the same from every side.
+//
+// Each frame the lights ask for what they see (seenAlong), which gives each thing and facing a place in the
+// mask atlas, and draw() draws them there: a pixel for each world unit, from the game's own pictures, less
+// the shadow painted into them, all of a player's layers together. The fx_light_shadow shader reads
+// the masks' alpha through each light's OutlineTexels.
+//
+// Which creatures throw one is the occluders' to say (light_occluders.cpp): none that isn't seen.
+#pragma once
+
+#include "player_art.hpp"
+#include "thing_art.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <unordered_map>
+#include <vector>
+
+namespace noxsdl {
+
+class SpriteCache;
+struct Sprite;
+
+/// Whether things of this type throw their outline rather than a wedge: creatures and people, and what's round
+/// and much taller than it's wide (trees, torch poles, stalagmites) but doesn't block sight. Of those that
+/// castsShadow (light_occluders.hpp).
+bool throwsOutline(const TypeArt& art, SpriteCache& sprites);
+
+class ShadowOutlines {
+public:
+    /// The atlas's size, pixels.
+    static constexpr int kWidth = 2048;
+    static constexpr int kHeight = 1024;
+
+    /// How a live thing is drawn this frame.
+    struct Look {
+        const TypeArt* art = nullptr;
+        /// A player's or an NPC's: the body its layers are of (playerLayers). Null: its type's own picture.
+        const nox::things::DrawSpec* body = nullptr;
+        Pose pose;
+        PlayerLook worn;
+        float scale = 1; ///< a script mode's draw scale
+    };
+    /// The scene's live things as they're gone through (liveSprites), in place of the last frame's.
+    void clearLooks() { looks_.clear(); }
+    void look(std::uint16_t netCode, Look look) { looks_.insert_or_assign(netCode, std::move(look)); }
+
+    /// The frame's outlines, in place of the last's.
+    void begin(SpriteCache& sprites);
+    /// The number of a live thing's, `lift` over the floor, with `strength` (0 to 1) of its shadow; -1: it isn't drawn.
+    std::int32_t live(std::uint16_t netCode, float lift, float strength = 1);
+    /// How many times its own size it's drawn.
+    float scale(std::int32_t outline) const;
+    /// And of a thing of the map's, by its picture.
+    std::int32_t placed(const TypeArt& art, std::int32_t image);
+
+    /// An outline as a light sees it: one mask, or two mixed.
+    struct Seen {
+        std::array<SDL_FPoint, 2> feet{}; ///< where its feet are in the atlas, in each
+        float blend = 0;                  ///< how much of the second
+        float strength = 1;               ///< live()'s
+        float left = 0, right = 0, below = 0, top = 0; ///< how far from there they go
+    };
+    /// Looked at along (dx, dy) (world units, y down). Nullopt: there's nothing of it, or no room left.
+    std::optional<Seen> seenAlong(std::int32_t outline, float dx, float dy);
+    /// The masks asked for since begin(), into `atlas` (a render target of its size): before what reads it.
+    void draw(SDL_Renderer* renderer, SDL_Texture* atlas);
+
+private:
+    static constexpr std::int32_t kNone = -1;  ///< not asked for yet
+    static constexpr std::int32_t kEmpty = -2; ///< nothing to draw, or no room
+    struct Subject {
+        const Look* look = nullptr;
+        std::int32_t image = -1; ///< a map thing's picture
+        const TypeArt* art = nullptr;
+        float lift = 0;
+        float strength = 1;
+        std::array<std::int32_t, 9> masks{kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone}; ///< by AnimDir
+    };
+    struct Piece {
+        const Sprite* sprite = nullptr;
+        SDL_FRect at{}; ///< from the feet
+    };
+    struct Mask {
+        std::size_t first = 0, count = 0; ///< its pieces
+        SDL_Rect place{};                 ///< in the atlas, its margin with it
+        SDL_FPoint feet{};
+        float left = 0, right = 0, below = 0, top = 0;
+    };
+    std::int32_t maskOf(Subject& subject, std::uint8_t direction);
+    /// maskOf's, with a place in the atlas that goes this far from its feet: it's looked at as far as the one it's mixed
+    /// with goes, and mustn't show a neighbour there. kNone: there's no room for it.
+    std::int32_t roomierMaskOf(Subject& subject, std::uint8_t direction, float left, float right, float below, float top);
+    /// A place in the atlas for it, that far from its feet; false: there's no room.
+    bool place(Mask& m, float left, float right, float below, float top);
+    void addPiece(const Subject& subject, std::int32_t image, bool tinted);
+    /// A place of w x h in the atlas, on shelves; nullopt: it's full.
+    std::optional<SDL_Point> room(int w, int h);
+
+    SpriteCache* sprites_ = nullptr;
+    std::unordered_map<std::uint16_t, Look> looks_;
+    std::vector<Subject> subjects_;
+    std::vector<Piece> pieces_;
+    std::vector<Mask> masks_;
+    int shelfX_ = 0, shelfY_ = 0, shelfHeight_ = 0;
+};
+
+} // namespace noxsdl

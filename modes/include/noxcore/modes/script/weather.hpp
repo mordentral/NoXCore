@@ -1,6 +1,6 @@
 // The weather a script mode turns on for NoX Core players (nox.weather), as MSG_NOXCPP_MODEUI's
 // kWeather carries it (ui_proto.hpp): a fixed 7 bytes,
-//   u8 kind (0 none, 1 rain, 2 snow, 3 storm), u8 strength (0-255), u16 the wind's angle
+//   u8 kind (0 none, 1 rain, 2 snow, 3 storm, 4 fog), u8 strength (0-255), u16 the wind's angle
 //   (1/65536 of a turn, clockwise on screen, 0: blowing toward the top), u8 the wind's speed
 //   (0-255), u16 fade (server frames, from the weather before),
 // little-endian. A kind the client doesn't know is none. The server only says which weather; the
@@ -23,6 +23,7 @@ enum class Kind : std::uint8_t {
     Rain = 1,
     Snow = 2,
     Storm = 3,
+    Fog = 4,
 };
 
 /// One weather as the wire carries it (a fade is how it's reached, not part of it).
@@ -90,7 +91,7 @@ inline std::optional<Decoded> decode(std::span<const std::uint8_t> payload)
     uimsg::Reader r{payload};
     Decoded d;
     const std::uint8_t kind = r.u8();
-    d.state.kind = kind <= static_cast<std::uint8_t>(Kind::Storm) ? static_cast<Kind>(kind) : Kind::None;
+    d.state.kind = kind <= static_cast<std::uint8_t>(Kind::Fog) ? static_cast<Kind>(kind) : Kind::None;
     d.state.strength = r.u8();
     d.state.windAngle = r.u16();
     d.state.windSpeed = r.u8();

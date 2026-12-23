@@ -1,6 +1,7 @@
 // MapView::preloadList (map_view.hpp): every image a map uses itself, for the sprite cache to
 // decode while it loads and keep till the next map (SpriteCache::beginMap); and sessionImages,
 // those any map can need, kept for the session (SpriteCache::beginSession).
+#include "light_occluders.hpp"
 #include "map_view.hpp"
 
 #include "noxcore/map/objects.hpp"
@@ -64,7 +65,7 @@ void drawImages(const TypeArt& art, const std::function<void(const nox::things::
 } // namespace
 
 SpriteCache::MapImages MapView::preloadList(const nox::map::MapFile& map, ThingArt& art, SpriteCache& sprites,
-                                            std::string name) const
+                                            std::string name, bool withoutShadows) const
 {
     namespace oc = nox::things::ObjectClass;
     SpriteCache::MapImages out;
@@ -147,7 +148,13 @@ SpriteCache::MapImages MapView::preloadList(const nox::map::MapFile& map, ThingA
         }
         const bool tinted = a->itemColours != ItemColours::None || a->drawFn == DrawFn::Maiden;
         auto& to = (a->classes & oc::Door) ? doors : (a->classes & oc::Monster) ? monsters : objects;
+        const std::size_t from = to.size();
         drawImages(*a, [&](const nox::things::ImageRef& ref) { add(to, ref, false, tinted); });
+        if (withoutShadows && castsShadow(*a, sprites)) {
+            for (std::size_t i = from; i < to.size(); ++i) {
+                to[i].casts = true;
+            }
+        }
     };
     try {
         const auto toc = nox::map::decodeSection<nox::map::ObjectTOC>(map);
@@ -197,7 +204,7 @@ SpriteCache::MapImages MapView::preloadList(const nox::map::MapFile& map, ThingA
     return out;
 }
 
-SpriteCache::MapImages sessionImages(const nox::things::ThingDb& things, ThingArt& art, SpriteCache& sprites,
+SpriteCache::MapImages sessionImages(const nox::things::ThingDb& things, ThingArt& art, SpriteCache& sprites, bool withoutShadows,
                                      std::string* counts)
 {
     namespace oc = nox::things::ObjectClass;
@@ -346,6 +353,9 @@ SpriteCache::MapImages sessionImages(const nox::things::ThingDb& things, ThingAr
     };
     bySize(namedList);
     bySize(uiList);
+    for (auto& image : playerList) {
+        image.casts = withoutShadows;
+    }
     for (auto* list : {&playerList, &carriedList, &iconList, &namedList, &uiList}) {
         out.images.insert(out.images.end(), list->begin(), list->end());
     }

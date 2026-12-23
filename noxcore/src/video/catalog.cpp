@@ -1,7 +1,8 @@
-#include "catalog.hpp"
+#include "noxcore/video/catalog.hpp"
 
 #include "noxcore/things/draw.hpp"
 #include "noxcore/things/object_class.hpp"
+#include "noxcore/util/text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -10,9 +11,10 @@
 #include <optional>
 #include <unordered_map>
 
-namespace videotools {
+namespace nox::catalog {
 
 using nox::things::ImageRef;
+using nox::util::lowered;
 namespace ObjectClass = nox::things::ObjectClass;
 
 namespace {
@@ -587,4 +589,4 @@ Catalog buildCatalog(const nox::things::ThingDb& things, const nox::video::Video
     return cat;
 }
 
-} // namespace videotools
+} // namespace nox::catalog

@@ -7,6 +7,7 @@
 #include "effects_draw.hpp"
 #include "pad/gamepad_manager.hpp"
 #include "player_art.hpp"
+#include "seen_facing.hpp"
 #include "wall_slot.hpp"
 
 #include "noxcore/things/data_files.hpp"
@@ -307,21 +308,7 @@ void View3D::padLook(float yaw, float pitch)
 
 std::uint8_t View3D::seenDirection(std::uint8_t direction, float x, float y) const
 {
-    if (!active() || direction == 4 || direction > 8) {
-        return direction;
-    }
-    // The AnimDir grid's column and row, each -1 to 1.
-    const int dx = direction % 3 - 1;
-    const int dy = direction / 3 - 1;
-    // Turned so our line of sight to it is the 2D view's (north): its facing less that turn.
-    const float facingAngle = std::atan2(static_cast<float>(dy), static_cast<float>(dx));
-    const float sight = std::atan2(y - eyeY_, x - eyeX_);
-    const float seen = facingAngle - (sight + kPi / 2);
-    // Snapped to the nearest of the 8 directions.
-    const float step = std::round(seen / (kPi / 4)) * (kPi / 4);
-    const int ndx = static_cast<int>(std::lround(std::cos(step)));
-    const int ndy = static_cast<int>(std::lround(std::sin(step)));
-    return static_cast<std::uint8_t>((ndy + 1) * 3 + (ndx + 1));
+    return active() ? seenFacing(direction, x - eyeX_, y - eyeY_).direction : direction;
 }
 
 Camera View3D::worldCamera(const Camera& camera) const
@@ -1615,106 +1602,17 @@ const View3D::ShadowInfo& View3D::shadowInfo(const Frame& f, std::int32_t image)
     if (!d || d->width <= 0 || d->height <= 0) {
         return info;
     }
-    const int w = d->width;
-    const int h = d->height;
-    info.width = w;
-    info.height = h;
-    info.mask.assign(static_cast<std::size_t>(w) * h, 0);
-    const auto px = [&](int x, int y) { return &d->rgba[(static_cast<std::size_t>(y) * w + x) * 4]; };
-    const auto clear = [&](int x, int y) { return x < 0 || y < 0 || x >= w || y >= h || px(x, y)[3] <= 16; };
-    // The art paints a thing's shadow on the ground as a patch of one flat dark grey (r = g = b, 48
-    // or under, solid). Each such patch of one colour, 4-connected, counts as shadow when it's big
-    // (40 pixels or more: dark grey details inside a body are small) and lies on the picture's edge
-    // (a tenth of its pixels, at least 6, beside clear ones: a patch inside a body has none).
-    const auto shadowGrey = [&](int x, int y) {
-        const std::uint8_t* p = px(x, y);
-        return p[3] == 255 && p[0] == p[1] && p[1] == p[2] && p[0] <= 48;
-    };
-    std::vector<std::uint8_t> seen(static_cast<std::size_t>(w) * h, 0);
-    std::vector<int> patch;
-    std::vector<int> stack;
-    for (int y0 = 0; y0 < h; ++y0) {
-        for (int x0 = 0; x0 < w; ++x0) {
-            const std::size_t i0 = static_cast<std::size_t>(y0) * w + x0;
-            if (seen[i0] || !shadowGrey(x0, y0)) {
-                continue;
-            }
-            const std::uint8_t grey = px(x0, y0)[0];
-            patch.clear();
-            stack.assign(1, static_cast<int>(i0));
-            seen[i0] = 1;
-            int edge = 0;
-            while (!stack.empty()) {
-                const int i = stack.back();
-                stack.pop_back();
-                patch.push_back(i);
-                const int x = i % w;
-                const int y = i / w;
-                bool onEdge = false;
-                for (const auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
-                    const int nx = x + dx;
-                    const int ny = y + dy;
-                    if (clear(nx, ny)) {
-                        onEdge = true;
-                        continue;
-                    }
-                    const std::size_t n = static_cast<std::size_t>(ny) * w + nx;
-                    if (!seen[n] && shadowGrey(nx, ny) && px(nx, ny)[0] == grey) {
-                        seen[n] = 1;
-                        stack.push_back(static_cast<int>(n));
-                    }
-                }
-                edge += onEdge ? 1 : 0;
-            }
-            const int size = static_cast<int>(patch.size());
-            if (size >= 40 && edge >= std::max(6, size / 10)) {
-                for (const int i : patch) {
-                    info.mask[static_cast<std::size_t>(i)] = 1;
-                }
-                info.any = true;
-            }
-        }
-    }
-    // The shadow's soft edge: the pixels beside it that are dark and grey, or see-through, taken
-    // in too (twice: two pixels deep).
-    if (info.any) {
-        for (int pass = 0; pass < 2; ++pass) {
-            std::vector<std::uint8_t> grown = info.mask;
-            for (int y = 0; y < h; ++y) {
-                for (int x = 0; x < w; ++x) {
-                    const std::size_t i = static_cast<std::size_t>(y) * w + x;
-                    if (info.mask[i] || clear(x, y)) {
-                        continue;
-                    }
-                    bool beside = false;
-                    for (const auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
-                        const int nx = x + dx;
-                        const int ny = y + dy;
-                        beside = beside || (nx >= 0 && ny >= 0 && nx < w && ny < h && info.mask[static_cast<std::size_t>(ny) * w + nx]);
-                    }
-                    if (!beside) {
-                        continue;
-                    }
-                    const std::uint8_t* q = px(x, y);
-                    const int hi = std::max({q[0], q[1], q[2]});
-                    const int lo = std::min({q[0], q[1], q[2]});
-                    if ((hi <= 72 && hi - lo <= 16) || q[3] < 255) {
-                        grown[i] = 1;
-                    }
-                }
-            }
-            info.mask = std::move(grown);
-        }
-    }
+    static_cast<BakedShadow&>(info) = findBakedShadow(d->rgba, d->width, d->height);
     if (debugLog()) {
         // (Debug: NOXSDL_VIEW3D_SHADOWDUMP=<folder>: each picture looked at, its shadow in red.)
         if (const char* dir = SDL_getenv("NOXSDL_VIEW3D_SHADOWDUMP"); dir && *dir) {
-            if (SDL_Surface* out = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32)) {
-                for (int y = 0; y < h; ++y) {
+            if (SDL_Surface* out = SDL_CreateSurface(info.width, info.height, SDL_PIXELFORMAT_RGBA32)) {
+                for (int y = 0; y < info.height; ++y) {
                     auto* row = static_cast<std::uint8_t*>(out->pixels) + static_cast<std::size_t>(y) * out->pitch;
-                    for (int x = 0; x < w; ++x) {
-                        const std::uint8_t* q = px(x, y);
-                        const bool m = info.mask[static_cast<std::size_t>(y) * w + x] != 0;
+                    for (int x = 0; x < info.width; ++x) {
+                        const std::size_t i = static_cast<std::size_t>(y) * info.width + x;
+                        const std::uint8_t* q = &d->rgba[i * 4];
+                        const bool m = info.mask[i] != 0;
                         row[x * 4 + 0] = m ? 255 : q[0];
                         row[x * 4 + 1] = m ? 0 : q[1];
                         row[x * 4 + 2] = m ? 0 : q[2];
@@ -1726,19 +1624,6 @@ const View3D::ShadowInfo& View3D::shadowInfo(const Frame& f, std::int32_t image)
             }
         }
     }
-    // The body: the solid pixels but the shadow's.
-    int x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            if (!clear(x, y) && !info.mask[static_cast<std::size_t>(y) * w + x]) {
-                x0 = std::min(x0, x);
-                y0 = std::min(y0, y);
-                x1 = std::max(x1, x);
-                y1 = std::max(y1, y);
-            }
-        }
-    }
-    info.body = x1 >= x0 ? SDL_Rect{x0, y0, x1 - x0 + 1, y1 - y0 + 1} : SDL_Rect{0, 0, w, h};
     return info;
 }
 

@@ -1,0 +1,633 @@
+# Corrections to shadow_keys.csv, made by looking at every picture its table marks "review" of whatever casts a
+# dynamic shadow. What the lines mean: noxcore/video/shadows/shadow_tables.hpp. A row marked "review" that
+# isn't here is left alone: a tree, a column or a shelf whose own dark parts have the colour.
+
+# Black recolours: their own bodies have the shadow's colour.
+like BlackBear Bear
+like BlackWolf WhiteWolf
+
+# Another colour than the table's.
+colour Alcove4 image 24 24 24
+colour BarCorner1A image 8 8 8
+colour BarCorner1B image 8 8 8
+colour BarCorner1C image 8 8 8
+colour BarCorner1D image 8 8 8
+colour BarCorner3B image 8 8 8
+colour BarCorner3C image 8 8 8
+colour BarCorner3D image 8 8 8
+colour BarPiece3A image 8 8 8
+colour BarPiece3B image 8 8 8
+colour BarPiece3C image 8 8 8
+colour BarPiece3D image 8 8 8
+colour Bed3 image 8 8 8
+colour BigRock image 0 0 24
+colour Bush1 images 8 8 8
+colour Bush2 images 8 8 8
+colour Bush3 images 8 8 8
+colour Bush4 images 8 8 8
+colour Bush5 images 8 8 8
+colour CinderBin1 image 8 8 8
+colour CinderBin2 image 8 8 8
+colour CrateSteel1 image 8 8 8
+colour DarkWoodenChairFallen3 image 16 16 16
+colour DunMirRocksSmall3 image 0 0 0
+colour DunMirRocksSmall5 image 0 0 0
+colour DunMirWarPole4 image 8 8 8
+colour HomeBase image 0 0 8
+colour IronBlock image 0 0 8
+colour OgreStool2 image 8 8 8
+colour OldDarkWoodenChair6 image 16 16 16
+colour StoneBlock image 0 0 8
+colour TombstoneReadable3 image 8 8 8
+colour Tower images 0 0 8
+colour WoodBed4 image 8 8 8
+
+# Cloth, fur or stone with the shadow's colour all through it.
+speckled Wizard CAST_SPELL
+speckled Wizard DIE
+speckled ShopkeeperMagicShop IDLE
+speckled ShopkeeperMagicShop MOVE
+speckled StoneGolem ATTACK
+speckled StoneGolem IDLE
+speckled StoneGolem MOVE
+speckled WhiteWolf IDLE
+
+# Open below, and with the shadow's colour nowhere else.
+whole AlchemistDesk1 image
+whole AlchemistDesk2 image
+whole Bed2 image
+whole Bed4 image
+whole Bench1 image
+whole Bench3 image
+whole Bench4 image
+whole Bench5 image
+whole Bench6 image
+whole BrassLever1 images
+whole Cot1 image
+whole Cot2 image
+whole Cot3 image
+whole Cot4 image
+whole CushionedBench1 image
+whole CushionedBench2 image
+whole CushionedBench3 image
+whole CushionedStool2 image
+whole CushionedStool3 image
+whole CushionedStool4 image
+whole DarkWoodenChair1 image
+whole DarkWoodenChair2 image
+whole DarkWoodenChair3 image
+whole DarkWoodenChair4 image
+whole DarkWoodenChair5 image
+whole DarkWoodenChair6 image
+whole DarkWoodenChair7 image
+whole DarkWoodenChair8 image
+whole DarkWoodenChairFallen1 image
+whole DarkWoodenChairFallen3 image
+whole DarkWoodenChairFallen4 image
+whole FairyJar animation
+whole FairyJarUnlit image
+whole LightBench1 image
+whole LightBench2 image
+whole LOTDBanner1 animation
+whole LOTDBanner2 animation
+whole MineManaCart1 images
+whole MineManaCart2 images
+whole MineOreCart1 image
+whole MineOreCart2 image
+whole MineOreCartBroken1 image
+whole MineOreCartBroken2 image
+whole MovableSign1 image
+whole OgreBench1 image
+whole OgreBench2 image
+whole OgreBench3 image
+whole OgreTable2 image
+whole OldDarkWoodenChair1 image
+whole OldDarkWoodenChair2 image
+whole OldDarkWoodenChair3 image
+whole OldDarkWoodenChair4 image
+whole OldDarkWoodenChair5 image
+whole OldDarkWoodenChair6 image
+whole OldDarkWoodenChair7 image
+whole OldDarkWoodenChair8 image
+whole OldWoodenChair1 image
+whole OldWoodenChair2 image
+whole OldWoodenChair3 image
+whole OldWoodenChair4 image
+whole OutdoorTraderCart image
+whole OutdoorTraderPupTent image
+whole OvalTable2 image
+whole PiledBarrels1 image
+whole PiledBarrels2 image
+whole PiledBarrels3 image
+whole PiledBarrels4 image
+whole PlankSign3 image
+whole PulleyGear1 animation
+whole PulleyGear2 animation
+whole PulleyGear3 animation
+whole PulleyGear4 animation
+whole PulleyGear5 animation
+whole PulleyGear6 animation
+whole PulleyGear7 animation
+whole PulleyGear8 animation
+whole RoundTable1 image
+whole RoundTable3 image
+whole RoundTableWithFood image
+whole SignGalava01 image
+whole SignIx01 image
+whole SignIx02 image
+whole SquareTable1 image
+whole SquareTable2 image
+whole SquareTable3 image
+whole Stool1 image
+whole Stool2 image
+whole Stool3 image
+whole Stool4 image
+whole Table1 image
+whole Table2 image
+whole Table3 image
+whole Table4 image
+whole TeepeeShelvesEmpty1 image
+whole TeepeeShelvesFull1 image
+whole Telescope2a image
+whole Telescope2c image
+whole Telescope2d image
+whole Telescope2e image
+whole Telescope2f image
+whole Telescope3a image
+whole Telescope3b image
+whole Telescope3c image
+whole Telescope3d image
+whole Telescope3e image
+whole Telescope3f image
+whole Telescope3g image
+whole TorchPoleImmobile animation
+whole TortureRack1 image
+whole TortureRack2 image
+whole TortureRack3 image
+whole TortureRack4 image
+whole TortureRack5 image
+whole TortureRack6 image
+whole TortureRack7 image
+whole TortureRack8 image
+whole TraderArmorRack1 image
+whole TraderArmorRack2 image
+whole TraderBowRack1 image
+whole TraderBowRack2 image
+whole TraderClothesRack1 image
+whole TraderClothesRack2 image
+whole TraderPoleArm1 image
+whole TraderPoleArm2 image
+whole TraderPoleArm3 image
+whole TraderPoleArm4 image
+whole TraderQuiverRack image
+whole TraderShelves1 image
+whole TraderShelves2 image
+whole UrchinShelvesEmpty1 image
+whole UrchinShelvesFull1 image
+whole UrchinTableSmall image
+whole WizardWorkstation2a slot_0
+whole WizardWorkstation2a slot_1
+whole WizardWorkstation2b slot_0
+whole WizardWorkstation2b slot_1
+whole WizardWorkstation2c slot_0
+whole WizardWorkstation2c slot_1
+whole WizardWorkstation2d slot_0
+whole WizardWorkstation2d slot_1
+whole WizardWorkstation3a slot_0
+whole WizardWorkstation3a slot_1
+whole WizardWorkstation3b slot_0
+whole WizardWorkstation3b slot_1
+whole WizardWorkstation3c slot_0
+whole WizardWorkstation3c slot_1
+whole WizardWorkstation3d slot_0
+whole WizardWorkstation3d slot_1
+whole WoodBed4 image
+whole WoodenChair1 image
+whole WoodenChair2 image
+whole WoodenChair3 image
+whole WoodenChair4 image
+whole WoodenChair5 image
+whole WoodenChair6 image
+whole WoodenChair7 image
+whole WoodenChair8 image
+
+# Shadows of several colours, or one the rules take for the thing's own.
+cut AlbinoSpiderGenerator condition_0 0 34 34 32 0 0 0
+cut AlbinoSpiderGenerator condition_0 28 10 26 26 0 0 0
+cut AlbinoSpiderGenerator condition_1 24 8 26 28 dark 24
+cut AlbinoSpiderGenerator condition_2 0 34 22 28 dark 8
+cut AlbinoSpiderGenerator condition_2 14 8 28 28 dark 24
+cut BrainsInGlass animation 0 33 29 25
+cut LOTDCandleGroupLarge1 animation 7 10 14 12 0 0 0
+cut LOTDCandleGroupLarge2 animation 0 24 25 22 0 0 0
+cut LOTDCandleGroupLarge2 animation 24 14 12 15 0 0 0
+cut LOTDCandleGroupLarge2 animation 54 7 14 16 0 0 0
+cut 17601 0 0 17 34 0 0 8                    # BigRock
+cut 17601 0 0 17 34 0 0 16
+cut 17601 0 0 17 34 0 0 24
+cut 112987 0 0 9 20 8 8 8                    # Candle1Unlit
+cut 132279 0 14 11 26 dark 8                 # LogShelvesEmpty1-4, LogShelvesFull1-4
+cut 132280 0 14 10 26 dark 8
+cut 132281 0 14 11 27 dark 16
+cut 132282 0 14 8 28 dark 16
+cut 132283 0 14 11 26 dark 8
+cut 132284 0 14 10 28 dark 8
+cut 132285 0 14 11 27 dark 16
+cut 132286 0 14 8 28 dark 16
+cut 17700 0 26 21 22 0 0 8                   # MovableSign3
+cut 17700 0 26 21 22 0 0 16
+cut 17700 0 26 21 22 0 0 24
+cut 132356 6 14 14 19 dark 16                # OgreBed1
+cut 17722 0 10 36 62 0 0 0                   # SignDunMir06
+cut 17725 0 30 55 49 0 0 0                   # SignRoad01, 03, 05
+cut 17727 0 20 42 65 0 0 0
+cut 17729 0 30 56 49 0 0 0
+
+# Dark parts of the thing itself.
+keep 133600 20 58 12 18                      # Bush10
+keep 133601 14 34 14 17                      # Bush11
+keep 133601 14 0 12 32
+keep Cauldron image 0 0 48 30
+keep 17458 0 0 32 34                         # MovableStatue1c
+keep 17731 20 0 48 90                        # SignShop01
+keep 138770 55 0 30 25                       # StatueRuin2, 3, 5, 8
+keep 138771 60 15 31 40
+keep 138773 28 15 26 22
+keep 138776 62 0 20 20
+keep LOTDArk1 animation 13 50 11 9
+keep LOTDCandleGroupLarge4 animation 13 44 11 18
+keep 114352 49 3 27 41                       # MechBody
+keep 114353 45 2 40 33
+keep 114354 23 14 40 30
+keep 114355 14 31 44 29
+keep 114356 33 15 33 42
+keep 114357 28 28 42 34
+keep 114358 68 14 40 38
+keep 114359 68 3 32 41
+
+# The Wizard's empty robe on the ground, at the end of each way he falls.
+skip 114915 114920
+skip 114927 114932
+skip 114940 114945
+skip 114950 114955
+skip 114962 114967
+skip 114974 114979
+skip 114986 114991
+skip 114998 115003
+keep 112639 6 0 10 30                        # TombstoneReadable3
+keep PulleyGear1 animation 33 20 14 22       # the metal hubs
+keep PulleyGear3 animation 33 10 16 20
+keep PulleyGear4 animation 33 3 14 16
+keep PulleyGear5 animation 30 8 18 23
+keep PulleyGear8 animation 45 10 13 20
+
+# Right as the table has them.
+use AlbinoSpiderGenerator condition_0
+use AlbinoSpiderGenerator condition_1
+use AlbinoSpiderGenerator condition_2
+use Alcove2 image
+use Ankh animation
+use Anvil1 image
+use Anvil2 image
+use Anvil3 image
+use Anvil4 image
+use Anvil5 image
+use Anvil7 image
+use Anvil8 image
+use BarCorner2A image
+use BarCorner2B image
+use BarCorner2C image
+use BarCorner2D image
+use BarCorner3A image
+use BarPiece2A image
+use BarPiece2B image
+use BarPiece2C image
+use BarPiece2D image
+use BarrelLOTD image
+use BarrelWithTools2 image
+use Bat DIE
+use Bat IDLE
+use Bear ATTACK
+use Bellows2 image
+use Bellows3 image
+use Bench1 image
+use Bench2 image
+use Bench3 image
+use Bench5 image
+use BlackPowderBarrel image
+use BlackWidow ATTACK
+use BlackWidow DIE
+use BlackWidow IDLE
+use BlackWidow MOVE
+use BottleCandleUnlit image
+use Boulder images
+use BoulderCave image
+use BrainsInGlass animation
+use BrassLever1 images
+use BrassLever2 images
+use Brazier animation
+use Bush6 image
+use Bush7 image
+use Bush8 image
+use Bush9 image
+use Bush10 image
+use Bush11 image
+use Bush12 image
+use Bush13 image
+use Candleabra4 animation
+use Candleabra5 animation
+use Cauldron image
+use Cot1 image
+use Cot2 image
+use Cot3 image
+use Cot4 image
+use Crate1 image
+use CrateSteel3 image
+use Cross3 image
+use Crypt9 image
+use CushionedBench1 image
+use CushionedBench2 image
+use CushionedBench3 image
+use CushionedStool1 image
+use CushionedStool2 image
+use CushionedStool3 image
+use CushionedStool4 image
+use DarkCrate1 image
+use DarkWoodenChair1 image
+use DarkWoodenChair2 image
+use DarkWoodenChair3 image
+use DarkWoodenChair4 image
+use DarkWoodenChair5 image
+use DarkWoodenChair6 image
+use DarkWoodenChair7 image
+use DarkWoodenChair8 image
+use DarkWoodenChairFallen1 image
+use DarkWoodenChairFallen4 image
+use DarkWoodenChairFallen5 image
+use DarkWoodenChairFallen6 image
+use DunMirMemorial4 image
+use DunMirRocksSmall1 image
+use DunMirRocksSmall2 image
+use DunMirRocksSmall4 image
+use DunMirScaleTorch1Unlit image
+use DunMirScaleTorch2Unlit image
+use DunMirWarPole1 image
+use FloorLever1 images
+use FloorLever2 images
+use FloorLever3 images
+use FloorLever4 images
+use FlyingGolem DIE
+use FlyingMachines2 images
+use FoilCandleUnlit image
+use ForestLog01 image
+use ForestLog02 image
+use ForestLog03 image
+use ForestLog04 image
+use Fountain animation
+use FreestandingFireplace animation
+use Gargoyle1 image
+use Gargoyle2 image
+use Gargoyle3 image
+use Gargoyle4 image
+use Gargoyle5 image
+use Gargoyle6 image
+use Gargoyle7 image
+use Gargoyle8 image
+use Hecubah ATTACK
+use Hecubah CAST_SPELL
+use Hecubah IDLE
+use Hecubah MOVE
+use Hecubah MOVE_2
+use HecubahWithOrb IDLE
+use HecubahWithOrb MOVE
+use HorrendousHurtWithStaff animation
+use LargeBarrel2 image
+use Lever1 images
+use Lever2 images
+use Lich DEAD
+use LogShelvesEmpty1 image
+use LogShelvesEmpty2 image
+use LogShelvesEmpty3 image
+use LogShelvesEmpty4 image
+use LogShelvesFull1 image
+use LogShelvesFull2 image
+use LogShelvesFull3 image
+use LogShelvesFull4 image
+use LOTDArk1 animation
+use LOTDArk2 animation
+use LOTDBanner1 animation
+use LOTDBanner2 animation
+use LOTDCandleGroupLarge1 animation
+use LOTDCandleGroupLarge2 animation
+use LOTDCandleGroupLarge3 animation
+use LOTDCandleGroupLarge4 animation
+use LOTDCandleGroupSmall1 animation
+use LOTDCandleGroupSmall2 animation
+use LOTDCandleLarge animation
+use LOTDCandleSmall animation
+use LOTDIncenseBasinLit condition_1
+use MechanicalGolem ATTACK
+use MechanicalGolem IDLE
+use MechanicalGolem MOVE
+use MechBody images
+use Mimic ATTACK
+use Mimic DIE
+use Mimic IDLE
+use Mimic MOVE
+use Mimic SPECIAL_1
+use MineManaCart2 images
+use MineOreCart1 image
+use MiningHammer1 image
+use MiningHammer2 image
+use MiningHammer3 image
+use MiningShovelInGround image
+use MovableSign1 image
+use MovableSign2 image
+use MovableSign3 image
+use MovableSign4 image
+use MovableStatue1c image
+use MovableStatue1g image
+use Necromancer DIE
+use OgreBed1 image
+use OgreBed2 image
+use OgreBench1 image
+use OgreBench2 image
+use OgreBench3 image
+use OgreBench4 image
+use OgreStool1 image
+use OgreTable2 image
+use OgreTable3 image
+use OldDarkWoodenChair1 image
+use OldDarkWoodenChair3 image
+use OldDarkWoodenChair4 image
+use OldDarkWoodenChair8 image
+use OldWoodenChair1 image
+use OldWoodenChair2 image
+use OldWoodenChair3 image
+use OldWoodenChair4 image
+use OutdoorTraderArmorRack2 image
+use OutdoorTraderCart image
+use OutdoorTraderHelmPoles image
+use OutdoorTraderPupTent image
+use PiledBarrels1 image
+use PiledBarrels2 image
+use PiledBarrels3 image
+use PlankSign2 image
+use Polyp animation
+use PulleyGear7 animation
+use Rock1 images
+use Rock2 images
+use Rock3 images
+use RotatingSpikes animation
+use RoundTable3 image
+use RuinsColumnIndoor14 image
+use RuinsColumnIndoor17 image
+use RuinsColumnIndoor18 image
+use RuinsColumnIndoor19 image
+use RuinsColumnIndoor20 image
+use RuinsColumnIndoor21 image
+use RuinsColumnIndoor22 image
+use RuinsColumnIndoor23 image
+use RuinsColumnIndoorShort01 image
+use RuinsColumnIndoorShort02 image
+use RuinsColumnIndoorShort03 image
+use RuinsColumnIndoorShort04 image
+use RuinsColumnOutdoor14 image
+use RuinsColumnOutdoor17 image
+use RuinsColumnOutdoor18 image
+use RuinsColumnOutdoor20 image
+use RuinsColumnOutdoor21 image
+use RuinsColumnOutdoor22 image
+use RuinsColumnOutdoor23 image
+use RuinsColumnOutdoorShort01 image
+use RuinsColumnOutdoorShort02 image
+use RuinsColumnOutdoorShort03 image
+use RuinsColumnOutdoorShort04 image
+use RuinsSundial01 image
+use RuinsSundial02 image
+use RuinsSundial03 image
+use RuinsSundial04 image
+use SackChestLarge1 slot_0
+use SackChestLarge1 slot_2
+use SackChestLarge2 slot_2
+use SackChestMedium1 slot_0
+use SackChestMedium1 slot_1
+use SackChestMedium1 slot_2
+use SackChestMedium2 slot_0
+use SackChestMedium2 slot_1
+use SackChestMedium2 slot_2
+use Scorpion DIE
+use Scorpion IDLE
+use ShopkeeperLandOfTheDead IDLE
+use ShopkeeperLandOfTheDead MOVE
+use SignDunMir01 image
+use SignDunMir03 image
+use SignDunMir04 image
+use SignDunMir05 image
+use SignDunMir07 image
+use SignDunMir08 image
+use SignGalava05 image
+use SignGalava06 image
+use SignGalava07 image
+use SignIx01 image
+use SignShop01 image
+use SignShop02 image
+use SmallStoneBlock image
+use SmallTable2 image
+use SmallTable3 image
+use SoulGate animation
+use SpikeBlock image
+use Spitoon image
+use SquareTable1 image
+use SquareTable2 image
+use StatueDragon2 image
+use StatueDragon3 image
+use StatueDragon4 image
+use StatueDragon5 image
+use StatueDragon6 image
+use StatueDragon7 image
+use StatueDragon8 image
+use StatueRuin1 image
+use StatueRuin2 image
+use StatueRuin3 image
+use StatueRuin4 image
+use StatueRuin5 image
+use StatueRuin6 image
+use StatueRuin7 image
+use StatueRuin8 image
+use Stocks4 image
+use Stocks5 image
+use Stool1 image
+use Stool2 image
+use Stool3 image
+use Stool4 image
+use Stove01 animation
+use Stove04 animation
+use Stove05 animation
+use TeepeeShelvesEmpty1 image
+use TeepeeShelvesEmpty2 image
+use TeepeeShelvesFull1 image
+use Telescope2d image
+use Telescope3c image
+use Telescope3d image
+use Telescope3e image
+use TombstoneReadable2 image
+use TombstoneReadable4 image
+use TombstoneReadable12 image
+use TombstoneReadable13 image
+use TombstoneReadable15 image
+use TombstoneReadable16 image
+use TombstoneReadable17 image
+use TorchPoleImmobile animation
+use TortureRack2 image
+use TortureRack3 image
+use TortureRack6 image
+use TortureRack7 image
+use TraderBowRack1 image
+use TraderBowRack2 image
+use TraderClothesRack1 image
+use TraderClothesRack2 image
+use TraderDesk1 image
+use TraderDesk2 image
+use TraderDesk6 image
+use TraderPoleArm1 image
+use TraderPoleArm2 image
+use TraderPoleArm4 image
+use TraderShelves1 image
+use TreeMangrove1 image
+use TreeMangrove2 image
+use UrchinShelvesEmpty1 image
+use UrchinShelvesFull1 image
+use UrchinStool2 image
+use VileZombie SPECIAL_2
+use WaspNest image
+use Well image
+use WhiteWizardTalk1 animation
+use WhiteWizardTalk2 animation
+use WhiteWizardTalk3 animation
+use WizardWorkstation1 slot_0
+use WizardWorkstation1 slot_1
+use WizardWorkstation1b slot_0
+use WizardWorkstation1b slot_1
+use WizardWorkstation1c slot_1
+use WizardWorkstation2a slot_0
+use WizardWorkstation2a slot_1
+use WizardWorkstation2b slot_0
+use WizardWorkstation2b slot_1
+use WizardWorkstation2c slot_0
+use WizardWorkstation2c slot_1
+use WizardWorkstation2d slot_0
+use WizardWorkstation2d slot_1
+use WizardWorkstation3b slot_1
+use WizardWorkstation3d slot_1
+use WoodBed1 image
+use WoodBed2 image
+use WoodenChair1 image
+use WoodenChair2 image
+use WoodenChair3 image
+use WoodenChair4 image
+use WoodenChair5 image
+use WoodenChair6 image
+use WoodenChair7 image
+use WoodenChair8 image
+use WoundedWarrior IDLE

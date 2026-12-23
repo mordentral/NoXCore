@@ -493,7 +493,7 @@ declare nox: {
     --- Cancels a timer of nox.after or nox.every; whether it was still waiting.
     cancelTimer: (id: number) -> boolean,
     --- # Weather
-    --- NoX Core players' weather (peer nil: everyone, and who comes later); wind.angle in degrees clockwise on screen, 0 blowing toward the top; strength, wind.speed 0-1; fade in frames.
+    --- NoX Core players' weather (peer nil: everyone, and who comes later); kind "rain", "snow", "storm", "fog" (older clients draw none) or "none"; wind.angle in degrees clockwise on screen, 0 blowing toward the top; strength, wind.speed 0-1; fade in frames.
     weather: (peer: number?, weather: NoxWeather) -> (),
     --- # Client effects (client level 17)
     --- A particle emitter NoX Core clients of level 17 run and draw at (x, y), or riding on the thing `x` names (y nil); the map's own (gone at its load); its id, nil past 64 a map. Nothing in the game changes; other clients see none.

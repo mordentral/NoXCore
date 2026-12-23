@@ -60,6 +60,17 @@ static void editorMusicOff(App& app)
     }
 }
 
+bool editorHasInput(const App& app)
+{
+    if (!app.editor) {
+        return false;
+    }
+    if (gameInPanel(app)) {
+        return !app.playTestCaptured;
+    }
+    return !app.playTestInGame && !app.sessionInGame;
+}
+
 /// Opens the map editor over everything (the mode lists' Map Editor, --map-editor), with `map`
 /// if given (a name in the maps folder, or a path), else its start dialog.
 void openEditor(App& app, const std::string& map)

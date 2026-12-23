@@ -358,4 +358,28 @@ std::uint8_t doorShutDirection(std::uint16_t xferVersion, std::span<const std::u
 /// swept nor drawn (Wall::door). Nullopt off the 256 x 256 wall grid.
 std::optional<std::pair<int, int>> doorWallCell(float x, float y, std::uint8_t shut);
 
+/// The arms a wall's direction (0-10, the map's less its 0x80) has: 1 NE, 2 NW, 4 SE, 8 SW, each
+/// from its cell's middle to a corner; 0 past the directions.
+std::uint8_t wallArms(std::uint8_t direction);
+/// Each arm of a wall with the map's direction byte, as the offset from its cell's middle to the
+/// corner it runs to (half a 23 unit cell each way), to `fn(float x, float y)`.
+template <class Fn>
+void eachWallArm(std::uint8_t direction, Fn&& fn)
+{
+    constexpr float kHalf = 11.5f;
+    const std::uint8_t arms = wallArms(static_cast<std::uint8_t>(direction & 0x7F));
+    if (arms & 1) {
+        fn(kHalf, -kHalf);
+    }
+    if (arms & 2) {
+        fn(-kHalf, -kHalf);
+    }
+    if (arms & 4) {
+        fn(kHalf, kHalf);
+    }
+    if (arms & 8) {
+        fn(-kHalf, kHalf);
+    }
+}
+
 } // namespace nox::client

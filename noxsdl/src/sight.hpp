@@ -116,6 +116,9 @@ public:
     /// twice that and scaling down), with the soft shadow edges in it when they're on.
     void drawMask(SDL_Renderer* renderer, const Camera& camera);
 
+    /// The mask drawMask last made, over the whole view (it multiplies as it's drawn); null: there's none.
+    SDL_Texture* mask() const { return polygon_.size() >= 3 ? mask_ : nullptr; }
+
     /// The region's outline in world units.
     const std::vector<SDL_FPoint>& polygon() const { return polygon_; }
     /// The region: the floor and what's drawn by it (the mask, the soft edges, the minimap's walls).

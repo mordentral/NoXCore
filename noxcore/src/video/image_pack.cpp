@@ -398,16 +398,18 @@ EncodedImage encodePackImage(const PackImage& image, int level, bool gradient)
 // ------------------------------------------------------------------------------------ reader
 
 // Reads the 64-byte header, then the names and the 64-byte index entries; image data is read on demand.
-ImagePackReader::ImagePackReader(const std::filesystem::path& path)
-    : file_(path, std::ios::binary)
+namespace {
+
+/// A pack's header, its magic and version checked, and its file's size.
+std::array<std::uint8_t, kHeaderSize> openHeader(std::ifstream& file, const std::filesystem::path& path, std::uint64_t& fileSize)
 {
-    if (!file_) {
+    if (!file) {
         throw std::system_error(errno, std::generic_category(), "cannot open " + pathUtf8(path));
     }
-    file_.seekg(0, std::ios::end);
-    fileSize_ = static_cast<std::uint64_t>(std::max<std::streamoff>(0, file_.tellg()));
+    file.seekg(0, std::ios::end);
+    fileSize = static_cast<std::uint64_t>(std::max<std::streamoff>(0, file.tellg()));
     std::array<std::uint8_t, kHeaderSize> header{};
-    readAt(file_, 0, header);
+    readAt(file, 0, header);
     ByteReader h(header, "image pack header");
     const auto magic = h.bytes(kMagic.size());
     if (std::memcmp(magic.data(), kMagic.data(), kMagic.size()) != 0) {
@@ -419,6 +421,32 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
         throw FormatError("image pack version " + std::to_string(version) + " (this reads " +
                           std::to_string(kPackVersion) + ")");
     }
+    return header;
+}
+
+} // namespace
+
+std::uint32_t imagePackId(const std::filesystem::path& pack)
+{
+    std::ifstream file(pack, std::ios::binary);
+    std::uint64_t fileSize = 0;
+    const auto header = openHeader(file, pack, fileSize);
+    ByteReader h(std::span<const std::uint8_t>(header).subspan(kMagic.size() + 4), "image pack header");
+    const std::uint64_t size = std::uint64_t{h.u32()} * kEntrySize;
+    const std::uint64_t offset = h.u64();
+    if (offset > fileSize || size > fileSize - offset) {
+        throw FormatError("image pack: index past the end of the file");
+    }
+    std::vector<std::uint8_t> index(static_cast<std::size_t>(size));
+    readAt(file, offset, index);
+    return std::max(packCrc(index), std::uint32_t{1});
+}
+
+ImagePackReader::ImagePackReader(const std::filesystem::path& path)
+    : file_(path, std::ios::binary)
+{
+    const auto header = openHeader(file_, path, fileSize_);
+    ByteReader h(std::span<const std::uint8_t>(header).subspan(kMagic.size() + 4), "image pack header"); // (past its magic and version)
     const std::uint32_t count = h.u32();
     const std::uint64_t indexOffset = h.u64();
     const std::uint64_t namesOffset = h.u64();

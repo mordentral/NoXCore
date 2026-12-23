@@ -7,6 +7,7 @@
 #include "noxcore/io/file.hpp"
 #include "noxcore/strings/l10n.hpp"
 #include "noxcore/util/text.hpp"
+#include "noxcore/video/shadow_pack.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -56,6 +57,9 @@ std::string megabytes(std::uint64_t bytes)
     return buf;
 }
 
+/// Where the shadow masks that come with an HD pack go: beside it.
+fs::path shadowMasksOf(const fs::path& pack) { return pack.parent_path() / nox::video::kShadowPackFile; }
+
 } // namespace
 
 // ------------------------------------------------------------------------------------ Updater
@@ -63,8 +67,14 @@ std::string megabytes(std::uint64_t bytes)
 void Updater::beforeStart(const fs::path& exeDir, const std::vector<fs::path>& packs)
 {
     for (const fs::path& pack : packs) {
-        if (!pack.empty() && up::applyStagedPack(pack)) {
+        if (pack.empty()) {
+            continue;
+        }
+        if (up::applyStagedPack(pack)) {
             SDL_Log("update: the new HD images pack put in place: %s", nox::pathUtf8(pack).c_str());
+        }
+        if (const fs::path masks = shadowMasksOf(pack); up::applyStagedPack(masks)) {
+            SDL_Log("update: its shadow masks put in place: %s", nox::pathUtf8(masks).c_str());
         }
     }
     if (!exeDir.empty() && !up::cleanWorkFolder(exeDir)) {
@@ -327,22 +337,43 @@ void Updater::runHd()
     fs::path part = staged;
     part += ".part";
     const bool unpacked = up::extractEntry(zip, nox::pathUtf8(hdPack_.filename()), part, &cancel_, &progress_, why);
+    // The shadow masks made for it, where the release has them (without them the game asks to make its own).
+    const fs::path masks = up::stagedPack(shadowMasksOf(hdPack_));
+    fs::path masksPart = masks;
+    masksPart += ".part";
+    std::string whyNoMasks;
+    const bool hasMasks = unpacked && up::extractEntry(zip, nox::video::kShadowPackFile, masksPart, &cancel_, nullptr, whyNoMasks);
     fs::remove(zip, ec);
-    if (!unpacked) {
+    if (!unpacked || cancel_) {
         fs::remove(part, ec);
-        fail(why);
+        fs::remove(masksPart, ec);
+        fail(unpacked ? "cancelled" : why);
         return;
     }
-    fs::remove(staged, ec);
-    fs::rename(part, staged, ec);
-    fs::path ok = staged;
-    ok += ".ok";
-    const std::string mark = release.name + "\n";
-    if (ec || !nox::tryReplaceFileBytes(ok, std::span(reinterpret_cast<const std::uint8_t*>(mark.data()), mark.size()))) {
-        fs::remove(part, ec);
-        fs::remove(staged, ec);
+    // (A file unpacked as `from` waits for the next start as `to`, by the mark beside it.)
+    const auto waits = [&release](const fs::path& from, const fs::path& to) {
+        std::error_code e;
+        fs::remove(to, e);
+        fs::rename(from, to, e);
+        fs::path ok = to;
+        ok += ".ok";
+        const std::string mark = release.name + "\n";
+        if (!e && nox::tryReplaceFileBytes(ok, std::span(reinterpret_cast<const std::uint8_t*>(mark.data()), mark.size()))) {
+            return true;
+        }
+        fs::remove(from, e);
+        fs::remove(to, e);
+        return false;
+    };
+    if (!waits(part, staged)) {
+        fs::remove(masksPart, ec);
         fail("can't write " + nox::pathUtf8(staged));
         return;
+    }
+    if (!hasMasks) {
+        SDL_Log("update: no shadow masks with it: %s", whyNoMasks.c_str());
+    } else if (!waits(masksPart, masks)) {
+        SDL_Log("update: can't write %s", nox::pathUtf8(masks).c_str());
     }
     SDL_Log("update: %s downloaded; it's used from the next start", release.name.c_str());
     stage_ = static_cast<int>(Stage::Done);

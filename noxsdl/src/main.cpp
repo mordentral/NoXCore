@@ -203,6 +203,7 @@ void syncLiveMap(App& app)
         const bool hold = app.sprites && ((app.sprites->preloading() && !app.hdPlaceholders) || !app.sprites->usingPack());
         app.mapHeldSinceMs = hold ? std::max<std::uint64_t>(1, SDL_GetTicks()) : 0;
         app.effects->clear();
+        app.dynamic.clear();
         app.wallsApplied.reset();
         if (app.minimap) {
             app.minimap->mapLoaded(app.map);
@@ -242,6 +243,7 @@ void holdMap(App& app)
             at.x = pos->x;
             at.y = pos->y;
         }
+        app.view->setWithoutShadows(dynamicShadowsOn(app));
         waiting = (pack ? app.view->prefetchFloor(at, *app.sprites)
                         : app.view->prefetchOriginals(at, *app.sprites, SDL_GetTicksNS() + kOriginalsMs * 1000000)) ||
                   waiting;
@@ -855,6 +857,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 if (app->shaders->weather()) {
                     app->weather = std::make_unique<WeatherFx>(app->shaders->weather(), app->white); // (nox.weather's drawing)
                 }
+                app->dynamic.makeLooks(app->renderer, *app->shaders, app->white);
             }
         }
         {
@@ -889,7 +892,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             }
             extras.smoothEffects = extras.smoothEffects && !opts.stockEffects;
             extras.hdSpellFx = (extras.hdSpellFx || opts.hdSpellFx) && !opts.stockEffects;
-            extras.perPixelLight = extras.perPixelLight && !opts.gridLight;
+            extras.lighting = opts.gridLight ? extras.kLightGrid : opts.dynamicShadows ? extras.kLightShadows : extras.lighting;
+            if (opts.ambientLight && !extras.setAmbient(*opts.ambientLight)) {
+                SDL_Log("--ambient-light %s: a percentage or auto", opts.ambientLight->c_str());
+            }
+            if (opts.lightLooks && !extras.looks.set(*opts.lightLooks)) {
+                LightLooks all;
+                all.set("all");
+                SDL_Log("--light-looks %s: names are %s", opts.lightLooks->c_str(), all.text().c_str());
+            }
             extras.bloom = extras.bloom && !opts.noBloom;
             extras.frameRate = extras.frameRate && app->showFps;
             // Smoothing: 0 off, 1 movement, 2 network, 3 server (as --smoothing).
@@ -933,6 +944,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             if (opts.pendingViewArg) {
                 extras.pendingView = static_cast<int>(*opts.pendingViewArg); // (this run's)
             }
+            app->shadowSetup.testRun = !app->screenshot.empty() || !app->mouseScript.empty() || !app->padScript.empty();
             applyExtras(*app, extras);
             app->volumesOff = extras.volumesOff;
             if (app->input) {
@@ -1329,6 +1341,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
     }
     if (padModeEvent(*app, *event)) {
         return SDL_APP_CONTINUE; // ((noxcpp) the question which to play with, or the mouse in the pad's mode)
+    }
+    if (shadowSetupEvent(*app, *event)) {
+        return SDL_APP_CONTINUE; // ((noxcpp) the box dynamic shadows ask in)
     }
     if (event->type == SDL_EVENT_KEYMAP_CHANGED && app->input) {
         app->input->layoutChanged(); // (another keyboard layout: the keys' labels as it prints them)
@@ -2070,6 +2085,7 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
                 SDL_GetWindowRelativeMouseMode(app.window) ? "on" : "off", SDL_CursorVisible() ? "shown" : "hidden");
     }
     drawOsk(app); // ((noxcpp) the pad's on-screen keyboard, while it's up)
+    drawShadowSetup(app);
     drawPadModeAsk(app); // ((noxcpp) which to play with, while it's asked)
     // The menus' pointer, at their 640 x 480 layout's scale.
     if (startUpParts.pointer) {
@@ -2518,7 +2534,7 @@ void sendGameInput(App& app)
     }
 }
 
-/// The world drawn: lit (LightMap), the line of sight worked out, then the 3D view, or the 2D
+/// The world drawn: the line of sight worked out, lit (LightMap), then the 3D view, or the 2D
 /// floor, scene, effects and bloom; a session's pending edits with it.
 void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::set<std::uint32_t>& liveCodes)
 {
@@ -2536,14 +2552,6 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         }
 #endif
         weather->update(*told, SDL_GetTicksNS(), app.camera, static_cast<WeatherFx::Level>(std::clamp(app.weatherEffects, 0, 2)));
-    }
-    if (app.lighting) {
-            const auto frame = app.live ? gameFrame(app)
-                                     : viewerFrame(app);
-        // The camera centre is the local player in a live game.
-        const Rgb ambient = app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y));
-        app.light.build(app.view3d.worldCamera(app.camera), weather ? weather->ambient(ambient) : ambient, frameLights(app, liveCodes), frame);
-        light = &app.light;
     }
     if (app.lineOfSight.value_or(app.live != nullptr)) {
         auto& blockers = app.sightBlockerList;
@@ -2563,6 +2571,27 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         app.sight.setSoftEdges(app.softShadowEdge);
         sight = &app.sight;
     }
+    // The view's clock this frame, before anything of the world's draw goes by it (the lights, the ripples'
+    // feed, the floor's water, the scene; the 3D view sets its own as it draws). (The viewer's
+    // clock; a --shot-sequence's steps with its shots, so they're exactly the step apart however
+    // long each takes to save.)
+    const double viewerFrames = app.shotSequence > 1 ? static_cast<double>(app.shotAfterSeconds) * 30
+                                                     : static_cast<double>(SDL_GetTicks()) * 30 / 1000;
+    app.view->setTime(app.live ? app.interpolator.gameTime() : viewerFrames);
+    if (app.lighting) {
+            const auto frame = app.live ? gameFrame(app)
+                                     : viewerFrame(app);
+        // The camera centre is the local player in a live game.
+        const Rgb mapAmbient = app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y));
+        Rgb ambient = dynamicAmbient(app, mapAmbient);
+        if (weather) {
+            ambient = weather->ambient(ambient, dynamicShadowsOn(app));
+        }
+        std::vector<LightSource> lights = frameLights(app, liveCodes, sight);
+        dynamicLights(app, lights, mapAmbient, ambient, weather);
+        app.light.build(app.view3d.worldCamera(app.camera), ambient, lights, frame);
+        light = &app.light;
+    }
     if (app.live) {
         // Client-predicted drawables (cleansing flames) go once out of sight, as the game's
         // client drops them; the server never removes them. (Their scene items, built above,
@@ -2578,23 +2607,17 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         });
     }
     updatePending(app); // (a map editor session's walls, floor and things not yet published: drawing only)
-    // The view's clock this frame, before anything of the world's draw goes by it (the ripples'
-    // feed, the floor's water, the scene; the 3D view sets its own as it draws). (The viewer's
-    // clock; a --shot-sequence's steps with its shots, so they're exactly the step apart however
-    // long each takes to save.)
-    const double viewerFrames = app.shotSequence > 1 ? static_cast<double>(app.shotAfterSeconds) * 30
-                                                     : static_cast<double>(SDL_GetTicks()) * 30 / 1000;
-    app.view->setTime(app.live ? app.interpolator.gameTime() : viewerFrames);
     feedWaterRipples(app); // (HD water's ripples and splashes, from the drawables over it: drawing only)
     if (app.live && app.minimap && app.view3d.active()) {
         // (In 2D the scene's sort lists the obelisks it draws: liveSprites, drawnMarkers.)
         app.minimap->observe(app.live->client().world(), app.camera, sight); // obelisks seen
     }
+    const std::uint64_t worldDrawStart = app.frameStats ? SDL_GetTicksNS() : 0;
+    beginDynamicLighting(app, liveCodes, sight, extra);
     if (app.view3d.active()) {
         // The world in first person (view3d_app.hpp); the HUD and windows draw over it.
         drawWorld3D(app, light, extra, liveCodes, sight);
     } else {
-        const std::uint64_t worldDrawStart = app.frameStats ? SDL_GetTicksNS() : 0;
         app.view->setFadeObjects(app.fadeObjects);
         std::optional<SDL_FPoint> self; // (the doors' places in the sort go by our side of them)
         if (app.live) {
@@ -2605,7 +2628,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         }
         app.view->setSortSelf(self);
         // The scene sorted first: the floor's decals go into the floor, lit with it.
-        app.view->sortScene(app.camera, extra, app.live ? &liveCodes : nullptr, sight);
+        app.view->sortScene(app.camera, *app.sprites, extra, app.live ? &liveCodes : nullptr, sight);
         app.view->drawFloor(app.renderer, app.camera, *app.sprites, light, sight);
         drawHoverRing(app); // (on the floor, under the objects: the world's draw draws it before them)
         if (app.live) {
@@ -2621,6 +2644,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         }
         app.view->drawScene(app.renderer, app.camera, *app.sprites, extra, app.live ? &liveCodes : nullptr,
                              light, sight);
+        drawRelief(app);
         if (app.frameStats) {
             app.worldDrawTimes.push_back(static_cast<float>(static_cast<double>(SDL_GetTicksNS() - worldDrawStart) / 1e6));
         }
@@ -2692,9 +2716,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
                 app.bloom->end(app.renderer);
             }
         }
-        if (weather) {
-            weather->draw(app.renderer, app.camera, light != nullptr, sight); // (over the world, under the HUD)
-        }
+        drawAir(app, light, sight, weather); // (over the world, under the HUD)
     }
 }
 
@@ -2878,6 +2900,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         }
         return editorFrame(*app);
     }
+    shadowSetupFrame(*app); // ((noxcpp) the masks dynamic shadows need: before the frame has any picture in hand)
     layoutView(*app, embedded);
     if (embedded && !app->playTestCaptured) {
         editorMouse(*app); // (the game in the editor's Map panel, the input the editor's: the system's pointer)
@@ -3343,6 +3366,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     drawFps(*app);
     drawKillFeed(*app);
     drawOsk(*app); // ((noxcpp) the pad's on-screen keyboard, while it's up)
+    drawShadowSetup(*app);
     drawPadModeAsk(*app); // ((noxcpp) which to play with, while it's asked)
     drawCursor(*app, app->live && !briefing ? app->cursorType : CursorType::Select, app->camera.zoom);
     if (app->live && app->cinematics && !app->live->client().downloadPercent()) {
@@ -3420,6 +3444,8 @@ void SDL_AppQuit(void* appstate, SDL_AppResult /*result*/)
         fxdraw::smooth() = {};
         fxdraw::spellFx() = {};
         app->view3d.releaseGpu(); // (its depth pass's GPU objects: on the renderer's device, gone below)
+        app->light.releaseGpu(); // (the dynamic shadows' table)
+        app->dynamic.releaseGpu();
         app->bloom.reset();
         app->shaders.reset(); // before the renderer and its GPU device go
         if (app->renderer) {

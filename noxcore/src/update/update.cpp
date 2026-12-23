@@ -332,7 +332,7 @@ bool protectedPath(std::string_view path)
             return true;
         }
     }
-    for (const char* ext : {".plr", ".cfg", ".nxp", ".bmp"}) {
+    for (const char* ext : {".plr", ".cfg", ".nxp", ".nxs", ".bmp"}) {
         if (l.ends_with(ext)) {
             return true;
         }

@@ -78,8 +78,9 @@ class SpriteCache;
 /// A player's or NPC's layers (playerLayers) as they're drawn in between two key frames: a sprite
 /// a layer (null: nothing drawn of it), or nullopt: the key frames, the moment being one's, or a
 /// layer that's drawn having no in-between of its own just then, or one not decoded yet.
-/// `materials`: layerMaterials'.
+/// `materials`: layerMaterials'. `withoutShadow`: as SpriteCache::between's.
 std::optional<std::vector<const Sprite*>> inBetweenLayers(SpriteCache& sprites, std::span<const PlayerLayer> layers,
-                                                          std::span<const std::array<std::array<std::uint8_t, 3>, 7>> materials);
+                                                          std::span<const std::array<std::array<std::uint8_t, 3>, 7>> materials,
+                                                          bool withoutShadow = false);
 
 } // namespace noxsdl

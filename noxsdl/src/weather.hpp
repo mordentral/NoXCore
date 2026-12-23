@@ -10,6 +10,13 @@
 //          that briefly brighten the light pass, thunder after them
 //   wind   slants the rain, carries the snow, and with any kind (none too) gusts of streaks and
 //          motes of dust along it, in waves; its loop heard
+//   fog    banks of it drifting (with the wind, or slowly without), lit by the lights in it
+//          (air_light.hpp)
+//
+// With dynamic shadows on, the lights go by the weather too: in fog and snow they're softer (haze(), the
+// light map's setAir) with a glow round them, rain has a little of that, flakes, drops and dust take the colour of
+// what lights them, and most of a lightning flash comes from one side and throws shadows (flash(),
+// sky_light.hpp) instead of brightening everything alike.
 //
 // The particles live on the ground's plane (a world x, y and a height above it, drawn height
 // units up the screen), so they stay put on the ground as the view moves rather than sliding
@@ -18,6 +25,7 @@
 // shaders; SDL's usual renderer draws none.
 #pragma once
 
+#include "air_light.hpp"
 #include "camera.hpp"
 #include "lighting.hpp"
 #include "sight.hpp"
@@ -27,6 +35,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace noxsdl {
@@ -48,21 +57,33 @@ public:
     /// Once a frame before the world's drawn: the weather told (the server's, or the console's
     /// test), the clock, the view and the setting.
     void update(const nox::modes::script::weather::Told& told, std::uint64_t nowNs, const Camera& camera, Level level);
-    /// The light pass's ambient under the weather: a storm's darker, lightning's flash brighter.
-    Rgb ambient(Rgb base);
+    /// The light pass's ambient under the weather: a storm's darker, lightning's flash brighter. (`shadows`:
+    /// dynamic shadows are on, and most of the flash is flash()'s.)
+    Rgb ambient(Rgb base, bool shadows);
+    /// The rest of the flash, as ambient() last left it: a light from the sky. Nullopt: there's none now.
+    const std::optional<SkyLight::Source>& flash() const { return flashLight_; }
+    /// With dynamic shadows: how much the air scatters the lights, 0-1.
+    float haze() const;
+    /// How much of the sky it hides, 0-1.
+    float cover() const;
+    /// What hangs in the air: fog, and with dynamic shadows what snow and rain show of the lights.
+    AirLight::Haze air(bool shadows) const;
     /// Over the world and under the HUD, in `camera`'s space. `lit`: the light pass took
     /// ambient() (else the storm's dark and the flashes are laid over the view here). `sight`
-    /// (null: everything seen): weather only over the ground that's seen.
-    void draw(SDL_Renderer* renderer, const Camera& camera, bool lit, const SightMap* sight);
+    /// (null: everything seen): weather only over the ground that's seen. `airLight`: the softened light over
+    /// the view, for what's near a light to take its colour (null: as ever; dynamic shadows alone have it), over `mapLight`.
+    void draw(SDL_Renderer* renderer, const Camera& camera, bool lit, const SightMap* sight, SDL_Texture* airLight = nullptr, Rgb mapLight = {});
     /// Between Audio::beginLoops and endLoops: the wind's loop; thunder when it's due.
     void sound(Audio& audio);
     /// Whether anything shows (weather or wind, or particles still landing).
     bool active() const;
+    /// The same, and Options' Weather Effects aren't off: draw() has something to draw.
+    bool drawn() const { return level_ != Level::Off && active(); }
 
 private:
     /// The weather as drawn: how much of each, and the wind (a vector: its speed 0-1 as long).
     struct Mix {
-        float rain = 0, snow = 0, storm = 0;
+        float rain = 0, snow = 0, storm = 0, fog = 0;
         float windX = 0, windY = 0;
     };
     static Mix mixOf(const nox::modes::script::weather::State& s);
@@ -114,6 +135,8 @@ private:
     float nextFlash_ = 4;
     float flashAge_ = -1;
     float flashPower_ = 1;
+    float flashAngle_ = 0; ///< the way its shadows fall: radians from down the screen
+    std::optional<SkyLight::Source> flashLight_;
     bool doubleFlash_ = false;
     float thunderIn_ = 0;        ///< seconds till the thunder (while pending)
     bool thunderPending_ = false;
@@ -121,6 +144,9 @@ private:
     int thunderVolume_ = 0;
     bool thunderNear_ = false;
     float brightness_ = 1; ///< the ambient's brightness the particles are drawn under
+    float driftX_ = 0, driftY_ = 0; ///< how far the fog has drifted
+    SDL_Texture* airLight_ = nullptr; ///< draw()'s
+    float air_[8] = {};               ///< (the shader's u_view and u_ambient)
     std::uint32_t seed_ = 0x9E3779B9u;
     std::vector<Drop> rain_, snow_;
     std::vector<Splash> splashes_;

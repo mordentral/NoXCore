@@ -11,19 +11,23 @@
 //     they stay on the ground as the view moves), with falling curtains of faint streaks worked out
 //     from noise; u_params.zw the fall's direction on screen, u_params.y the seconds.
 // The vertex colour is the tint, its alpha the opacity (the light it's drawn under already in it).
-// Drawn alpha-blended on the white pixel.
+// Drawn alpha-blended on the white pixel; with dynamic shadows on the light in the air instead
+// (air_light.hpp), and what's near a lamp or a fire takes its colour.
 
-Texture2D u_texture : register(t0, space2); // the white pixel
+Texture2D u_texture : register(t0, space2); // the white pixel, or the light in the air over the view
 SamplerState u_sampler : register(s0, space2);
 
 cbuffer Params : register(b0, space3)
 {
     float4 u_params; // x: the shape, y: seconds, zw: the shape's own
+    float4 u_view;   // xy: 1 over the view's size in pixels, z: 1 with the light in the air, else 0
+    float4 u_ambient; // rgb: the ambient light, already in the vertex colour
 };
 
 struct PSInput {
     float4 v_color : TEXCOORD0; // as SDL's vertex shader names them
     float2 v_uv : TEXCOORD1;
+    float4 v_pos : SV_Position;
 };
 
 float hash(float2 p)
@@ -114,6 +118,16 @@ float4 main(PSInput input) : SV_Target0
         a = gust(input.v_uv);
     } else {
         a = sheets(input.v_uv, u_params.y, normalize(u_params.zw + float2(0.0, 1e-4)));
+    }
+    [branch] if (u_view.z > 0.5) {
+        const float3 light = u_texture.SampleLevel(u_sampler, input.v_pos.xy * u_view.xy, 0.0).rgb;
+        const float3 more = max(light - u_ambient.rgb, 0.0);
+        const float most = max(more.r, max(more.g, more.b));
+        const float share = saturate(most * 1.7);
+        // (its colour as haze.frag has it, a little stronger)
+        const float3 tint = lerp(light / max(max(light.r, max(light.g, light.b)), 1e-4), more / max(most, 1e-4), 0.5);
+        const float3 lit = input.v_color.rgb * lerp(1.0, tint, share * 0.9) * (1.0 + 0.35 * share);
+        return float4(saturate(lit), saturate(a * input.v_color.a * (1.0 + 0.5 * share)));
     }
     const float4 tex = u_texture.Sample(u_sampler, float2(0.5, 0.5));
     return float4(saturate(input.v_color.rgb * tex.rgb), saturate(a * input.v_color.a * tex.a));

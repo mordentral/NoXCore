@@ -47,19 +47,6 @@ std::filesystem::path padConfigPath(const App& app)
     return backend::settingsDirectory(app.gameDir) / "noxcore_controller.cfg";
 }
 
-/// The editor has the window's input (its panels, or the play-test's game in its Map panel without
-/// the input): pad events are nobody's then.
-bool editorHasInput(const App& app)
-{
-    if (!app.editor) {
-        return false;
-    }
-    if (gameInPanel(app)) {
-        return !app.playTestCaptured;
-    }
-    return !app.playTestInGame && !app.sessionInGame;
-}
-
 /// What the pad holds let go of, its game controls' codes released one by one.
 void releasePadHeld(App& app)
 {
@@ -230,7 +217,8 @@ bool padGameInput(const App& app)
     return app.live && !app.joinWaiting && app.padFocused && !oskOpen(app) && !editorHasInput(app) && !(app.movie && app.movie->active()) &&
            !(app.quitMenu && app.quitMenu->isOpen()) && !(app.chat && app.chat->isOpen()) &&
            !(app.console && app.console->isOpen()) && !(app.options && app.options->isOpen()) &&
-           !(app.inputConfig && app.inputConfig->isOpen()) && !(app.controllerWindow && app.controllerWindow->isOpen());
+           !(app.inputConfig && app.inputConfig->isOpen()) && !(app.controllerWindow && app.controllerWindow->isOpen()) &&
+           !shadowSetupAsking(app);
 }
 
 bool padHasMenus(const App& app)
@@ -238,7 +226,7 @@ bool padHasMenus(const App& app)
     if (editorHasInput(app)) {
         return false;
     }
-    if (!app.live || app.joinWaiting || (app.movie && app.movie->active())) {
+    if (!app.live || app.joinWaiting || (app.movie && app.movie->active()) || shadowSetupAsking(app)) {
         return true;
     }
     // (and the game's windows that own Escape: the message of the day, the host's Server Settings,
