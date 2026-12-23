@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -40,6 +41,9 @@
 #include <windows.h>
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
+#else
+#include <poll.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -56,6 +60,7 @@ void printLine(const std::string& line)
     std::fprintf(stderr, "%s\n", line.c_str());
 }
 
+#ifdef _WIN32
 /// The console's lines from stdin, read on their own thread. (Detached: it's blocked in a read
 /// nothing can end, so what it writes to is shared with it and outlives the host.)
 class ConsoleInput {
@@ -82,6 +87,51 @@ private:
     };
     std::shared_ptr<Shared> shared_ = std::make_shared<Shared>();
 };
+#else
+// A detached getline can hold stdin's lock during process shutdown. Read only
+// available bytes, including partial lines from a pipe, on the hosting thread.
+class ConsoleInput {
+public:
+    std::deque<std::string> take()
+    {
+        std::deque<std::string> lines;
+        pollfd input{STDIN_FILENO, POLLIN, 0};
+        if (closed_) {
+            return lines;
+        }
+        const int ready = ::poll(&input, 1, 0);
+        if (ready == 0 || (ready < 0 && errno == EINTR)) {
+            return lines;
+        }
+        char buffer[4096];
+        const auto n = ready < 0 ? -1 : ::read(input.fd, buffer, sizeof(buffer));
+        if (n < 0) {
+            if (errno != EINTR && errno != EAGAIN) {
+                std::perror("console input");
+                closed_ = true;
+            }
+        } else if (n == 0) {
+            closed_ = true;
+            if (!pending_.empty()) {
+                lines.push_back(std::move(pending_));
+            }
+        } else {
+            for (char c : std::string_view(buffer, static_cast<std::size_t>(n))) {
+                if (c == '\n') {
+                    lines.push_back(std::exchange(pending_, {}));
+                } else {
+                    pending_.push_back(c);
+                }
+            }
+        }
+        return lines;
+    }
+
+private:
+    bool closed_ = false;
+    std::string pending_;
+};
+#endif
 
 /// The game posted to XWIS, its record (players, map, closed or open) anew every 2 s.
 class XwisPosting {
