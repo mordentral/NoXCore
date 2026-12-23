@@ -31,6 +31,9 @@ public:
     /// section is empty.
     std::optional<std::string> next(std::uint32_t gameFlags, const std::string& current);
 
+    /// The maps listed for a game of `gameFlags`; none for a mode without a section (a chat game's).
+    std::vector<std::string> mapsFor(std::uint32_t gameFlags) const;
+
     const std::array<std::vector<std::string>, 6>& sections() const noexcept { return sections_; }
 
 private:

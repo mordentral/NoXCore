@@ -35,6 +35,17 @@ int sectionOf(const std::string& line)
     return -1;
 }
 
+/// The first section whose mode the game has, or -1.
+int sectionFor(std::uint32_t gameFlags)
+{
+    for (int i = 0; i < 6; ++i) {
+        if (kSections[i].mode & gameFlags) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 } // namespace
 
 bool MapCycle::load(const std::filesystem::path& file, const std::function<std::uint32_t(const std::string&)>& modesOf)
@@ -81,16 +92,15 @@ bool MapCycle::load(const std::filesystem::path& file, const std::function<std::
     return true;
 }
 
+std::vector<std::string> MapCycle::mapsFor(std::uint32_t gameFlags) const
+{
+    const int s = sectionFor(gameFlags);
+    return s >= 0 ? sections_[static_cast<std::size_t>(s)] : std::vector<std::string>{};
+}
+
 std::optional<std::string> MapCycle::take(std::uint32_t gameFlags)
 {
-    std::size_t s = 0;
-    // The first section whose mode the game has; none matches: [ELIMINATION] (section 0).
-    for (std::size_t i = 0; i < 6; ++i) {
-        if (kSections[i].mode & gameFlags) {
-            s = i;
-            break;
-        }
-    }
+    const auto s = static_cast<std::size_t>(std::max(sectionFor(gameFlags), 0)); // (none matches: [ELIMINATION])
     const auto& list = sections_[s];
     if (list.empty()) {
         return std::nullopt;

@@ -1,10 +1,11 @@
-// noxcpp's map vote (no stock counterpart). At a match's end the
-// players pick the next map from up to four for the game's mode (the map cycle's next among
-// them); any player can also call one mid-game (once every 5 minutes), which changes the map only
-// when one map has more than half of the players' votes. noxsdl players call it, see the maps and
-// vote by MSG_NOXCPP_MAPVOTE (0xF3); stock ones by chat: "?MapVote" to call one, a map's number to
-// vote (a noxsdl player's chat is only chat). No votes leaves the map cycle's
-// choice; a tie goes to the first of the tied in the list.
+// noxcpp's map vote (no stock counterpart). At a match's end, with the map cycle on, the players
+// pick the next map from up to four of the map cycle's for the game's mode (its next among them;
+// all the server's for the mode when it lists none or is off). Any player can also call one
+// mid-game (once every 5 minutes), which changes the map only when one map has more than half of
+// the players' votes. noxsdl players call it, see the maps and vote by MSG_NOXCPP_MAPVOTE (0xF3);
+// stock ones by chat: "?MapVote" to call one, a map's number to vote (a noxsdl player's chat is
+// only chat). No votes leaves the map cycle's choice; a tie goes to the first of the tied in the
+// list.
 #pragma once
 
 #include <cstdint>
@@ -44,7 +45,7 @@ public:
     /// them), none without votes; a called vote the one with more than half of `voters`.
     std::optional<int> winner(std::size_t voters) const;
 
-    /// Up to kMaxCandidates of `forMode` (the server's maps for the mode): the map cycle's next
+    /// Up to kMaxCandidates of `forMode` (the maps to pick from: GameHost::openVote): the map cycle's next
     /// first when it's one of them, then others at random; never `current`, unless it's the only
     /// map there is.
     static std::vector<std::string> pick(const std::vector<std::string>& forMode, const std::optional<std::string>& cycleNext,

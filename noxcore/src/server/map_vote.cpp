@@ -99,7 +99,9 @@ std::vector<std::string> MapVote::pick(const std::vector<std::string>& forMode, 
         if (out.size() >= kMaxCandidates) {
             break;
         }
-        out.push_back(m);
+        if (!has(m)) { // (a cycle may list a map twice)
+            out.push_back(m);
+        }
     }
     if (out.empty() && std::ranges::any_of(forMode, [&](const std::string& m) { return equalsNoCase(m, current); })) {
         out.push_back(current); // (the only map for the mode)

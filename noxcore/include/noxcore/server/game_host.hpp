@@ -1179,9 +1179,8 @@ private:
     /// The server's line in chat to everyone (MSG_TEXT_MESSAGE from no one): held for one still
     /// loading, none for one not in the game yet.
     void announce(const std::u16string& text);
-    /// The server's maps for the game's mode (mapChoices'), and the map cycle's next (peeked).
+    /// The server's maps for the game's mode (mapChoices').
     std::vector<std::string> mapsForMode();
-    std::optional<std::string> cycleNextPeek();
     /// The transport's events since the last (Server's packet hook).
     void takePackets();
     net::msg::GameSettings gameSettings(std::uint32_t frame) const;

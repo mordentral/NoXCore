@@ -5234,24 +5234,11 @@ std::vector<std::string> GameHost::mapsForMode()
                                                             GameFlag::Arena | GameFlag::Elimination | GameFlag::Chat);
     std::vector<std::string> out;
     for (const MapChoice& c : mapChoices()) {
-        // (noxcpp: Options::voteMapsOnly, when it names any, keeps the vote to those.)
-        if ((c.modes & mode) && (options_.voteMapsOnly.empty() || std::ranges::any_of(options_.voteMapsOnly, [&](const std::string& m) {
-                                     return util::equalsNoCase(m, c.name);
-                                 }))) {
+        if (c.modes & mode) {
             out.push_back(c.name);
         }
     }
     return out;
-}
-
-std::optional<std::string> GameHost::cycleNextPeek()
-{
-    if (!mapCycleOn_ || options_.mapCycle.empty()) {
-        return std::nullopt;
-    }
-    cycle_.load(options_.mapCycle, [&](const std::string& name) { return mapModesOf(name); });
-    MapCycle peek = cycle_; // (the cycle moves on only when it's used: loadNextMap)
-    return peek.next(server_.world().gameFlags, mapPath_.stem().string());
 }
 
 void GameHost::announce(const std::u16string& text)
@@ -5266,7 +5253,29 @@ void GameHost::announce(const std::u16string& text)
 
 bool GameHost::openVote(MapVote::Kind kind, std::uint8_t caller)
 {
-    std::vector<std::string> maps = MapVote::pick(mapsForMode(), cycleNextPeek(), mapPath_.stem().string(), voteRng_);
+    // The map cycle's maps for the mode; with no cycle, or none in it for the mode, all the server's.
+    const std::string current = mapPath_.stem().string();
+    std::vector<std::string> from;
+    std::optional<std::string> next;
+    // (Options::voteMapsOnly, when it names any, keeps the vote to those, wherever they come from.)
+    const auto keepAllowed = [&] {
+        const auto& only = options_.voteMapsOnly;
+        if (!only.empty()) {
+            std::erase_if(from, [&](const std::string& m) { return std::ranges::none_of(only, [&](const std::string& o) { return util::equalsNoCase(o, m); }); });
+        }
+    };
+    if (mapCycleOn_ && !options_.mapCycle.empty()) {
+        cycle_.load(options_.mapCycle, [&](const std::string& name) { return mapModesOf(name); });
+        from = cycle_.mapsFor(server_.world().gameFlags);
+        keepAllowed();
+        MapCycle peek = cycle_; // (the cycle moves on only when it's used: loadNextMap)
+        next = peek.next(server_.world().gameFlags, current);
+    }
+    if (from.empty()) {
+        from = mapsForMode();
+        keepAllowed();
+    }
+    std::vector<std::string> maps = MapVote::pick(from, next, current, voteRng_);
     if (maps.size() < 2) {
         return false;
     }
@@ -5353,7 +5362,7 @@ void GameHost::callVote(std::uint8_t peer)
         return;
     }
     if (!openVote(MapVote::Kind::Called, peer)) {
-        tell(u"There's no other map for this game's mode.");
+        tell(u"There aren't enough maps for a vote.");
         return;
     }
     callAgainAt_ = server_.clock().frame() + kCallAgainFrames;
@@ -5382,7 +5391,8 @@ void GameHost::closeVote(std::optional<int> winner)
         return;
     }
     if (kind == MapVote::Kind::EndOfMatch) {
-        announce(u"No map votes: the map cycle's next.");
+        const bool cycled = mapCycleOn_ && !options_.mapCycle.empty() && MapCycle(cycle_).next(server_.world().gameFlags, mapPath_.stem().string());
+        announce(cycled ? u"No map votes: the map cycle's next." : u"No map votes: the same map again.");
     } else {
         announce(u"The map vote failed.");
     }
@@ -5507,7 +5517,8 @@ void GameHost::voteFrame()
     } else if (!votedThisMatch_ && !vote_.active() && options_.mapVote && world.network() && !world.quest() &&
                !(world.gameFlags & GameFlag::Chat)) {
         votedThisMatch_ = true;
-        if (openVote(MapVote::Kind::EndOfMatch, 0)) {
+        // (By itself only with the map cycle on: off, the same map again unless a player calls a vote.)
+        if (mapCycleOn_ && openVote(MapVote::Kind::EndOfMatch, 0)) {
             server_.holdGameOver(vote_.endsAt()); // (its wait to the vote's end)
         }
     }
