@@ -29,7 +29,7 @@
 //   noxsdl's switches     below those: the frame-rate counter, bloom, smooth
 //                         effects, HD spell effects, HD images, the kill feed, Windows' mouse
 //                         acceleration, VSync and the original style fonts (Extras), in the panel's own checkbox style; then
-//                         three drop-downs: Lighting (Grid / Pixel Light / Dynamic
+//                         the drop-downs: Lighting (on its own page: Grid / Pixel Light / Dynamic
 //                         Shadows), Smoothing (Off / Smooth Movement / Smooth
 //                         Network / Match Server) and Display (Windowed / Fullscreen Windowed /
 //                         Fullscreen); the mouse's speed, a slider; and on More, Weather Effects (On / Reduced / Off), and
@@ -39,8 +39,8 @@
 //                         Server Settings' tabs, servopts.wnd): More has the rarely changed
 //                         switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), HD
 //                         Spell FX and Original Style Fonts (General is full), General the rest.
-//                         It opens on General each time. Lighting has what goes with dynamic
-//                         shadows, greyed without them: Auto Ambient, the Ambient Light slider and a
+//                         It opens on General each time. Lighting has its drop-down and what goes
+//                         with dynamic shadows, greyed without them: Auto Ambient, the Ambient Light slider and a
 //                         switch for each of their extra looks (light_looks.hpp).
 //
 // Changes apply at once (onChange); nox.cfg is written when the window closes.

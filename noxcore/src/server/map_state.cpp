@@ -24,15 +24,7 @@ namespace nox::server {
 
 namespace {
 
-// A section of the map file, decoded, when the file has one.
-template <class Section>
-std::optional<Section> optionalSection(const map::MapFile& map)
-{
-    if (!map.find(Section::kName)) {
-        return std::nullopt;
-    }
-    return map::decodeSection<Section>(map);
-}
+using map::optionalSection;
 
 // A section back to its bytes, under its name.
 template <class Section>

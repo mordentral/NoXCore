@@ -32,15 +32,10 @@ SpellChant::SpellChant(const nox::things::ThingDb& things)
         }
     }
     for (std::size_t i = 0; i < kImages.size(); ++i) {
-        for (const auto& img : things.images) {
-            if (img.name == kImages[i]) {
-                if (img.image) {
-                    images_[i] = *img.image;
-                } else if (img.animation && !img.animation->frames.empty()) {
-                    images_[i] = img.animation->frames.front();
-                }
-                break;
-            }
+        if (const auto* img = things.findImage(kImages[i]); img && img->image) {
+            images_[i] = *img->image;
+        } else if (img && img->animation && !img->animation->frames.empty()) {
+            images_[i] = img->animation->frames.front();
         }
     }
 }

@@ -128,7 +128,7 @@ add_custom_command(TARGET noxcontent POST_BUILD
     VERBATIM
 )
 
-# noxshadows: makes the shadow masks' pack (video_shadows.nxs) that dynamic shadows draw by; a command
+# noxshadows: makes the shadow masks' packs (video_shadows.nxs, video_hd_shadows.nxs) that dynamic shadows draw by; a command
 # line tool for whoever puts an HD image pack's release together, not shipped (the game can make its own).
 add_executable(noxshadows src/noxshadows.cpp)
 target_link_libraries(noxshadows PRIVATE videotools_core nox_warnings)

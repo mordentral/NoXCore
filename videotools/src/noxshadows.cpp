@@ -1,6 +1,6 @@
-// noxshadows: makes the shadow masks' pack, video_shadows.nxs (noxcore/video/shadow_pack.hpp), from a game folder's
-// video.bag and the tables compiled in (noxcore/src/video/shadows). For whoever puts an HD image pack's
-// release together: with the file in it, its players' games needn't make one (noxsdl/src/shadow_setup.hpp).
+// noxshadows: makes the shadow masks' packs (noxcore/video/shadow_pack.hpp) from a game folder's files and the tables
+// compiled in (noxcore/src/video/shadows): video_shadows.nxs, which comes with the game, and an HD image pack's own,
+// which comes with that pack. With them there, players' games needn't make any (noxsdl/src/shadow_setup.hpp).
 #include "image_source.hpp"
 
 #include "noxcore/io/file.hpp"
@@ -21,12 +21,13 @@ namespace {
 
 constexpr const char* kUsage =
     "noxshadows [--game-dir DIR] [--pack FILE] [--tables DIR] [--out FILE] [--small] [--list FILE] [--threads N]\n"
-    "Makes the shadow masks' pack that dynamic shadows take the painted shadows out with.\n"
+    "Makes the shadow masks' pack that dynamic shadows take the painted shadows out with: of the game's own\n"
+    "pictures (it comes with the game), or with --pack of an HD image pack's (it comes with that pack).\n"
     "  --game-dir DIR  the game's folder, only read (default: the installed game)\n"
-    "  --pack FILE     the HD image pack it goes with (video_hd.nxp): kept in the file, by which the game knows\n"
-    "                  that it needn't make one of its own for that pack\n"
+    "  --pack FILE     an HD image pack (video_hd.nxp): the masks of its own HD pictures\n"
     "  --tables DIR    a folder's shadow_keys.csv and shadow_fixes.txt, not the ones compiled in (to try some)\n"
-    "  --out FILE      the pack (default: video_shadows.nxs)\n"
+    "  --out FILE      the pack (default: video_shadows.nxs; with --pack beside it,\n"
+    "                  video_hd_shadows.nxs for video_hd.nxp)\n"
     "  --small         pressed as small as it gets, for a pack that's passed on: takes seconds longer, and\n"
     "                  saves a sixth of it\n"
     "  --list FILE     also each image looked at, as a table (csv)\n"
@@ -38,7 +39,7 @@ int main(int argc, char** argv)
 {
     namespace fs = std::filesystem;
     try {
-        fs::path game, hdPack, tables, out = "video_shadows.nxs", list;
+        fs::path game, hdPack, tables, out, list;
         auto press = nox::video::ShadowPress::Quick;
         int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2));
         for (int i = 1; i < argc; ++i) {
@@ -71,12 +72,14 @@ int main(int argc, char** argv)
             return 2;
         }
         const auto paths = videotools::GamePaths::inDir(game);
-        const std::uint32_t packId = hdPack.empty() ? 0 : nox::video::imagePackId(hdPack);
+        if (out.empty()) {
+            out = hdPack.empty() ? fs::path(nox::video::kShadowPackFile) : nox::video::hdShadowPackFile(hdPack);
+        }
         const auto known = tables.empty() ? nox::shadows::builtInTables() : nox::shadows::readTables(tables);
         for (const auto& stray : known.strays()) {
             std::fprintf(stderr, "warning: shadow_fixes.txt: there's no %s in the table\n", stray.c_str());
         }
-        auto made = nox::shadows::makeMasks({paths.bag, paths.idx, paths.thingBin}, known, threads, !list.empty());
+        auto made = nox::shadows::makeMasks({paths.bag, paths.idx, paths.thingBin}, known, threads, !list.empty(), nullptr, hdPack);
         for (const auto& warning : made.warnings) {
             std::fprintf(stderr, "warning: %s\n", warning.c_str());
         }
@@ -91,14 +94,14 @@ int main(int argc, char** argv)
             }
         }
         const std::size_t masks = made.masks.size();
-        const auto pack = nox::video::writeShadowPack(std::move(made.masks), {made.imageCount, made.sourceIdxCrc, packId}, press);
+        const auto pack = nox::video::writeShadowPack(std::move(made.masks), {made.imageCount, made.sourceIdxCrc, made.imagePack}, press);
         nox::writeFileBytes(out, pack);
         std::printf("%zu images looked at, %zu with a shadow: %s, %.1f MB, ", made.looked, masks, out.string().c_str(),
                     static_cast<double>(pack.size()) / (1 << 20));
-        if (packId != 0) {
-            std::printf("for %s (%08X)\n", hdPack.string().c_str(), packId);
+        if (made.imagePack != 0) {
+            std::printf("of %s (%08X)\n", hdPack.string().c_str(), made.imagePack);
         } else {
-            std::puts("for no HD image pack");
+            std::puts("of the game's own pictures");
         }
         return 0;
     } catch (const std::exception& ex) {

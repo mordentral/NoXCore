@@ -21,12 +21,12 @@
 namespace noxsdl {
 
 struct LightLooks {
-    bool contact = true;
-    bool mood = true;
-    bool relief = true;
-    bool bounce = true;
-    bool mist = true;
-    bool sun = true;
+    bool contact = false;
+    bool mood = false;
+    bool relief = false;
+    bool bounce = false;
+    bool mist = false;
+    bool sun = false;
 
     static constexpr std::array kAll{
         std::pair{std::string_view{"contact"}, &LightLooks::contact},

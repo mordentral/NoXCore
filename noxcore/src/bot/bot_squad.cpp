@@ -760,6 +760,20 @@ void BotSquad::tick(std::uint32_t nowMs)
         }
         noteFailed(s, nowMs);
     }
+    // The rest is for people to notice, not for every datagram: 20 times a second (tick may be
+    // called every few milliseconds).
+    if (!overseenAt_ || nowMs - *overseenAt_ >= 50) {
+        overseenAt_ = nowMs;
+        oversee(nowMs);
+    }
+    sayPending(nowMs);
+}
+
+// tick()'s steps, in its order.
+
+/// The squad as a whole: roles, who has a hard time, the people here, how many bots should be.
+void BotSquad::oversee(std::uint32_t nowMs)
+{
     assignRoles();
     // Who's having a hard time against us: the easy bots go easy on them.
     const auto struggling = strugglers(nowMs);
@@ -776,10 +790,7 @@ void BotSquad::tick(std::uint32_t nowMs)
     noteStillness(nowMs);
     countPeople(nowMs);
     balance(nowMs);
-    sayPending(nowMs);
 }
-
-// tick()'s steps, in its order.
 
 /// The bot that listens this tick (tick()'s comment), noting the game's player limit.
 const BotSquad::Seat* BotSquad::chooseListener()
@@ -941,8 +952,8 @@ void BotSquad::seatEvents(Seat& s, const Seat* listener, std::uint32_t nowMs)
             if (e.attacker != 0 && e.attacker == e.netCode) {
                 // Killed themselves: with what (a thing, or a kind of damage).
                 // killKind 1: `weapon` is a thing type (index + 1); otherwise a kind of damage.
-                const bool thing = e.killKind == 1 && e.weapon > 0 && e.weapon <= things_.things.size();
-                log("  (by " + (thing ? things_.things[e.weapon - 1u].name : "damage type " + std::to_string(e.weapon)) +
+                const auto* thing = e.killKind == 1 ? things_.byTypeId(e.weapon) : nullptr;
+                log("  (by " + (thing ? thing->name : "damage type " + std::to_string(e.weapon)) +
                     ", kind " + std::to_string(e.killKind) + ")");
             }
             break;
@@ -1324,9 +1335,8 @@ std::vector<SquadBotStatus> BotSquad::status() const
             // A player by name, a creature by its kind.
             const auto* t = c.world().player(brain->target());
             const auto* d = c.world().drawable(brain->target());
-            st.target = t                                                        ? t->name
-                        : d && d->typeId > 0 && d->typeId <= things_.things.size() ? things_.things[d->typeId - 1u].name
-                                                                                   : "?";
+            const auto* kind = d ? things_.byTypeId(d->typeId) : nullptr;
+            st.target = t ? t->name : kind ? kind->name : "?";
         }
         // Position: the bot's own drawable when it has one, else the client's own position().
         if (const auto* d = c.world().drawable(c.netCode())) {

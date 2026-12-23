@@ -1,4 +1,6 @@
 #include "log_output.hpp"
+#include "exe_dir.hpp"
+
 
 #include <SDL3/SDL.h>
 
@@ -186,8 +188,7 @@ void startLog([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
 #else
     SDL_GetLogOutputFunction(&g_previous, &g_previousData);
 #endif
-    const char* base = SDL_GetBasePath();
-    fs::path path = fs::path(base ? base : "") / "noxcore-log.txt";
+    fs::path path = exeFolder() / "noxcore-log.txt";
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::string_view(argv[i]) == "--log") {
             path = fs::path(reinterpret_cast<const char8_t*>(argv[i + 1])); // (a second noxcore here: a session's private test)
@@ -195,9 +196,8 @@ void startLog([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
     }
     g_file.open(path, std::ios::trunc);
     if (!g_file) {
-        if (char* pref = SDL_GetPrefPath("noxcpp", "noxsdl")) {
-            path = fs::path(pref) / "noxcore-log.txt";
-            SDL_free(pref);
+        if (const fs::path pref = prefFolder(); !pref.empty()) {
+            path = pref / "noxcore-log.txt";
             g_file.open(path, std::ios::trunc);
         }
     }

@@ -131,6 +131,10 @@ public:
     void useModData(const std::filesystem::path& dataDir);
     /// The mod project's data again (a play-test's end put the install's back).
     void reapplyModData();
+    /// (game_data_swap.hpp) The game's tables are about to change: its workers that read them end, and what it kept by the
+    /// types' numbers goes. Then, changed: the content browser made again over them.
+    void gameDataChanging();
+    void gameDataChanged();
     /// Opens the start dialog (New / Open / Recent) over the current, untouched blank map.
     void showStart() { startOpen_ = true; }
     void handleEvent(const SDL_Event& event);
@@ -654,6 +658,8 @@ private:
     std::unique_ptr<ObjectTools> objects_;     ///< the content browser, object placement, the object list
     std::filesystem::path modDataDir_;         ///< (noxcpp) the open mod project's data\ made the tables' (useModData)
     void applyModData();
+    void forgetGameData();                     ///< what was kept by the types' and tiles' numbers, before other tables take their place
+    std::string shownTitle_;                   ///< the window title as last set
     std::unique_ptr<MarkerTools> markers_;     ///< waypoints, polygons, groups, map info, minimap, strings
     std::unique_ptr<PropertyPanel> props_;     ///< the objects' properties
     std::optional<PickRequest> pick_;          ///< a field's "pick in view" waiting for a click

@@ -1027,9 +1027,17 @@ void TradeScreens::syncOffers(const nox::client::World& world)
         for (const auto& i : items) {
             present.insert(i.netCode);
         }
-        // Drop items no longer offered; a slot left empty is cleared.
+        // Drop items no longer offered, each taking the stack's average with it; a slot left empty is
+        // cleared.
         for (auto& s : slots) {
-            std::erase_if(s.items, [&](std::uint16_t nc) { return !present.count(nc); });
+            for (auto it = s.items.begin(); it != s.items.end();) {
+                if (present.contains(*it)) {
+                    ++it;
+                    continue;
+                }
+                s.value -= s.value / static_cast<decltype(s.value)>(s.items.size());
+                it = s.items.erase(it);
+            }
             if (s.items.empty()) {
                 s = OfferSlot{};
             }

@@ -19,20 +19,8 @@ struct PSInput {
     float2 v_uv : TEXCOORD1;
 };
 
-float hash(float2 p)
-{
-    p = frac(p * float2(0.1031, 0.1030));
-    p += dot(p, p.yx + 33.33);
-    return frac((p.x + p.y) * p.x);
-}
-
-float noise(float2 p)
-{
-    const float2 i = floor(p);
-    const float2 f = frac(p);
-    const float2 u = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(hash(i), hash(i + float2(1, 0)), u.x), lerp(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x), u.y);
-}
+#define NOISE_OF_WORLD
+#include "noise_common.hlsli"
 
 // Banks and wisps: four sizes of noise, each finer one drifting a little faster.
 float banks(float2 world, float2 drift)

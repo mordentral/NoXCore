@@ -1,4 +1,5 @@
 // The updater's work on disk (update/install.hpp).
+#include "noxcore/util/text.hpp"
 #include "noxcore/update/install.hpp"
 
 #include "noxcore/crypto/sha256.hpp"
@@ -33,15 +34,9 @@ fs::path pathOf(std::string_view rel)
     return fs::path(std::u8string(reinterpret_cast<const char8_t*>(rel.data()), rel.size()));
 }
 
-std::string lower(std::string s)
-{
-    std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return s;
-}
-
 bool endsWithNoCase(const fs::path& p, std::string_view ext)
 {
-    return lower(pathUtf8(p.filename())).ends_with(ext);
+    return util::lowered(pathUtf8(p.filename())).ends_with(ext);
 }
 
 // ------------------------------------------------------------------------------------ zip (miniz)

@@ -249,6 +249,7 @@ private:
     /// Our seat of that name not leaving, if any.
     Seat* seatNamed(std::string_view name) const;
     /// Team games: who guards, who attacks, who keeps with whom (NetBot::setRole).
+    void oversee(std::uint32_t nowMs);
     void assignRoles();
     void leaveSeat(Seat& s, std::uint32_t nowMs);
     void announce(const std::string& why, std::uint32_t nowMs, bool quiet);
@@ -366,6 +367,7 @@ private:
     std::uint32_t leaveAt_ = 0; ///< when they all go, once the reason's been said
     bool quitting_ = false;
     std::uint32_t lastTick_ = 0;
+    std::optional<std::uint32_t> overseenAt_; ///< when tick last ran oversee()
     const Seat* listener_ = nullptr; ///< this tick's: the bot whose view of the game we use
 };
 

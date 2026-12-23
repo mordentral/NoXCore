@@ -1,6 +1,7 @@
 // (noxcpp) What's New in the program (whats_new.hpp): whether this start shows it, its window over the
 // main menu (the menus' message box, made as tall as its points), and noxcore.cfg's note of the build.
 #include "app.hpp"
+#include "exe_dir.hpp"
 #include "backend_hooks.hpp"
 #include "menus.hpp"
 #include "whats_new.hpp"
@@ -34,12 +35,6 @@ std::string readSmallText(const fs::path& file, std::size_t most)
     std::ostringstream text;
     text << in.rdbuf();
     return text.str();
-}
-
-fs::path exeFolder()
-{
-    const char* base = SDL_GetBasePath();
-    return base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
 }
 
 /// `build` noted: noxcore.cfg's WhatsNewSeen line set (its other lines as they are), and the App's

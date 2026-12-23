@@ -10,6 +10,8 @@
 #include "effects.hpp"
 #include "effects_draw.hpp"
 
+#include "noxcore/server/physics.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -23,13 +25,6 @@ std::uint8_t directionOf(float x, float y)
 {
     const double turns = std::atan2(static_cast<double>(y), static_cast<double>(x)) / (2 * std::numbers::pi);
     return static_cast<std::uint8_t>(static_cast<int>(std::lround(turns * 256)) & 0xFF);
-}
-
-/// sincosTable16 entry: (cos, sin) x 16, rounded.
-std::pair<int, int> direction16(int index)
-{
-    const double a = 2 * std::numbers::pi * index / 256.0;
-    return {static_cast<int>(std::lround(16 * std::cos(a))), static_cast<int>(std::lround(16 * std::sin(a)))};
 }
 
 constexpr std::uint8_t kFull = 255;
@@ -259,7 +254,7 @@ void Effects::stepDrawables(std::uint32_t frame)
         } else if (update == UpdateFn::DeathBallCharge) {
             // updDrawDBallCharge: green orbs drawn in from around it, ten tries at 50% a frame.
             for (int i = 0; i < 10; ++i) {
-                const auto [c, s] = direction16(random(0, 255));
+                const auto [c, s] = nox::server::sinCos16(random(0, 255));
                 const int r = random(2, 8);
                 const int sx = ix + c * r;  // the table is x16: 32-128 units out
                 const int sy = iy + s * r;
@@ -293,7 +288,7 @@ void Effects::stepDrawables(std::uint32_t frame)
             if ((frame & 1) && frame - d.firstSeen < 10) {
                 // Five spawn angles 51 apart, turned by the frame so each pair starts somewhere new.
                 for (int angle = static_cast<int>(frame % 51); angle < 256; angle += 51) {
-                    const auto [c, s] = direction16(angle);
+                    const auto [c, s] = nox::server::sinCos16(angle);
                     const int sx = c * (radius >> 4) + ix;  // the table is x16, the radius / 16: on the edge
                     const int sy = s * (radius >> 4) + iy;
                     for (const bool clockwise : {false, true}) {
@@ -310,7 +305,7 @@ void Effects::stepDrawables(std::uint32_t frame)
             if (const SparkType* type = spark("VioletSpark")) {
                 for (int i = 0; i < 20; ++i) {
                     const int r = std::min(random(0, radius) + radius / 4, radius);  // from a quarter of the radius out to the edge
-                    const auto [c, s] = direction16(random(0, 255));
+                    const auto [c, s] = nox::server::sinCos16(random(0, 255));
                     Spark& sp = addSpark(*type, c * r / 16 + ix, s * r / 16 + iy, frame);
                     sp.angle = 0;
                     sp.speed = 0;

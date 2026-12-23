@@ -37,13 +37,8 @@ std::vector<std::uint8_t> lobbyReply(std::uint8_t seq, std::initializer_list<std
 // A UTF-16LE string from a fixed field, up to its first NUL.
 using util::utf16Until;
 
-// Equal without the case of A-Z (the join's names and serials).
-template <class A, class B>
-bool sameFolded(const A& a, const B& b)
-{
-    const auto fold = [](auto c) { return (c >= 'A' && c <= 'Z') ? static_cast<decltype(c)>(c + 0x20) : c; };
-    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [&](auto x, auto y) { return fold(x) == fold(y); });
-}
+// (The join's names and serials.)
+using util::sameButAsciiCase;
 
 } // namespace
 
@@ -350,16 +345,16 @@ void ServerTransport::tryJoin(const Endpoint& from, std::uint8_t seq, std::span<
     const std::u16string name = joinName(from, join.playerName, nowMs);
     const std::string serial(reinterpret_cast<const char*>(join.serial.data()),
                              strnlen(reinterpret_cast<const char*>(join.serial.data()), join.serial.size()));
-    // (The names and the serials both compared without the case of A-Z: sameFolded.)
+    // (The names and the serials both compared without the case of A-Z: sameButAsciiCase.)
     if (access_.closed) {
-        if (std::ranges::none_of(access_.allowed, [&](const std::u16string& a) { return sameFolded(a, name); })) {
+        if (std::ranges::none_of(access_.allowed, [&](const std::u16string& a) { return sameButAsciiCase(a, name); })) {
             refuse(from, seq, JoinError::NotAllowed);
             return;
         }
     } else {
         const bool banned = std::ranges::any_of(access_.banned, [&](const Access::Ban& b) {
             const bool still = b.untilMs == 0 || static_cast<std::int32_t>(b.untilMs - nowMs) > 0;
-            return still && (b.serial.empty() ? sameFolded(b.name, name) : sameFolded(b.serial, serial));
+            return still && (b.serial.empty() ? sameButAsciiCase(b.name, name) : sameButAsciiCase(b.serial, serial));
         });
         if (banned) {
             refuse(from, seq, JoinError::Banned);

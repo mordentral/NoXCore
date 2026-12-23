@@ -175,8 +175,8 @@ std::vector<Console::Command> consoleCommands(App& app)
                        std::vector<std::string> maps;
                        std::error_code ec;
                        for (const auto& d : fs::directory_iterator(app.gameDir / "maps", ec)) {
-                           if (d.is_directory() && fs::exists(nox::resolveNoCase(d.path() / (d.path().filename().string() + ".map")))) {  // a map is a folder holding <name>.map (any case)
-                               maps.push_back(d.path().filename().string());
+                           if (d.is_directory() && fs::exists(nox::resolveNoCase(d.path() / (d.path().filename() += ".map")))) {  // a map is a folder holding <name>.map (any case)
+                               maps.push_back(nox::pathUtf8(d.path().filename()));
                            }
                        }
                        std::ranges::sort(maps);
@@ -203,12 +203,12 @@ std::vector<Console::Command> consoleCommands(App& app)
     c.push_back({"load", 0x11, "", hostOnly});
     c.push_back({"log", 0x13, "", {},
                  {{"console", 3, "", [&app, &con](const Args&) {
-                       con.logTo((app.gameDir / "console.log").string());
+                       con.logTo(app.gameDir / "console.log");
                        con.print("logging to " + nox::pathUtf8(app.gameDir / "console.log"), Yellow);
                    }},
                   {"file", 3, "", [&app, &con](const Args& a) {
-                       const fs::path file = app.gameDir / (a.empty() ? std::string("console.log") : a[0]);
-                       con.logTo(file.string());
+                       const fs::path file = app.gameDir / nox::pathFromUtf8(a.empty() ? "console.log" : a[0]);
+                       con.logTo(file);
                        con.print("logging to " + nox::pathUtf8(file), Yellow);
                    }},
                   {"stop", 3, "", [&con](const Args&) { con.logTo({}); }}}});

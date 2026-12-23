@@ -9,6 +9,7 @@
 #include "noxcore/strings/l10n.hpp"
 #include "noxcore/util/text.hpp"
 
+#include <span>
 #include <imgui.h>
 
 #include <format>
@@ -115,7 +116,7 @@ void RecordPanel::textEditor(const fs::path& path)
         } else {
             const auto save = [this, target] {
                 try {
-                    nox::writeFileBytes(target, std::vector<std::uint8_t>(textEdit_.begin(), textEdit_.end()));
+                    nox::rewriteFileBytes(target, std::span(reinterpret_cast<const std::uint8_t*>(textEdit_.data()), textEdit_.size()));
                     ws_.session.settings().saveDir = utf8(target.parent_path());
                     ws_.session.setStatus(nox::l10n::format(NOX_TR("content.common.saved_file", "Saved {file}"), {{"file", utf8(target)}}), target.parent_path());
                 } catch (const std::exception& ex) {

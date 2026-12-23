@@ -114,23 +114,28 @@ videotools/CONTENT_EDITOR.txt.
 The shadow masks
 ----------------
 Nox's art has each thing's shadow painted into its picture. Dynamic shadows draw the pictures without
-them, by a file that says which pixels they are: video_shadows.nxs, beside noxcore.exe, in the game
-folder or in the player's settings folder (or anywhere, with --shadow-masks FILE). It's made from the
-game's own video.bag, which is only read, and the tables in noxcore/src/video/shadows; the HD images go
-by their originals' masks. The file also says which HD image pack it was made for.
+them, by files that say which pixels they are:
 
-The game makes the file itself when it has to: when Dynamic Shadows are turned on and there is none, or
-the one there is was made for another HD image pack (or other game files). It asks the player first, as
-it may take some time (noxsdl/src/shadow_setup.hpp).
+  video_shadows.nxs      the game's own pictures (video.bag's). It comes with the game, beside noxcore.exe.
+  video_hd_shadows.nxs   an HD image pack's pictures, found in those themselves: new art's shadows needn't be
+                         the originals'. It comes in the same zip as the pack, video_hd.nxp, and stays beside
+                         it. An HD picture it doesn't have goes by its original's shadow.
 
-An HD image pack's release spares its players that with a file made for it, which goes in the same zip
-as video_hd.nxp. noxshadows, built with the content editor and not shipped, makes it, from the finished
-pack (any change to the pack after that, and the game asks again). From the source folder:
+noxshadows, built with the content editor and not shipped, makes both. From the source folder:
 
   cmake --build --preset msvc-release --target noxshadows
-  build\msvc-release\videotools\noxshadows.exe --game-dir "C:\GOG Games\Nox" --pack video_hd.nxp --out video_shadows.nxs --small
+  build\msvc-release\videotools\noxshadows.exe --game-dir "C:\GOG Games\Nox" --out video_shadows.nxs --small
+  build\msvc-release\videotools\noxshadows.exe --game-dir "C:\GOG Games\Nox" --pack video_hd.nxp --small
 
---small spends a few seconds more to make the file a sixth smaller; what it holds is the same.
+Make the second one from the finished pack: the file says which pack it was made from. --small spends a few
+seconds more to make it smaller; what it holds is the same.
+
+So players needn't make any. Only when one has changed the HD pack (or the game's pictures) since, or there's
+no file at all, does the game offer to, with Dynamic Shadows on, and it says how far it is while it does
+(noxsdl/src/shadow_setup.hpp).
+
+A new HD picture's shadow must be one flat colour, (8, 8, 8), and nothing of the figure itself that dark (keep
+it at 12 and over): that's how the tool tells them apart.
 
 Where a picture loses too much or too little, noxcore/src/video/shadows/shadow_fixes.txt is the place
 to put it right (what its lines mean: noxcore/include/noxcore/video/shadows/shadow_tables.hpp). Try it

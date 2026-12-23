@@ -43,4 +43,49 @@ SDL_BlendMode screened()
     return mode;
 }
 
+SDL_BlendMode added()
+{
+    static const SDL_BlendMode mode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+                                                                 SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    return mode;
+}
+
+SDL_BlendMode addedWhole()
+{
+    static const SDL_BlendMode mode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+                                                                 SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    return mode;
+}
+
+SDL_BlendMode takenAway()
+{
+    static const SDL_BlendMode mode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_REV_SUBTRACT,
+                                                                 SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    return mode;
+}
+
+SDL_BlendMode twiceMultiplied()
+{
+    static const SDL_BlendMode mode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_COLOR, SDL_BLENDFACTOR_SRC_COLOR, SDL_BLENDOPERATION_ADD,
+                                                                 SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    return mode;
+}
+
+SDL_GPUTexture* gpuTexture(SDL_Texture* texture)
+{
+    return texture ? static_cast<SDL_GPUTexture*>(
+                         SDL_GetPointerProperty(SDL_GetTextureProperties(texture), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr))
+                   : nullptr;
+}
+
+void blurPass(SDL_Renderer* renderer, SDL_GPURenderState* blur, SDL_Texture* from, SDL_Texture* to, float dx, float dy)
+{
+    SDL_SetRenderTarget(renderer, to);
+    const float params[4] = {dx, dy, 0, 0};
+    SDL_SetGPURenderStateFragmentUniforms(blur, 0, params, sizeof(params));
+    SDL_SetGPURenderState(renderer, blur);
+    drawOver(renderer, from, SDL_BLENDMODE_NONE);
+    SDL_SetGPURenderState(renderer, nullptr);
+}
+
 } // namespace noxsdl

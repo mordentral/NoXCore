@@ -205,7 +205,8 @@ void makeGameWindows(App* app, const gui::Resources& res)
     };
     optionCallbacks.onExtras = [app](const OptionsWindow::Extras& e) {
         applyExtras(*app, e);
-        saveExtras(*app, e);
+        app->extrasToWrite = e;
+        app->extrasChangedMs = SDL_GetTicks();
     };
     optionCallbacks.onDismissed = [app] {
         if (app->menus && !app->live) {

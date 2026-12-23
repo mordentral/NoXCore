@@ -71,31 +71,7 @@ bool chunkAt(const std::vector<std::uint8_t>& f, std::size_t& pos, std::size_t e
 /// IMA ADPCM's steps; the exe's tables of deltas (each step's 16 deltas, the classic bitwise
 /// sum: step >> 3, plus step >> 2, step >> 1 and step for the nibble's bits) and of steps (the
 /// next step: -1, -1, -1, -1, 2, 4, 6, 8, kept to 0-88) are worked out from them (audio/ima_adpcm.hpp).
-using audio::kImaIndexStep;
-using audio::kImaSteps;
-
-// One 4-bit IMA ADPCM code: updates the channel's sample and step index and returns the sample.
-std::int16_t adpcmNibble(unsigned nibble, std::int32_t& sample, std::uint16_t& index)
-{
-    const std::int32_t step = kImaSteps[std::min<std::size_t>(index, 88)];
-    std::int32_t delta = step >> 3;
-    if (nibble & 1) {
-        delta += step >> 2;
-    }
-    if (nibble & 2) {
-        delta += step >> 1;
-    }
-    if (nibble & 4) {
-        delta += step;
-    }
-    if (nibble & 8) {
-        delta = -delta;
-    }
-    // Kept to 16 bits and the step index to 0-88, as the exe's tables do.
-    sample = std::clamp(sample + delta, -0x8000, 0x7FFF);
-    index = static_cast<std::uint16_t>(std::clamp(static_cast<int>(index) + kImaIndexStep[nibble & 7], 0, 88));
-    return static_cast<std::int16_t>(sample);
-}
+std::int16_t adpcmNibble(unsigned nibble, std::int32_t& sample, std::uint16_t& index) { return audio::imaStep(nibble, sample, index); }
 
 /// VQHD's 0x2A bytes as the exe keeps them.
 VqaHeader parseVqhd(std::span<const std::uint8_t> d)

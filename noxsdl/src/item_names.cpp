@@ -45,10 +45,11 @@ std::string ItemNames::name(std::uint16_t netCode, std::uint16_t typeId, const s
 {
     namespace oc = nox::things::ObjectClass;
     const TypeArt* a = art_.get(typeId);
-    if (!a || typeId == 0 || typeId > things_.things.size()) {
+    const nox::things::ThingDef* type = things_.byTypeId(typeId);
+    if (!a || !type) {
         return {};
     }
-    const nox::things::ThingDef& t = things_.things[typeId - 1u];
+    const nox::things::ThingDef& t = *type;
     const auto pretty = [&] { return prettyName(t, strings_); };
     if (a->classes & (oc::Weapon | oc::Armor | oc::Wand | oc::Flag)) {
         const nox::things::EquipDef* def = (a->classes & (oc::Weapon | oc::Wand | oc::Flag)) ? modifiers_.findWeapon(t.name)

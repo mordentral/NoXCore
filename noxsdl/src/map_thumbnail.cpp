@@ -4,6 +4,7 @@
 
 #include "thing_art.hpp"
 
+#include "noxcore/map/map_objects.hpp"
 #include "noxcore/io/file.hpp"
 #include "noxcore/map/map_file.hpp"
 #include "noxcore/map/objects.hpp"
@@ -359,20 +360,10 @@ MapThumbnails::Pixels MapThumbnails::draw(const std::filesystem::path& path, con
     }
     try {
         ThingArt art(things);
-        const auto toc = nox::map::decodeSection<nox::map::ObjectTOC>(map);
-        std::map<std::uint16_t, std::string_view> typeNames;
-        for (const auto& e : toc.entries) {
-            typeNames[e.id] = e.name;
-        }
-        const auto records = nox::map::decodeSection<nox::map::ObjectData>(map).records;
-        std::vector<nox::map::ObjectXfer> xfers;
-        xfers.reserve(records.size());
-        for (const auto& r : records) {
-            xfers.push_back(nox::map::ObjectXfer::parse(r.data));
-        }
+        const auto [typeNames, records, xfers, tops] = nox::map::decodeObjects(map);
         // Only what the client loads from the map itself (CLIENT_PERSIST or IMMOBILE); not pressure plates.
         constexpr std::uint32_t kClientLoaded = oc::ClientPersist | oc::Immobile;
-        for (const auto& root : nox::map::buildObjectTree(xfers)) {
+        for (const auto& root : tops) {
             const auto name = typeNames.find(records[root.record].tocId);
             if (name == typeNames.end()) {
                 continue;

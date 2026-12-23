@@ -7,6 +7,7 @@
 
 // The shaders, compiled to DXIL / SPIR-V at build time and linked in as byte arrays.
 #include "gpu_shader_code.hpp"
+#include "render_target.hpp"
 
 namespace noxsdl {
 
@@ -15,14 +16,6 @@ namespace {
 constexpr SDL_PixelFormat kSceneFormat = SDL_PIXELFORMAT_RGBA32;
 constexpr float kOpaqueCut = 0.5f; // alpha under this isn't drawn (and doesn't hide what's behind)
 constexpr float kBlendCut = 0.004f;  // the translucent draws drop only the nearly clear pixels
-
-// The GPU texture behind a renderer texture (null for none).
-SDL_GPUTexture* gpuTexture(SDL_Texture* texture)
-{
-    return texture ? static_cast<SDL_GPUTexture*>(
-                         SDL_GetPointerProperty(SDL_GetTextureProperties(texture), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr))
-                   : nullptr;
-}
 
 } // namespace
 

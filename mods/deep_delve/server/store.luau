@@ -379,7 +379,8 @@ local function migrate(rec: any): any
 end
 
 -- The record under `key` (and whether it was brought up from an older version); nil and why when
--- there's none ("none") or it was damaged (the store set the file aside: "damaged").
+-- there's none ("none"), it was damaged (the store set the file aside: "damaged"), it's a newer
+-- version's ("unreadable") or its file can't be read at the moment ("busy").
 function store.load(key: string): (any, string?, boolean?)
 	local s = nox.store
 	assert(s, "no store")
@@ -392,6 +393,11 @@ function store.load(key: string): (any, string?, boolean?)
 	end
 	local older = rec.version < store.VERSION
 	return migrate(rec), nil, older
+end
+
+-- Whether load's `why` means a character is there all the same: never written over.
+function store.outOfReach(why: string?): boolean
+	return why == "unreadable" or why == "busy"
 end
 
 -- Writes a record whole (the store queues it and writes it off the game's thread); whether it was

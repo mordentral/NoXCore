@@ -404,7 +404,7 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             app.dropEquipped = true;
         } else if (a == "--image-pack" || a == "--shadow-masks") {
             // The HD image pack, or dynamic shadows' masks, to use instead of the one found.
-            (a == "--image-pack" ? app.imagePack : app.shadowSetup.only) = next();
+            (a == "--image-pack" ? app.imagePack : app.shadowSetup.only.emplace_back()) = next();
         } else if (a == "--hd-images" || a == "--original-fonts" || a == "--no-original-fonts") {
             // Use HD Images on for this run; Original Style Fonts on or off for this run. (One branch:
             // the chain is as deep as the compiler takes.)

@@ -2,6 +2,7 @@
 
 #include "gpu_shaders.hpp"
 #include "outdoors.hpp"
+#include "render_target.hpp"
 #include "shadow_outlines.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@ namespace {
 constexpr float kDirX = -0.97f;
 constexpr float kDirY = -0.243f;
 constexpr float kDay = 1.3f;
+constexpr float kCrown = 0.2f; // how wide a tree's crown is to each side, for each unit of height
 // Times the map's light: in the sun, and in the shade.
 constexpr std::array<float, 3> kSunny{1.2f, 1.15f, 1.03f};
 constexpr std::array<float, 3> kShady{0.53f, 0.51f, 0.56f};
@@ -50,7 +52,7 @@ Sun::Sun(SDL_Renderer* renderer, GpuShaders& shaders)
         return;
     }
     open_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, outdoors::kCells, outdoors::kCells);
-    auto* device = static_cast<SDL_GPUDevice*>(SDL_GetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr));
+    SDL_GPUDevice* const device = SDL_GetGPURendererDevice(renderer);
     if (!open_ || !device) {
         return;
     }
@@ -58,8 +60,7 @@ Sun::Sun(SDL_Renderer* renderer, GpuShaders& shaders)
     how.min_filter = how.mag_filter = SDL_GPU_FILTER_LINEAR;
     how.address_mode_u = how.address_mode_v = how.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     sampler_ = SDL_CreateGPUSampler(device, &how);
-    const SDL_GPUTextureSamplerBinding binding{
-        static_cast<SDL_GPUTexture*>(SDL_GetPointerProperty(SDL_GetTextureProperties(open_), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr)), sampler_};
+    const SDL_GPUTextureSamplerBinding binding{gpuTexture(open_), sampler_};
     if (!binding.texture || !sampler_) {
         return;
     }
@@ -74,21 +75,22 @@ Sun::~Sun()
 {
     SDL_DestroyGPURenderState(state_);
     if (sampler_) {
-        SDL_ReleaseGPUSampler(static_cast<SDL_GPUDevice*>(SDL_GetPointerProperty(SDL_GetRendererProperties(renderer_), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr)),
-                              sampler_);
+        SDL_ReleaseGPUSampler(SDL_GetGPURendererDevice(renderer_), sampler_);
     }
     if (open_) {
         SDL_DestroyTexture(open_);
     }
 }
 
-void Sun::begin(Rgb map, Rgb ambient, float cover, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial)
+void Sun::begin(Rgb map, Rgb ambient, float cover, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial,
+                const std::array<float, 4>& view)
 {
     shines_ = false;
     gathered_ = false;
     shadows_ = nullptr;
     casters_ = {};
-    if (!state_ || open.size() != static_cast<std::size_t>(outdoors::kCells) * outdoors::kCells) {
+    const float shown = static_cast<float>(std::max({ambient[0], ambient[1], ambient[2]}));
+    if (!state_ || !(shown > 0) || !outdoors::anyOpen(open, view)) {
         return;
     }
     if (serial != serial_ || cells_ != &open) {
@@ -102,7 +104,6 @@ void Sun::begin(Rgb map, Rgb ambient, float cover, double time, const std::vecto
     }
     const float bright = static_cast<float>(std::max({map[0], map[1], map[2]}));
     const float day = smooth(60, 120, bright);
-    const float shown = static_cast<float>(std::max({ambient[0], ambient[1], ambient[2]}));
     const float left = 1 - 0.85f * std::clamp(cover, 0.0f, 1.0f);
     for (std::size_t i = 0; i < 3; ++i) {
         const float own = static_cast<float>(ambient[i]) / 255;
@@ -113,7 +114,7 @@ void Sun::begin(Rgb map, Rgb ambient, float cover, double time, const std::vecto
     }
     drift_ = {static_cast<float>(std::fmod(time * kDriftX, 1.0e6)), static_cast<float>(std::fmod(time * kDriftY, 1.0e6))};
     clouds_ = kClouds;
-    shines_ = shown > 0;
+    shines_ = true;
 }
 
 void Sun::gather(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters, ShadowOutlines* outlines)
@@ -122,6 +123,7 @@ void Sun::gather(std::span<const lightshadow::Segment> walls, std::span<const li
         return;
     }
     casters_ = casters;
+    lightshadow::index(casterCells_, casters);
     sky_.gather({light_, kDirX, kDirY, kDay}, walls, casters, outlines);
     gathered_ = true;
 }
@@ -150,9 +152,7 @@ void Sun::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, 
     if (!shadows_) {
         return;
     }
-    static const SDL_BlendMode add = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
-                                                                SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-    SDL_SetTextureBlendMode(shadows_, add);
+    SDL_SetTextureBlendMode(shadows_, addedWhole());
     draw(renderer, camera, 0);
 }
 
@@ -182,23 +182,24 @@ std::array<float, 3> Sun::at(float x, float y, float low, float high) const
     }
     float lit = sky_.share(x, y, low, high);
     // What things keep off it: each as wide as it is, or a tree's crown, softly at the sides.
-    for (const lightshadow::Caster& c : casters_) {
+    casterCells_.around(x, y, SkyLight::kHighest * (kDay + kCrown), [&](std::uint32_t i) {
+        const lightshadow::Caster& c = casters_[i];
         const float dx = x - c.x;
         const float dy = y - c.y;
         const float along = dx * kDirX + dy * kDirY;
         const float top = c.endless ? SkyLight::kHighest : std::min(c.top, SkyLight::kHighest); // (as sky_'s own)
         if (along <= c.radius + 3 || along > top * kDay || !(lit > 0)) {
-            continue; // (itself, or none of its shadow)
+            return; // (itself, or none of its shadow)
         }
         const float across = std::abs(dx * kDirY - dy * kDirX);
-        const float wide = std::max(c.radius, c.outline >= 0 ? top * 0.2f : 0.0f);
+        const float wide = std::max(c.radius, c.outline >= 0 ? top * kCrown : 0.0f);
         if (across >= wide) {
-            continue;
+            return;
         }
         const float hidden = top - along / kDay;
         const float part = high > low ? std::clamp((hidden - low) / (high - low), 0.0f, 1.0f) : hidden > low ? 1.0f : 0.0f;
         lit *= 1 - 0.85f * part * (1 - smooth(0.5f, 1, across / wide));
-    }
+    });
     lit *= 1 - clouds_ * cloud(x - drift_[0], y - drift_[1]);
     std::array<float, 3> out{};
     for (std::size_t i = 0; i < 3; ++i) {

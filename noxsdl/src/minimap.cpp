@@ -56,23 +56,20 @@ constexpr std::array<SDL_Point, 4> kDoorNeighbours{{{-1, -1}, {1, 1}, {-1, 1}, {
 
 std::uint32_t classesOf(const nox::things::ThingDb& things, std::uint16_t typeId)
 {
-    if (typeId == 0 || typeId > things.things.size()) {
-        return 0;
-    }
-    return nox::things::thingClasses(things.things[typeId - 1u]);
+    const auto* t = things.byTypeId(typeId);
+    return t ? nox::things::thingClasses(*t) : 0;
 }
 
 std::uint32_t subclassesOf(const nox::things::ThingDb& things, std::uint16_t typeId)
 {
-    if (typeId == 0 || typeId > things.things.size()) {
-        return 0;
-    }
-    return nox::things::thingSubclasses(things.things[typeId - 1u]);
+    const auto* t = things.byTypeId(typeId);
+    return t ? nox::things::thingSubclasses(*t) : 0;
 }
 
 bool isNamed(const nox::things::ThingDb& things, std::uint16_t typeId, std::string_view name)
 {
-    return typeId != 0 && typeId <= things.things.size() && things.things[typeId - 1u].name == name;
+    const auto* t = things.byTypeId(typeId);
+    return t && t->name == name;
 }
 
 /// The team a net code belongs to (a player's, else a team's member list), 0 for none.
@@ -243,7 +240,7 @@ void Minimap::mapLoaded(const nox::map::MapFile& map)
     try {
         for (const auto& e : nox::map::decodeSection<nox::map::ObjectTOC>(map).entries) {
             if (const auto* t = things_.findThing(e.name)) {
-                types[e.id] = static_cast<std::uint16_t>(t - things_.things.data() + 1);  // type ids count from 1
+                types[e.id] = things_.typeId(t);  // type ids count from 1
             }
         }
         // client_mapSpecialRWObjectData: every record, in order.

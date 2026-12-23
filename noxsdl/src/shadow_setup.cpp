@@ -3,7 +3,9 @@
 
 #include "app.hpp"
 #include "backend_hooks.hpp"
+#include "choice_box.hpp"
 #include "map_cache_dir.hpp"
+#include "exe_dir.hpp"
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -21,31 +23,11 @@ namespace {
 
 namespace st = nox::gui::status;
 
-// QuitMenu.wnd's large button: dlg.wnd's own hold a short word, and their art doesn't stretch.
-constexpr std::int32_t kQuitButton = 9001;
-// dlg.wnd's
-constexpr std::int32_t kDlgText = 4004, kDlgTitle = 4005, kDlgNo = 4006, kDlgYes = 4007;
 constexpr std::int32_t kBar = 4090; // (ours)
 // The box's layout (the 640 x 480 screen's units).
 constexpr int kWidth = 360, kHeight = 206;
 constexpr int kButtonWidth = 132, kButtonHeight = 24, kButtonY = kHeight - kButtonHeight - 12;
 constexpr int kBarX = 50, kBarY = kButtonY - 22, kBarHeight = 10;
-
-fs::path besideProgram()
-{
-    const char* base = SDL_GetBasePath();
-    return base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
-}
-
-fs::path settingsFolder()
-{
-    fs::path dir;
-    if (char* pref = SDL_GetPrefPath("noxcpp", "noxsdl")) {
-        dir = fs::path(reinterpret_cast<const char8_t*>(pref));
-        SDL_free(pref);
-    }
-    return dir;
-}
 
 std::uint32_t videoIdxCrc(App& app)
 {
@@ -77,62 +59,76 @@ std::uint32_t imagePackOf(App& app)
 void use(App& app, std::unique_ptr<nox::video::ShadowPack> masks)
 {
     ShadowSetup& s = app.shadowSetup;
-    const bool others = s.made.has_value();
-    s.made = ShadowSetup::Made{masks->sourceIdxCrc(), masks->imagePack()};
-    app.sprites->setShadowMasks(std::move(masks), s.made->videoIdx != videoIdxCrc(app));
-    if (others || app.light.shadows()) { // (or by none: with dynamic shadows on all the same)
-        remakePictures(app, app.sprites->usingPack());
+    const bool right = masks->rules() >= nox::video::kShadowRules;
+    if (masks->imagePack() != 0) {
+        const bool same = masks->imagePack() == imagePackOf(app);
+        s.hdStale = !same || !right;
+        app.sprites->setHdShadowMasks(std::move(masks), !same);
+    } else {
+        const bool same = masks->sourceIdxCrc() == videoIdxCrc(app);
+        s.any = true;
+        s.fits = same && right;
+        app.sprites->setShadowMasks(std::move(masks), !same);
     }
 }
 
-/// Whether masks made so are right for the game's pictures, and for the HD pack `wanted` (0: any).
-bool fits(App& app, const ShadowSetup::Made& made, std::uint32_t wanted)
-{
-    return made.videoIdx == videoIdxCrc(app) && (wanted == 0 || made.imagePack == wanted);
-}
-
-/// Looks through the files for one that fits, and else, with none in use yet, takes the first there is.
-void look(App& app, std::uint32_t wanted)
+/// Looks for the files: of each kind the first that fits, or else the first there is.
+void look(App& app)
 {
     ShadowSetup& s = app.shadowSetup;
-    std::unique_ptr<nox::video::ShadowPack> other;
-    std::vector<fs::path> files{s.only};
-    if (s.only.empty()) {
-        files = {besideProgram(), app.gameDir, settingsFolder()};
-        for (fs::path& f : files) {
-            f /= nox::video::kShadowPackFile;
+    s.looked = true;
+    std::vector<fs::path> files = s.only;
+    if (files.empty()) {
+        for (const fs::path& dir : {exeFolder(), app.gameDir, prefFolder()}) {
+            files.push_back(dir / nox::video::kShadowPackFile);
         }
-        std::erase_if(files, [](const fs::path& f) {
-            std::error_code ec;
-            return !fs::is_regular_file(f, ec);
-        });
+        if (!app.imagePack.empty()) {
+            const fs::path hd = nox::video::hdShadowPackFile(app.imagePack);
+            files.push_back(hd);
+            files.push_back(prefFolder() / hd.filename());
+        }
     }
+    struct Found {
+        std::unique_ptr<nox::video::ShadowPack> masks;
+        bool fitting = false;
+    } own, hd;
     for (const fs::path& file : files) {
+        std::error_code ec;
+        if (!fs::is_regular_file(file, ec)) {
+            continue;
+        }
         try {
             auto masks = std::make_unique<nox::video::ShadowPack>(file);
-            const bool fitting = fits(app, {masks->sourceIdxCrc(), masks->imagePack()}, wanted);
-            SDL_Log("shadow masks %s: of %zu images, for HD image pack %08X%s", nox::pathUtf8(file).c_str(), masks->size(), masks->imagePack(),
-                    fitting                                     ? ""
-                    : masks->sourceIdxCrc() != videoIdxCrc(app) ? "; made from another video.idx: each picture checked before its mask is used"
-                                                                : ", which isn't the one there is");
-            if (fitting) {
-                use(app, std::move(masks));
-                return;
-            }
-            if (!other) {
-                other = std::move(masks);
+            const bool ofHd = masks->imagePack() != 0;
+            const bool fitting = masks->rules() >= nox::video::kShadowRules &&
+                                 (ofHd ? masks->imagePack() == imagePackOf(app) : masks->sourceIdxCrc() == videoIdxCrc(app));
+            SDL_Log("shadow masks %s: %zu, of %s%s", nox::pathUtf8(file).c_str(), masks->size(),
+                    ofHd ? "an HD image pack's pictures" : "the game's own pictures",
+                    fitting ? "" : "; not made from the ones there are now: each picture checked before its mask is used");
+            auto& to = ofHd ? hd : own;
+            if (!to.masks || (fitting && !to.fitting)) {
+                to = {std::move(masks), fitting};
             }
         } catch (const std::exception& ex) {
             SDL_Log("shadow masks %s: %s", nox::pathUtf8(file).c_str(), ex.what());
         }
     }
-    if (other && !s.made) {
-        use(app, std::move(other));
+    for (Found* found : {&own, &hd}) {
+        if (found->masks) {
+            use(app, std::move(found->masks));
+        }
     }
 }
 
+/// A game's world is on, and the box beside it: while the masks are made it goes on being played, and a question
+/// waits at the top for the mouse. (With one of the game's menus up a question has the input as in the menus.)
+bool besideGame(const App& app)
+{
+    return app.live && inWorld(app) && (app.shadowSetup.job || !gameMenuUp(app));
+}
+
 /// Whether the box may come up now: over the menus or a game's world, with nothing else asking or being shown (and the
-/// input the game's: not the map editor's).
+/// input the game's: not the map editor's). A pad can't get at a box beside the game: there it waits for a menu.
 bool mayAsk(const App& app)
 {
     if (editorHasInput(app) || app.legal || (app.movie && app.movie->active()) || app.joinWaiting || app.view3d.active() || app.padModeThen ||
@@ -140,7 +136,7 @@ bool mayAsk(const App& app)
         return false;
     }
     if (app.live) {
-        return inWorld(app) && !(app.cinematics && app.cinematics->screenUp());
+        return inWorld(app) && !(app.cinematics && app.cinematics->screenUp()) && !(app.pads.padInUse() && besideGame(app));
     }
     return !app.menus || (!app.menus->startUpBlack() && !app.menus->dialogUp());
 }
@@ -171,21 +167,35 @@ void giveUp(App& app, bool without)
     applyExtras(app, e);
 }
 
-std::string workText(int percent)
+/// What the box says while it's worked on: what's being done, and how far it is.
+std::string workText(bool hdPack, int percent)
 {
-    return nox::l10n::format(NOX_TR("shadow_setup.working", "Finding the painted shadows: {percent}%"), {{"percent", std::to_string(percent)}});
+    const std::string what =
+        hdPack ? NOX_TR("shadow_setup.working_hd", "Finding the shadows painted into the HD image pack's pictures, so that dynamic ones can be drawn "
+                                                   "instead.\n\nThis can take a minute. {percent}% done.")
+               : NOX_TR("shadow_setup.working_game", "Finding the shadows painted into the game's pictures, so that dynamic ones can be drawn "
+                                                     "instead.\n\nThis can take a minute. {percent}% done.");
+    return nox::l10n::format(what, {{"percent", std::to_string(percent)}});
 }
 
 void start(App& app)
 {
     ShadowSetup& s = app.shadowSetup;
-    const fs::path beside = besideProgram();
-    const fs::path file = (!beside.empty() && canWriteIn(beside) ? beside : settingsFolder()) / nox::video::kShadowPackFile;
+    const auto writable = [](const fs::path& dir) { return !dir.empty() && canWriteIn(dir) ? dir : prefFolder(); };
+    std::vector<ShadowJob::Task> tasks;
+    if (!s.fits) {
+        tasks.push_back({{}, writable(exeFolder()) / nox::video::kShadowPackFile, {}});
+    }
+    if (s.hdStale) {
+        const fs::path hd = nox::video::hdShadowPackFile(app.imagePack);
+        tasks.push_back({app.imagePack, writable(hd.parent_path()) / hd.filename(), {}});
+    }
+    const bool hdFirst = !tasks.empty() && !tasks.front().hdPack.empty();
     s.job = std::make_unique<ShadowJob>(nox::shadows::GameArt{app.gameDir / "video.bag", app.gameDir / "video.idx", app.gameDir / "thing.bin"},
-                                        imagePackOf(app), file);
-    s.box->open(NOX_TR("shadow_setup.title", "Dynamic Shadows"), workText(0), {}, NOX_TR("shadow_setup.cancel", "Cancel"), {},
+                                        std::move(tasks), app.live != nullptr);
+    s.box->open(NOX_TR("shadow_setup.title", "Dynamic Shadows"), workText(hdFirst, 0), {}, NOX_TR("shadow_setup.cancel", "Cancel"), {},
                 [&app] { giveUp(app, false); });
-    s.box->show(workText(0), 0);
+    s.box->show(workText(hdFirst, 0), 0);
 }
 
 void ask(App& app)
@@ -194,7 +204,8 @@ void ask(App& app)
     if (!s.box) {
         s.box = std::make_unique<ShadowBox>(guiResources(app), app.gameDir / "window");
     }
-    if (app.input) {
+    s.box->standAside(besideGame(app));
+    if (app.input && !s.box->aside()) {
         app.input->releaseAll(); // (what's held down is let go: the box has the input)
     }
     if (app.options && app.options->isOpen()) {
@@ -220,9 +231,17 @@ void finish(App& app)
 {
     ShadowSetup& s = app.shadowSetup;
     const auto job = std::move(s.job);
-    if (auto masks = job->takeMasks()) {
+    if (job->error().empty()) {
         s.box->close();
-        use(app, std::move(masks));
+        const bool others = s.any || app.light.shadows(); // (or by none: with dynamic shadows on all the same)
+        for (auto& task : job->tasks()) {
+            if (task.masks) {
+                use(app, std::move(task.masks));
+            }
+        }
+        if (others) {
+            remakePictures(app, app.sprites->usingPack());
+        }
         if (s.waiting) {
             const OptionsWindow::Extras e = currentExtras(app); // (with dynamic shadows, as wanted)
             s.waiting = false;
@@ -249,21 +268,15 @@ void ShadowBox::open(const std::string& title, const std::string& text, const st
     answered_ = false;
     onYes_ = std::move(onYes);
     onNo_ = std::move(onNo);
-    nox::gui::WindowDef def, button;
+    ChoiceBox parts;
     try {
-        def = nox::gui::loadWindowFile(windowDir_ / "dlg.wnd");
-        const auto quit = nox::gui::loadWindowFile(windowDir_ / "QuitMenu.wnd");
-        if (const auto* b = quit.find(kQuitButton)) {
-            button = *b;
-        }
+        parts = loadChoiceBox(windowDir_, kWidth, kHeight, kButtonWidth, kButtonHeight);
     } catch (const std::exception& ex) {
         SDL_Log("shadow masks: no box to ask in: %s", ex.what());
         answer(false);
         return;
     }
-    def.width = kWidth;
-    def.height = kHeight;
-    std::erase_if(def.children, [](const nox::gui::WindowDef& c) { return c.id != kDlgTitle && c.id != kDlgText; });
+    auto& [def, button] = parts;
     for (auto& c : def.children) {
         const bool top = c.id == kDlgTitle;
         c.x = top ? 5 : 20;
@@ -271,12 +284,7 @@ void ShadowBox::open(const std::string& title, const std::string& text, const st
         c.width = kWidth - 2 * c.x;
         c.height = top ? c.height : kBarY - 26;
     }
-    button.status = (button.status | st::Enabled) & ~st::Hidden;
     button.y = kButtonY;
-    button.width = kButtonWidth;
-    button.height = kButtonHeight;
-    button.tooltip.clear();
-    button.children.clear();
     const bool two = !yes.empty() && !no.empty();
     for (const auto& [id, words] : {std::pair{kDlgYes, &yes}, std::pair{kDlgNo, &no}}) {
         if (!words->empty()) {
@@ -304,7 +312,7 @@ void ShadowBox::open(const std::string& title, const std::string& text, const st
         answer(from.id == kDlgYes);
         return true;
     });
-    gui::centreOnScreen(*dialog_);
+    place();
     dialog_->status |= st::Above;
     for (const auto& [id, words] : {std::pair{kDlgTitle, &title}, std::pair{kDlgText, &text}, std::pair{kDlgYes, &yes}, std::pair{kDlgNo, &no}}) {
         if (gui::Window* w = dialog_->find(id)) {
@@ -323,8 +331,24 @@ void ShadowBox::open(const std::string& title, const std::string& text, const st
             p.outline(at.x, at.y, self.rect.w, self.rect.h, {110, 90, 50});
         };
     }
-    gui_.setModal(dialog_);
     gui_.setNavDefault(dialog_->find(yes.empty() ? kDlgNo : kDlgYes));
+}
+
+void ShadowBox::place()
+{
+    gui::centreOnScreen(*dialog_);
+    if (aside_) {
+        dialog_->rect.y = 6;
+    }
+    gui_.setModal(aside_ ? nullptr : dialog_);
+    gui_.setPadNavigation(!aside_);
+}
+
+void ShadowBox::standAside(bool aside)
+{
+    if (std::exchange(aside_, aside) != aside && dialog_) {
+        place();
+    }
 }
 
 void ShadowBox::show(const std::string& text, int percent)
@@ -377,25 +401,35 @@ void ShadowBox::draw(SDL_Renderer* renderer, int width, int height)
     }
 }
 
-void ShadowBox::handleEvent(const SDL_Event& event, int width, int height)
+bool ShadowBox::handleEvent(const SDL_Event& event, int width, int height)
 {
     if (!dialog_) {
-        return;
+        return false;
+    }
+    if (aside_) {
+        switch (event.type) {
+        case SDL_EVENT_MOUSE_MOTION: gui_.handleEvent(event, width, height); return false; // (its buttons light up)
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: return gui_.handleEvent(event, width, height);
+        case SDL_EVENT_MOUSE_BUTTON_UP: return gui_.pressed() && gui_.handleEvent(event, width, height);
+        default: return false;
+        }
     }
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         const bool escape = event.key.key == SDLK_ESCAPE;
         if (escape || event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) {
             answer(dialog_->find(escape ? kDlgNo : kDlgYes) ? !escape : escape);
-            return;
+            return true;
         }
     }
     gui_.handleEvent(event, width, height);
+    return true;
 }
 
 // ---------------------------------------------------------------------------------- ShadowJob
 
-ShadowJob::ShadowJob(nox::shadows::GameArt game, std::uint32_t imagePack, fs::path file)
-    : game_(std::move(game)), imagePack_(imagePack), file_(std::move(file)), thread_([this] { run(); })
+ShadowJob::ShadowJob(nox::shadows::GameArt game, std::vector<Task> tasks, bool inGame)
+    : game_(std::move(game)), tasks_(std::move(tasks)),
+      threads_(static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / (inGame ? 4 : 2)))), thread_([this] { run(); })
 {
 }
 
@@ -410,16 +444,25 @@ int ShadowJob::percent() const
 void ShadowJob::run()
 {
     try {
-        const std::uint64_t from = SDL_GetTicks();
-        const int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2));
-        auto made = nox::shadows::makeMasks(game_, nox::shadows::builtInTables(), threads, false, &progress_);
-        if (!progress_.cancel) {
-            const auto bytes = nox::video::writeShadowPack(std::move(made.masks), {made.imageCount, made.sourceIdxCrc, imagePack_},
+        for (Task& task : tasks_) {
+            const std::uint64_t from = SDL_GetTicks();
+            progress_.total = 0;
+            progress_.done = 0;
+            atHdPack_ = !task.hdPack.empty();
+            auto made = nox::shadows::makeMasks(game_, nox::shadows::builtInTables(), threads_, false, &progress_, task.hdPack);
+            if (progress_.cancel) {
+                break;
+            }
+            for (const std::string& warning : made.warnings) {
+                SDL_Log("shadow masks: %s", warning.c_str());
+            }
+            const auto bytes = nox::video::writeShadowPack(std::move(made.masks), {made.imageCount, made.sourceIdxCrc, made.imagePack},
                                                            nox::video::ShadowPress::Quick);
-            masks_ = std::make_unique<nox::video::ShadowPack>(std::span<const std::uint8_t>(bytes));
-            const bool written = nox::tryReplaceFileBytes(file_, bytes);
-            SDL_Log("shadow masks: made in %llu ms on %d threads, for HD image pack %08X, %s %s", static_cast<unsigned long long>(SDL_GetTicks() - from),
-                    threads, imagePack_, written ? "kept in" : "but they couldn't be written to", nox::pathUtf8(file_).c_str());
+            task.masks = std::make_unique<nox::video::ShadowPack>(std::span<const std::uint8_t>(bytes));
+            const bool written = nox::tryReplaceFileBytes(task.file, bytes);
+            SDL_Log("shadow masks: made in %llu ms on %d threads, of %s, %s %s", static_cast<unsigned long long>(SDL_GetTicks() - from), threads_,
+                    atHdPack_ ? "the HD image pack's pictures" : "the game's own pictures",
+                    written ? "kept in" : "but they couldn't be written to", nox::pathUtf8(task.file).c_str());
         }
     } catch (const std::exception& ex) {
         error_ = ex.what();
@@ -436,19 +479,17 @@ bool shadowMasksReady(App& app, bool hdImages)
     if (!app.sprites) {
         return true;
     }
-    const std::uint32_t wanted = hdImages ? imagePackOf(app) : 0;
-    if (!(s.made && fits(app, *s.made, wanted)) && s.lookedFor != wanted) {
-        s.lookedFor = wanted;
-        look(app, wanted);
+    if (!s.looked) {
+        look(app);
     }
     s.due = ShadowSetup::Ask::None;
     s.waiting = false;
-    if (s.made && fits(app, *s.made, wanted)) {
+    if (s.fits && !(hdImages && s.hdStale)) {
         return true;
     }
     const bool asks = s.only.empty() && (!s.testRun || s.askForced);
-    if (s.made || s.without || !asks) {
-        if (!s.made) {
+    if (s.any || s.without || !asks) {
+        if (!s.any) {
             SDL_Log("shadow masks: none (%s): with dynamic shadows the pictures keep their painted ones too", nox::video::kShadowPackFile);
         }
         s.due = asks && !s.notNow ? ShadowSetup::Ask::Again : ShadowSetup::Ask::None;
@@ -472,17 +513,20 @@ void shadowSetupFrame(App& app)
         if (s.job->finished()) {
             finish(app);
         } else {
-            s.box->show(workText(s.job->percent()), s.job->percent());
+            s.box->show(workText(s.job->atHdPack(), s.job->percent()), s.job->percent());
         }
     } else if (s.due != ShadowSetup::Ask::None && !shadowSetupAsking(app) && mayAsk(app)) {
         ask(app);
     }
     if (s.box) {
+        s.box->standAside(besideGame(app));
         s.box->update(SDL_GetTicks());
     }
 }
 
 bool shadowSetupAsking(const App& app) { return app.shadowSetup.box && app.shadowSetup.box->isOpen(); }
+
+bool shadowSetupHasInput(const App& app) { return shadowSetupAsking(app) && !app.shadowSetup.box->aside(); }
 
 bool shadowSetupEvent(App& app, const SDL_Event& event)
 {
@@ -502,8 +546,7 @@ bool shadowSetupEvent(App& app, const SDL_Event& event)
     if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST) {
         return false;
     }
-    app.shadowSetup.box->handleEvent(eventInGameArea(app, event), app.camera.viewWidth, app.camera.viewHeight);
-    return true;
+    return app.shadowSetup.box->handleEvent(eventInGameArea(app, event), app.camera.viewWidth, app.camera.viewHeight);
 }
 
 void drawShadowSetup(App& app)

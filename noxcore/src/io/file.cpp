@@ -161,6 +161,27 @@ bool tryReplaceFileBytes(const std::filesystem::path& path, std::span<const std:
     return false;
 }
 
+void rewriteFileBytes(const std::filesystem::path& file, std::span<const std::uint8_t> data)
+{
+    // (A link to the file, someone's settings kept elsewhere: the file it names is the one written.)
+    std::error_code ec;
+    std::filesystem::path path = file;
+    if (std::filesystem::is_symlink(file, ec)) {
+        if (const std::filesystem::path real = std::filesystem::canonical(file, ec); !ec) {
+            path = real;
+        }
+    }
+    ReplaceFailure why;
+    if (tryReplaceFileBytes(path, data, ".tmp", &why)) {
+        return;
+    }
+    // (Any other failure, a full disk above all, leaves the old file as it is.)
+    if (why.error != std::errc::permission_denied && why.error != std::errc::operation_not_permitted && why.error != std::errc::read_only_file_system) {
+        throw std::system_error(why.error, "cannot write " + pathUtf8(path));
+    }
+    writeFileBytes(path, data);
+}
+
 bool isLinkStatus(const std::filesystem::file_status& st) noexcept
 {
 #ifdef _MSC_VER

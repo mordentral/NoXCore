@@ -1,4 +1,5 @@
 // The map editor's waypoints, polygons and groups (markers.hpp).
+#include "noxcore/util/text.hpp"
 #include "noxcore/mapedit/markers.hpp"
 #include "noxcore/mapedit/op_label.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -819,10 +820,13 @@ std::vector<std::string> groupProblems(const MapDocument& d, std::size_t index)
     switch (g.kind) {
     case map::Group::Kind::Objects: {
         std::map<std::int32_t, int> count;
-        for (const auto& [id, o] : d.objects) ++count[static_cast<std::int32_t>(o.header.extent)];
+        for (const auto m : g.members) count.emplace(m, 0);
+        for (const auto& [id, o] : d.objects) {
+            if (const auto it = count.find(static_cast<std::int32_t>(o.header.extent)); it != count.end()) ++it->second;
+        }
         for (const auto m : g.members) {
             const auto it = count.find(m);
-            if (it == count.end()) out.push_back(format(NOX_TR("editor.group_problem.extent_missing", "Member extent {extent}: no object has it."), {{"extent", m}}));
+            if (it->second == 0) out.push_back(format(NOX_TR("editor.group_problem.extent_missing", "Member extent {extent}: no object has it."), {{"extent", m}}));
             else if (it->second > 1) out.push_back(format(NOX_TR("editor.group_problem.extent_shared", "Member extent {extent}: {n} objects share it."), {{"extent", m}, {"n", it->second}}));
         }
         break;
@@ -864,24 +868,7 @@ constexpr char16_t kCp1252High[32] = {0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x
                                       0x2039, 0x0152, 0,      0x017D, 0,      0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
                                       0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178};
 
-void appendUtf8(std::string& out, char32_t c)
-{
-    if (c < 0x80) {
-        out += static_cast<char>(c);
-    } else if (c < 0x800) {
-        out += static_cast<char>(0xC0 | (c >> 6));
-        out += static_cast<char>(0x80 | (c & 0x3F));
-    } else if (c < 0x10000) {
-        out += static_cast<char>(0xE0 | (c >> 12));
-        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (c & 0x3F));
-    } else {
-        out += static_cast<char>(0xF0 | (c >> 18));
-        out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (c & 0x3F));
-    }
-}
+using util::appendUtf8;
 
 } // namespace
 

@@ -39,6 +39,9 @@ type Pack = { members: { number }, room: Room? }
 local rooms: { Room } = {}
 local asleep: { Room } = {}
 local packOf: { [number]: Pack } = {}
+-- What each monster's sight is known to reach at least (one that never moves: any distance), so
+-- a hit on a pack already awake asks nothing more of the engine.
+local reaches: { [number]: number } = {}
 local timer: number? = nil
 -- Whether the rooms wake (the console's lever: "dd wake off" for a measure; on by default).
 local on = true
@@ -55,14 +58,24 @@ local function raise(id: number, to: number): boolean
 	if not packOf[id] or not nox.present(id) then
 		return false
 	end
-	local o = nox.object(id)
-	if not o or still[o.type] then
+	local want = math.floor(math.min(to, numbers.wake.most) + 0.5)
+	if want <= (reaches[id] or -1) then
 		return false
 	end
-	local want = math.floor(math.min(to, numbers.wake.most) + 0.5)
+	local o = nox.object(id)
+	if not o then
+		return false
+	end
+	if still[o.type] then
+		reaches[id] = math.huge
+		return false
+	end
 	local ok, now = pcall(function(): number
 		return nox.sightRange(id)
 	end)
+	if ok then
+		reaches[id] = math.max(now, want)
+	end
 	if ok and now < want then
 		nox.sightRange(id, want)
 		done.raised += 1
@@ -151,6 +164,7 @@ function wake.pack(ids: { number }, roomIndex: number?)
 	local pack: Pack = { members = ids, room = room }
 	for _, id in ids do
 		packOf[id] = pack
+		reaches[id] = nil
 		if room then
 			table.insert(room.members, id)
 		end
@@ -186,11 +200,11 @@ function wake.struck(target: number, foes: { number })
 	end
 	local any = false
 	for _, id in pack.members do
-		local o = nox.object(id)
-		if o then
+		if nox.present(id) then
+			local x, y = nox.position(id)
 			local far = 0
 			for _, p in points do
-				far = math.max(far, math.sqrt((o.x - p.x) ^ 2 + (o.y - p.y) ^ 2))
+				far = math.max(far, math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2))
 			end
 			if raise(id, far + numbers.wake.hit) then
 				any = true
@@ -205,6 +219,7 @@ end
 -- A monster no longer the mod's (charmed away): out of its pack.
 function wake.forget(id: number)
 	packOf[id] = nil
+	reaches[id] = nil
 end
 
 -- A new map: its rooms and packs gone, the beat stopped.
@@ -213,6 +228,7 @@ function wake.reset()
 	table.clear(rooms)
 	table.clear(asleep)
 	table.clear(packOf)
+	table.clear(reaches)
 	done.beats, done.rooms, done.hits, done.raised, done.clock = 0, 0, 0, 0, 0
 end
 

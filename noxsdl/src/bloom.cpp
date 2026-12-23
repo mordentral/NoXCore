@@ -2,6 +2,8 @@
 // passes and the screen blend back over the scene.
 #include "bloom.hpp"
 
+#include "render_target.hpp"
+
 #include <algorithm>
 
 namespace noxsdl {
@@ -77,19 +79,6 @@ bool Bloom::begin(SDL_Renderer* renderer, int w, int h)
     return true;
 }
 
-namespace {
-
-/// Adds by colour alone (a clear target's alpha stays nothing, so colour x alpha adds nothing).
-SDL_BlendMode addColour()
-{
-    static const SDL_BlendMode mode =
-        SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
-                                   SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-    return mode;
-}
-
-} // namespace
-
 void Bloom::addSprite(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& src, const SDL_FRect& dst,
                       const std::array<std::uint8_t, 3>& light, std::uint8_t alpha)
 {
@@ -98,7 +87,7 @@ void Bloom::addSprite(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FR
     }
     SDL_BlendMode was = SDL_BLENDMODE_BLEND;
     SDL_GetTextureBlendMode(texture, &was);
-    SDL_SetTextureBlendMode(texture, addColour());
+    SDL_SetTextureBlendMode(texture, added()); // (a clear target's alpha stays nothing, so colour x alpha adds nothing)
     SDL_SetTextureColorMod(texture, light[0], light[1], light[2]);
     SDL_SetTextureAlphaMod(texture, alpha);
     SDL_SetGPURenderState(renderer, bright_);
@@ -158,10 +147,7 @@ void Bloom::end(SDL_Renderer* renderer)
     // stays nothing): dark ground round a light takes nearly all of the halo, while what's
     // already bright, the fire itself, takes little, so flames keep their colour instead of
     // washing out to white under their own halo as they did when it was simply added.
-    static const SDL_BlendMode screen =
-        SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
-                                   SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-    SDL_SetTextureBlendMode(a_, screen);
+    SDL_SetTextureBlendMode(a_, screened());
     const auto s = static_cast<Uint8>(std::clamp(strength_, 0.0f, 1.0f) * 255);  // the strength scales the halo's colour
     SDL_SetTextureColorMod(a_, s, s, s);
     SDL_RenderTexture(renderer, a_, nullptr, nullptr);

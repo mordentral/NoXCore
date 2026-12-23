@@ -196,8 +196,12 @@ end
 -- A new character of the player's class, named as the player is.
 function roster.new(s: any): (boolean, string?)
 	local key = store.serverKey(s.account, s.class, s.name)
-	if store.load(key) ~= nil then
+	local kept, why = store.load(key)
+	if kept ~= nil then
 		return false, "you have that character already: play it"
+	end
+	if store.outOfReach(why) then
+		return false, "that character can't be read right now"
 	end
 	if #(nox.store :: any).list("srv/" .. s.account .. "/") >= numbers.roster.most then
 		return false, "an account keeps " .. numbers.roster.most .. " characters at most"
@@ -213,20 +217,24 @@ local function fallback(s: any)
 		return
 	end
 	local key = store.serverKey(s.account, s.class, s.name)
-	local rec, _, older = store.load(key)
+	local rec, why, older = store.load(key)
 	if not rec then
 		-- (one kept before whole names, its name past ASCII: under the name's older form)
 		local was = store.serverKey(s.account, s.class, store.olderName(tostring(s.name)))
 		if was ~= key then
-			local kept, _, keptOlder = store.load(was)
+			local kept, keptWhy, keptOlder = store.load(was)
 			if kept then
 				key, rec, older = was, kept, keptOlder
+			elseif store.outOfReach(keptWhy) then
+				why = keptWhy
 			end
 		end
 	end
-	local ok, why
+	local ok
 	if rec then
 		ok, why = choose(s, key, rec, false, older)
+	elseif store.outOfReach(why) then
+		ok, why = false, "your character can't be read right now"
 	else
 		ok, why = roster.new(s)
 	end
@@ -299,9 +307,11 @@ function roster.joined(p: any): boolean
 		return false
 	end
 	local pc, proven = identity.of(p)
-	if not pc then
-		-- (no identity at all: played, never kept)
-		nox.tell(p.unit, "Deep Delve: your client isn't known to this server; you play, but nothing is kept.")
+	local account = pc and accounts.of(pc)
+	if not pc or not account then
+		-- (no identity at all, or its account can't be read now: played, never kept)
+		nox.tell(p.unit, if pc then "Deep Delve: your account can't be read right now; you play, but nothing is kept."
+			else "Deep Delve: your client isn't known to this server; you play, but nothing is kept.")
 		seats[p.peer] = { peer = p.peer, playing = true }
 		if start then
 			local go: any = start
@@ -315,7 +325,7 @@ function roster.joined(p: any): boolean
 		class = tostring(p.class or "warrior"),
 		pc = pc,
 		proven = proven,
-		account = accounts.of(pc),
+		account = account,
 		list = {},
 		playing = false,
 		open = true,

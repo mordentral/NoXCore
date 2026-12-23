@@ -155,8 +155,11 @@ private:
     std::vector<nox::client::SightRegion::Blocker> objects_;
     bool softEdges_ = true;
     SDL_Texture* mask_ = nullptr;
-    int maskW_ = 0;
+    int maskScale_ = 2; ///< its pixels to one of the target's, each way
+    std::vector<SDL_Vertex> maskVerts_;
+    int maskW_ = 0;     ///< the target's size it was made for
     int maskH_ = 0;
+    std::uint64_t maskTried_ = 0; ///< when one was last asked for (SDL_GetTicks)
 };
 
 } // namespace noxsdl

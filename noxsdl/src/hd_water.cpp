@@ -1,6 +1,8 @@
 // HD Spell FX's water (hd_water.hpp).
 #include "hd_water.hpp"
 
+#include "render_target.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -42,8 +44,7 @@ std::unique_ptr<HdWater> HdWater::create(SDL_Renderer* renderer, SDL_GPUShader* 
         SDL_Log("hd water: the base texture: %s", SDL_GetError());
         return nullptr;
     }
-    auto* gpu = static_cast<SDL_GPUTexture*>(
-        SDL_GetPointerProperty(SDL_GetTextureProperties(out->texture_), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
+    SDL_GPUTexture* const gpu = gpuTexture(out->texture_);
     SDL_GPUSamplerCreateInfo sampler{};
     // Linear: the shader's reads each blend four texels (its Catmull-Rom in nine reads, its
     // low-pass in one), always within a frame's block and its apron.

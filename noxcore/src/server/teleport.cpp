@@ -102,9 +102,7 @@ void setPosition(World& world, ServerObject& o, float x, float y, std::uint32_t 
     // Its pixies follow it (teleportAllPixies): of its owned list (newest first:
     // unitSetOwner puts each at its head), each Pixie not DEAD without a target
     // put where it is (teleportPixie).
-    std::ranges::sort(pixies, [](const ServerObject* a, const ServerObject* b) {
-        return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-    });
+    std::ranges::sort(pixies, newestOwnedFirst);
     for (ServerObject* p : pixies) {
         teleportPixie(world, *p, o);
     }

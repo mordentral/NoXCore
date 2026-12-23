@@ -42,10 +42,12 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -54,6 +56,15 @@ namespace noxsdl {
 class ShadowOutlines;
 
 using Rgb = std::array<std::uint8_t, 3>;
+
+/// So much of a light's colour, or more of it.
+inline Rgb dimmed(Rgb color, float by)
+{
+    for (auto& c : color) {
+        c = static_cast<std::uint8_t>(std::clamp(static_cast<float>(c) * by, 0.0f, 255.0f));
+    }
+    return color;
+}
 
 struct LightSource {
     static constexpr float kMaxIntensity = 63; ///< Draw_LightSetIntensity's clamp: a stronger one counts as this
@@ -249,6 +260,9 @@ private:
         float lift = 0;        ///< how much brighter it is where it's weakest, with a row
         float fade = 0;        ///< and how fast it fades on its way in haze, for each unit
         std::uint8_t outlines = 0; ///< how many outlines it throws (buildShadows)
+        bool flame = false;    ///< it has a Waver: another light each frame
+        bool sameRow = false;  ///< its row has the last frame's in it, which is as this one's would be (giveRows)
+        std::uint64_t key = 0; ///< what its row is made of (lightshadow::Builder::keyOf)
     };
     const Accum* at(int i, int j) const;
     Rgb sampleExact(float x, float y) const;
@@ -260,18 +274,21 @@ private:
     /// How much of a light gets to the floor at (x, y).
     lightshadow::Shares floorShares(const Resolved& l, float x, float y) const;
     static lightshadow::Light shadowLight(const Resolved& l);
-    /// The quad over a light's circle on `camera`, or a cone's kite: its corners, and the indexes to draw them by (how many).
-    static int quadOf(const Resolved& l, const Camera& camera, float row, SDL_Vertex (&v)[4], int (&index)[6]);
+    /// The quad over a light's circle on `camera`, or a cone's kite, put with those to be drawn; and those drawn.
+    void addQuad(const Resolved& l, const Camera& camera, float row) const;
+    void drawQuads(SDL_Renderer* renderer, SDL_BlendMode blend) const;
+    mutable std::vector<SDL_Vertex> vertices_;
+    mutable std::vector<int> indices_;
     /// The lights that may reach world point (x, y) (resolved_ indexes, in resolved_'s order);
     /// `inside` false outside the buckets (every light counts there).
     std::span<const std::uint32_t> bucketAt(float x, float y, bool& inside) const;
     /// The buckets made again over resolved_ (build's end; per-pixel only: none for the grid).
     void bucketLights(const Camera& camera);
     /// How much of its colour one light gives at a point d2 (squared world units) away, were nothing in its way.
-    static float amountAt(const Resolved& l, float d2, bool summed);
-    /// One light's light there, added into p and clamped.
+    static float amountAt(const Resolved& l, float d2, bool summed = false);
+    /// So much of one light, added into p and clamped.
     /// (`summed`: with dynamic shadows, not clamped above: eased() at the end does.)
-    static void add(Accum& p, const Resolved& l, float d2, bool summed = false, float share = 1);
+    static void add(Accum& p, const Resolved& l, float amount, bool summed = false);
     /// Such a sum, of one colour, as it's shown; `clear`: what it would be without the things' shadows; `hot`: setHot's,
     /// for that colour.
     static float eased(float sum, float clear, float ambient, float hot);
@@ -301,10 +318,9 @@ private:
     std::vector<std::pair<int, int>> conePoints_; ///< a cone's grid points (rasterize), reused
     SDL_GPURenderState* perPixel_ = nullptr;
     SDL_Texture* white_ = nullptr;
-    SDL_Texture* target_ = nullptr; ///< per-pixel light, screen-sized
-    SDL_Texture* sum_ = nullptr;    ///< the same with dynamic shadows: the lights' whole sum, eased as it's drawn
-    int targetWidth_ = 0;
-    int targetHeight_ = 0;
+    // Per-pixel light, screen-sized: only the one that's drawn into is there.
+    SDL_Texture* target_ = nullptr;
+    SDL_Texture* sum_ = nullptr; ///< with dynamic shadows: the lights' whole sum, eased as it's drawn
 
     // Dynamic shadows: the table's texture (a row a light: its rays, then its outlines), the outlines' masks,
     // the render state that reads them, and this frame's rows (row 0 kept empty: no light has it).
@@ -320,8 +336,21 @@ private:
     lightshadow::Builder shadowBuilder_;
     std::size_t shadowRows_ = 0; ///< the rows pickShadowed gave out, row 0 with them; 0: it hasn't
     bool shadowsBuilt_ = false;  ///< buildShadows has made them for the last build()'s lights
+    /// Each light its row: the one it had, if nothing about it or near it has changed.
+    void giveRows();
+    /// The rows that aren't as they were, into the texture.
+    bool uploadRows();
+    // The rows, kept from frame to frame: most lights stand still among things that do.
     std::vector<lightshadow::Ray> rays_;
-    std::vector<std::uint16_t> halves_; ///< the rows as the texture takes them
+    std::vector<std::uint16_t> halves_; ///< the rows as the texture has them
+    std::vector<std::uint16_t> tails_;  ///< this frame's, what comes after their rays (some of it changes with the picture shown)
+    struct KeptRow {
+        std::uint64_t outlined = 0; ///< which casters it has as outlines
+        bool taken = false;         ///< a light has it this frame
+        bool changed = false;       ///< and it isn't in the texture yet
+    };
+    std::vector<KeptRow> kept_;
+    std::unordered_map<std::uint64_t, std::uint16_t> keptRows_; ///< the row of each light that stands still, by its key
     std::vector<std::uint32_t> outlined_; ///< buildShadows': a light's casters with an outline, reused
     /// buildShadows': an outline thrown in one light, which those carried about there leave out.
     struct Cut {

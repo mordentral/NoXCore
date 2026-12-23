@@ -123,6 +123,7 @@ void View3D::releaseGpu()
 {
     endRide(); // (its target and light map's textures)
     depth_.reset(); // (its pipelines, shaders, buffers and textures, on the renderer's GPU device)
+    depthTried_ = false;
     if (models_) {
         models_->releaseTextures(); // (made again on the next renderer)
     }

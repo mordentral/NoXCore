@@ -71,13 +71,6 @@ bool digits(std::string_view s, std::size_t n)
     return s.size() == n && std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; });
 }
 
-int number(std::string_view s)
-{
-    int v = 0;
-    std::from_chars(s.data(), s.data() + s.size(), v);
-    return v;
-}
-
 std::optional<std::array<std::uint8_t, 32>> hexDigest(std::string_view s)
 {
     if (s.size() != 64) {
@@ -92,13 +85,6 @@ std::optional<std::array<std::uint8_t, 32>> hexDigest(std::string_view s)
         }
         out[i] = static_cast<std::uint8_t>(v);
     }
-    return out;
-}
-
-std::string lower(std::string_view s)
-{
-    std::string out(s);
-    std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return out;
 }
 
@@ -128,13 +114,13 @@ std::optional<Version> versionOf(std::string_view name)
         if (at > 0 && name[at - 1] != '-' && name[at - 1] != '_' && name[at - 1] != ' ') {
             continue;
         }
-        Version v{number(d.substr(0, 4)), number(d.substr(5, 2)), number(d.substr(8, 2)), 1};
+        Version v{util::leadingNumber(d.substr(0, 4)), util::leadingNumber(d.substr(5, 2)), util::leadingNumber(d.substr(8, 2)), 1};
         const std::string_view rest = name.substr(at + 10);
         if (!rest.empty()) {
             if (rest.size() < 2 || rest[0] != '-' || rest.size() > 4 || !digits(rest.substr(1), rest.size() - 1)) {
                 continue;
             }
-            v.build = number(rest.substr(1));
+            v.build = util::leadingNumber(rest.substr(1));
         }
         if (v.month < 1 || v.month > 12 || v.day < 1 || v.day > 31 || v.build < 1) {
             return std::nullopt;
@@ -173,7 +159,7 @@ std::string locationText(std::string_view package, std::string_view platform, st
 
 bool urlAllowed(std::string_view url)
 {
-    const std::string l = lower(url);
+    const std::string l = util::lowered(url);
     if (l.starts_with("https://")) {
         return l.size() > 8;
     }
@@ -197,12 +183,12 @@ std::optional<Location> parseLocation(std::string_view text, std::string* why)
         if (eq == std::string_view::npos) {
             continue;
         }
-        const std::string key = lower(trim(line.substr(0, eq)));
+        const std::string key = util::lowered(trim(line.substr(0, eq)));
         const std::string_view value = trim(line.substr(eq + 1));
         if (key == "package") {
             loc.package = value;
         } else if (key == "platform") {
-            loc.platform = lower(value);
+            loc.platform = util::lowered(value);
         } else if (key == "url") {
             loc.url = value;
         }
@@ -240,7 +226,7 @@ std::vector<Release> parseLatest(std::string_view text)
             continue;
         }
         Release r;
-        r.kind = lower(w[0]);
+        r.kind = util::lowered(w[0]);
         r.name = w[1];
         const std::optional<Version> v = versionOf(w[2]);
         const auto sha = hexDigest(w[5]);
@@ -292,7 +278,7 @@ std::optional<std::vector<std::string>> parseFileList(std::string_view text)
                 return std::nullopt; // (a folder's line: files only)
             }
         }
-        if (seen.insert(lower(path)).second) {
+        if (seen.insert(util::lowered(path)).second) {
             out.push_back(std::move(path));
         }
     }
@@ -304,7 +290,7 @@ std::optional<std::vector<std::string>> parseFileList(std::string_view text)
 
 bool protectedPath(std::string_view path)
 {
-    const std::string l = lower(path);
+    const std::string l = util::lowered(path);
     const std::string_view first = std::string_view(l).substr(0, l.find('/'));
     const bool inFolder = first.size() < l.size();
     if (inFolder) {
@@ -346,8 +332,8 @@ Plan planInstall(const std::vector<std::string>& listed, const std::optional<std
     std::set<std::string> shippedMods; // (each "mods/<id>/" the install's own list has files in)
     if (installed) {
         for (const std::string& p : *installed) {
-            ours.insert(lower(p));
-            if (auto mod = modFolderOf(lower(p))) {
+            ours.insert(util::lowered(p));
+            if (auto mod = modFolderOf(util::lowered(p))) {
                 shippedMods.insert(std::move(*mod));
             }
         }
@@ -358,7 +344,7 @@ Plan planInstall(const std::vector<std::string>& listed, const std::optional<std
     {
         std::error_code ec;
         for (const auto& e : fs::directory_iterator(installDir / "mods", ec)) {
-            modFolders.insert("mods/" + lower(pathUtf8(e.path().filename())) + "/");
+            modFolders.insert("mods/" + util::lowered(pathUtf8(e.path().filename())) + "/");
         }
     }
     Plan plan;
@@ -369,10 +355,10 @@ Plan planInstall(const std::vector<std::string>& listed, const std::optional<std
         // A mod's file only into a mod the install's own list shipped, or a mod new to the package
         // whose folder isn't there at all (never the player's own mods, nor a mod of the same name
         // the player put there: an install with no list ships none).
-        const std::optional<std::string> mod = modFolderOf(lower(p));
+        const std::optional<std::string> mod = modFolderOf(util::lowered(p));
         const bool notOurMod = mod && !shippedMods.contains(*mod) && modFolders.contains(*mod);
         const bool player = protectedPath(p) || notOurMod || (there && util::equalsNoCase(p, "servers.txt")) ||
-                            (there && installed && !ours.contains(lower(p)));
+                            (there && installed && !ours.contains(util::lowered(p)));
         (player ? plan.left : plan.install).push_back(p);
     }
     return plan;

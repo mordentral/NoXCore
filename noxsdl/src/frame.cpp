@@ -97,6 +97,10 @@ void beginFrame(App& app)
     padModeFrame(app); // ((noxcpp) the question which to play with, when it's due)
     padMenuFrame(app); // ((noxcpp) the pad: which window has it, held directions; nothing without one)
     if (!gammaRamp(app) && !app.letterboxed) {
+        if (app.gammaTarget && app.playTestFrame != app.gammaTarget) { // (a screen's worth of memory)
+            SDL_DestroyTexture(app.gammaTarget);
+            app.gammaTarget = nullptr;
+        }
         return;
     }
     int w = 0, h = 0;

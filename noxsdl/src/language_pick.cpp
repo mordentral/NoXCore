@@ -1,5 +1,6 @@
 // NoX Core's own text's language, once at start (language_pick.hpp).
 #include "language_pick.hpp"
+#include "exe_dir.hpp"
 
 #include "noxcore/strings/csf_fallback.hpp"
 #include "noxcore/strings/csf_language.hpp"
@@ -17,8 +18,7 @@ namespace noxsdl {
 
 std::filesystem::path languageDirectory()
 {
-    const char* base = SDL_GetBasePath();
-    return std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "lang";
+    return exeFolder() / "lang";
 }
 
 nox::l10n::LoadReport pickLanguage(std::string_view configured, const nox::strings::StringTable* csf,

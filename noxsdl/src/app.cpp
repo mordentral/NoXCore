@@ -117,8 +117,7 @@ std::optional<std::string> tableText(const App& app, std::string_view id)
 /// A thing type's network id (its THNG index + 1); 0 for a name thing.bin doesn't have.
 std::uint16_t typeIdOf(const nox::things::ThingDb& things, std::string_view name)
 {
-    const auto* t = things.findThing(name);
-    return t ? static_cast<std::uint16_t>(t - things.things.data() + 1) : 0;
+    return things.typeId(name);
 }
 
 /// A line the server sent as a string-table id (chat flag 8, MSG_INFORM's ids), which noxcore
@@ -217,14 +216,15 @@ bool ownDeadFlag(App& app)
     return app.live && (app.live->client().world().self().statusFlags & 0x8000u) != 0;
 }
 
-/// The Escape menu or a window it opens over the game (Options, the key bindings) is up, or the box dynamic
-/// shadows ask in.
-bool menuWindowUp(const App& app)
+/// The Escape menu or a window it opens over the game (Options, the key bindings) is up.
+bool gameMenuUp(const App& app)
 {
     return (app.quitMenu && app.quitMenu->isOpen()) || (app.options && app.options->isOpen()) ||
-           (app.inputConfig && app.inputConfig->isOpen()) || (app.controllerWindow && app.controllerWindow->isOpen()) ||
-           shadowSetupAsking(app);
+           (app.inputConfig && app.inputConfig->isOpen()) || (app.controllerWindow && app.controllerWindow->isOpen());
 }
+
+/// One of those, or the box dynamic shadows ask in (with the input its own).
+bool menuWindowUp(const App& app) { return gameMenuUp(app) || shadowSetupHasInput(app); }
 
 /// A world on the view: a game's once it's in (not over a map's load), or the map viewer's.
 bool inWorld(const App& app)

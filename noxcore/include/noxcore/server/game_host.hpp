@@ -1255,6 +1255,7 @@ private:
         std::vector<std::uint8_t> exact;
         std::vector<std::uint8_t> payload;
         std::vector<std::uint8_t> sounds; ///< (sendHeardSounds')
+        std::vector<std::uint8_t> substep; ///< (sendSubstep's message)
         std::vector<bool> written; ///< the records the stream took
         std::vector<bool> used;    ///< (the stream writer's own)
     };

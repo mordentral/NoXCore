@@ -672,6 +672,7 @@ menuicon_add = Only types with a MENUICON are kept in saves: one can't be added.
 menuicon_remove = Only types with a MENUICON are kept in saves: it can't be taken away.
 monster_not_type = monster.patch: {name} isn't a thing.bin type: refused (the original game would lose every monster over it)
 new_left_out = thing.patch: NEW {name}: {why} (left out)
+no_copy = Can't keep a copy of {file}
 no_draw = DRAW (the animation data) isn't changed by a pack.
 no_like_type = there's no type {name} to make it like
 no_like_type_sentence = There's no type {name} to make it like.
@@ -5950,7 +5951,7 @@ smoothing_off = Off: everything is drawn where the server last said,\nin its 30 
 subtitles = A story's spoken lines written at the bottom of the screen\nwhile they're said, when no dialog or chat bubble shows\nthem already. In your language.
 sun_and_moon = Outdoors, the map's own light comes from one side, as\nthe sun's or the moon's: long shadows, and clouds' shade.\n- Greyed without Dynamic Shadows.
 tab_general = The everyday settings.
-tab_lighting = What Dynamic Shadows add to the light, each with its\nown switch: to see a place with and without it.
+tab_lighting = How the game's lights shine, and what Dynamic Shadows\ncan add to them, each with its own switch.
 tab_more = Settings seldom changed: the line of sight's soft edge,\nFade Objects, the HUD, the frame-rate counter, HD FX,\nthe original's exact maths for games you host, the\nweather effects, the original style fonts, and the\naccessibility options: colour-blind colours, subtitles\nand the interface and text sizes.
 text_size = The text over the world larger: names and chat bubbles, the\nmessages in the middle, the kill feed, the console,\ntooltips and subtitles. The windows' own text grows\nwith Interface Size.
 update_check = At start, asks the NoX Core site whether a newer release\n(or newer HD images) is out, and offers to update.\nNothing is downloaded unless you say so.\n- Greyed in a build without the release's updateloc.txt.
@@ -6088,7 +6089,8 @@ not_now = Not Now
 ok = OK
 start = Start
 title = Dynamic Shadows
-working = Finding the painted shadows: {percent}%
+working_game = Finding the shadows painted into the game's pictures, so that dynamic ones can be drawn instead.\n\nThis can take a minute. {percent}% done.
+working_hd = Finding the shadows painted into the HD image pack's pictures, so that dynamic ones can be drawn instead.\n\nThis can take a minute. {percent}% done.
 
 [update]
 checking = Checking for updates

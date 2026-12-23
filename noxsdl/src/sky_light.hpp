@@ -31,8 +31,6 @@ public:
     };
     /// The highest a thing counts as, so how far outside the view one's shadow may come from.
     static constexpr float kHighest = 150;
-    /// A wall's height: about as high as its picture shows (light_receivers.cpp's).
-    static constexpr float kWallTop = 72;
 
     ~SkyLight() { release(); }
     void release();
@@ -50,6 +48,7 @@ private:
 
     Source source_;
     std::span<const lightshadow::Segment> walls_;
+    lightshadow::Cells wallCells_;
     std::vector<SDL_Vertex> solid_, masks_; ///< world units till they're drawn; the masks' texture coordinates the atlas's
     std::vector<int> solidIndices_, maskIndices_;
     std::vector<SDL_Vertex> onScreen_;

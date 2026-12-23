@@ -134,15 +134,16 @@ SamplePtr SoundEngine::sample(std::uint16_t bagIndex)
     try {
         pcm = std::make_shared<const Pcm>(bag_.decode(bagIndex));
     } catch (const std::exception&) {
-        return nullptr; // a damaged or missing sample: the sound just doesn't play
+        pcm = nullptr; // a damaged or missing sample: the sound just doesn't play
     }
-    if (pcm->frames() == 0) {
+    if (!pcm || pcm->frames() == 0) {
+        cache_.emplace(bagIndex, nullptr); // (not read again at each play)
         return nullptr;
     }
     // Over budget: let go of samples nothing plays.
     if (cacheBytes_ > kCacheBytes) {
         for (auto it = cache_.begin(); it != cache_.end() && cacheBytes_ > kCacheBytes / 2;) {
-            if (it->second.use_count() == 1) {
+            if (it->second && it->second.use_count() == 1) {
                 cacheBytes_ -= it->second->samples.size() * sizeof(std::int16_t);
                 it = cache_.erase(it);
             } else {

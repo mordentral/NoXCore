@@ -16,6 +16,7 @@
 
 #include "noxcore/strings/string_table.hpp"
 
+#include <filesystem>
 #include <SDL3/SDL.h>
 
 #include <cstdint>
@@ -94,7 +95,7 @@ public:
     /// The line being run (for a command passed whole to the server we host).
     const std::string& currentLine() const { return currentLine_; }
     /// Writes every line printed from now on to `path` too (empty: stop).
-    void logTo(const std::string& path);
+    void logTo(const std::filesystem::path& path);
 
     void draw(SDL_Renderer* renderer, int width, int height, float scale, bool translucent);
     /// While open it takes the keyboard and typing; returns whether it took the event.
@@ -118,7 +119,7 @@ private:
     int scroll_ = 0; ///< lines scrolled up from the newest
     bool open_ = false;
     bool client_ = true;
-    std::string logPath_;
+    std::filesystem::path logPath_;
     std::string currentLine_;
 };
 

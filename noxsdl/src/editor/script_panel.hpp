@@ -56,6 +56,9 @@ public:
     /// Before a save: the typing committed, the source compiled into the map (an op) when it
     /// compiles, the source and debug info into the sidecar.
     void beforeSave(nox::mapedit::Sidecar& side);
+    /// The source as it stands, the text being typed too, into a recovery copy's sidecar (nothing here changes).
+    void storeForRecovery(nox::mapedit::Sidecar& side) const;
+    void forgetGameData() { gameValues_.reset(); }
     /// The typing committed as a SetScriptSource op (before an undo or a save).
     void commit();
     /// Every frame, without ImGui (also while the play-test has the window): the idle commit and
@@ -123,7 +126,9 @@ private:
     void pollWatch();
     std::filesystem::path watchPath() const;
     std::filesystem::path playTestDir() const;
-    std::vector<std::string> functionNames() const;
+    const std::vector<std::string>& functionNames() const;
+    /// The watched file as `text`; false (said so) when it can't be written.
+    bool writeWatched(const std::string& text);
     bool onShortcut(int chord);
     void referencePanel();
     /// The Builtins tab: its sort, filter and rows.
@@ -244,6 +249,9 @@ private:
     // The last compile.
     nox::script::CompileResult last_;
     std::optional<nox::script::DebugInfo> good_; ///< the last good compile's names (navigation)
+    std::uint64_t goodSerial_ = 0;               ///< raised as good_ changes
+    mutable std::vector<std::string> functionNames_; ///< functionNames' answer, for...
+    mutable std::optional<std::pair<std::uint64_t, std::uint64_t>> functionNamesFor_; ///< ...this goodSerial_ and document revision
     std::string compiledText_;
     bool compiledAllow_ = false; ///< the setting the last compile had
     bool compiled_ = false;

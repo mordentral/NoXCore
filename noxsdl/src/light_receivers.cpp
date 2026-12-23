@@ -22,12 +22,10 @@ using lightshadow::Point;
 using lightshadow::Receiver;
 
 constexpr float kCell = 23; // a wall cell
-constexpr std::uint32_t kGate = 4; // the DOOR subclass GATE: bars, which light goes through
 /// How near a fixed thing's middle is to a wall to be set in it, and a wall hanging's to hang on it.
 constexpr float kInWall = 3;
 constexpr float kHangsBy = 8;
-/// How high a wall's light is looked at: about as high as its picture shows.
-constexpr float kWallHeight = 72;
+using lightshadow::kWallHeight; // (how high a wall's light is looked at)
 
 /// (x, y) as everything's test place.
 Receiver at(float x, float y)
@@ -173,7 +171,7 @@ Receiver LightReceivers::thing(const TypeArt& art, float x, float y, float z, st
         // (Seen end on, neither of its sides is the lower one: ours, then.)
         constexpr float kEndOn = 4;
         const Point from = std::abs(leaf.x) > kEndOn ? Point{x + leaf.x / 2, y + leaf.y / 2 + kCell} : Point{eyeX_, eyeY_};
-        testAt(r, (art.subclasses & kGate) ? Point{x + leaf.x / 2, y + leaf.y / 2} : besideLeaf(x, y, leaf, from));
+        testAt(r, (art.subclasses & nox::things::ObjectSubclass::DoorGate) ? Point{x + leaf.x / 2, y + leaf.y / 2} : besideLeaf(x, y, leaf, from));
         return r;
     }
     if (art.hanging || (art.airborne && (art.classes & oc::Immobile))) { // (a painting; a switch, a chain)

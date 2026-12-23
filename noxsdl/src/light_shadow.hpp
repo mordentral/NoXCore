@@ -27,7 +27,9 @@
 // were a circle still, by rays with it in, as far as its outline's shadow goes.
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -35,12 +37,19 @@
 namespace noxsdl::lightshadow {
 
 inline constexpr int kRays = 512;
+/// A wall's height: about as high as its picture shows.
+inline constexpr float kWallHeight = 72;
 /// A distance no light reaches (the lights end under 6): no wall, no shadow, or one with no end.
 /// Not infinity nor a huge number: a half float stops at 65504.
 inline constexpr float kNoEnd = 100;
 /// The furthest end of a shadow that has one: past any light too, and never taken for kNoEnd.
 inline constexpr float kFarEnd = 64;
-/// A piece this near the light, world units, is left out: the light is on the wall it hangs on.
+/// A light this near a wall, world units, hangs on it, or stands right by it: it's taken to be this far out from it, on
+/// its own side (Builder::offWalls).
+inline constexpr float kHangs = 4;
+/// And the furthest that takes it: from two walls at once, each this much on the wrong side of it.
+inline constexpr float kHangsMost = 8;
+/// A wall that's nearer than this all the same is left out (a light in a corner too tight for it).
 inline constexpr float kOnWall = 3;
 /// And one with nothing within this has room to sway (Builder::room).
 inline constexpr float kRoomy = 25;
@@ -54,6 +63,10 @@ struct Ray {
 };
 using Row = std::span<Ray, kRays>;
 using ConstRow = std::span<const Ray, kRays>;
+
+struct Point {
+    float x = 0, y = 0;
+};
 
 /// Something that stops light for good: a wall's arm, or a door's leaf.
 struct Segment {
@@ -103,7 +116,7 @@ Thrown throwOutline(const Light& light, float x, float y, float top);
 /// those it leaves out. (A whole number of 256 bytes a row: Direct3D 12 copies any other twice.)
 inline constexpr int kLightTexels = 2;
 inline constexpr int kCuts = 6;
-inline constexpr int kOutlines = 14;
+inline constexpr int kOutlines = 22;
 inline constexpr int kOutlineTexels = 4;
 inline constexpr int kFirstOutline = kRays + kLightTexels + kCuts;
 inline constexpr int kRowTexels = kFirstOutline + kOutlines * kOutlineTexels;
@@ -137,11 +150,45 @@ struct OutlineTexels {
 };
 static_assert(sizeof(OutlineTexels) == kOutlineTexels * 4 * sizeof(float));
 
+/// A list by where its members' middles stand, in square cells over their own bounds.
+class Cells {
+public:
+    /// `count` members, member i's middle at `at(i)` (a pair), none reaching further than `reach` from it.
+    template <class At>
+    void build(std::size_t count, float reach, At&& at);
+    /// Every member that may be within `radius` of (x, y), each to fn(i).
+    template <class Fn>
+    void around(float x, float y, float radius, Fn&& fn) const;
+
+private:
+    static constexpr float kCell = 64; ///< world units
+    static constexpr int kMost = 128;
+    /// The cell in a row of so many that a place `v` from their start is in, the nearest for one outside
+    /// (a place that isn't a number: the first).
+    static int cellAt(float v, int cells)
+    {
+        const float c = v / kCell;
+        return c > 0 ? static_cast<int>(std::min(c, static_cast<float>(cells - 1))) : 0;
+    }
+
+    float left_ = 0, top_ = 0, reach_ = 0;
+    int width_ = 0, height_ = 0;
+    std::vector<std::uint32_t> first_, entries_, fill_;
+};
+
+/// `cells` made over these, in place of what it was over.
+void index(Cells& cells, std::span<const Segment> segments);
+void index(Cells& cells, std::span<const Caster> casters);
+
 /// Builds rows; it holds the pieces of one frame, found again by where they are.
 class Builder {
 public:
     /// The frame's pieces, in place of the last frame's. (Kept by reference till the next call.)
     void setPieces(std::span<const Segment> segments, std::span<const Caster> casters);
+    /// Where a light that hangs on a wall (kHangs) is taken to be, so that it lights the room it's in and not the one
+    /// behind the wall. It's on the side it's on; right on the wall, on the one we see, below it on the screen, which is
+    /// where the maps' torches hang. A light that shines one way (`shines`, its length no matter) is on the side it shines to.
+    Point offWalls(const Light& light, const Point* shines = nullptr) const;
     /// How much room a light has to sway, 0-1: all of it with nothing within kRoomy, none on a wall or in a thing. (So
     /// near, the least step would sweep a shadow over half the room; and it never sways over what it stands beside.)
     float room(const Light& light) const;
@@ -153,30 +200,26 @@ public:
     }
     /// The same in steps: the walls, over what `row` held...
     void walls(const Light& light, Row row) const;
-    /// ...then of the casters with an outline, by number, those the light gets to, the nearest `most`...
-    void outlined(const Light& light, ConstRow row, std::vector<std::uint32_t>& out, std::size_t most = kOutlines) const;
+    /// ...then of the casters with an outline, by number, those the light gets to, the nearest first...
+    void outlined(const Light& light, ConstRow row, std::vector<std::uint32_t>& out) const;
     /// ...the casters but these...
     void objects(const Light& light, Row row, std::span<const std::uint32_t> without) const;
     /// ...and these too.
     void add(const Light& light, Row row, std::span<const std::uint32_t> casters) const;
 
+    /// What `light`'s row is made of, but for which casters have an outline there's room for: the same number while the light
+    /// and all that's near it stay as they are, wherever they are in the lists. And casters', whatever their order.
+    std::uint64_t keyOf(const Light& light) const;
+    std::uint64_t keyOf(std::span<const std::uint32_t> casters) const;
+
 private:
     void addSegment(const Light& light, const Segment& s, Row row) const;
     void addCaster(const Light& light, const Caster& c, Row row) const;
 
-    /// A list by where its members' middles stand, in square cells over their own bounds.
-    struct Cells {
-        float left = 0, top = 0, reach = 0;
-        int width = 0, height = 0;
-        std::vector<std::uint32_t> first, entries, fill;
-        template <class At>
-        void build(std::size_t count, float reachOf, At&& at);
-        template <class Fn>
-        void around(float x, float y, float radius, Fn&& fn) const;
-    };
     std::span<const Segment> segments_;
     std::span<const Caster> casters_;
     Cells segmentCells_, casterCells_;
+    std::vector<std::uint64_t> segmentKeys_, casterKeys_; ///< each one's own
 };
 
 /// The row of a light that shines one way alone, `half` a turn's angle (radians) to each side of `towards`:
@@ -227,9 +270,6 @@ struct Receiver {
 };
 inline constexpr float kOffEdge = 2;
 
-struct Point {
-    float x = 0, y = 0;
-};
 /// Whether two lines have a place in common, their ends too. (Of two along one line, those that overlap.)
 bool meet(const Segment& a, const Segment& b);
 /// How far out from a wall or a door's leaf what's on it is looked at: further than the three rays the
@@ -249,6 +289,64 @@ struct Shares {
 };
 /// The share of `light` that gets to `to`, by the light's row.
 Shares shares(ConstRow row, const Light& light, const Receiver& to, const Look& look);
-inline float share(ConstRow row, const Light& light, const Receiver& to, const Look& look) { return shares(row, light, to, look).both(); }
+
+template <class At>
+void Cells::build(std::size_t count, float reach, At&& at)
+{
+    reach_ = reach;
+    width_ = height_ = 0;
+    entries_.clear();
+    if (count == 0) {
+        return;
+    }
+    float right = 0;
+    float bottom = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto [x, y] = at(i);
+        left_ = i == 0 ? x : std::min(left_, x);
+        right = i == 0 ? x : std::max(right, x);
+        top_ = i == 0 ? y : std::min(top_, y);
+        bottom = i == 0 ? y : std::max(bottom, y);
+    }
+    width_ = cellAt(right - left_, kMost) + 1;
+    height_ = cellAt(bottom - top_, kMost) + 1;
+    const auto cellOf = [&](std::size_t i) {
+        const auto [x, y] = at(i);
+        const int cx = cellAt(x - left_, width_);
+        const int cy = cellAt(y - top_, height_);
+        return static_cast<std::size_t>(cy) * static_cast<std::size_t>(width_) + static_cast<std::size_t>(cx);
+    };
+    first_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_) + 1, 0);
+    for (std::size_t i = 0; i < count; ++i) {
+        ++first_[cellOf(i) + 1];
+    }
+    for (std::size_t c = 1; c < first_.size(); ++c) {
+        first_[c] += first_[c - 1];
+    }
+    fill_.assign(first_.begin(), first_.end() - 1);
+    entries_.resize(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        entries_[fill_[cellOf(i)]++] = static_cast<std::uint32_t>(i);
+    }
+}
+
+template <class Fn>
+void Cells::around(float x, float y, float radius, Fn&& fn) const
+{
+    if (width_ == 0) {
+        return;
+    }
+    const float r = radius + reach_;
+    const int x0 = cellAt(x - r - left_, width_);
+    const int x1 = cellAt(x + r - left_, width_);
+    const int y0 = cellAt(y - r - top_, height_);
+    const int y1 = cellAt(y + r - top_, height_);
+    for (int cy = y0; cy <= y1; ++cy) {
+        const std::size_t row = static_cast<std::size_t>(cy) * static_cast<std::size_t>(width_);
+        for (std::uint32_t e = first_[row + static_cast<std::size_t>(x0)]; e < first_[row + static_cast<std::size_t>(x1) + 1]; ++e) {
+            fn(entries_[e]);
+        }
+    }
+}
 
 } // namespace noxsdl::lightshadow

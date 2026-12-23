@@ -848,6 +848,8 @@ struct App {
     /// ones off (sound_parts.hpp).
     std::array<bool, 3> soundOn{true, true, true};
     std::array<int, 3> volumesOff{};
+    std::optional<OptionsWindow::Extras> extrasToWrite; ///< the Options' last change, not yet in noxcore.cfg (writeExtras)
+    std::uint64_t extrasChangedMs = 0;
     /// Options' Original Style Fonts (noxcore.cfg's OriginalFonts): the Nox-style fonts, else Caudex.
     bool originalFonts = true;
     /// noxcore.cfg's CsfText (OptionsWindow::Extras::kCsfText*), and what nox.csf's letters said
@@ -991,6 +993,7 @@ std::uint32_t gameFlags(App& app);
 int ownAnimState(App& app);
 bool ownDeadFlag(App& app);
 bool menuWindowUp(const App& app);
+bool gameMenuUp(const App& app);
 bool inWorld(const App& app);
 bool beingPlayed(const App& app);
 void uiSound(App& app, std::uint32_t id, int volume = 100);
@@ -1006,7 +1009,8 @@ void applySettings(App& app, const nox::config::Config& config);
 void saveSettings(App& app);
 void storeConfig(App& app, const nox::config::Config& c);
 OptionsWindow::Extras loadExtras(const std::filesystem::path& gameDir);
-void saveExtras(const App& app, const OptionsWindow::Extras& e);
+void saveExtras(App& app, const OptionsWindow::Extras& e);
+void writeExtras(App& app, std::optional<std::uint64_t> nowMs = std::nullopt);
 OptionsWindow::Extras currentExtras(const App& app);
 void rememberSetting(const App& app, std::string_view name, const std::string& value);
 void applyMouse(App& app);
@@ -1263,8 +1267,11 @@ void shadowMasksNotWanted(App& app);
 /// Each frame (menus and game), before anything of it is made (new masks drop every picture there is): the
 /// question once something may ask it, and the work's progress and end.
 void shadowSetupFrame(App& app);
-/// Whether its box is up; it then has every event (true: taken), and is drawn over everything.
+/// Whether its box is up, drawn over everything.
 bool shadowSetupAsking(const App& app);
+/// And has the input, as in the menus. (Beside a game being played it takes only the clicks on it.)
+bool shadowSetupHasInput(const App& app);
+/// True: taken.
 bool shadowSetupEvent(App& app, const SDL_Event& event);
 void drawShadowSetup(App& app);
 

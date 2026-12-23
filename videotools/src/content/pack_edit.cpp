@@ -30,7 +30,7 @@ std::string prefixed(GameKind kind, std::string_view key)
 
 void writeText(const fs::path& file, const std::string& text)
 {
-    nox::writeFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+    nox::rewriteFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
 } // namespace
@@ -85,6 +85,7 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
     std::vector<std::string> problems;
     contentDir_ = contentDir;
     packId_ = std::move(id);
+    unread_.clear();
     edits_.clear();
     for (auto& e : extra_) {
         e.clear();
@@ -96,6 +97,7 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
         if (!fs::exists(file, ec)) {
             continue;
         }
+        const std::size_t problemsBefore = problems.size();
         try {
             const auto bytes = nox::readFileBytes(file);
             const TextTable patch = TextTable::parsePatch(f, std::string(bytes.begin(), bytes.end()));
@@ -131,10 +133,14 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
         } catch (const std::exception& ex) {
             problems.push_back(std::format("{}: {}", nox::content::patchFileName(f), ex.what()));
         }
+        if (problems.size() != problemsBefore) {
+            unread_.push_back(nox::content::patchFileName(f));
+        }
     }
     stringEdits_.clear();
     stringsStale_ = true;
     if (const fs::path file = nox::findNoCase(contentDir, "strings.patch"); fs::exists(file)) {
+        const std::size_t problemsBefore = problems.size();
         try {
             const auto bytes = nox::readFileBytes(file);
             std::vector<std::string> parseProblems;
@@ -168,6 +174,9 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
         } catch (const std::exception& ex) {
             problems.push_back(std::format("strings.patch: {}", ex.what()));
         }
+        if (problems.size() != problemsBefore) {
+            unread_.push_back("strings.patch");
+        }
     }
     soundEdits_.clear();
     for (const auto folder : {SoundEdit::Audio, SoundEdit::Dialog}) {
@@ -183,6 +192,7 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
     newThings_.clear();
     thingsStale_ = true;
     if (const fs::path file = nox::findNoCase(contentDir, "thing.patch"); fs::exists(file)) {
+        std::size_t problemsBefore = problems.size();
         try {
             const auto bytes = nox::readFileBytes(file);
             std::vector<std::string> parseProblems;
@@ -220,6 +230,7 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
                 }
                 if (!r.isNew() && baseThings_ && !baseThings_->findThing(r.name) && !isNewThing(r.name)) {
                     problems.push_back(nox::l10n::format(NOX_TR("content.pack.no_such_type", "thing.patch: thing.bin has no type {name} (a new one is added with NEW {name} LIKE <type>)"), {{"name", r.name}}));
+                    ++problemsBefore; // (told, but kept among the edits)
                 }
                 for (const auto& l : r.lines) {
                     ThingEdit e{r.name, l.key, l.remove ? std::nullopt : std::optional<std::string>(l.hasEquals ? l.value : std::string())};
@@ -230,8 +241,63 @@ std::vector<std::string> PackEditor::openPack(const fs::path& contentDir, std::s
         } catch (const std::exception& ex) {
             problems.push_back(std::format("thing.patch: {}", ex.what()));
         }
+        if (problems.size() != problemsBefore) {
+            unread_.push_back("thing.patch");
+        }
     }
     dirty_ = false;
+    return problems;
+}
+
+std::vector<std::string> PackEditor::openPackKeeping(const fs::path& contentDir, std::string id)
+{
+    const auto edits = std::move(edits_);
+    const auto extra = std::move(extra_);
+    const auto things = std::move(thingEdits_);
+    const auto newThings = std::move(newThings_);
+    const auto strings = std::move(stringEdits_);
+    const auto sounds = std::move(soundEdits_);
+    auto problems = openPack(contentDir, std::move(id));
+    for (const FieldEdit& e : edits) {
+        if (e.value) {
+            set(e.format, e.section, e.record, e.key, e.kind, *e.value);
+        } else {
+            remove(e.format, e.section, e.record, e.key, e.kind);
+        }
+    }
+    for (std::size_t i = 0; i < extra.size(); ++i) {
+        if (!extra[i].empty() && extra_[i].find(extra[i]) == std::string::npos) {
+            extra_[i] += extra[i];
+            stale_[i] = true;
+            dirty_ = true;
+        }
+    }
+    // (The new types first: their own lines are among the edits.)
+    for (const NewThing& t : newThings) {
+        if (!isNewThing(t.name)) {
+            if (std::string why = addThing(t.name, t.like); !why.empty()) {
+                problems.push_back("NEW " + t.name + ": " + why);
+            }
+        }
+    }
+    for (const ThingEdit& e : things) {
+        const std::string why = e.value ? setThing(e.type, e.key, *e.value) : removeThing(e.type, e.key);
+        if (!why.empty()) {
+            problems.push_back(e.type + ": " + why);
+        }
+    }
+    for (const StringEdit& e : strings) {
+        if (e.variants.empty()) {
+            removeString(e.label);
+        } else if (std::string why = setStrings(e.label, e.variants, e.speech); !why.empty()) {
+            problems.push_back(e.label + ": " + why);
+        }
+    }
+    for (const SoundEdit& s : sounds) {
+        if (!s.source.empty()) { // (one taken out of the pack before isn't this one's to lose)
+            setSound(s.folder, s.name, s.source);
+        }
+    }
     return problems;
 }
 
@@ -573,6 +639,7 @@ void PackEditor::closePack()
 {
     contentDir_.clear();
     packId_.clear();
+    unread_.clear();
     edits_.clear();
     thingEdits_.clear();
     newThings_.clear();
@@ -773,6 +840,33 @@ std::string PackEditor::patchText(TableFormat f) const
     return out;
 }
 
+void PackEditor::writePatch(const std::string& name, const std::string& text)
+{
+    const fs::path file = nox::findNoCase(contentDir_, name);
+    if (const auto it = std::ranges::find(unread_, name); it != unread_.end()) {
+        // (Part of it isn't among the edits: the maker's own file stays beside the new one.)
+        std::error_code ec;
+        // (One kept before stays: it's the older text, maybe the only whole one.)
+        fs::path kept = file;
+        kept += ".bak";
+        for (int n = 2; fs::exists(kept, ec); ++n) {
+            kept = file;
+            kept += std::format(".bak{}", n);
+        }
+        fs::copy_file(file, kept, ec);
+        if (ec && fs::exists(file)) {
+            throw std::system_error(ec, nox::l10n::format(NOX_TR("content.pack.no_copy", "Can't keep a copy of {file}"), {{"file", nox::pathUtf8(file)}}));
+        }
+        unread_.erase(it);
+    }
+    if (text.empty()) {
+        std::error_code ec;
+        fs::remove(file, ec);
+    } else {
+        writeText(file, text);
+    }
+}
+
 void PackEditor::save()
 {
     if (contentDir_.empty()) {
@@ -780,24 +874,9 @@ void PackEditor::save()
     }
     fs::create_directories(contentDir_);
     for (const TableFormat f : nox::content::kTableFormats) {
-        const fs::path file = contentDir_ / nox::content::patchFileName(f);
-        const std::string text = patchText(f);
-        std::error_code ec;
-        if (text.empty()) {
-            fs::remove(nox::findNoCase(contentDir_, nox::content::patchFileName(f)), ec);
-        } else {
-            writeText(file, text);
-        }
+        writePatch(nox::content::patchFileName(f), patchText(f));
     }
-    {
-        const std::string text = stringsPatchText();
-        std::error_code ec;
-        if (text.empty()) {
-            fs::remove(nox::findNoCase(contentDir_, "strings.patch"), ec);
-        } else {
-            writeText(contentDir_ / "strings.patch", text);
-        }
-    }
+    writePatch("strings.patch", stringsPatchText());
     // The sounds: each new one copied in, each one taken out removed from the folder.
     for (auto it = soundEdits_.begin(); it != soundEdits_.end();) {
         const fs::path dir = contentDir_ / (it->folder == SoundEdit::Audio ? "audio" : "dialog");
@@ -818,15 +897,7 @@ void PackEditor::save()
         }
         ++it;
     }
-    {
-        const std::string text = thingPatchText();
-        std::error_code ec;
-        if (text.empty()) {
-            fs::remove(nox::findNoCase(contentDir_, "thing.patch"), ec);
-        } else {
-            writeText(contentDir_ / "thing.patch", text);
-        }
-    }
+    writePatch("thing.patch", thingPatchText());
     if (std::error_code ec; !fs::exists(contentDir_ / "pack.txt", ec)) {
         writeText(contentDir_ / "pack.txt", "title = " + packId_ + "\n");
     }

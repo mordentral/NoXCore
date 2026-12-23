@@ -90,8 +90,8 @@ private:
     bool targets(SDL_Renderer* renderer, const Camera& camera, const BounceLight* bounce);
     bool ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light);
     void pictures(SDL_Renderer* renderer, const Camera& camera, bool who);
-    void quad(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* texture, const SDL_FRect& whole, const SDL_FRect& from,
-              const SDL_FRect& dst, const Drawn& drawn, bool who);
+    /// One's corners into vertices_, its page `tw` x `th`.
+    void quad(const Camera& camera, float tw, float th, const SDL_FRect& whole, const SDL_FRect& from, const SDL_FRect& dst, const Drawn& drawn, bool who);
 
     SDL_GPUDevice* device_ = nullptr;
     SDL_GPUShader* shader_ = nullptr;
@@ -111,6 +111,8 @@ private:
     int width_ = 0, height_ = 0;
     std::uint64_t bounced_ = 0; ///< which bounced light state_ was made with (BounceLight::made; 0: none)
     std::vector<Drawn> drawn_;
+    std::vector<SDL_Vertex> vertices_; ///< pictures'
+    std::vector<int> indices_;
     std::vector<Thing> things_;
     std::vector<std::uint32_t> boxes_; ///< those of them with a box
     struct {

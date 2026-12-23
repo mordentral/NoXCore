@@ -778,9 +778,7 @@ void Server::creaturesFollowExit()
                 owned.push_back(&o);
             }
         }
-        std::ranges::sort(owned, [](const ServerObject* a, const ServerObject* b) {
-            return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-        });
+        std::ranges::sort(owned, newestOwnedFirst);
         for (ServerObject* o : owned) {
             const auto [x, y] = clearPointNear(world_, rng_, p.x, p.y, 50.0f);
             setPosition(world_, *o, x, y, clock_.frame());

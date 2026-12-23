@@ -95,6 +95,9 @@ int ScriptHost::screenBuiltin(std::uint32_t id, script::Vm& vm)
                 if (o.typeName == "TelekinesisHand" && !(o.flags & ObjFlag::NoCollide)) {
                     o.flags |= ObjFlag::NoCollide;
                 }
+                if (world_.durationSpells().empty()) {
+                    continue; // (none runs, as nearly always)
+                }
                 for (const std::uint32_t spell : kCancelled) {
                     cancelLastingSpells(world_, spell, o);
                 }
@@ -103,10 +106,8 @@ int ScriptHost::screenBuiltin(std::uint32_t id, script::Vm& vm)
             if (host) {
                 host->wideScreen(false); // (the bars' slide out (0x10, 0x1E))
             }
-            for (auto& [e, o] : world_.objects()) {
-                if (o.typeName == "TelekinesisHand" && (o.flags & ObjFlag::NoCollide)) {
-                    o.flags &= ~ObjFlag::NoCollide;
-                }
+            for (ServerObject* o : world_.objectsOfType("TelekinesisHand")) {
+                o->flags &= ~ObjFlag::NoCollide;
             }
         }
         return 0;

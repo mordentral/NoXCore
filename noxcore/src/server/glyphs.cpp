@@ -272,11 +272,11 @@ void removeSpawned(World& world, ServerObject& player)
     // class it has been, PlayerControl::classesHad: one whose class changed leaves nothing of the
     // other's about.)
     if (player.player && (player.player->laysGlyphs() || (player.player->classesHad & 2u))) {
-        for (auto& [extent, o] : world.objects()) {
-            if (o.typeName == "Glyph" && !o.gone() && o.holder == 0 && hasParent(world, o, player)) {
-                pointFx(world, 0x81, o.x, o.y);
-                o.flags |= ObjFlag::Destroyed;
-                o.pendingDelete = true;
+        for (ServerObject* o : world.objectsOfType("Glyph")) {
+            if (!o->gone() && o->holder == 0 && hasParent(world, *o, player)) {
+                pointFx(world, 0x81, o->x, o->y);
+                o->flags |= ObjFlag::Destroyed;
+                o->pendingDelete = true;
             }
         }
     }

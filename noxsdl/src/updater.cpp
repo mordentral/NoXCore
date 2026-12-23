@@ -58,7 +58,7 @@ std::string megabytes(std::uint64_t bytes)
 }
 
 /// Where the shadow masks that come with an HD pack go: beside it.
-fs::path shadowMasksOf(const fs::path& pack) { return pack.parent_path() / nox::video::kShadowPackFile; }
+fs::path shadowMasksOf(const fs::path& pack) { return nox::video::hdShadowPackFile(pack); }
 
 } // namespace
 
@@ -337,12 +337,12 @@ void Updater::runHd()
     fs::path part = staged;
     part += ".part";
     const bool unpacked = up::extractEntry(zip, nox::pathUtf8(hdPack_.filename()), part, &cancel_, &progress_, why);
-    // The shadow masks made for it, where the release has them (without them the game asks to make its own).
+    // The shadow masks made for it, where the release has them (without them its pictures go by the originals' masks).
     const fs::path masks = up::stagedPack(shadowMasksOf(hdPack_));
     fs::path masksPart = masks;
     masksPart += ".part";
     std::string whyNoMasks;
-    const bool hasMasks = unpacked && up::extractEntry(zip, nox::video::kShadowPackFile, masksPart, &cancel_, nullptr, whyNoMasks);
+    const bool hasMasks = unpacked && up::extractEntry(zip, nox::pathUtf8(shadowMasksOf(hdPack_).filename()), masksPart, &cancel_, nullptr, whyNoMasks);
     fs::remove(zip, ec);
     if (!unpacked || cancel_) {
         fs::remove(part, ec);

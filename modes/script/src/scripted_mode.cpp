@@ -972,6 +972,12 @@ server::GameHost* hostOf(lua_State* L)
     return implOf(L).host;
 }
 
+bool clientTakes(const server::GameHost& host, std::uint8_t peer, int level)
+{
+    return host.players().contains(peer) && !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
+           host.clientLevel(peer) >= level;
+}
+
 server::World& worldOf(lua_State* L)
 {
     return script::worldOf(L);

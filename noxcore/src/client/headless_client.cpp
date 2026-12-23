@@ -1047,10 +1047,8 @@ void HeadlessClient::questContinue()
 std::optional<std::uint32_t> HeadlessClient::classOf(std::uint16_t typeId) const
 {
     // Network type ids are thing.bin's THNG entries counted from 1 (loader).
-    if (!things_ || typeId == 0 || typeId > things_->things.size()) {
-        return std::nullopt;
-    }
-    return things::thingClasses(things_->things[typeId - 1u]);
+    const auto* t = things_ ? things_->byTypeId(typeId) : nullptr;
+    return t ? std::optional(things::thingClasses(*t)) : std::nullopt;
 }
 
 std::uint32_t HeadlessClient::weaponBit(std::uint16_t typeId) const
@@ -1067,10 +1065,11 @@ std::uint32_t HeadlessClient::weaponBit(std::uint16_t typeId) const
 bool HeadlessClient::classCanUse(std::uint16_t typeId) const
 {
     // modifier.bin's CLASSUSE (getProjectileClassById's class byte).
-    if (!modifiers_ || !things_ || typeId == 0 || typeId > things_->things.size() || multiclass_) {
+    const auto* t = things_ ? things_->byTypeId(typeId) : nullptr;
+    if (!modifiers_ || !t || multiclass_) {
         return true; // (noxcpp's multiclass, a mode's: any class's weapon)
     }
-    const auto* def = modifiers_->findWeapon(things_->things[typeId - 1u].name);
+    const auto* def = modifiers_->findWeapon(t->name);
     if (!def || !def->classUse) {
         return true;
     }
@@ -2047,7 +2046,7 @@ std::vector<HeadlessClient::MapObject> HeadlessClient::mapObjectsOf(const map::M
     std::map<std::uint16_t, std::uint16_t> types; // TOC id -> type id
     for (const auto& e : toc.entries) {
         if (const auto* t = things.findThing(e.name)) {
-            types[e.id] = static_cast<std::uint16_t>(t - things.things.data() + 1);
+            types[e.id] = things.typeId(t);
         }
     }
     std::size_t inside = 0; // the previous object's inventory: not on the ground

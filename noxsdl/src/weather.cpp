@@ -639,7 +639,7 @@ void WeatherFx::draw(SDL_Renderer* renderer, const Camera& camera, bool lit, con
             // (The fleck thrown up: a dot rising and falling back.)
             const float h = std::sin(k / 0.45f * kPi) * s.size * 0.9f;
             const SDL_FPoint p = screen(s.x, s.y, h);
-            if (seen(p, 4)) {
+            if (seen(p, 4) && seenAt(s.x, s.y)) {
                 const float r = std::max(1.0f, 0.75f * zoom);
                 box(p, r, r, colour(0.85f * light, 0.9f * light, 1.0f * light, (1 - k / 0.45f) * 0.6f));
             }

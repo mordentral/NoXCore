@@ -18,7 +18,6 @@ namespace {
 
 namespace oc = nox::things::ObjectClass;
 
-constexpr std::uint32_t kGate = 4;           // the DOOR subclass GATE: bars, which light goes through
 constexpr std::uint32_t kInvisible = 1u << 0; // the enchantment (a drawable's buffs)
 constexpr std::uint32_t kNoTarget = 0x4000; // the MONSTER subclass NO_TARGET: the fish, under water
 // The least a thing is to cast a shadow: its radius, its box's longer side, its height.
@@ -99,7 +98,7 @@ const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const
         return s;
     }
     if (art.classes & oc::Door) {
-        s.kind = (art.subclasses & kGate) ? Shape::Kind::None : Shape::Kind::Door;
+        s.kind = (art.subclasses & nox::things::ObjectSubclass::DoorGate) ? Shape::Kind::None : Shape::Kind::Door;
         return s;
     }
     if (!castsShadow(art, sprites)) {

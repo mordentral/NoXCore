@@ -135,7 +135,12 @@ private:
     void applyTheme();
     // The content pack (mods\<id>\content): pick, make, save, export.
     void packBar();
-    void openContentPack(const std::string& id);
+    /// `keep`: the edits made so far go along into the pack.
+    void openContentPack(const std::string& id, bool keep = false);
+    /// `then` at once, or, with unsaved edits to the pack (`dirty`), after a question (`text`).
+    void askDropPack(bool dirty, std::string text, std::function<void()> then);
+    void newHdPack();
+    void closeHdPack();
     void savePack();
     void exportFull(const std::filesystem::path& dir);
     void packPopups();

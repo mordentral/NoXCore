@@ -7,6 +7,7 @@
 #include "noxcore/modes/script/manifest.hpp"
 
 #include "noxcore/crypto/crc.hpp"
+#include "noxcore/io/file.hpp"
 
 #include "lua.h"
 #include "lualib.h"
@@ -75,6 +76,30 @@ std::string utcStamp()
     char s[32];
     std::snprintf(s, sizeof s, "%04d%02d%02d%02d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
     return s;
+}
+
+constexpr int kTries = 5; ///< a read's or a write's, before it's given up
+constexpr std::chrono::milliseconds kReadWait{20};
+constexpr std::chrono::milliseconds kWriteWait{50};
+constexpr std::chrono::seconds kBusyFor{1}; ///< a file that couldn't be read isn't tried again before
+
+/// `path`'s bytes (none of a file too big for a value). False: it can't be opened or read.
+bool readWhole(const fs::path& path, std::vector<std::uint8_t>& bytes)
+{
+    bytes.clear();
+    std::ifstream in(path, std::ios::binary);
+    in.seekg(0, std::ios::end);
+    const std::streamoff size = in.tellg();
+    if (!in || size < 0) {
+        return false;
+    }
+    if (static_cast<std::uint64_t>(size) > ModStore::kMaxValue + kHeader) {
+        return true;
+    }
+    bytes.resize(static_cast<std::size_t>(size));
+    in.seekg(0);
+    in.read(reinterpret_cast<char*>(bytes.data()), size);
+    return static_cast<bool>(in);
 }
 
 /// The open stores, by folder (weak: a store goes with its last game).
@@ -215,23 +240,35 @@ void ModStore::indexLocked()
 ModStore::Got ModStore::readLocked(std::string_view key)
 {
     Got got;
+    const auto busy = [&] {
+        got.state = Got::State::Busy;
+        got.why = std::string(key) + ": the file can't be read now (another program holds it?)";
+        return got;
+    };
+    if (const auto it = busyUntil_.find(key); it != busyUntil_.end()) {
+        if (std::chrono::steady_clock::now() < it->second) {
+            return busy();
+        }
+        busyUntil_.erase(it);
+    }
     const fs::path path = pathOf(key);
     std::vector<std::uint8_t> bytes;
-    {
-        std::ifstream in(path, std::ios::binary);
-        if (!in) {
+    // (A virus scanner or a backup may hold the file a moment: a few short tries.)
+    for (int left = kTries;;) {
+        std::error_code ec;
+        if (readWhole(path, bytes)) {
+            break;
+        }
+        if (!fs::exists(path, ec) && !ec) {
             return got; // (Missing)
         }
-        in.seekg(0, std::ios::end);
-        const std::streamoff size = in.tellg();
-        if (size < 0 || static_cast<std::uint64_t>(size) <= kMaxValue + kHeader) {
-            bytes.resize(size > 0 ? static_cast<std::size_t>(size) : 0);
-            in.seekg(0);
-            in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-            if (!in) {
-                bytes.clear();
-            }
+        if (--left == 0) {
+            // Not damaged, only out of reach: left where it is, and in the index.
+            busyUntil_[std::string(key)] = std::chrono::steady_clock::now() + kBusyFor;
+            errors_.push_back("store: " + busy().why);
+            return got;
         }
+        std::this_thread::sleep_for(kReadWait);
     }
     std::string why;
     if (bytes.size() < kHeader || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
@@ -408,6 +445,7 @@ void ModStore::startWriterLocked()
 void ModStore::writerLoop()
 {
     std::unique_lock lock(m_);
+    int tries = kTries; // (one each after a key that took them all, a full disk say, until one goes through)
     for (;;) {
         wake_.wait(lock, [&] { return stop_ || !queue_.empty(); });
         if (queue_.empty()) {
@@ -419,31 +457,46 @@ void ModStore::writerLoop()
         const fs::path path = pathOf(w.key);
         std::string failed;
         lock.unlock();
-        // The file's bytes beside it first (no lock: a get may read the old one meanwhile).
         fs::path tmp = path;
         tmp += ".tmp";
         std::error_code ec;
-        if (w.file) {
-            fs::create_directories(path.parent_path(), ec);
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            out.write(reinterpret_cast<const char*>(w.file->data()), static_cast<std::streamsize>(w.file->size()));
-            out.flush();
-            if (!out) {
-                failed = "can't write " + tmp.string();
-            }
-        }
-        lock.lock();
-        // Its new name (or its removal) under the lock: a get reads it whole, before or after.
-        if (failed.empty()) {
+        // (A few tries: a virus scanner or a backup may hold the file a moment. A newer value of
+        // the key waiting ends them: it's written next.)
+        for (int left = tries;;) {
+            // The file's bytes beside it first (no lock: a get may read the old one meanwhile).
+            failed.clear();
             if (w.file) {
-                fs::rename(tmp, path, ec);
-                if (ec) {
-                    failed = "can't replace " + path.string() + ": " + ec.message();
+                fs::create_directories(path.parent_path(), ec);
+                std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+                out.write(reinterpret_cast<const char*>(w.file->data()), static_cast<std::streamsize>(w.file->size()));
+                out.flush();
+                if (!out) {
+                    failed = "can't write " + pathUtf8(tmp);
                 }
-            } else {
-                fs::remove(path, ec);
             }
+            lock.lock();
+            // Its new name (or its removal) under the lock: a get reads it whole, before or after.
+            if (failed.empty()) {
+                if (w.file) {
+                    fs::rename(tmp, path, ec);
+                    if (ec) {
+                        failed = "can't replace " + pathUtf8(path) + ": " + ec.message();
+                    }
+                } else {
+                    fs::remove(path, ec);
+                    if (ec) {
+                        failed = "can't remove " + pathUtf8(path) + ": " + ec.message();
+                    }
+                }
+            }
+            const auto latest = pending_.find(w.key);
+            if (failed.empty() || --left == 0 || latest == pending_.end() || latest->second.seq != w.seq) {
+                break;
+            }
+            lock.unlock();
+            std::this_thread::sleep_for(kWriteWait);
         }
+        tries = failed.empty() ? kTries : 1;
         if (!failed.empty()) {
             fs::remove(tmp, ec);
             errors_.push_back("store: " + w.key + ": " + failed);
@@ -505,6 +558,10 @@ int storeGet(lua_State* L)
     case ModStore::Got::State::Damaged:
         lua_pushnil(L);
         lua_pushstring(L, "damaged");
+        return 2;
+    case ModStore::Got::State::Busy:
+        lua_pushnil(L);
+        lua_pushstring(L, "busy");
         return 2;
     case ModStore::Got::State::Found: break;
     }

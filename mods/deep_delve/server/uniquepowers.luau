@@ -387,6 +387,16 @@ local function aimOf(target: number?, x: number, y: number): (number, number)
 	return x, y
 end
 
+-- `fn` run with `casting` on, off again after it even if it fails (its error goes on).
+local function whileCasting(fn: () -> ())
+	casting = true
+	local ok, why = pcall(fn)
+	casting = false
+	if not ok then
+		error(why, 0)
+	end
+end
+
 function uniquePowers.cast(caster: number, spell: any, target: number?, x: number, y: number)
 	if casting or type(spell) ~= "string" then
 		return
@@ -404,18 +414,18 @@ function uniquePowers.cast(caster: number, spell: any, target: number?, x: numbe
 		local dx, dy = ax - cx, ay - cy
 		local dist = math.max(80, math.sqrt(dx * dx + dy * dy))
 		local angle = math.atan2(dy, dx)
-		casting = true
-		for i = 1, sp.extra do
-			local side = if i % 2 == 1 then 1 else -1
-			local a = angle + side * math.ceil(i / 2) * sp.spread * math.pi / 128
-			local mark = nox.newMark()
-			if nox.cast("SPELL_FIREBALL", caster, nil, cx + dist * math.cos(a), cy + dist * math.sin(a), level) then
-				count(h, "split")
-				-- (sized as the hero's own Fireball at its level: casts.luau)
-				casts.cast(caster, "SPELL_FIREBALL", nox.madeSince(mark))
+		whileCasting(function()
+			for i = 1, sp.extra do
+				local side = if i % 2 == 1 then 1 else -1
+				local a = angle + side * math.ceil(i / 2) * sp.spread * math.pi / 128
+				local mark = nox.newMark()
+				if nox.cast("SPELL_FIREBALL", caster, nil, cx + dist * math.cos(a), cy + dist * math.sin(a), level) then
+					count(h, "split")
+					-- (sized as the hero's own Fireball at its level: casts.luau)
+					casts.cast(caster, "SPELL_FIREBALL", nox.madeSince(mark))
+				end
 			end
-		end
-		casting = false
+		end)
 	end
 	local ec = p.echo
 	if ec and table.find(ec.spells, spell) then
@@ -424,15 +434,15 @@ function uniquePowers.cast(caster: number, spell: any, target: number?, x: numbe
 		if s.echo >= ec.n then
 			s.echo = 0
 			local ax, ay = aimOf(target, x, y)
-			casting = true
-			local mark = nox.newMark()
-			if nox.cast(spell, caster, if target and nox.present(target) then target else nil, ax, ay, level) then
-				count(h, "echo")
-				casts.cast(caster, spell, nox.madeSince(mark))
-			else
-				count(h, "echoRefused")
-			end
-			casting = false
+			whileCasting(function()
+				local mark = nox.newMark()
+				if nox.cast(spell, caster, if target and nox.present(target) then target else nil, ax, ay, level) then
+					count(h, "echo")
+					casts.cast(caster, spell, nox.madeSince(mark))
+				else
+					count(h, "echoRefused")
+				end
+			end)
 		end
 	end
 end

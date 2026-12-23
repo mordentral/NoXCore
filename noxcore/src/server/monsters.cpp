@@ -2090,9 +2090,9 @@ void Monsters::escort(ServerObject& o)
         ServerObject* t = nullptr;
         if (m.escortName == "**PLAYER**") {
             std::vector<ServerObject*> players;
-            for (auto& [e, p] : world.objects()) {
-                if (p.player && !p.gone()) {
-                    players.push_back(&p);
+            for (ServerObject* p : world.playerUnits()) {
+                if (!p->gone()) {
+                    players.push_back(p);
                 }
             }
             const int pick = nox::util::uniform_int_distribution<int>(0, static_cast<int>(players.size()) - 1)(fight.rng);
@@ -4685,9 +4685,7 @@ void transferSlaves(World& world, ServerObject& o)
     if (slaves.empty()) {
         return;
     }
-    std::ranges::sort(slaves, [](const ServerObject* a, const ServerObject* b) {
-        return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-    });
+    std::ranges::sort(slaves, newestOwnedFirst);
     ServerObject* owner = o.owner ? world.byExtent(o.owner) : nullptr;
     for (ServerObject* s : slaves) {
         setOwner(world, owner, *s);
@@ -4749,9 +4747,7 @@ std::vector<ServerObject*> ownedCreatures(World& world, const ServerObject& owne
             out.push_back(&o);
         }
     }
-    std::ranges::sort(out, [](const ServerObject* a, const ServerObject* b) {
-        return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-    });
+    std::ranges::sort(out, newestOwnedFirst);
     return out;
 }
 

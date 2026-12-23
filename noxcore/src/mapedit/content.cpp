@@ -406,6 +406,7 @@ ContentCatalog ContentCatalog::build(const things::ThingDb& things)
             folders.insert(e.folder.substr(0, at));
             if (at == std::string::npos) break;
         }
+        cat.byName.try_emplace(e.name, static_cast<std::uint32_t>(cat.entries.size()));
         cat.entries.push_back(std::move(e));
     }
     cat.folders.assign(folders.begin(), folders.end());
@@ -414,6 +415,16 @@ ContentCatalog ContentCatalog::build(const things::ThingDb& things)
     for (const auto& f : cat.folders) {
         const auto slash = f.rfind('/');
         cat.folderNames.emplace_back(folderPartText(slash == std::string::npos ? std::string_view(f) : std::string_view(f).substr(slash + 1)));
+    }
+    std::map<std::string_view, std::int32_t> at;
+    for (std::size_t i = 0; i < cat.folders.size(); ++i) at.emplace(cat.folders[i], static_cast<std::int32_t>(i));
+    for (const auto& f : cat.folders) {
+        const auto slash = f.rfind('/');
+        cat.folderParents.push_back(slash == std::string::npos ? -1 : at.at(std::string_view(f).substr(0, slash)));
+    }
+    cat.folderCounts.assign(cat.folders.size(), 0);
+    for (const auto& e : cat.entries) {
+        for (std::int32_t k = at.at(e.folder); k >= 0; k = cat.folderParents[static_cast<std::size_t>(k)]) ++cat.folderCounts[static_cast<std::size_t>(k)];
     }
     return cat;
 }
@@ -431,10 +442,8 @@ std::vector<const ContentEntry*> ContentCatalog::inFolder(std::string_view folde
 
 const ContentEntry* ContentCatalog::find(std::string_view name) const
 {
-    for (const auto& e : entries) {
-        if (e.name == name) return &e;
-    }
-    return nullptr;
+    const auto it = byName.find(name);
+    return it == byName.end() ? nullptr : &entries[it->second];
 }
 
 bool matchesQuery(const ContentEntry& entry, std::string_view query, std::string_view displayName)

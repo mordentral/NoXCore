@@ -121,10 +121,10 @@ void SpellLights::finish(std::vector<LightSource>& lights)
     // The server takes a meteor away a game frame before its blast is there: its light stays till then, or
     // the ground would blink dark as it hits. A ball's comes up and dies away (ballGlow), but one gone out of sight
     // takes it along, as in the game.
+    constexpr double kHeld = 2;
+    constexpr float kNear = 8;
     auto& held = app_.dynamic.heldLights;
     std::erase_if(held, [&](const HeldLight& h) {
-        constexpr double kHeld = 2;
-        constexpr float kNear = 8;
         if (!on_ || time_ < h.at) {
             return true;
         }

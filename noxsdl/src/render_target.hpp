@@ -33,5 +33,20 @@ void drawOver(SDL_Renderer* renderer, SDL_Texture* texture, SDL_BlendMode mode);
 
 /// 1 - (1 - what's there)(1 - what's drawn), as the bloom goes over the scene: what's dark takes all of it, what's bright little.
 SDL_BlendMode screened();
+/// What's drawn added to the colour there; the alpha there kept.
+SDL_BlendMode added();
+/// The same, its alpha added too.
+SDL_BlendMode addedWhole();
+/// What's drawn taken from the colour there; the alpha there kept.
+SDL_BlendMode takenAway();
+/// Twice what's there times what's drawn: a half leaves it as it is.
+SDL_BlendMode twiceMultiplied();
+
+/// The GPU's texture behind one of the GPU renderer's (null: none), for a render state's bindings.
+SDL_GPUTexture* gpuTexture(SDL_Texture* texture);
+
+/// One pass of a blur (GpuShaders::blur) over the whole of `from` into the whole of `to`, its taps (dx, dy) apart, in 0-1
+/// texture coordinates. The render target is `to` afterwards.
+void blurPass(SDL_Renderer* renderer, SDL_GPURenderState* blur, SDL_Texture* from, SDL_Texture* to, float dx, float dy);
 
 } // namespace noxsdl

@@ -43,13 +43,6 @@ std::optional<std::pair<std::uint16_t, std::uint32_t>> readHeader(std::span<cons
     return std::pair{version, token};
 }
 
-void put64(std::vector<std::uint8_t>& out, std::uint64_t v)
-{
-    for (int i = 0; i < 8; ++i) {
-        out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
-    }
-}
-
 std::uint64_t get64(std::span<const std::uint8_t> d, std::size_t at)
 {
     return get32(d, at) | static_cast<std::uint64_t>(get32(d, at + 4)) << 32;
@@ -75,14 +68,14 @@ std::vector<std::uint8_t> encodeExtendedQuery(std::uint32_t token, std::uint32_t
     header(out, kQueryMagic, version, token);
     put32(out, clientFeatures);
     if (version >= kExtendedTypesVersion) {
-        put64(out, typesHash); // (0 in a version 4 one without added types)
+        util::putU64(out, typesHash); // (0 in a version 4 one without added types)
     }
     if (version >= kExtendedLevelVersion) {
         put16(out, clientLevel);
     }
     if (version >= kExtendedRealmVersion) {
         // (A version 7 one without a secret: realm 0 and zeros, which name none.)
-        put64(out, secret ? secret->realm : 0);
+        util::putU64(out, secret ? secret->realm : 0);
         if (secret) {
             out.insert(out.end(), secret->secret.begin(), secret->secret.end());
         } else {
@@ -215,7 +208,7 @@ std::string clientKeyOf(const ClientSecret& secret)
     crypto::Sha256 h;
     h.update(std::span(reinterpret_cast<const std::uint8_t*>(kTag.data()), kTag.size()));
     std::vector<std::uint8_t> realm;
-    put64(realm, secret.realm);
+    util::putU64(realm, secret.realm);
     h.update(realm);
     h.update(secret.secret);
     const auto digest = h.finish();
@@ -245,7 +238,7 @@ std::vector<std::uint8_t> encodeExtendedReply(std::uint32_t token, const Extende
     out.push_back(server.maxMultiplier);
     put32(out, server.features);
     if (types || levels) { // (version 3's tail: a version 4 one without added types has 0 and none)
-        put64(out, server.typesHash);
+        util::putU64(out, server.typesHash);
         // At most 255 bytes: cut after the last whole pack id that fits (else inside one, never
         // inside a UTF-8 character).
         const std::string_view packs = server.typesPacks;
@@ -265,7 +258,7 @@ std::vector<std::uint8_t> encodeExtendedReply(std::uint32_t token, const Extende
         put16(out, server.clientLevel);
     }
     if (realm) { // (version 5's tail: a version 6 one without a realm has 0)
-        put64(out, server.realm);
+        util::putU64(out, server.realm);
     }
     if (modeName) {
         // At most kModeNameBytes: cut between UTF-8 characters, never inside one.

@@ -19,8 +19,7 @@ namespace nox::modes::script {
 
 bool ModAbilities::reaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return host.players().contains(peer) && !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
-           host.clientLevel(peer) >= uimsg::kAbilityLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kAbilityLevel);
 }
 
 bool ModAbilities::define(Def d)

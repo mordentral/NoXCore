@@ -62,8 +62,7 @@ server::World::ModeBusy* busyEntry(server::World& world, const server::ServerObj
 /// Whether `peer`'s client is told a leap: in the game, not held out, ModeUi named, client level 8.
 bool reaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
-           host.clientLevel(peer) >= uimsg::kLeapLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kLeapLevel);
 }
 
 } // namespace
@@ -81,8 +80,7 @@ namespace {
 /// Whether `peer`'s client is told a spin: in the game, not held out, ModeUi named, kSpinLevel.
 bool spinReaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
-           host.clientLevel(peer) >= uimsg::kSpinLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kSpinLevel);
 }
 
 } // namespace
@@ -148,8 +146,7 @@ namespace {
 /// Whether `peer`'s client is told an animation: in the game, not held out, ModeUi named, kAnimLevel.
 bool animReaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
-           host.clientLevel(peer) >= uimsg::kAnimLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kAnimLevel);
 }
 
 } // namespace

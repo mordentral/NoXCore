@@ -3,6 +3,7 @@
 #include "noxcore/coop/coop.hpp"
 
 #include "noxcore/crypto/noxcrypt.hpp"
+#include "noxcore/io/file.hpp"
 #include "noxcore/player/character_store.hpp"
 #include "noxcore/player/player_file.hpp"
 #include "noxcore/server/items.hpp"
@@ -32,6 +33,8 @@
 #include <limits>
 #include <locale>
 #include <optional>
+#include <span>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -111,13 +114,6 @@ std::vector<std::uint8_t> readAll(const fs::path& p)
     return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
 }
 
-bool writeAll(const fs::path& p, std::span<const std::uint8_t> bytes)
-{
-    std::ofstream f(p, std::ios::binary | std::ios::trunc);
-    f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    return static_cast<bool>(f);
-}
-
 // A runner's .seen file: "SEEN", u8 version, u8 length, the runner's key, then sections, each
 // {u16 length, a SeenCells body} (coop_proto.hpp: a map's in one or more).
 constexpr std::array<std::uint8_t, 4> kSeenMagic{'S', 'E', 'E', 'N'};
@@ -186,7 +182,7 @@ void CoopDirector::writeRecords()
     }
     std::error_code ec;
     fs::create_directories(dir, ec);
-    std::ofstream f(dir / "party.txt", std::ios::trunc);
+    std::ostringstream f;
     f.imbue(std::locale::classic());
     f << std::setprecision(9); // (a float's place, whole)
     for (const auto& [key, r] : records_) {
@@ -196,6 +192,9 @@ void CoopDirector::writeRecords()
         }
         f << '\n';
     }
+    // (Whole or not at all: who is in the party is in it.)
+    const std::string text = std::move(f).str();
+    tryReplaceFileBytes(dir / "party.txt", std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
 std::vector<std::uint8_t> CoopDirector::keepGuest(const Member& m, server::ServerObject& unit)
@@ -407,7 +406,7 @@ void CoopDirector::writeSeen()
                 bytes.insert(bytes.end(), part.begin(), part.end());
             }
         }
-        writeAll(dir / (fileKey(key) + ".seen"), bytes);
+        tryReplaceFileBytes(dir / (fileKey(key) + ".seen"), bytes);
     }
 }
 

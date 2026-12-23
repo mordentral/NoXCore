@@ -28,16 +28,6 @@ AirLight::~AirLight()
     }
 }
 
-void AirLight::pass(SDL_Renderer* renderer, SDL_Texture* from, SDL_Texture* to, float dx, float dy)
-{
-    SDL_SetRenderTarget(renderer, to);
-    const float params[4] = {dx, dy, 0, 0}; // (the step in 0-1 texture coordinates)
-    SDL_SetGPURenderStateFragmentUniforms(blur_, 0, params, sizeof(params));
-    SDL_SetGPURenderState(renderer, blur_);
-    drawOver(renderer, from, SDL_BLENDMODE_NONE);
-    SDL_SetGPURenderState(renderer, nullptr);
-}
-
 void AirLight::begin(const SightMap* sight)
 {
     seen_ = sight ? sight->mask() : nullptr;
@@ -57,8 +47,8 @@ SDL_Texture* AirLight::soften(SDL_Renderer* renderer, const Camera& camera, Ligh
     if (drawn) {
         for (const float units : kSpread) {
             const float step = units * camera.zoom;
-            pass(renderer, a_, b_, step / static_cast<float>(camera.viewWidth), 0);
-            pass(renderer, b_, a_, 0, step / static_cast<float>(camera.viewHeight));
+            blurPass(renderer, blur_, a_, b_, step / static_cast<float>(camera.viewWidth), 0);
+            blurPass(renderer, blur_, b_, a_, 0, step / static_cast<float>(camera.viewHeight));
         }
     }
     SDL_SetRenderTarget(renderer, previous);
@@ -80,17 +70,15 @@ SDL_Texture* AirLight::fadedMask(SDL_Renderer* renderer, const Camera& camera)
     drawOver(renderer, seen_, SDL_BLENDMODE_NONE);
     for (const float units : kEdge) {
         const float step = units * camera.zoom;
-        pass(renderer, maskA_, maskB_, step / static_cast<float>(camera.viewWidth), 0);
-        pass(renderer, maskB_, maskA_, 0, step / static_cast<float>(camera.viewHeight));
+        blurPass(renderer, blur_, maskA_, maskB_, step / static_cast<float>(camera.viewWidth), 0);
+        blurPass(renderer, blur_, maskB_, maskA_, 0, step / static_cast<float>(camera.viewHeight));
     }
     // Blurred, it's a half at the edge: twice it less 1. (Below 0 further out, where it leaves nothing.)
-    static const SDL_BlendMode add = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
-                                                                SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
     SDL_SetRenderTarget(renderer, maskB_);
     SDL_SetRenderDrawColorFloat(renderer, -1, -1, -1, 1);
     SDL_RenderClear(renderer);
-    drawOver(renderer, maskA_, add);
-    drawOver(renderer, maskA_, add);
+    drawOver(renderer, maskA_, added());
+    drawOver(renderer, maskA_, added());
     SDL_SetRenderTarget(renderer, previous);
     return faded_ = maskB_;
 }

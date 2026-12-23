@@ -15,6 +15,7 @@
 #include "player_art.hpp"
 #include "wall_slot.hpp"
 
+#include "noxcore/map/map_objects.hpp"
 #include "noxcore/audio/sound_names.hpp"
 #include "noxcore/io/byte_reader.hpp"
 #include "noxcore/map/objects.hpp"
@@ -221,8 +222,8 @@ MapView::MapView(const nox::map::MapFile& map, const nox::things::ThingDb& thing
     constexpr std::array<std::string_view, 4> kLockNames = {"DoorLockSilverSW", "DoorLockSilverSE", "DoorLockGoldSW",
                                                             "DoorLockGoldSE"};
     for (std::size_t i = 0; i < kLockNames.size(); ++i) {
-        const auto def = std::ranges::find(things_.images, kLockNames[i], &nox::things::ImageDef::name);
-        lockImages_[i] = def != things_.images.end() && def->image ? &*def->image : nullptr;
+        const auto* def = things_.findImage(kLockNames[i]);
+        lockImages_[i] = def && def->image ? &*def->image : nullptr;
     }
 }
 
@@ -249,23 +250,13 @@ void MapView::loadObjects(const nox::map::MapFile& map)
     openSky_.reset();
     lamplight_.reset();
     // Top-level objects only: inventory records follow their owner and aren't drawn.
-    const auto toc = nox::map::decodeSection<nox::map::ObjectTOC>(map);
-    std::map<std::uint16_t, std::string_view> typeNames;
-    for (const auto& e : toc.entries) {
-        typeNames[e.id] = e.name;
-    }
-    const auto records = nox::map::decodeSection<nox::map::ObjectData>(map).records;
-    std::vector<nox::map::ObjectXfer> xfers;
-    xfers.reserve(records.size());
-    for (const auto& r : records) {
-        xfers.push_back(nox::map::ObjectXfer::parse(r.data));
-    }
+    const auto [typeNames, records, xfers, tops] = nox::map::decodeObjects(map);
     // The static drawables (the ones the client loads itself) by extent, where a light can aim
     // (Cli_GetStaticDrawableByNetCode: class & (CLIENT_PERSIST | IMMOBILE)).
     std::map<std::uint32_t, std::array<float, 2>> statics;
     // Each top-level object: an ambient sound if its type has an AUDIOLOOP, a light if it is CLASS LIGHT,
     // then its picture if it is drawn at all.
-    for (const auto& root : nox::map::buildObjectTree(xfers)) {
+    for (const auto& root : tops) {
         const auto name = typeNames.find(records[root.record].tocId);
         if (name == typeNames.end()) {
             continue;
@@ -358,7 +349,7 @@ void MapView::loadObjects(const nox::map::MapFile& map)
             continue;
         }
         Object object{header.x, header.y, header.extent, a, std::nullopt};
-        object.typeId = def ? static_cast<std::uint16_t>(def - things.things.data() + 1) : std::uint16_t{0};
+        object.typeId = things.typeId(def);
         object.enabled = (flags & kObjectEnabled) != 0; // the server may turn it on later
         object.dead = (flags & 0x8000u) != 0;
         if (a->drawFn == DrawFn::StaticRandom && !a->draw.images.empty()) {
@@ -494,14 +485,13 @@ void MapView::indexObjects()
         [&](std::size_t i) { return soundsByExtent_.find(sounds_[i].extent)->second.size() > 1; });
     // sightBlockers' numbering: which shadow objects give a blocker (a door but a gate, a box, a
     // circle: as sightBlockers asks), and how far any reaches from its place.
-    constexpr std::uint32_t kGate = 4;
     shadowBlockersBefore_.assign(shadowObjects_.size() + 1, 0);
     shadowBlockerExtents_.clear();
     shadowReach_ = 0;
     for (std::size_t k = 0; k < shadowObjects_.size(); ++k) {
         const Object& o = objects_[shadowObjects_[k]];
         const bool door = (o.art->classes & oc::Door) != 0;
-        const bool gives = door ? !(o.art->subclasses & kGate) : (o.art->extentBox || o.art->extentRadius > 0);
+        const bool gives = door ? !(o.art->subclasses & nox::things::ObjectSubclass::DoorGate) : (o.art->extentBox || o.art->extentRadius > 0);
         shadowBlockersBefore_[k + 1] = shadowBlockersBefore_[k] + (gives ? 1 : 0);
         if (gives) {
             shadowBlockerExtents_.emplace_back(o.extent, static_cast<std::uint32_t>(k));
@@ -722,6 +712,11 @@ void MapView::setStatics(const std::map<std::uint16_t, nox::client::StaticObject
     // Each extent's state goes to its own object, sounds and light, whatever else is applied, and
     // applying one again changes nothing: all of them, or those written since the last call.
     const auto apply = [&](std::uint16_t extent, const nox::client::StaticObjectState& s) {
+        if (s.buffs.value_or(0u) != 0) {
+            enchantedStatics_.insert(extent);
+        } else {
+            enchantedStatics_.erase(extent);
+        }
         const auto it = objectIndex_.find(extent);
         Object* o = it == objectIndex_.end() ? nullptr : &objects_[it->second];
         if (o) {
@@ -755,6 +750,7 @@ void MapView::setStatics(const std::map<std::uint16_t, nox::client::StaticObject
     };
     const std::size_t from = staticsSeen_.count;
     if (applyAll(staticsSeen_, changed)) {
+        enchantedStatics_.clear();
         for (const auto& [extent, s] : statics) {
             apply(extent, s);
         }
@@ -854,12 +850,11 @@ void MapView::setDoorAngles(const std::map<std::uint16_t, std::uint8_t>& angles,
 void MapView::sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<std::uint32_t>* liveCodes,
                             const std::array<float, 4>* area) const
 {
-    constexpr std::uint32_t kGate = 4; // the GATE subclass: bars you see through
     const auto add = [&](std::size_t i, std::int32_t id) {
         const Object& o = objects_[i];
         const std::uint32_t key = SightMap::mapKey(i);
         if (o.art->classes & nox::things::ObjectClass::Door) {
-            if (!(o.art->subclasses & kGate)) {
+            if (!(o.art->subclasses & nox::things::ObjectSubclass::DoorGate)) {
                 const SDL_Point leaf = doorLeaf(o.doorAngle.value_or(0));
                 out.push_back({o.x, o.y, o.x + static_cast<float>(leaf.x), o.y + static_cast<float>(leaf.y), 0, 0, 0, key, id});
             }
@@ -1919,6 +1914,10 @@ const Sprite* MapView::hdTile(const Tile& tile, SpriteCache& sprites, bool* pend
     // resolution as edgedTile does at the original's, each image from the pack where it has it
     // and the original's pixels (each repeated) where it doesn't, the edges' masks (46 x 46)
     // scaled up. Null when none of its images is upscaled (drawn as before).
+    // Made already, as nearly every tile in view is: that one, its images not asked after again.
+    if (const Sprite* made = sprites.compositeAt(wet ? tile.wetHint : tile.hdHint)) {
+        return made;
+    }
     resolveTile(tile, sprites);
     // The largest upscale among the tile's and its edges' floor images; 1 means none is upscaled.
     // Any of its images (edges' masks too) still being decoded: none meanwhile, so no composite is

@@ -618,19 +618,6 @@ bool isChest(const World& world, const ServerObject& o)
     return t && t->lastAttribute("INIT").value_or("") == "ChestInit"; // (Init == initChest: the last INIT line)
 }
 
-/// The map's objects as the exe's list holds them at its load (World::loadOrder), those still
-/// there.
-std::vector<ServerObject*> listed(World& world)
-{
-    std::vector<ServerObject*> out;
-    for (const std::uint32_t e : world.loadOrder) {
-        if (ServerObject* o = world.byExtent(e); o && o->holder == 0) {
-            out.push_back(o);
-        }
-    }
-    return out;
-}
-
 void remove(World& world, ServerObject& o)
 {
     deleteObject(world, o); // (delayedDeleteObject)
@@ -640,7 +627,7 @@ void remove(World& world, ServerObject& o)
 /// One marker of kind 0x80 at random an Ankh.
 void placeAnkh(Fight& fight)
 {
-    const auto objects = listed(fight.world);
+    const auto objects = fight.world.stillListed();
     int count = 0;
     for (const ServerObject* o : objects) {
         count += isMarker(*o) && o->rewardMarker && (o->rewardMarker->kinds & 0x80u) ? 1 : 0;
@@ -687,7 +674,7 @@ void chooseMarkers(Fight& fight)
     }
     std::vector<ServerObject*> markers;
     std::vector<ServerObject*> potions;
-    for (ServerObject* o : listed(world)) {
+    for (ServerObject* o : world.stillListed()) {
         if (o->typeName == "RewardMarker" && o->rewardMarker) {
             // Marker flags: 1 always placed, 0x80 chosen to be placed.
             if (o->rewardMarker->flags & 1u) {
@@ -783,7 +770,7 @@ void questRewardPass(Fight& fight)
     Items items{world, *fight.things, fight.modifiers, fight.rng, fight.frame};
     // (A marker made an Ankh is still on the list till the frame's end: chosen, it gives its item
     // too, an original bug.)
-    for (ServerObject* o : listed(world)) {
+    for (ServerObject* o : world.stillListed()) {
         if (isMarker(*o)) {
             if (o->rewardMarker && (o->rewardMarker->flags & 0x80u)) {
                 if (ServerObject* item = activateRewardMarker(fight, *o, stage, o->x, o->y); item && wantsQuiver(*item)) {

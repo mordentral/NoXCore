@@ -172,6 +172,9 @@ int run(const things::ThingDb& things, const fs::path& map, const Settings& sett
     std::map<std::uint8_t, std::string> known; // (who's in, by peer: to say who came and went)
     std::array<std::uint8_t, 4096> buffer;
     std::vector<net::ServerTransport::Datagram> outgoing; // (each turn's, its room kept)
+    if (settings.host.mapVote) {
+        game.mapChoices(); // (every map's header read now, not in the tick that opens the first vote)
+    }
     while (!stopAsked) {
         const std::uint32_t now = util::processMs();
         for (std::string& line : console.take()) {

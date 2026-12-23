@@ -200,6 +200,7 @@ add_library(noxcore
     src/video/nxz.cpp
     src/video/shadow_pack.cpp
     src/video/shadows/make_masks.cpp
+    src/video/shadows/painted_shadow.cpp
     src/video/shadows/shadow_mask.cpp
     src/video/shadows/shadow_tables.cpp
     src/video/sprite.cpp

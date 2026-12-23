@@ -74,8 +74,7 @@ const std::string* Texts::Text::in(std::string_view language) const
 bool Texts::reaches(const server::GameHost& host, std::uint8_t peer)
 {
     const auto it = host.players().find(peer);
-    return it != host.players().end() && it->second.extent != 0 && !host.refused(peer) &&
-           (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 && host.clientLevel(peer) >= uimsg::kTextsLevel;
+    return it != host.players().end() && it->second.extent != 0 && toolbox::clientTakes(host, peer, uimsg::kTextsLevel);
 }
 
 std::string Texts::languageOf(const server::GameHost& host, std::uint8_t peer)

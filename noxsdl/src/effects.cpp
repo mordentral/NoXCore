@@ -10,6 +10,7 @@
 #include "missile_lights.hpp"
 
 #include "noxcore/net/fx.hpp"
+#include "noxcore/server/physics.hpp"
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
@@ -25,25 +26,6 @@ namespace {
 
 namespace msg = nox::net::msg;
 using nox::net::Op;
-
-/// sincosTable16: 256 directions of (cos, sin) x 16, rounded.
-struct Direction {
-    std::int32_t cos = 0;
-    std::int32_t sin = 0;
-};
-const std::array<Direction, 256>& directions()
-{
-    static const auto table = [] {
-        std::array<Direction, 256> t{};
-        for (std::size_t i = 0; i < t.size(); ++i) {
-            const double a = 2 * std::numbers::pi * static_cast<double>(i) / 256.0;
-            t[i] = {static_cast<std::int32_t>(std::lround(16 * std::cos(a))),
-                    static_cast<std::int32_t>(std::lround(16 * std::sin(a)))};
-        }
-        return t;
-    }();
-    return table;
-}
 
 /// The core and glow colours each spark DRAW function passes to the spark draw (the exe's colours).
 std::optional<std::pair<SDL_Color, SDL_Color>> sparkPalette(std::string_view draw)
@@ -596,8 +578,8 @@ void Effects::spawn(const nox::client::FxEvent& fx, std::uint32_t frame)
                 const int radius = manaBombOutRadius_;
                 for (int i = 0; i < 150; ++i) {
                     const int r = std::min(random(0, radius) + radius / 4, radius);  // from a quarter of the radius out to the edge
-                    const auto& d = directions()[static_cast<std::size_t>(random(0, 255))];
-                    Spark& s = addSpark(*type, d.cos * r / 16 + m->x, d.sin * r / 16 + m->y, frame);
+                    const auto [c, s16] = nox::server::sinCos16(random(0, 255));
+                    Spark& s = addSpark(*type, c * r / 16 + m->x, s16 * r / 16 + m->y, frame);
                     s.angle = 0;
                     s.speed = 0;
                     s.death = frame + static_cast<std::uint32_t>(random(30, 40));
@@ -761,7 +743,6 @@ void Effects::step(std::uint32_t frame)
     });
 
     // Each spark as its draw function moves it every frame.
-    const auto& dirs = directions();
     std::vector<std::pair<int, int>> splashes;
     for (Spark& s : sparks_) {
         s.prevX = static_cast<float>(s.fx >> 12);
@@ -782,8 +763,9 @@ void Effects::step(std::uint32_t frame)
             continue;
         }
         // Along its angle: the table is x16, so speed is in 1/256 units a frame (fx is 1/4096).
-        s.fx += dirs[s.angle].cos * s.speed;
-        s.fy += dirs[s.angle].sin * s.speed;
+        const auto [c, s16] = nox::server::sinCos16(s.angle);
+        s.fx += c * s.speed;
+        s.fy += s16 * s.speed;
         s.z = static_cast<std::int16_t>(s.z + s.velZ);
         if (s.z < 0) {
             // Bounce, keeping 9/10 of the speed, until it's too slow to leave the ground.
@@ -1004,10 +986,9 @@ void Effects::stepParticles(std::uint32_t /*frame*/)
         it = keep ? std::next(it) : spawners_.erase(it);
     }
 
-    // Forget drawables that are gone.
-    if (anchors_) {
-        std::erase_if(anchorsAtStep_, [&](const auto& e) { return !anchors_->contains(e.first); });
-    }
+    // Forget those nothing followed this step: one given particles again later starts from where it
+    // is then, not from where the last ones ended.
+    std::erase_if(anchorsAtStep_, [&](const auto& e) { return !moved.contains(e.first); });
 }
 
 void Effects::update(double time, const Anchors& anchors, SpriteCache* sprites)
@@ -1284,9 +1265,9 @@ void Effects::sceneSprites(SpriteCache& sprites, std::vector<MapView::SceneSprit
                 if (index >= frames) {
                     index %= frames;
                 }
-                const auto& d = directions()[i * 10];
-                const float x = fx + static_cast<float>(d.cos * 2);  // the table is x16: 32 units out
-                const float y = fy + static_cast<float>(d.sin * 2);
+                const auto [c, s] = nox::server::sinCos16(static_cast<int>(i * 10));
+                const float x = fx + static_cast<float>(c * 2);  // the table is x16: 32 units out
+                const float y = fy + static_cast<float>(s * 2);
                 if (x >= 0 && x < 0x1700 && y >= 0 && y < 0x1700) {  // on the map (0x1700: 256 tiles of 23 units)
                     add(anim.frames[index], x, y, *effect, 255);
                 }
@@ -1434,7 +1415,7 @@ void Effects::drawParticles(SDL_Renderer* renderer, const Camera& camera, const 
     // lightning keeps a thousand sparks about, an explosion hundreds of particles: one draw each
     // halved the frame rate), the dots over the glows; else one by one as the game drew them.
     const bool batched = fxdraw::DotBatch::batched();
-    fxdraw::DotBatch batch;
+    auto& batch = fxdraw::detail::scratch<fxdraw::DotBatch>();
     // (The particles without a drawable: the game's pass over the scene draws them wherever they
     // are, over the black too; noxsdl only where the eye sees their ground point, a deliberate
     // deviation. A sorted one, again for the bloom, if the scene drew it.)
@@ -1595,12 +1576,6 @@ void Effects::lights(std::vector<LightSource>& out, bool glowLights, bool dynami
         // colour (drawLightning), brighter for a wider bolt; they overlap into a bright band
         // about 60 units each side. (Dynamic shadows: dimmer, or they'd fill the shadows its BeamLights throw.)
         constexpr float kBandLeft = 0.4f;
-        const auto dimmed = [](Rgb color, float by) {
-            for (auto& c : color) {
-                c = static_cast<std::uint8_t>(static_cast<float>(c) * by);
-            }
-            return color;
-        };
         if (dynamicShadows) {
             for (const BeamLight& b : beamLights_) {
                 constexpr float kAcross = 12; // about as far as the bolt strays

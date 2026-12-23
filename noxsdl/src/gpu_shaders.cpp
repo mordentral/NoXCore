@@ -5,6 +5,7 @@
 
 #include "gpu_shader_code.hpp"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace noxsdl {
@@ -40,6 +41,9 @@ bool GpuShaders::add(SDL_Renderer* renderer, const char* name, ShaderId id, std:
 
 SDL_GPUShader* GpuShaders::make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers)
 {
+    if (const auto it = std::ranges::find(made_, id, &std::pair<ShaderId, SDL_GPUShader*>::first); it != made_.end()) {
+        return it->second;
+    }
     const ShaderCode code = embeddedShader(id, format_);
     SDL_GPUShaderCreateInfo info{};
     info.code = code.code;
@@ -55,6 +59,7 @@ SDL_GPUShader* GpuShaders::make(const char* name, ShaderId id, std::uint32_t sam
     } else {
         SDL_Log("gpu: %s shader: %s", name, SDL_GetError());
     }
+    made_.emplace_back(id, shader);
     return shader;
 }
 

@@ -1,6 +1,7 @@
 // Dear ImGui on noxsdl's SDL renderer, with the editor's themes; the floating panels' windows
 // drawn with renderers of their own (imgui_host.hpp).
 #include "editor/imgui_host.hpp"
+#include "../exe_dir.hpp"
 #include "editor/panel_textures.hpp"
 #include "editor/theme_colours.hpp"
 #include "window_density.hpp"
@@ -8,6 +9,7 @@
 #include "noxcore/io/file.hpp"
 #include "noxcore/io/png.hpp"
 
+#include <tuple>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -487,9 +489,9 @@ ImGuiHost::ImGuiHost(SDL_Window* window, SDL_Renderer* renderer, std::string ini
     {
         // Hangul (Korean text) and (noxcpp) Han (Chinese) merged in after it, from the fonts folder
         // beside the program: only what Noto Sans lacks is taken from them (glyphs loaded as used).
-        const char* base = SDL_GetBasePath();
+        const std::string base = nox::pathUtf8(exeFolder());
         for (const char* file : {"fonts/NotoSansKR-SemiBold-Hangul.ttf", "fonts/NotoSansSC-SemiBold-Hans.ttf"}) {
-            const std::string path = std::string(base ? base : "") + file;
+            const std::string path = base + file;
             if (ImFileHandle f = ImFileOpen(path.c_str(), "rb")) { // (UTF-8 paths, as ImGui opens it)
                 ImFileClose(f);
                 ImFontConfig merge;
@@ -728,6 +730,7 @@ void ImGuiHost::drawData(ImDrawData* data, SDL_Renderer* renderer)
     const ImVec2 off = data->DisplayPos;
     const auto key = reinterpret_cast<std::uintptr_t>(renderer);
     std::vector<SDL_FColor>& colours = colours_;
+    std::tuple<const ImDrawList*, unsigned int, bool> coloured{}; // (whose vertices `colours` holds)
     for (const ImDrawList* list : data->CmdLists) {
         const ImDrawVert* vtx = list->VtxBuffer.Data;
         const ImDrawIdx* idx = list->IdxBuffer.Data;
@@ -775,16 +778,20 @@ void ImGuiHost::drawData(ImDrawData* data, SDL_Renderer* renderer)
             SDL_SetRenderClipRect(renderer, &clip);
             const int count = list->VtxBuffer.Size - static_cast<int>(cmd.VtxOffset);
             const ImDrawVert* v = vtx + cmd.VtxOffset;
-            colours.resize(static_cast<std::size_t>(count));
-            for (int i = 0; i < count; ++i) {
-                const ImU32 c = v[i].col;
-                const float a = static_cast<float>((c >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f;
-                if (placeholder) {
-                    colours[static_cast<std::size_t>(i)] = SDL_FColor{0.30f, 0.28f, 0.25f, a};
-                } else {
-                    colours[static_cast<std::size_t>(i)] = SDL_FColor{static_cast<float>((c >> IM_COL32_R_SHIFT) & 0xFF) / 255.0f,
-                                                                      static_cast<float>((c >> IM_COL32_G_SHIFT) & 0xFF) / 255.0f,
-                                                                      static_cast<float>((c >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f, a};
+            // (The list's colours once, not again for each of its commands: a list is mostly one run.)
+            if (const std::tuple run{list, cmd.VtxOffset, placeholder}; run != coloured) {
+                coloured = run;
+                colours.resize(static_cast<std::size_t>(count));
+                for (int i = 0; i < count; ++i) {
+                    const ImU32 c = v[i].col;
+                    const float a = static_cast<float>((c >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f;
+                    if (placeholder) {
+                        colours[static_cast<std::size_t>(i)] = SDL_FColor{0.30f, 0.28f, 0.25f, a};
+                    } else {
+                        colours[static_cast<std::size_t>(i)] = SDL_FColor{static_cast<float>((c >> IM_COL32_R_SHIFT) & 0xFF) / 255.0f,
+                                                                          static_cast<float>((c >> IM_COL32_G_SHIFT) & 0xFF) / 255.0f,
+                                                                          static_cast<float>((c >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f, a};
+                    }
                 }
             }
             if (tex) SDL_SetTextureScaleMode(tex, scaleMode);

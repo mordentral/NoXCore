@@ -378,7 +378,7 @@ std::optional<Config> loadConfig(const std::filesystem::path& settingsDir, const
 void saveConfig(const std::filesystem::path& gameDir, const Config& config)
 {
     const std::string text = writeConfig(config);
-    writeFileBytes(gameDir / "nox.cfg", {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+    rewriteFileBytes(gameDir / "nox.cfg", {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
 }
 
 } // namespace nox::config

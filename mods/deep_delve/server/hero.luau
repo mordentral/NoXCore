@@ -360,8 +360,8 @@ end
 -- point to put the unit at (nil: where it stands). `keep`: it still carries the record's gear and
 -- gold (a respawn after a death), so only its numbers are set again.
 function hero.setUp(h: any, at: any, keep: boolean?)
-	if h.ready then
-		return
+	if h.ready or byPeer[h.peer] ~= h then
+		return -- (set up already, or its player left: another may have the place)
 	end
 	local p = nox.player(h.peer)
 	if not p or not nox.present(p.unit) then
@@ -537,6 +537,7 @@ function hero.join(p: any, chosen: any?)
 	end
 	local key = if chosen then chosen.key elseif store.available() then store.keyFor(p) else nil
 	local record, why, older = nil, nil, nil
+	local copy = false -- (the character is played in another game too: its things are kept there)
 	if chosen then
 		record, older = chosen.record, chosen.older
 	elseif key then
@@ -547,7 +548,7 @@ function hero.join(p: any, chosen: any?)
 			local was = store.olderKeyFor(p)
 			if was ~= key then
 				local kept, keptWhy, keptOlder = store.load(was)
-				if kept ~= nil then
+				if kept ~= nil or store.outOfReach(keptWhy) then
 					key, record, why, older = was, kept, keptWhy, keptOlder
 				end
 			end
@@ -555,10 +556,15 @@ function hero.join(p: any, chosen: any?)
 		if record == nil and why ~= "none" then
 			nox.log("deep_delve: " .. key .. " not read (" .. tostring(why) .. "); a new character")
 		end
-		if not store.hold(key) then
+		if record == nil and store.outOfReach(why) then
+			-- Its character is there, but not to be read: left as it is, a new one played meanwhile.
+			nox.tell(p.unit, "Deep Delve: your character can't be read right now; it is left as it is, and this one won't be saved.")
+			key = nil
+		elseif not store.hold(key) then
 			-- The same character in another game of this host: played, but not kept from here.
 			nox.tell(p.unit, "Deep Delve: this character is in another game here; it won't be saved from this one.")
 			key = nil
+			copy = true
 		end
 	end
 	local fresh = if chosen then chosen.fresh == true else record == nil
@@ -576,6 +582,7 @@ function hero.join(p: any, chosen: any?)
 		key = key,
 		server = chosen ~= nil, -- (a server character: roster.luau's)
 		record = record,
+		copy = copy,
 		ready = false,
 		bonus = { damage = 0, health = 0, mana = 0, strength = 0, healthPct = 0, manaPct = 0, resist = 0, healthRegen = 0, manaRegen = 0,
 			manaOnKill = 0, spellCost = 0, summonCost = 0, summonHealth = 0, poison = 0, own = {}, skills = {}, powers = {}, sets = {}, pieces = {},
@@ -592,6 +599,9 @@ function hero.join(p: any, chosen: any?)
 	-- (its passive regeneration's timer, from now till it leaves: regen.luau)
 	regen.start(h)
 	nox.after(numbers.timing.setUpAfter, function()
+		if byPeer[h.peer] ~= h then
+			return -- (left already)
+		end
 		hero.setUp(h, nil)
 		local lv = record.level
 		nox.tell(h.unit, string.format("Deep Delve: %s, level %d %s%s.", record.identity.name, lv.level,
@@ -615,8 +625,9 @@ function hero.leave(p: any)
 	end
 	local saved = hero.save(h, "leaving")
 	-- (what it carries and wears is its record's now: gone with it, so the game doesn't drop a copy
-	-- of each piece where it stood for anyone to pick up, the player too when it's back)
-	if saved and nox.present(h.unit) then
+	-- of each piece where it stood for anyone to pick up, the player too when it's back; a second
+	-- copy's things are the other game's, so they go too)
+	if (saved or h.copy) and nox.present(h.unit) then
 		for _, it in nox.inventory(h.unit) do
 			items.forget(it.id)
 			nox.delete(it.id)
@@ -681,7 +692,9 @@ local function levelUp(h: any)
 		local glow = nox.create("LevelUp", o.x, o.y)
 		if glow then
 			nox.after(numbers.timing.glow, function()
-				if nox.present(glow) then
+				-- (a map change in between gives its number to another thing)
+				local g = nox.object(glow)
+				if g and g.type == "LevelUp" then
 					nox.delete(glow)
 				end
 			end)

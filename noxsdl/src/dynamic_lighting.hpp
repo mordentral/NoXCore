@@ -56,7 +56,8 @@ struct DynamicLighting {
     FireLights fireLights;             ///< the fires' on the ground
     ManaLights manaLights;             ///< and those of what's full of mana
 
-    // Each null without the GPU renderer's shaders:
+    // Each there only while it's drawn with (keepLooks): its textures are as big as the view. Null without the GPU
+    // renderer's shaders too.
     std::unique_ptr<ContactShade> contactShade;
     std::unique_ptr<Relief> relief;
     std::unique_ptr<BounceLight> bounceLight;
@@ -64,11 +65,21 @@ struct DynamicLighting {
     std::unique_ptr<Sun> sun;
     std::unique_ptr<AirLight> airLight; ///< (the weather's haze is drawn with it with dynamic shadows off too)
 
-    /// `white`: a white pixel.
-    void makeLooks(SDL_Renderer* renderer, GpuShaders& shaders, SDL_Texture* white);
-    void releaseGpu();
+    /// What they're made with; `white`: a white pixel. Null shaders: none ever is.
+    void setGpu(SDL_Renderer* renderer, GpuShaders* shaders, SDL_Texture* white);
+    /// Those of `looks` that are on made, if they aren't yet, and the others let go; none with dynamic shadows off (`on`).
+    void keepLooks(App& app, bool on);
+    /// The light in the air made if it's `wanted` and let go if not.
+    void keepAir(bool wanted);
+    /// All of them let go.
+    void releaseGpu(App& app);
     /// Another map, or another time in a replay: nothing of the last frames' lights goes on.
     void clear();
+
+private:
+    SDL_Renderer* renderer_ = nullptr;
+    GpuShaders* shaders_ = nullptr;
+    SDL_Texture* white_ = nullptr;
 };
 
 /// Whether the 2D scene is drawn with dynamic shadows now.

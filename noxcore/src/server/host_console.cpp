@@ -48,40 +48,13 @@ namespace {
 namespace oc = things::ObjectClass;
 
 /// The words of a line: split at spaces, a "quoted run" kept whole (server_parseCmdText).
-std::vector<std::string> wordsOf(std::string_view line)
-{
-    std::vector<std::string> out;
-    std::size_t i = 0;
-    while (i < line.size()) {
-        while (i < line.size() && line[i] == ' ') {
-            ++i;
-        }
-        if (i >= line.size()) {
-            break;
-        }
-        if (line[i] == '"') {
-            const std::size_t end = line.find('"', i + 1);
-            out.emplace_back(line.substr(i + 1, end == std::string_view::npos ? std::string_view::npos : end - i - 1));
-            i = end == std::string_view::npos ? line.size() : end + 1;
-        } else {
-            const std::size_t end = line.find(' ', i);
-            out.emplace_back(line.substr(i, end == std::string_view::npos ? std::string_view::npos : end - i));
-            i = end == std::string_view::npos ? line.size() : end;
-        }
-    }
-    return out;
-}
+std::vector<std::string> wordsOf(std::string_view line) { return util::quotedWords(line, " "); }
 
 /// _wcsicmp's equality.
 using util::equalsNoCase;
 
 /// wcstol(s, 0, 10), 0 for none.
-int number(std::string_view s)
-{
-    int v = 0;
-    std::from_chars(s.data(), s.data() + s.size(), v);
-    return v;
-}
+int number(std::string_view s) { return util::leadingNumber(s); }
 
 /// wcstol(s, 0, 10) whole, as the cheats read their number: a sign taken, the digits up to the
 /// first that isn't one, past a 32-bit long's range its end; 0 for none.

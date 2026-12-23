@@ -512,10 +512,8 @@ void EditSessionClient::onPublished(const ss::Published& p)
                 const auto files = me::encodeFiles(*doc_, things_);
                 const auto dir = cache_ / p.name;
                 std::filesystem::create_directories(dir);
-                std::ofstream map(dir / (p.name + ".map"), std::ios::binary | std::ios::trunc);
-                map.write(reinterpret_cast<const char*>(files.map.data()), static_cast<std::streamsize>(files.map.size()));
-                std::ofstream nxz(dir / (p.name + ".nxz"), std::ios::binary | std::ios::trunc);
-                nxz.write(reinterpret_cast<const char*>(files.nxz.data()), static_cast<std::streamsize>(files.nxz.size()));
+                replaceFileBytes(dir / (p.name + ".map"), files.map);
+                replaceFileBytes(dir / (p.name + ".nxz"), files.nxz);
                 ++publishesWritten_;
             } catch (const std::exception& ex) {
                 logText(std::string("The published map couldn't be written here (it will download): ") + ex.what());

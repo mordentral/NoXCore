@@ -82,6 +82,8 @@ public:
     /// The pack to edit: `contentDir` is mods\<id>\content (it needn't exist yet). Its patch files'
     /// changes become the edits. Returns problems reading them.
     std::vector<std::string> openPack(const std::filesystem::path& contentDir, std::string id);
+    /// openPack with the edits made so far going along into it, unsaved ones and an open pack's alike.
+    std::vector<std::string> openPackKeeping(const std::filesystem::path& contentDir, std::string id);
     void closePack();
 
     bool hasBase(TableFormat f) const { return base_[index(f)].has_value(); }
@@ -177,6 +179,8 @@ public:
 private:
     static std::size_t index(TableFormat f) { return static_cast<std::size_t>(f); }
     void rebuild(TableFormat f) const;
+    /// The patch file `name` of the pack as `text` (none: removed).
+    void writePatch(const std::string& name, const std::string& text);
     /// setThing / removeThing's check (`key` spelt as the readers have it, `value` normalised).
     std::string checkThingEdit(std::string_view type, std::string& key, std::string* value) const;
     /// The pack's thing.patch: its NEW records (with their own edits), then its changes.
@@ -202,6 +206,7 @@ private:
     std::filesystem::path gameDir_;
     std::filesystem::path contentDir_;
     std::string packId_;
+    std::vector<std::string> unread_; ///< the pack's patch files that weren't read whole: kept as <file>.bak when the pack is saved
     std::vector<std::string> errors_;
     bool dirty_ = false;
 };

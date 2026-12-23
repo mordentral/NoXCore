@@ -74,6 +74,14 @@ void creditFrom(ServerObject& made, const ServerObject& source, const ServerObje
     }
 }
 
+/// How many things of a type `owner` has about (none that are going).
+int countOwned(World& world, std::string_view type, const ServerObject& owner)
+{
+    return static_cast<int>(std::ranges::count_if(world.objectsOfType(type), [&](const ServerObject* o) {
+        return o->owner == owner.extent && !o->gone() && !o->pendingDelete;
+    }));
+}
+
 } // namespace
 
 void walkPhoneme(const things::ThingDb& things, std::optional<std::vector<std::uint8_t>>& node, int phoneme)
@@ -200,9 +208,7 @@ int Spells::gameCantCastSpell(const ServerObject& caster, std::uint32_t spell, b
     // flag carried (0xD). Not for a trap's spells.
     World& w = const_cast<World&>(world);
     const auto owns = [&](std::string_view type) {
-        return static_cast<int>(std::ranges::count_if(w.objects(), [&](const auto& e) {
-            return e.second.owner == caster.extent && e.second.typeName == type && !e.second.gone();
-        }));
+        return static_cast<int>(std::ranges::count_if(w.objectsOfType(type), [&](const ServerObject* o) { return o->owner == caster.extent && !o->gone(); }));
     };
     if (!trap && def && (def->flags & 0x80000u)) {
         if (world.gameFlags & GameFlag::KingOfTheRealm) {
@@ -1178,10 +1184,7 @@ bool Spells::castDeathRay(std::uint32_t spell, ServerObject& caster, ServerObjec
 bool Spells::castAtPoint(std::uint32_t spell, ServerObject& caster, ServerObject& source, float x, float y, int power, std::size_t level)
 {
     const auto owns = [&](std::initializer_list<std::string_view> types) {
-        return std::ranges::any_of(world.objects(), [&](const auto& e) {
-            return e.second.owner == caster.extent && !e.second.gone() && !e.second.pendingDelete &&
-                   std::ranges::find(types, std::string_view(e.second.typeName)) != types.end();
-        });
+        return std::ranges::any_of(types, [&](std::string_view type) { return countOwned(world, type, caster) > 0; });
     };
     const auto says = [&](std::string_view id) {
         if (!caster.player) {
@@ -1443,9 +1446,7 @@ bool Spells::castEnchantment(std::uint32_t spell, ServerObject& caster, ServerOb
 bool Spells::castPixies(std::uint32_t spell, ServerObject& caster, ServerObject& source, std::size_t level)
 {
     // Pixie Swarm (castPixies): up to PixieCount of its own
-    const int owned = static_cast<int>(std::ranges::count_if(world.objects(), [&](const auto& e) {
-        return e.second.owner == caster.extent && e.second.typeName == "Pixie" && !e.second.pendingDelete && !e.second.gone();
-    }));
+    const int owned = countOwned(world, "Pixie", caster);
     const int most = static_cast<int>(world.number("PixieCount", level));
     if (owned < most && things.findThing("Pixie")) { // (about the source, the caster's)
         const float r = (X87(source.radius) + 4.0f).f(); // (stored; so is each coordinate)
@@ -1485,13 +1486,14 @@ bool Spells::castCleansingFlame(std::uint32_t spell, ServerObject& caster, Serve
     static constexpr const char* kFlames[10] = {"SmallFlameCleanse", "SmallFlameCleanse", "MediumFlameCleanse", "FlameCleanse", "LargeFlameCleanse",
                                                 "SmallBlueFlameCleanse", "SmallBlueFlameCleanse", "MediumBlueFlameCleanse", "BlueFlameCleanse",
                                                 "LargeBlueFlameCleanse"};
-    for (const auto& [e, o] : world.objects()) { // one ring of its own at a time
-        if (o.owner == caster.extent && !o.pendingDelete && std::ranges::find(kFlames, std::string_view(o.typeName)) != std::end(kFlames)) {
-            if (caster.player) {
-                tell(caster, informStringBytes("plyrspel.c:TooManySpells"));
-            }
-            return false;
+    // One ring of its own at a time.
+    if (std::ranges::any_of(kFlames, [&](std::string_view type) {
+            return std::ranges::any_of(world.objectsOfType(type), [&](const ServerObject* o) { return o->owner == caster.extent && !o->pendingDelete; });
+        })) {
+        if (caster.player) {
+            tell(caster, informStringBytes("plyrspel.c:TooManySpells"));
         }
+        return false;
     }
     // Outside a solo game, always size 4. (At 5, a red ring reads the blue table and a blue
     // one past its end: an original bug; here clamped to it.)
@@ -1652,9 +1654,7 @@ bool Spells::castMagicMissile(std::uint32_t spell, ServerObject& caster, ServerO
     }
     // MagicMissileCount at its power, less those of its own still flying.
     const int most = static_cast<int>(world.number("MagicMissileCount", level));
-    const auto flying = static_cast<int>(std::ranges::count_if(world.objects(), [&](const auto& e) {
-        return e.second.owner == caster.extent && e.second.typeName == "MagicMissile" && !e.second.gone() && !e.second.pendingDelete;
-    }));
+    const int flying = countOwned(world, "MagicMissile", caster);
     // (Below zero, with more of its own flying than it may have: nothing fired, the mana
     // taken: an original bug.)
     const int count = flying > 0 ? most - flying : most;
@@ -2078,7 +2078,7 @@ int Spells::lastingStart(DurationSpell& s)
         }
         const char* name = guideName(index);
         const things::ThingDef* def = name ? things.findThing(name) : nullptr;
-        const auto typeId = static_cast<std::uint16_t>(def ? def - things.things.data() + 1 : 0);
+        const auto typeId = things.typeId(def);
         s.summonType = name ? name : "";
         s.summonX = px;
         s.summonY = py;
@@ -3799,9 +3799,9 @@ void Spells::lastingEnd(DurationSpell& s)
     }
     if (s.spell == 0x15) {
         // spellTurnUndeadDelete: its UndeadKillers go.
-        for (auto& [e, o] : world.objects()) {
-            if (o.typeName == "UndeadKiller" && o.value == static_cast<int>(s.serial)) {
-                o.pendingDelete = true;
+        for (ServerObject* o : world.objectsOfType("UndeadKiller")) {
+            if (o->value == static_cast<int>(s.serial)) {
+                o->pendingDelete = true;
             }
         }
         return;

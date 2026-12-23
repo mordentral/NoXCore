@@ -180,8 +180,8 @@ public:
     /// made by the workers, and is the image itself till it's in. `tinted`: it's drawn with material
     /// colours (tinted()).
     std::int32_t withoutShadow(std::int32_t imageIndex, bool tinted);
-    /// Whether the image has a shadow painted into it that withoutShadow can take out.
-    bool hasPaintedShadow(std::int32_t imageIndex) { return shadowMask(imageIndex) != nullptr; }
+    /// Whether the image, the one that's drawn, has a shadow painted into it that withoutShadow can take out.
+    bool hasPaintedShadow(std::int32_t imageIndex);
     /// The game's own picture for `imageIndex`, never the pack's HD one (nor asked of it), without the
     /// shadow painted into it; for its outline alone: its colours aren't right (`tinted`: the scene draws it
     /// with tinted()). Nullptr: there's none.
@@ -255,13 +255,16 @@ public:
     /// An in-between's sprite, coloured as tinted() if `materials` are given; null while it isn't
     /// decoded (asked of the workers: the key frame is drawn meanwhile), or if it can't be had
     /// (also a tinted one without the material shader: a texture a set of colours each).
-    const Sprite* inBetweenSprite(std::uint32_t slot, const Materials* materials = nullptr);
+    /// `withoutShadow`: without the shadow painted into it.
+    const Sprite* inBetweenSprite(std::uint32_t slot, const Materials* materials = nullptr, bool withoutShadow = false);
     /// Has the workers decode an in-between about to be shown, if it isn't in yet (kNoImage: nothing).
-    void askInBetween(std::uint32_t slot, const Materials* materials = nullptr);
+    void askInBetween(std::uint32_t slot, const Materials* materials = nullptr, bool withoutShadow = false);
+    /// Whether an in-between can be shown between two images drawn without their painted shadows: not when they
+    /// have one and nothing says where the in-between's own is (setHdShadowMasks): it would come and go.
+    bool canGoBetween(std::uint32_t slot, std::int32_t from, std::int32_t to);
     /// The two together for one image of its own (a creature's, a torch's): its sprite just now,
     /// `key` (the key frame's) when none is shown or it isn't in yet; null: nothing drawn just now.
-    /// `withoutShadow`: it's drawn without the shadow painted into it. An in-between has it still, and no mask
-    /// says where, so none is shown between frames that have one: it would come and go.
+    /// `withoutShadow`: it's drawn without the shadow painted into it (canGoBetween).
     const Sprite* between(const nox::things::ImageRef& image, const FrameBlend& blend, const Sprite* key,
                           const Materials* materials = nullptr, bool withoutShadow = false);
 
@@ -272,6 +275,8 @@ public:
         std::uint64_t epoch = 0;
         Entry* entry = nullptr;
     };
+    /// The composite a hint still stands for; null when it has to be asked for by its key.
+    const Sprite* compositeAt(const CompositeHint& hint);
     /// A texture built by the caller from RGBA pixels, cached under `key` (e.g. an edged tile).
     /// `pin`: one of the map's own (an HD floor tile), kept till the next map while the map's
     /// share of the preload cap lasts. `hint` (if given, kept with `key`): where it was last found.
@@ -415,6 +420,9 @@ public:
     /// every picture keeps its own). `checkPictures`: the game's video.idx isn't the one they were made from,
     /// so a mask is used only on the very picture it's for. What was made by others stays: setPack drops it.
     void setShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures);
+    /// The same for the HD pack's own pictures (video_hd_shadows.nxs), which these come first for; what they don't
+    /// have goes by the original's. `checkPictures`: the pack isn't the one they were made from.
+    void setHdShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures);
     /// The slots kept from video.bag because the game's image differs from the one the pack's was
     /// made from (setPack's check).
     std::size_t sourcesDiffering() const { return sourcesDiffering_; }
@@ -474,6 +482,8 @@ private:
     bool decodesLater(std::int32_t index) const;
     /// The mask of the shadow painted into the image (null: none, or it's of another picture than this one).
     const nox::video::ShadowPack::Entry* shadowMask(std::int32_t index);
+    /// The HD pack's picture's own mask, or nullptr.
+    const nox::video::ShadowPack::Entry* hdShadowMask(std::int32_t index) const;
     /// The job as it goes to be made: with the painted shadow it takes out, if any.
     DecodeJob complete(DecodeJob job);
     /// The job asked for again, at most every kReaskMs per entry (keeps it from going stale).
@@ -522,6 +532,8 @@ private:
     std::map<TintKey, std::map<std::string, Entry>::iterator> tintIndex_; ///< the CPU's tints in composites_
     std::unique_ptr<nox::video::ShadowPack> shadowMasks_;   ///< setShadowMasks
     bool checkPictures_ = false;                            ///< and its check: of each image once,
+    std::unique_ptr<nox::video::ShadowPack> hdShadowMasks_; ///< the HD pack's own pictures' (setHdShadowMasks)
+    bool checkHdPictures_ = false;
     std::unordered_map<std::int32_t, bool> samePicture_;    ///< whether it's the picture its mask is for
     std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< withoutShadow's on their way, when last asked for
     std::map<std::string, std::int32_t> namedIndex_;

@@ -24,24 +24,49 @@ namespace noxsdl {
 DynamicLighting::DynamicLighting() = default;
 DynamicLighting::~DynamicLighting() = default;
 
-void DynamicLighting::makeLooks(SDL_Renderer* renderer, GpuShaders& shaders, SDL_Texture* white)
+void DynamicLighting::setGpu(SDL_Renderer* renderer, GpuShaders* shaders, SDL_Texture* white)
 {
-    airLight = std::make_unique<AirLight>(shaders.haze(), shaders.blur(), white);
-    contactShade = std::make_unique<ContactShade>(renderer, shaders, white);
-    relief = std::make_unique<Relief>(renderer, shaders);
-    bounceLight = std::make_unique<BounceLight>(renderer, shaders);
-    groundMist = std::make_unique<GroundMist>(renderer, shaders);
-    sun = std::make_unique<Sun>(renderer, shaders);
+    renderer_ = renderer;
+    shaders_ = shaders;
+    white_ = white;
 }
 
-void DynamicLighting::releaseGpu()
+void DynamicLighting::keepLooks(App& app, bool on)
 {
-    airLight.reset();
-    contactShade.reset();
-    relief.reset();
-    bounceLight.reset();
-    groundMist.reset();
-    sun.reset();
+    // (What draws with one is told of it each frame, once this has been called: nothing's left with one that's gone.)
+    app.light.setSun(nullptr);
+    app.light.setBounce(nullptr);
+    if (app.view) {
+        app.view->setBounce(nullptr);
+        app.view->setRelief(nullptr);
+    }
+    const auto keep = [&]<class Look>(std::unique_ptr<Look>& look, bool wanted, auto&&... with) {
+        if (!wanted || !shaders_) {
+            look.reset();
+        } else if (!look) {
+            look = std::make_unique<Look>(renderer_, *shaders_, with...);
+        }
+    };
+    keep(contactShade, on && looks.contact, white_);
+    keep(relief, on && looks.relief);
+    keep(bounceLight, on && looks.bounce);
+    keep(groundMist, on && looks.mist);
+    keep(sun, on && looks.sun);
+}
+
+void DynamicLighting::keepAir(bool wanted)
+{
+    if (!wanted || !shaders_) {
+        airLight.reset();
+    } else if (!airLight) {
+        airLight = std::make_unique<AirLight>(shaders_->haze(), shaders_->blur(), white_);
+    }
+}
+
+void DynamicLighting::releaseGpu(App& app)
+{
+    keepLooks(app, false);
+    keepAir(false);
 }
 
 void DynamicLighting::clear()
@@ -76,6 +101,7 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
 {
     DynamicLighting& d = app.dynamic;
     const bool on = dynamicShadowsOn(app);
+    d.keepLooks(app, on);
     const double time = app.view->time();
     if (on) {
         burnEvenly(lights, time);
@@ -90,10 +116,12 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
     if (mood) {
         mood::warm(lights, time);
     }
-    Sun* const sun = on && d.looks.sun ? d.sun.get() : nullptr;
+    Sun* const sun = d.sun.get();
     if (sun) {
         const auto& sky = app.view->openSky(); // (worked out here if it's not yet, and its number with it)
-        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, time, sky, app.view->openSkySerial());
+        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, time, sky, app.view->openSkySerial(),
+                   {app.camera.left() - LightMap::kViewMargin, app.camera.top() - LightMap::kViewMargin, app.camera.right() + LightMap::kViewMargin,
+                    app.camera.bottom() + LightMap::kViewMargin});
     }
     app.light.setSun(sun && sun->shines() ? sun : nullptr);
     app.light.setAir(on && weather ? weather->haze() : 0, on && weather ? weather->flash() : std::nullopt);
@@ -121,7 +149,7 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     if (app.light.sun()) {
         fromOutside(Sun::kFrom);
     }
-    const bool contact = app.dynamic.looks.contact && app.dynamic.contactShade;
+    const bool contact = app.dynamic.contactShade != nullptr;
     if (contact) {
         fromOutside(ContactShade::kWallReach); // (The walls just outside the view shade the floor in it.)
     }
@@ -155,38 +183,39 @@ void beginDynamicLighting(App& app, const std::set<std::uint32_t>& liveCodes, co
     if (on) {
         buildShadows(app, liveCodes, sight, extra);
     }
-    BounceLight* const bounce = on && d.looks.bounce ? d.bounceLight.get() : nullptr;
+    BounceLight* const bounce = on ? d.bounceLight.get() : nullptr;
     if (bounce) {
         bounce->begin(d.occluders.walls());
     }
     app.light.setBounce(bounce);
     app.view->setBounce(bounce);
-    app.view->setRelief(on && d.looks.relief ? d.relief.get() : nullptr);
+    app.view->setRelief(on ? d.relief.get() : nullptr);
 }
 
 void drawRelief(App& app)
 {
     DynamicLighting& d = app.dynamic;
-    if (d.relief && d.looks.relief && dynamicShadowsOn(app)) {
-        d.relief->draw(app.renderer, app.camera, app.light, d.looks.bounce ? d.bounceLight.get() : nullptr);
+    if (d.relief && dynamicShadowsOn(app)) {
+        d.relief->draw(app.renderer, app.camera, app.light, d.bounceLight.get());
     }
 }
 
 void drawAir(App& app, LightMap* light, const SightMap* sight, WeatherFx* weather)
 {
     DynamicLighting& d = app.dynamic;
-    AirLight* const airLight = d.airLight.get();
     const bool on = dynamicShadowsOn(app);
+    const AirLight::Haze haze = weather ? weather->air(on) : AirLight::Haze{};
+    d.keepAir((on && d.groundMist) || (weather && (weather->drawn() || haze.thick > 0)));
+    AirLight* const airLight = d.airLight.get();
     if (airLight) {
         airLight->begin(sight);
     }
-    if (on && d.looks.mist && d.groundMist && airLight) {
+    if (on && d.groundMist && airLight) {
         d.groundMist->draw(app.renderer, app.camera, *light, *airLight, app.view->time(), weather ? weather->air(true).thick : 0);
     }
     if (!weather) {
         return;
     }
-    const AirLight::Haze haze = weather->air(on);
     const Rgb ambient = light ? light->ambient() : Rgb{255, 255, 255};
     SDL_Texture* softened = nullptr;
     if (airLight) {

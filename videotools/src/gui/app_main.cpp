@@ -49,12 +49,6 @@ namespace {
 
 constexpr const char* kTitle = "NoX Content Editor";
 
-fs::path exeDir()
-{
-    const char* base = SDL_GetBasePath();
-    return base ? pathFromUtf8(base) : fs::path();
-}
-
 fs::path documentsDir()
 {
     const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);

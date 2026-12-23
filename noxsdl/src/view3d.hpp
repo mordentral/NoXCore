@@ -56,6 +56,7 @@
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/things/modifier.hpp"
 
+#include <utility>
 #include <array>
 #include <SDL3/SDL.h>
 
@@ -87,7 +88,11 @@ public:
     View3D(const View3D&) = delete;
     View3D& operator=(const View3D&) = delete;
 
-    void setEnabled(bool on) { enabled_ = on; }
+    void setEnabled(bool on)
+    {
+        letGo_ = letGo_ || (enabled_ && !on);
+        enabled_ = on;
+    }
     bool enabled() const { return enabled_; }
     /// How far upright pictures lean back (degrees, 0-60): the art is drawn from above, so a
     /// sprite's rows go back by their height above its bottom times tan(tilt), its tops (a
@@ -119,6 +124,16 @@ public:
     {
         inWorld_ = inWorld;
         windowWantsMouse_ = windowWantsMouse;
+        if (std::exchange(letGo_, false) && !enabled_) {
+            releaseGpu(); // (switched off: near 100 MB of targets, made again if it comes back)
+        }
+    }
+    /// The wall and floor tables are others now (a game with a mod's own): what was measured of them forgotten.
+    void tablesChanged()
+    {
+        wallHeights_.clear();
+        wallModelOf_.clear();
+        facadeFloors_.clear();
     }
     /// The 3D view draws the world.
     bool active() const { return enabled_ && inWorld_; }
@@ -557,6 +572,7 @@ private:
 
     std::unique_ptr<DepthPass> depth_; ///< the depth-buffered drawing, when the renderer's GPU allows it
     bool depthTried_ = false;
+    bool letGo_ = false; ///< switched off since the last frame
     bool depthFallbackLogged_ = false; ///< (a failed depth pass said once, not every frame)
     std::vector<DepthPass::Vertex> gpuVerts_;
     // The sky (updateSky): the map it was worked out for, each 46-unit cell's floor (+ outdoor,

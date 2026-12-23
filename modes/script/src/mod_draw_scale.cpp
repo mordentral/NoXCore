@@ -33,8 +33,7 @@ bool knows(const server::GameHost& host, std::uint8_t peer, std::uint32_t extent
 
 bool DrawScales::reaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return host.players().contains(peer) && !host.refused(peer) &&
-           (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 && host.clientLevel(peer) >= uimsg::kDrawScaleLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kDrawScaleLevel);
 }
 
 void DrawScales::tell(server::GameHost& host, std::uint8_t peer, const server::ServerObject& o)

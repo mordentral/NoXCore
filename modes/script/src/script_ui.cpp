@@ -468,10 +468,10 @@ struct ScriptUiClient::Impl {
         s.setMs = nowMs;
         if (const ::nox::things::ThingDb* db = things(); db) {
             // (Its type a missile's, by the client's own thing.bin; another type: no burst of its.)
-            s.missile = d.type >= 1 && d.type <= db->things.size() &&
-                        (::nox::things::thingClasses(db->things[d.type - 1u]) & ::nox::things::ObjectClass::Missile) != 0;
+            const auto* t = db->byTypeId(d.type);
+            s.missile = t && (::nox::things::thingClasses(*t) & ::nox::things::ObjectClass::Missile) != 0;
             if (s.missile) {
-                s.burstSize = sparkBurstSize(db->things[d.type - 1u]); // (read once, as it comes)
+                s.burstSize = sparkBurstSize(*t); // (read once, as it comes)
             }
         }
         if (it != drawScales.end()) {

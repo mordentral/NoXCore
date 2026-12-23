@@ -249,9 +249,15 @@ function combat.onDamage(target: number, source: number?, weapon: number?, amoun
 		return 0
 	end
 	local victim = hero.byUnit(target)
-	if victim or summons.ownerOf(target) then
+	local party = victim ~= nil or summons.ownerOf(target) ~= nil
+	local struck = if victim then nil else monsters.info(target)
+	-- (the hero behind the hit, looked up once: only for the party's own or a monster of the mod's)
+	local maker, viaCreature = nil, false
+	if party or struck then
+		maker, viaCreature = heroBehind(source)
+	end
+	if party then
 		-- (the party's own: a player, or a creature one summoned)
-		local maker, viaCreature = heroBehind(source)
 		if maker then
 			local why: string? = nil
 			if maker ~= target or viaCreature then
@@ -270,28 +276,19 @@ function combat.onDamage(target: number, source: number?, weapon: number?, amoun
 	end
 	-- (fire on the troll chieftain keeps his wounds open: a flame hit from anything noted on him,
 	-- with the hero behind it; noted only, the hit goes on as it would)
-	if kind == mosschief.FLAME and not victim then
-		local m = monsters.info(target)
-		if m and m.scorchable then
-			mosschief.burnt(m, (heroBehind(source)))
-		end
+	if kind == mosschief.FLAME and struck and struck.scorchable then
+		mosschief.burnt(struck, maker)
 	end
 	local who = behind(source)
 	-- (one of the mod's monsters struck with a hero behind the blow: its pack wakes to whoever
 	-- struck, monsters.struck; nothing about the hit changes)
-	if not victim and monsters.info(target) then
-		local maker = heroBehind(source)
-		if maker then
-			monsters.struck(target, if source and source ~= maker then { maker, source } else { maker })
-		end
+	if struck and maker then
+		monsters.struck(target, if source and source ~= maker then { maker, source } else { maker })
 	end
 	if not who then
 		-- (a poison's bite on one of the mod's monsters: by its area level, numbers.poison)
-		if not victim and kind == POISON and not weapon then
-			local m = monsters.info(target)
-			if m then
-				return bite(m, amount)
-			end
+		if struck and kind == POISON and not weapon then
+			return bite(struck, amount)
 		end
 		-- (a hit from nothing, a trap's or poison's: only the hero's worn powers on it, the worn
 		-- pieces wearing by the hit as it came)

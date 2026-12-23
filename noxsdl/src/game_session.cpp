@@ -2,6 +2,7 @@
 // shop and dialog screens, the cinematics, the book), its chat and events, and the messages
 // and saves the server sends.
 #include "app.hpp"
+#include "exe_dir.hpp"
 #include "game_data_swap.hpp"
 #include "new_game.hpp"
 #include "pad/pad_panels.hpp"
@@ -80,7 +81,8 @@ void consoleEvent(App& app, const nox::client::ClientEvent& e)
             // A bolt or an arrow shows as the bow that shot it.
             const auto& db = app.things;
             const auto nameOf = [&](std::uint16_t type) {
-                return type >= 1 && type <= db.things.size() ? db.things[type - 1u].name : std::string();
+                const auto* t = db.byTypeId(type);
+                return t ? t->name : std::string();
             };
             if (nameOf(k.weapon) == "ArcherBolt") {
                 k.weapon = typeIdOf(db, "CrossBow");
@@ -775,9 +777,9 @@ void setUpLiveSession(App& app, const std::string& host)
 /// the exe), else "source build".
 std::string buildName()
 {
-    if (const char* base = SDL_GetBasePath()) {
+    if (const fs::path exeDir = exeFolder(); !exeDir.empty()) {
         try {
-            const auto bytes = nox::readFileBytes(fs::path(reinterpret_cast<const char8_t*>(base)) / nox::update::kLocationFile);
+            const auto bytes = nox::readFileBytes(exeDir / nox::update::kLocationFile);
             if (const auto loc = nox::update::parseLocation(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()))) {
                 return loc->package;
             }

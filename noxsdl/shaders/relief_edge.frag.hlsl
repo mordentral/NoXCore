@@ -65,7 +65,7 @@ float4 main(PSInput input) : SV_Target0
     u_who.GetDimensions(g_last.x, g_last.y);
     g_last -= 1.0;
     const float4 who = u_who.Load(int3((int2)pixel, 0));
-    [branch] if (who.a < 0.25) {
+    [branch] if (who.r == 0.0) {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
     const float zoom = u_ambient.w;

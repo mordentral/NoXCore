@@ -17,28 +17,10 @@ namespace {
 
 // One channel's IMA ADPCM state; next() decodes one 4-bit code to a sample.
 struct ImaChannel {
-    int predictor = 0;
+    std::int32_t predictor = 0;
     int index = 0;
 
-    std::int16_t next(unsigned nibble)
-    {
-        const int step = kImaSteps[static_cast<std::size_t>(index)];
-        // Bits 0-2 add step/4, step/2 and step to a base of step/8; bit 3 is the sign.
-        int diff = step >> 3;
-        if (nibble & 4) {
-            diff += step;
-        }
-        if (nibble & 2) {
-            diff += step >> 1;
-        }
-        if (nibble & 1) {
-            diff += step >> 2;
-        }
-        predictor = (nibble & 8) ? predictor - diff : predictor + diff;
-        predictor = std::clamp(predictor, -32768, 32767);
-        index = std::clamp(index + kImaIndexStep[nibble & 15], 0, 88);
-        return static_cast<std::int16_t>(predictor);
-    }
+    std::int16_t next(unsigned nibble) { return imaStep(nibble, predictor, index); }
 };
 
 /// One block (possibly cut short) into `out`, interleaved. Returns the frames it gave.

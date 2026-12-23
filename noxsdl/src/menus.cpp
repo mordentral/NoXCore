@@ -2685,7 +2685,8 @@ std::optional<nox::client::PlayerProfile> Menus::saveNewCharacter()
         if (byte == 0) {
             break;
         }
-        stem.push_back(byte);
+        // (What no file name may hold as a dash: "What?" would make no file at all.)
+        stem.push_back(byte < 0x20 || std::u16string_view(u"\\/:*?\"<>|").find(byte) != std::u16string_view::npos ? u'-' : byte);
     }
     nox::strings::fromWireInPlace(stem);
     std::error_code ec;
@@ -2708,10 +2709,18 @@ std::optional<nox::client::PlayerProfile> Menus::saveNewCharacter()
         return std::nullopt;
     }
     // (A Russian install's path as its game's 8-bit text: path.string() would need Windows' own
-    // code page to hold the Cyrillic.)
-    info.savePath = nox::strings::wireCodepage() == nox::strings::LegacyCodepage::Cp1251
-                        ? nox::strings::utf8ToWire8(reinterpret_cast<const char*>(path.u8string().c_str()))
-                        : path.string();
+    // code page to hold the Cyrillic. Elsewhere the same where that code page lacks a letter:
+    // path.string() throws then.)
+    const auto wirePath = [&path] { return nox::strings::utf8ToWire8(nox::pathUtf8(path)); };
+    if (nox::strings::wireCodepage() == nox::strings::LegacyCodepage::Cp1251) {
+        info.savePath = wirePath();
+    } else {
+        try {
+            info.savePath = path.string();
+        } catch (const std::system_error&) {
+            info.savePath = wirePath();
+        }
+    }
 
     // The client sections, as the exe writes them for a new character: the spell bars (one of
     // the class's starting sets at random, the set picker with 0, from the class screen; for a

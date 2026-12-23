@@ -94,8 +94,7 @@ EmulatedHost::EmulatedHost(const map::MapFile& map, const things::ThingDb& thing
 {
     // A thing type's id by name (thing.bin index + 1; 0 if unknown).
     const auto typeOf = [&](std::string_view name) -> std::uint16_t {
-        const auto* t = things.findThing(name);
-        return t ? static_cast<std::uint16_t>(t - things.things.data() + 1) : 0;
+        return things.typeId(name);
     };
     swordType_ = typeOf("Longsword");
     nav_.addObstacles(map, things); // solid objects stop players here too

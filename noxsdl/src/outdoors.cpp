@@ -205,4 +205,21 @@ std::vector<std::uint8_t> find(std::span<const Tile> tiles, std::span<const Wall
     return out;
 }
 
+bool anyOpen(std::span<const std::uint8_t> cells, const std::array<float, 4>& area)
+{
+    if (cells.size() != static_cast<std::size_t>(kCells) * kCells) {
+        return false;
+    }
+    const auto cell = [](float v) { return static_cast<std::ptrdiff_t>(std::clamp(std::floor(v / kCell), 0.0f, kCells - 1.0f)); };
+    const std::ptrdiff_t left = cell(area[0]);
+    const std::ptrdiff_t right = cell(area[2]);
+    for (std::ptrdiff_t y = cell(area[1]); y <= cell(area[3]); ++y) {
+        const auto row = cells.begin() + y * kCells;
+        if (std::any_of(row + left, row + right + 1, [](std::uint8_t open) { return open != 0; })) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace noxsdl::outdoors

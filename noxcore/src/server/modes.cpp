@@ -802,9 +802,9 @@ std::uint32_t nextToFollow(World& world, const PlayerControl& p)
     // only when it's wanted.)
     const UnitList<ServerObject> players = world.playerUnits();
     const auto ballExtent = [&]() -> std::uint32_t {
-        for (auto& [extent, o] : world.objects()) {
-            if (!o.player && o.typeName == "GameBall") {
-                return o.extent;
+        for (const ServerObject* o : world.objectsOfType("GameBall")) {
+            if (!o->player) {
+                return o->extent;
             }
         }
         return 0;
@@ -2067,12 +2067,8 @@ void setBallToucher(Fight& fight, ServerObject& ball, ServerObject* by)
 /// A random GameBallStart (randInt over their count), or null.
 ServerObject* randomBallStart(Fight& fight)
 {
-    std::vector<ServerObject*> starts;
-    for (auto& [extent, o] : fight.world.objects()) {
-        if (o.typeName == NameId::GameBallStart && !o.gone()) {
-            starts.push_back(&o);
-        }
-    }
+    std::vector<ServerObject*> starts = fight.world.objectsOfType("GameBallStart");
+    std::erase_if(starts, [](const ServerObject* o) { return o->gone(); });
     if (starts.empty()) {
         return nullptr;
     }

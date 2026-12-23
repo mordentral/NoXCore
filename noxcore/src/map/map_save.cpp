@@ -214,7 +214,7 @@ void saveMapFileWithCrc(const std::filesystem::path& path, const MapFile& map, c
 {
     auto data = serializeMapFileWithCrc(map, things);
     crypto::cipherForKey(crypto::FileKey::Map).encrypt(data);
-    writeFileBytes(path, data);
+    replaceFileBytes(path, data);
 }
 
 EncodedMapFiles encodeMapBytes(std::vector<std::uint8_t> plain)

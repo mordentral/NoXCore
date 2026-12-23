@@ -14,6 +14,8 @@
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/text.hpp"
 
+#include <span>
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -270,10 +272,35 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
     return e;
 }
 
-/// Writes noxcore.cfg from the switches (what loadExtras reads back).
-void saveExtras(const App& app, const OptionsWindow::Extras& e)
+/// `text` as the whole of a settings file, line ends as the system's; the old file stays when it
+/// can't be written.
+static bool writeText(const fs::path& file, std::string_view text)
 {
-    std::ofstream out(backend::settingsDirectory(app.gameDir) / "noxcore.cfg", std::ios::trunc);
+    std::string bytes;
+#ifdef _WIN32
+    bytes.reserve(text.size() + 128);
+    for (const char c : text) {
+        if (c == '\n') {
+            bytes += '\r';
+        }
+        bytes += c;
+    }
+#else
+    bytes = text;
+#endif
+    try {
+        nox::rewriteFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+/// Writes noxcore.cfg from the switches (what loadExtras reads back).
+void saveExtras(App& app, const OptionsWindow::Extras& e)
+{
+    app.extrasToWrite.reset(); // (one still waiting is older than these)
+    std::ostringstream out;
     out << "FrameRate = " << e.frameRate << "\nBloom = " << e.bloom << "\nPerPixelLight = " << (e.lighting != e.kLightGrid)
         << "\nDynamicShadows = " << (e.lighting == e.kLightShadows) << "\nAmbientLight = " << e.ambientLight
         << "\nAutoAmbient = " << e.autoAmbient
@@ -316,8 +343,17 @@ void saveExtras(const App& app, const OptionsWindow::Extras& e)
             out << name << " = " << key << "\n"; // (only a setting's name and a key's: a line each)
         }
     }
-    if (!out) {
+    if (!writeText(backend::settingsDirectory(app.gameDir) / "noxcore.cfg", out.view())) {
         SDL_Log("noxcore.cfg: couldn't write it");
+    }
+}
+
+/// The Options' last change written to noxcore.cfg, once no other has followed for a moment (a
+/// slider dragged across changes at every step), or at once with no `nowMs`.
+void writeExtras(App& app, std::optional<std::uint64_t> nowMs)
+{
+    if (app.extrasToWrite && (!nowMs || *nowMs - app.extrasChangedMs >= 400)) {
+        saveExtras(app, *std::exchange(app.extrasToWrite, std::nullopt));
     }
 }
 
@@ -633,6 +669,9 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
         app.light.setShadows(app.renderer, wantsShadows ? app.shaders->lightShadow() : nullptr);
         app.light.setSkyBlur(app.shaders->blur());
     }
+    if (!app.light.shadows()) {
+        app.dynamic.releaseGpu(app); // (the looks' textures, as big as the view)
+    }
     // Use HD Images: the pack's images (upscaled ones and the originals), or video.bag's.
     if (app.sprites && e.hdImages != app.sprites->usingPack()) {
         if (!e.hdImages || !app.imagePack.empty()) {
@@ -725,9 +764,8 @@ void rememberSetting(const App& app, std::string_view name, const std::string& v
             kept += line + "\n";
         }
     }
-    std::ofstream out(file, std::ios::trunc);
-    out << kept << name << " = " << value << "\n";
-    SDL_Log("noxcore.cfg: %s%s = %s", out ? "" : "couldn't write ", std::string(name).c_str(), value.c_str());
+    const bool written = writeText(file, kept + std::string(name) + " = " + value + "\n");
+    SDL_Log("noxcore.cfg: %s%s = %s", written ? "" : "couldn't write ", std::string(name).c_str(), value.c_str());
 }
 
 /// NoX Core's own text's language, once at start after applyTextCodepage (language_pick.hpp):

@@ -69,12 +69,21 @@ local function newId(): string
 	error("no free account id")
 end
 
--- The account a PC plays: its id (made now, with the PC its first, when it has none).
-function accounts.of(pc: string): string
+-- The account a PC plays: its id (made now, with the PC its first, when it has none). Nil: it has
+-- one that can't be read now (never a new one in its place).
+function accounts.of(pc: string): string?
 	local s = store()
-	local rec = s.get("pc/" .. pc)
-	if type(rec) == "table" and type(rec.account) == "string" and type(s.get("acct/" .. rec.account)) == "table" then
-		return rec.account
+	local rec, err = s.get("pc/" .. pc)
+	if err == "busy" then
+		return nil
+	end
+	if type(rec) == "table" and type(rec.account) == "string" then
+		local acct, why = s.get("acct/" .. rec.account)
+		if type(acct) == "table" then
+			return rec.account
+		elseif why == "busy" then
+			return nil
+		end
 	end
 	local id = newId()
 	local now = accounts.now()
@@ -188,7 +197,12 @@ local function moveCharacters(s: any, from: string, to: string): number
 		if type(rec) == "table" and s.lock(key) then
 			local target = "srv/" .. to .. "/" .. rest
 			local n = 1
-			while s.get(target) ~= nil and n < 100 do
+			-- (one that can't be read now is taken too)
+			local function taken(): boolean
+				local v, err = s.get(target)
+				return v ~= nil or err == "busy"
+			end
+			while taken() and n < 100 do
 				n += 1
 				target = "srv/" .. to .. "/" .. rest .. "-" .. n
 			end
@@ -231,6 +245,9 @@ function accounts.enter(pc: string, text: string): (boolean, string)
 	end
 	local id = tostring(link.account)
 	local mine = accounts.of(pc)
+	if not mine then
+		return false, "this PC's account can't be read right now"
+	end
 	if mine == id then
 		return false, "this PC is on that account already"
 	end

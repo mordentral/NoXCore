@@ -88,25 +88,7 @@ end
 -- A type of the area's roster (its own, its biome's, a run's), by weight; none that rises again.
 local function rosterType(area: any): string?
 	local roster: any = area.runRoster or (monsterData.rosters :: any)[area.roster or area.biome] or monsterData.rosters.Crypt
-	local index: number = area.rosterAt or area.index or 1
-	local list: { any }, total = {}, 0
-	for _, e in roster do
-		if ((e.at and e.at <= index) or (e.from and e.from <= area.level)) and not e.rises then
-			table.insert(list, e)
-			total += e.weight
-		end
-	end
-	if #list == 0 then
-		return nil
-	end
-	local roll = nox.random() * total
-	for _, e in list do
-		roll -= e.weight
-		if roll < 0 then
-			return e.type
-		end
-	end
-	return list[#list].type
+	return monsters.pickType(roster, area, true)
 end
 
 local function spawnAt(area: any, x: number, y: number, tier: string): number?
@@ -178,7 +160,9 @@ local function spring(c: any)
 	end
 	if caster then
 		nox.after(data.caster.keep, function()
-			if nox.present(caster) then
+			-- (a map change in between gives its number to another thing)
+			local o = nox.object(caster)
+			if o and o.type == data.caster.type then
 				nox.delete(caster)
 			end
 		end)

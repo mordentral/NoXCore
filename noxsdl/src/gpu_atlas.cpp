@@ -416,7 +416,16 @@ bool GpuAtlas::flush()
     stats_.flushMs += static_cast<double>(SDL_GetTicksNS() - start) / 1e6;
     staging_.clear();
     uploads_.clear();
+    flushedMs_ = SDL_GetTicks();
     return true;
+}
+
+void GpuAtlas::releaseStaging()
+{
+    SDL_ReleaseGPUTransferBuffer(device_, transfer_); // (kept by SDL till the GPU is done with it)
+    transfer_ = nullptr;
+    transferSize_ = 0;
+    std::vector<std::uint8_t>().swap(staging_);
 }
 
 void GpuAtlas::release(int page)

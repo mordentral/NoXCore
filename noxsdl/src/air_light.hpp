@@ -53,7 +53,6 @@ public:
     SDL_Texture* fadedMask(SDL_Renderer* renderer, const Camera& camera);
 
 private:
-    void pass(SDL_Renderer* renderer, SDL_Texture* from, SDL_Texture* to, float dx, float dy);
 
     SDL_GPURenderState* haze_;
     SDL_GPURenderState* blur_;

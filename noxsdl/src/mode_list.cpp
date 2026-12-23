@@ -3,6 +3,7 @@
 
 #include "noxcore/strings/l10n.hpp"
 
+#include "noxcore/io/file.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
@@ -174,7 +175,7 @@ std::vector<ModeListRow> modeListRows(ModeListFor list, const nox::modes::Regist
         ModeListRow r;
         r.kind = ModeListRow::Kind::Broken;
         r.fromMods = true;
-        r.id = b.folder.filename().string();
+        r.id = nox::pathUtf8(b.folder.filename());
         r.name = r.id;
         r.description = b.why;
         mods.push_back(std::move(r));

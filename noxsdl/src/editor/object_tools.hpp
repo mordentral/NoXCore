@@ -40,6 +40,8 @@ public:
     /// (noxcpp) The factory, the catalog and the thumbnails made again over the editor's types now
     /// (a mod project's own game data: MapEditor::useModData).
     void reloadThings();
+    /// The thumbnails' worker ended (it reads the editor's types), before they change; reloadThings starts another.
+    void stopThumbnails() { thumbs_.reset(); }
     ObjectTools(const ObjectTools&) = delete;
     ObjectTools& operator=(const ObjectTools&) = delete;
 
@@ -116,7 +118,16 @@ private:
     std::string uniqueCategoryName(const std::string& base) const;
     void savePrefab(const std::string& name);
     void reloadPrefabs();
-    std::vector<const nox::mapedit::ContentEntry*> shown();
+    const std::vector<const nox::mapedit::ContentEntry*>& shown();
+    std::vector<const nox::mapedit::ContentEntry*> gatherShown(bool everywhere);
+    struct ShownKey { ///< what shown() was last gathered for
+        std::string search, folder;
+        std::uint32_t classMask = 0;
+        bool showAll = false, recursive = false;
+        bool operator==(const ShownKey&) const = default;
+    };
+    std::optional<ShownKey> shownKey_;
+    std::vector<const nox::mapedit::ContentEntry*> shown_;
     std::string displayName(const nox::mapedit::ContentEntry& e) const;
     /// How the game will draw `o` (its colours, an NPC's worn things among `items`, its inventory).
     RecordLook lookOf(const nox::mapedit::DocObject& o, const std::vector<const nox::mapedit::DocObject*>& items) const;

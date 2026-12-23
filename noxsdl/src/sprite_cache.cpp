@@ -59,10 +59,9 @@ constexpr std::size_t kTilePreloadCap = std::size_t{96} << 20;
 constexpr std::size_t kTileBudget = std::size_t{192} << 20;
 // The session's images (beginSession) kept, at most this much texture memory by estimate.
 constexpr std::size_t kSessionCap = std::size_t{160} << 20;
-// With dynamic shadows: the pictures drawn without their painted shadow, four times the size (they
-// can't be BC7), have a cap of their own in each of the two, on top of it and of kBudget, so they
-// push nothing else out.
-constexpr std::size_t kWithoutShadowCap = std::size_t{112} << 20;
+// With dynamic shadows: the pictures drawn without their painted shadow have a cap of their own in
+// each of the two, on top of it and of kBudget, so they push nothing else out.
+constexpr std::size_t kWithoutShadowCap = std::size_t{48} << 20;
 
 // The decodes: a placeholder asks again at most this often while it's drawn (a request not
 // asked again for kStaleMs is dropped), and a frame puts in place at most kUploadBudgetNs worth
@@ -550,7 +549,7 @@ DecodeJob SpriteCache::jobFor(DecodeKind kind, std::int32_t index) const
     DecodeJob job;
     job.kind = kind;
     job.index = index;
-    // (One without its painted shadow is past every slot: never as blocks, which can't be edited.)
+    index = originalImage(index);
     if (atlas_ && pack_ && index >= 0 && static_cast<std::uint32_t>(index) < pack_->size() &&
         pack_->entry(static_cast<std::size_t>(index)).codec == nox::video::kCodecBc7) {
         // The blocks as they are for the BC7 pages: a plain image, or a material one when the
@@ -585,7 +584,10 @@ void SpriteCache::ask(Entry& entry, const DecodeJob& job)
 DecodeJob SpriteCache::complete(DecodeJob job)
 {
     if (job.index >= kWithoutShadow) {
-        if (const auto* mask = shadowMask(job.index)) {
+        if (const auto* own = hdShadowMask(job.index)) {
+            job.without = std::make_shared<const nox::video::ShadowMask>(hdShadowMasks_->mask(*own));
+            job.withoutIsOwn = true;
+        } else if (const auto* mask = shadowMask(job.index)) {
             job.without = std::make_shared<const nox::video::ShadowMask>(shadowMasks_->mask(*mask));
         }
     }
@@ -635,9 +637,41 @@ const nox::video::ShadowPack::Entry* SpriteCache::shadowMask(std::int32_t index)
     return same->second ? mask : nullptr;
 }
 
+void SpriteCache::setHdShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures)
+{
+    hdShadowMasks_ = std::move(masks);
+    checkHdPictures_ = checkPictures;
+}
+
+const nox::video::ShadowPack::Entry* SpriteCache::hdShadowMask(std::int32_t index) const
+{
+    index = originalImage(index);
+    const auto* hd = hdShadowMasks_ ? hdEntry(index) : nullptr;
+    const auto* mask = hd ? hdShadowMasks_->find(static_cast<std::uint32_t>(index)) : nullptr;
+    return mask && mask->guard == hd->crc && mask->width == hd->pixelWidth && mask->height == hd->pixelHeight ? mask : nullptr;
+}
+
+bool SpriteCache::hasPaintedShadow(std::int32_t imageIndex)
+{
+    if (hdShadowMask(imageIndex)) {
+        return true;
+    }
+    // (An HD picture that its own pack's masks have none for has none, whatever the original has.)
+    if (hdShadowMasks_ && !checkHdPictures_ && hdEntry(imageIndex)) {
+        return false;
+    }
+    return shadowMask(imageIndex) != nullptr;
+}
+
+bool SpriteCache::canGoBetween(std::uint32_t slot, std::int32_t from, std::int32_t to)
+{
+    return slot == nox::video::kNoImage || (hdShadowMasks_ && !checkHdPictures_) || hdShadowMask(static_cast<std::int32_t>(slot)) ||
+           !(hasPaintedShadow(from) || hasPaintedShadow(to));
+}
+
 std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
 {
-    if (imageIndex < 0 || imageIndex >= kWithoutShadow || !shadowMask(imageIndex)) {
+    if (imageIndex < 0 || imageIndex >= kWithoutShadow || !hasPaintedShadow(imageIndex)) {
         return imageIndex;
     }
     const std::int32_t without = imageIndex + kWithoutShadow;
@@ -1190,7 +1224,7 @@ void SpriteCache::beginMap(const MapImages& images)
     }
     // Then those drawn without their painted shadow.
     for (const auto& img : images.images) {
-        if (img.casts && hdEntry(img.index) && shadowMask(img.index)) {
+        if (img.casts && hdEntry(img.index) && hasPaintedShadow(img.index)) {
             auto without = img;
             without.index += kWithoutShadow;
             queue(without);
@@ -1282,7 +1316,7 @@ void SpriteCache::beginSession(const MapImages& images)
         queue(img);
     }
     for (const auto& img : images.images) {
-        if (img.casts && hdEntry(img.index) && shadowMask(img.index)) {
+        if (img.casts && hdEntry(img.index) && hasPaintedShadow(img.index)) {
             auto without = img; // (the same without its painted shadow)
             without.index += kWithoutShadow;
             queue(without);
@@ -1872,9 +1906,13 @@ InBetween SpriteCache::inBetween(std::int32_t from, std::int32_t to, float phase
     return inBetweenAt(*pack_, static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to), phase);
 }
 
-const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* materials)
+const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* materials, bool withoutShadow)
 {
     const auto index = static_cast<std::int32_t>(slot);
+    if (withoutShadow && hasPaintedShadow(index)) {
+        const std::int32_t without = this->withoutShadow(index, materials != nullptr); // (itself: not in yet)
+        return without == index ? nullptr : materials ? tinted(without, *materials) : get(without);
+    }
     const auto* e = hdEntry(index);
     const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
     if (!e || betweenFailed_.contains(slot) || (material && !materialState_)) {
@@ -1888,12 +1926,16 @@ const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* 
     return nullptr;
 }
 
-void SpriteCache::askInBetween(std::uint32_t slot, const Materials* materials)
+void SpriteCache::askInBetween(std::uint32_t slot, const Materials* materials, bool withoutShadow)
 {
     if (slot == nox::video::kNoImage || !decoder_) {
         return;
     }
     const auto index = static_cast<std::int32_t>(slot);
+    if (withoutShadow && hasPaintedShadow(index)) {
+        this->withoutShadow(index, materials != nullptr);
+        return;
+    }
     const auto* e = hdEntry(index);
     const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
     if (!e || betweenFailed_.contains(slot) || (material && !materialState_) ||
@@ -1917,18 +1959,18 @@ const Sprite* SpriteCache::between(const nox::things::ImageRef& image, const Fra
     }
     const std::int32_t from = indexOf(image);
     const std::int32_t to = indexOf(*blend.next);
-    if (withoutShadow && (hasPaintedShadow(from) || hasPaintedShadow(to))) {
+    const InBetween shown = inBetween(from, to, blend.phase);
+    if (withoutShadow && !(canGoBetween(shown.slot, from, to) && canGoBetween(shown.coming, from, to))) {
         return key;
     }
-    const InBetween shown = inBetween(from, to, blend.phase);
-    askInBetween(shown.coming, materials);
+    askInBetween(shown.coming, materials, withoutShadow);
     if (shown.at == 0) {
         return key;
     }
     if (shown.slot == nox::video::kNoImage) {
         return nullptr;
     }
-    const Sprite* s = inBetweenSprite(shown.slot, materials);
+    const Sprite* s = inBetweenSprite(shown.slot, materials, withoutShadow);
     return s ? s : key;
 }
 
@@ -2262,6 +2304,15 @@ const Sprite* SpriteCache::composite(const std::string& key, int width, int heig
     }
     touch(e);
     return &*e.sprite;
+}
+
+const Sprite* SpriteCache::compositeAt(const CompositeHint& hint)
+{
+    if (hint.epoch != compositeEpoch_ || !hint.entry || !hint.entry->sprite) {
+        return nullptr;
+    }
+    touch(*hint.entry);
+    return &*hint.entry->sprite;
 }
 
 const Sprite* SpriteCache::compositeLater(const std::string& key, int width, int height,

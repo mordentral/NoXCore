@@ -303,8 +303,8 @@ Inventory::Inventory(const nox::things::ThingDb& things, ThingArt& art, const no
     : things_(things), art_(art), modifiers_(modifiers), strings_(strings), sprites_(sprites), font_(font),
       // (A stack: not NOT_STACKABLE, the client's thing's class & 0x4000000.)
       grid_([this](std::uint16_t typeId) {
-          return typeId != 0 && typeId <= things_.things.size() &&
-                 !(nox::things::thingClasses(things_.things[typeId - 1u]) & oc::NotStackable);
+          const auto* t = things_.byTypeId(typeId);
+          return t && !(nox::things::thingClasses(*t) & oc::NotStackable);
       }),
       bottles_(BottleSlots::typesIn(things))
 {
@@ -313,8 +313,8 @@ Inventory::Inventory(const nox::things::ThingDb& things, ThingArt& art, const no
 
 bool Inventory::food(std::uint16_t typeId) const
 {
-    return typeId != 0 && typeId <= things_.things.size() &&
-           (nox::things::thingClasses(things_.things[typeId - 1u]) & oc::Food);
+    const auto* t = things_.byTypeId(typeId);
+    return t && (nox::things::thingClasses(*t) & oc::Food);
 }
 
 // A thing.db image by name; nullptr if there is none.
@@ -1720,12 +1720,10 @@ std::string Inventory::text(const std::string& id) const
 
 int Inventory::weightOf(std::uint16_t typeId) const
 {
-    if (typeId == 0 || typeId > things_.things.size()) {
-        return 0;
-    }
     // The type's WEIGHT as the game's client reads it, the last of a repeated one (as the server's);
     // none: 0.
-    return nox::things::thingWeight(things_.things[typeId - 1u]).value_or(0);
+    const auto* t = things_.byTypeId(typeId);
+    return t ? nox::things::thingWeight(*t).value_or(0) : 0;
 }
 
 std::array<float, 4> Inventory::classMax(const nox::client::World& world, int cls) const
@@ -2010,8 +2008,7 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
     }
     const auto& item = *chosen;
     const TypeArt* a = art_.get(item.typeId);
-    const nox::things::ThingDef* t =
-        item.typeId >= 1 && item.typeId <= things_.things.size() ? &things_.things[item.typeId - 1u] : nullptr;
+    const nox::things::ThingDef* t = things_.byTypeId(item.typeId);
     // The title: "Item: <its name>"; its picture at the window's left.
     const std::string name = names_ ? names_->name(item.netCode, item.typeId, item.modifiers, world, {}) : std::string();
     float ly = wy;

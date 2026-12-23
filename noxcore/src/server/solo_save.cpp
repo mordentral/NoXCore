@@ -158,9 +158,7 @@ std::vector<ServerObject*> ownedList(World& world, const ServerObject& owner)
             out.push_back(&o);
         }
     }
-    std::ranges::sort(out, [](const ServerObject* a, const ServerObject* b) {
-        return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-    });
+    std::ranges::sort(out, newestOwnedFirst);
     return out;
 }
 
@@ -440,9 +438,7 @@ void soloMapLoaded(Server& server, bool fromSave, const std::vector<std::uint32_
             owned.push_back(&o);
         }
     }
-    std::ranges::sort(owned, [](const ServerObject* a, const ServerObject* b) {
-        return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
-    });
+    std::ranges::sort(owned, newestOwnedFirst);
     for (ServerObject* o : owned) {
         if (o->monster && (o->monster->status & things::MonsterStatus::Summoned)) {
             reportAcquired(world, *host, *o); // (its minimap with it)
@@ -611,16 +607,11 @@ void remove(const fs::path& gameDir, std::string_view name, bool removeFolder)
     }
 }
 
-bool copy(const fs::path& gameDir, std::string_view from, std::string_view to)
+namespace {
+
+/// `src`'s game copied into `dst`, a folder of its own with nothing in it.
+bool copyInto(const fs::path& src, const fs::path& dst)
 {
-    const fs::path src = gameDir / "Save" / from;
-    const fs::path dst = gameDir / "Save" / to;
-    // (noxcpp: a slot about to be written over kept first, when its copy is due: save_backups.hpp)
-    player::save_backups::beforeGameReplace(dst);
-    if (!makeFolder(dst)) {
-        return false;
-    }
-    remove(gameDir, to, false);
     std::error_code ec;
     if (!player::character_store::copy(src / "Player.plr", dst / "Player.plr")) {
         return false;
@@ -668,6 +659,72 @@ bool copy(const fs::path& gameDir, std::string_view from, std::string_view to)
         }
     }
     return ok;
+}
+
+/// `staged` put in the place of `dst`'s game, which stays as it was if that can't be done. (What else is in `dst` stays there.)
+bool putInPlace(const fs::path& staged, const fs::path& dst)
+{
+    fs::path aside = dst;
+    aside += ".replaced";
+    std::error_code ec;
+    fs::remove_all(aside, ec);
+    fs::rename(dst, aside, ec);
+    if (ec) {
+        return false; // (a file in it held open)
+    }
+    fs::rename(staged, dst, ec);
+    if (ec) {
+        std::error_code back;
+        fs::rename(aside, dst, back);
+        return false;
+    }
+    for (const auto& e : fs::directory_iterator(aside, ec)) {
+        std::error_code one;
+        const std::string name = pathUtf8(e.path().filename());
+        if (e.is_regular_file(one) && !util::equalsNoCase(name, "Player.plr") && !util::equalsNoCase(name, "Player.modbars")) {
+            fs::rename(e.path(), dst / e.path().filename(), one);
+        }
+    }
+    fs::remove_all(aside, ec);
+    return true;
+}
+
+} // namespace
+
+bool copy(const fs::path& gameDir, std::string_view from, std::string_view to)
+{
+    const fs::path src = gameDir / "Save" / from;
+    const fs::path dst = gameDir / "Save" / to;
+    std::error_code ec;
+    fs::path aside = dst;
+    aside += ".replaced";
+    if (!fs::exists(dst / "Player.plr", ec) && fs::exists(aside / "Player.plr", ec)) {
+        // (noxcpp: stopped between putInPlace's two moves: the slot's game back first)
+        fs::remove(dst, ec); // (only while empty)
+        fs::rename(aside, dst, ec);
+    }
+    if (!makeFolder(dst)) {
+        return false;
+    }
+    // (noxcpp: made whole beside the slot before anything of the slot goes, where the exe empties it first: a copy that
+    // fails, a full disk's or for a file held open, leaves the save that was there.)
+    fs::path staged = dst;
+    staged += ".new";
+    fs::remove_all(staged, ec);
+    if (!fs::create_directory(staged, ec) || !copyInto(src, staged)) {
+        fs::remove_all(staged, ec);
+        return false;
+    }
+    // (noxcpp: the slot about to be written over kept first, when its copy is due: save_backups.hpp. It moves the folder.)
+    player::save_backups::beforeGameReplace(dst);
+    if (makeFolder(dst) && putInPlace(staged, dst)) {
+        return true;
+    }
+    // Its folder can't be moved: emptied and filled, as the exe does.
+    remove(gameDir, to, false);
+    const bool copied = copyInto(src, dst);
+    fs::remove_all(staged, ec);
+    return copied;
 }
 
 } // namespace saves

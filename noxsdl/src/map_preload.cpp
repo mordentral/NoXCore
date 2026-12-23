@@ -4,6 +4,7 @@
 #include "light_occluders.hpp"
 #include "map_view.hpp"
 
+#include "noxcore/map/map_objects.hpp"
 #include "noxcore/map/objects.hpp"
 #include "noxcore/map/xfer.hpp"
 #include "noxcore/things/object_class.hpp"
@@ -157,18 +158,8 @@ SpriteCache::MapImages MapView::preloadList(const nox::map::MapFile& map, ThingA
         }
     };
     try {
-        const auto toc = nox::map::decodeSection<nox::map::ObjectTOC>(map);
-        std::map<std::uint16_t, std::string_view> typeNames;
-        for (const auto& e : toc.entries) {
-            typeNames[e.id] = e.name;
-        }
-        const auto records = nox::map::decodeSection<nox::map::ObjectData>(map).records;
-        std::vector<nox::map::ObjectXfer> xfers;
-        xfers.reserve(records.size());
-        for (const auto& r : records) {
-            xfers.push_back(nox::map::ObjectXfer::parse(r.data));
-        }
-        for (const auto& root : nox::map::buildObjectTree(xfers)) {
+        const auto [typeNames, records, xfers, tops] = nox::map::decodeObjects(map);
+        for (const auto& root : tops) {
             const auto typeName = typeNames.find(records[root.record].tocId);
             if (typeName == typeNames.end()) {
                 continue;

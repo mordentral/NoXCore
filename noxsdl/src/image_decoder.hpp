@@ -76,6 +76,7 @@ struct DecodeJob {
     /// A picture without its painted shadow (its index: kWithoutShadow): the shadow to take out of the
     /// original's pixels. (Not in the key: it goes with the index.)
     std::shared_ptr<const nox::video::ShadowMask> without;
+    bool withoutIsOwn = false; ///< it's of the HD picture's own pixels
 
     using Key = std::tuple<DecodeKind, std::int32_t, std::uint32_t, std::string>;
     Key key() const { return {kind, index, colour, cacheKey}; }

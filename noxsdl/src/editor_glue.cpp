@@ -4,6 +4,7 @@
 // client side), a session's private test in a second noxcore, and the editor's own frame and close.
 
 #include "app.hpp"
+#include "exe_dir.hpp"
 #include "game_data_swap.hpp"
 #include "editor/close_plan.hpp"
 #include "editor/editor_settings.hpp"
@@ -758,8 +759,7 @@ std::string startPrivateTest(App& app, const editor::PlayTestRequest& req)
         SDL_DestroyProcess(app.privateTest);
         app.privateTest = nullptr;
     }
-    const char* base = SDL_GetBasePath();
-    const fs::path dir = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
+    const fs::path dir = exeFolder();
     const fs::path exe = app.exePath.has_filename() ? dir / app.exePath.filename() : dir / "noxcore.exe";
     const char* mode = req.mode == 0x20 ? "ctf" : req.mode == 0x40 ? "flagball" : req.mode == 0x10 ? "kotr" : req.mode == 0x400 ? "elimination" : "arena";
     std::vector<std::string> args = {pathText(exe), "--host", pathText(req.map), "--host-port", "0", "--host-mode", mode, "--private-test",

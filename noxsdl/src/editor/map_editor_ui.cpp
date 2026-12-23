@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <span>
 #include <set>
 
 namespace fs = std::filesystem;
@@ -289,7 +290,7 @@ void MapEditor::mainMenu()
             std::error_code ec;
             std::vector<std::string> names;
             for (const auto& e : fs::directory_iterator(ctx_.prefDir / "layouts", ec)) {
-                if (e.path().extension() == ".ini") names.push_back(e.path().stem().string());
+                if (e.path().extension() == ".ini") names.push_back(nox::pathUtf8(e.path().stem()));
             }
             std::ranges::sort(names);
             for (const auto& n : names) {
@@ -300,13 +301,19 @@ void MapEditor::mainMenu()
             ImGui::SetNextItemWidth(140 * imgui_->scale());
             ImGui::InputTextWithHint("##layoutname", NOX_TRC("editor.menu.layout_name_hint", "name"), layoutBuf_, sizeof layoutBuf_);
             ImGui::SameLine();
-            if (ImGui::Button(NOX_TRI("editor.menu.save_layout", "Save Layout")) && layoutBuf_[0] != 0 && !ctx_.screenshotRun) {
+            ImGui::BeginDisabled(!nox::isPlainFileName(layoutBuf_));
+            if (ImGui::Button(NOX_TRI("editor.menu.save_layout", "Save Layout")) && !ctx_.screenshotRun) {
                 std::size_t n = 0;
                 const char* ini = ImGui::SaveIniSettingsToMemory(&n);
                 fs::create_directories(ctx_.prefDir / "layouts", ec);
-                std::ofstream(ctx_.prefDir / "layouts" / (std::string(layoutBuf_) + ".ini"), std::ios::binary).write(ini, static_cast<std::streamsize>(n));
-                status(nox::l10n::format(NOX_TR("editor.status.layout_saved", "Layout saved as {name}"), {{"name", layoutBuf_}}));
+                const fs::path file = ctx_.prefDir / "layouts" / fs::path(reinterpret_cast<const char8_t*>((std::string(layoutBuf_) + ".ini").c_str()));
+                if (nox::ReplaceFailure why; nox::tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(ini), n), ".tmp", &why)) {
+                    status(nox::l10n::format(NOX_TR("editor.status.layout_saved", "Layout saved as {name}"), {{"name", layoutBuf_}}));
+                } else {
+                    status(nox::l10n::format(NOX_TR("content.common.cant_save", "Couldn't save it: {error}"), {{"error", why.error.message()}}));
+                }
             }
+            ImGui::EndDisabled();
             ImGui::EndMenu();
         }
         menuItem("window.resetLayout");

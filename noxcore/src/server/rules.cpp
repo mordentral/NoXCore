@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <sstream>
 
 namespace nox::server {
 
@@ -38,29 +39,7 @@ constexpr std::array<Section, 7> kSections{{
 }};
 
 /// A line's words: split at blanks, a quoted word whole.
-std::vector<std::string> wordsOf(const std::string& line)
-{
-    std::vector<std::string> out;
-    std::size_t i = 0;
-    while (i < line.size()) {
-        while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r' || line[i] == '\n')) {
-            ++i;
-        }
-        if (i >= line.size()) {
-            break;
-        }
-        if (line[i] == '"') {
-            const auto end = line.find('"', i + 1);
-            out.push_back(line.substr(i + 1, end == std::string::npos ? std::string::npos : end - i - 1));
-            i = end == std::string::npos ? line.size() : end + 1;
-        } else {
-            const auto end = line.find_first_of(" \t\r\n", i);
-            out.push_back(line.substr(i, end == std::string::npos ? std::string::npos : end - i));
-            i = end == std::string::npos ? line.size() : end;
-        }
-    }
-    return out;
-}
+std::vector<std::string> wordsOf(const std::string& line) { return util::quotedWords(line, " \t\r\n"); }
 
 const RuleItem* itemByThing(const std::vector<RuleItem>& items, std::string_view thing)
 {
@@ -379,10 +358,7 @@ bool writeRules(const RuleFolders& at, const std::string& file, const RuleSet& r
         fs::create_directories(at.saved, ec); // (a mod's map's: its folder in the mod's saved data, made as it's needed)
     }
     const fs::path path = at.saved / lowered(file);
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        return false;
-    }
+    std::ostringstream out;
     for (const auto& l : rules.other) {
         out << l << '\n';
     }
@@ -417,7 +393,13 @@ bool writeRules(const RuleFolders& at, const std::string& file, const RuleSet& r
             }
         }
     }
-    return static_cast<bool>(out);
+    const std::string text = std::move(out).str();
+    try {
+        rewriteFileBytes(path, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+    } catch (const std::exception&) {
+        return false;
+    }
+    return true;
 }
 
 std::vector<std::string> ruleSets(const fs::path& mapsDir, const std::string& map)

@@ -1,6 +1,7 @@
 // The .map file container: header, CRC block and the list of named raw sections.
 #pragma once
 
+#include <optional>
 #include <cstdint>
 #include <filesystem>
 #include <span>
@@ -51,5 +52,15 @@ std::vector<std::uint8_t> serializeMapFile(const MapFile& map);
 
 /// Reads and decrypts a .map file.
 MapFile loadMapFile(const std::filesystem::path& path);
+
+/// A section decoded, or none when the file lacks it.
+template <class Section>
+std::optional<Section> optionalSection(const MapFile& map)
+{
+    if (!map.find(Section::kName)) {
+        return std::nullopt;
+    }
+    return decodeSection<Section>(map);
+}
 
 } // namespace nox::map

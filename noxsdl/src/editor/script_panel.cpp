@@ -37,6 +37,7 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <span>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -656,6 +657,8 @@ void ScriptPanel::documentOpened()
         }
     }
     good_ = me::sidecarScriptDebug(ed_.sidecar_);
+    ++goodSerial_;
+    functionNamesFor_.reset();
     readOnlyRev_.reset();
     synced_.reset();
     typing_ = false;
@@ -697,10 +700,29 @@ void ScriptPanel::commit()
     ed_.perform(me::Op{me::opLabel(ol::kEditScript), {me::SetScriptSource{std::move(text)}}});
     if (watching_) {
         // The watched file follows the editor's text (its own write isn't a change from outside).
-        std::ofstream(watched_, std::ios::binary | std::ios::trunc) << *synced_;
-        std::error_code ec;
-        watchedTime_ = fs::last_write_time(watched_, ec);
-        watchedSize_ = fs::file_size(watched_, ec);
+        if (writeWatched(*synced_)) {
+            std::error_code ec;
+            watchedTime_ = fs::last_write_time(watched_, ec);
+            watchedSize_ = fs::file_size(watched_, ec);
+        }
+    }
+}
+
+bool ScriptPanel::writeWatched(const std::string& text)
+{
+    nox::ReplaceFailure why;
+    if (nox::tryReplaceFileBytes(watched_, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()), ".tmp", &why)) {
+        return true;
+    }
+    ed_.status(nox::l10n::format(NOX_TR("content.common.cant_save", "Couldn't save it: {error}"), {{"error", why.error.message()}}));
+    return false;
+}
+
+void ScriptPanel::storeForRecovery(me::Sidecar& side) const
+{
+    const std::optional<std::string> typed = typing_ ? std::optional(code_.text()) : std::nullopt;
+    if (typed || ed_.doc_.scriptSource) {
+        me::storeScriptInSidecar(side, typed ? typed : ed_.doc_.scriptSource, good_ ? &*good_ : nullptr);
     }
 }
 
@@ -842,6 +864,9 @@ void ScriptPanel::noteMigration(const std::optional<sc::CallOrderMigration>& mig
 
 void ScriptPanel::compileNow()
 {
+    if (!ed_.doc_.scriptSource && recovered_.empty() && !typing_ && !ed_.doc_.script.code.empty()) {
+        return; // (the map's script not decompiled yet, or it can't be: no empty source checked in its place)
+    }
     const std::string text = typing_ ? code_.text() : shownSource();
     const bool allow = allowNoxCore();
     if (compiled_ && text == compiledText_ && allow == compiledAllow_) {
@@ -853,6 +878,7 @@ void ScriptPanel::compileNow()
     last_ = me::compileForDocument(ed_.doc_, text, allow, &gameArgValues()); // (the lint checks the builtins' values too)
     if (last_.ok()) {
         good_ = last_.debug;
+        ++goodSerial_;
     }
     std::vector<editor::CodeEditor::Marker> markers;
     for (const auto& d : last_.diagnostics) {
@@ -1390,7 +1416,7 @@ void ScriptPanel::setWatch(bool on)
     if (!fs::exists(watched_, ec)) {
         ensureSource();
         fs::create_directories(watched_.parent_path(), ec);
-        std::ofstream(watched_, std::ios::binary) << shownSource();
+        writeWatched(shownSource());
     }
     watchedTime_ = fs::last_write_time(watched_, ec);
     watchedSize_ = fs::file_size(watched_, ec);
@@ -1497,9 +1523,16 @@ void ScriptPanel::gotoDefinition(std::string_view word)
     ed_.status(nox::l10n::format(NOX_TR("editor.script.status.no_definition", "No definition of {name} (compile the script for its names)"), {{"name", word}}));
 }
 
-std::vector<std::string> ScriptPanel::functionNames() const
+const std::vector<std::string>& ScriptPanel::functionNames() const
 {
-    std::vector<std::string> out;
+    // (Every function picker shown asks at every frame.)
+    const std::pair key{goodSerial_, ed_.history_.revision()};
+    if (functionNamesFor_ == key) {
+        return functionNames_;
+    }
+    functionNamesFor_ = key;
+    std::vector<std::string>& out = functionNames_;
+    out.clear();
     if (good_) {
         for (const auto& f : good_->functions) out.push_back(f.name);
     } else if (!ed_.doc_.script.code.empty()) {
@@ -1516,7 +1549,7 @@ std::vector<std::string> ScriptPanel::functionNames() const
 bool ScriptPanel::functionPicker(const char* label, std::string& function)
 {
     bool changed = false;
-    const auto names = functionNames();
+    const auto& names = functionNames();
     const bool known = function.empty() || std::ranges::find(names, function) != names.end();
     const std::string preview = function.empty() ? NOX_TR("editor.script.fn.none", "(none)")
                                 : known          ? function

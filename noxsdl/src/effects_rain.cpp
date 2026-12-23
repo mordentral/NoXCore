@@ -13,21 +13,20 @@
 #include "effects.hpp"
 #include "effects_draw.hpp"
 
+#include "noxcore/server/physics.hpp"
+
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace noxsdl {
 
 namespace {
 
-/// sincosTable16 entry times `r`, over 16 and rounded toward zero, as the game's
+/// The game's circle table (sinCos16) times `r`, over 16 and rounded toward zero, as the game's
 /// `(v * r + (v * r >> 31 & 15)) >> 4`.
 std::pair<int, int> circle16(int angle, int r)
 {
-    const double a = 2 * std::numbers::pi * (angle & 0xFF) / 256.0;
-    const int c = static_cast<int>(std::lround(16 * std::cos(a)));
-    const int s = static_cast<int>(std::lround(16 * std::sin(a)));
+    const auto [c, s] = nox::server::sinCos16(angle);
     return {c * r / 16, s * r / 16};
 }
 

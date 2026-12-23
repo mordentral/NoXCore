@@ -27,11 +27,6 @@ constexpr std::array<float, 4> kStrength{1.5f, 1.15f, 1.1f, 1.0f};
 constexpr float kPlainEdge = 0.3f;
 constexpr float kOff = 0.5f; // relief.frag.hlsl's, in the corners' packed numbers
 
-SDL_GPUTexture* gpuTexture(SDL_Texture* texture)
-{
-    return texture ? static_cast<SDL_GPUTexture*>(SDL_GetPointerProperty(SDL_GetTextureProperties(texture), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr)) : nullptr;
-}
-
 /// Whether two things' boxes meet, or as good as.
 bool meet(const Relief::Stand& a, const Relief::Stand& b)
 {
@@ -278,12 +273,9 @@ bool Relief::ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light)
     return true;
 }
 
-void Relief::quad(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* texture, const SDL_FRect& whole, const SDL_FRect& from,
-                  const SDL_FRect& dst, const Drawn& drawn, bool who)
+void Relief::quad(const Camera& camera, float tw, float th, const SDL_FRect& whole, const SDL_FRect& from, const SDL_FRect& dst, const Drawn& drawn, bool who)
 {
-    float tw = 0;
-    float th = 0;
-    if (!SDL_GetTextureSize(texture, &tw, &th) || whole.w <= 0 || whole.h <= 0) {
+    if (!(tw > 0 && th > 0 && whole.w > 0 && whole.h > 0)) {
         return;
     }
     // Each corner has where it is in the picture (0-1) with the picture's size in its whole part, or which thing it's of;
@@ -310,25 +302,43 @@ void Relief::quad(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* tex
         const SDL_FColor thing{number, 0, high, what};
         return SDL_Vertex{{x, y}, who ? thing : place, {tx / tw, ty / th}};
     };
-    const SDL_Vertex v[4] = {corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)};
-    constexpr int kQuad[6] = {0, 1, 2, 0, 2, 3};
-    SDL_RenderGeometry(renderer, texture, v, 4, kQuad, 6);
+    const int at = static_cast<int>(vertices_.size());
+    vertices_.insert(vertices_.end(), {corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)});
+    indices_.insert(indices_.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
 }
 
 // The scene's pictures again, in its order, for relief or for which thing is where.
 void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, bool who)
 {
     SDL_SetGPURenderState(renderer, who ? whoState_ : state_);
+    // (Those that come one after another from the same page in one go.)
+    SDL_Texture* page = nullptr;
+    float tw = 0;
+    float th = 0;
+    const auto drawPage = [&] {
+        if (!vertices_.empty()) {
+            SDL_ScaleMode scale = SDL_SCALEMODE_LINEAR;
+            SDL_BlendMode blend = SDL_BLENDMODE_BLEND;
+            SDL_GetTextureScaleMode(page, &scale);
+            SDL_GetTextureBlendMode(page, &blend);
+            SDL_SetTextureScaleMode(page, SDL_SCALEMODE_LINEAR);
+            SDL_SetTextureBlendMode(page, who ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND);
+            SDL_RenderGeometry(renderer, page, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(), static_cast<int>(indices_.size()));
+            SDL_SetTextureScaleMode(page, scale);
+            SDL_SetTextureBlendMode(page, blend);
+        }
+        vertices_.clear();
+        indices_.clear();
+    };
     const auto put = [&](SDL_Texture* texture, const SDL_FRect& whole, const SDL_FRect& from, const SDL_FRect& dst, const Drawn& drawn) {
-        SDL_ScaleMode scale = SDL_SCALEMODE_LINEAR;
-        SDL_BlendMode blend = SDL_BLENDMODE_BLEND;
-        SDL_GetTextureScaleMode(texture, &scale);
-        SDL_GetTextureBlendMode(texture, &blend);
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-        SDL_SetTextureBlendMode(texture, who ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND);
-        quad(renderer, camera, texture, whole, from, dst, drawn, who);
-        SDL_SetTextureScaleMode(texture, scale);
-        SDL_SetTextureBlendMode(texture, blend);
+        if (texture != page) {
+            drawPage();
+            page = texture;
+            if (!SDL_GetTextureSize(page, &tw, &th)) {
+                tw = th = 0;
+            }
+        }
+        quad(camera, tw, th, whole, from, dst, drawn, who);
     };
     if (floor_.texture && !who) {
         Drawn drawn;
@@ -341,6 +351,7 @@ void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, bool who)
             put(part.texture, part.whole, part.from, d.dst, d);
         }
     }
+    drawPage();
     SDL_SetGPURenderState(renderer, nullptr);
 }
 
@@ -374,9 +385,7 @@ void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light,
     SDL_RenderClear(renderer);
     pictures(renderer, camera, false);
     SDL_SetRenderTarget(renderer, previous);
-    static const SDL_BlendMode twice = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_COLOR, SDL_BLENDFACTOR_SRC_COLOR, SDL_BLENDOPERATION_ADD,
-                                                                  SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-    drawOver(renderer, target_, twice);
+    drawOver(renderer, target_, twiceMultiplied());
     // The edges, worked out once and put on twice: as light on the thing's own colours, and a little as it is (screened,
     // as the bloom is: what's bright already takes little of it).
     SDL_SetRenderTarget(renderer, target_);

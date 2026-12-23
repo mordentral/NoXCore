@@ -7,7 +7,8 @@
 // Written whole on the store's own writer thread, in order (<file>.tmp, then renamed over it), so
 // a put never stalls the frame; a get or list of a key whose write is still queued answers from the
 // queue. A bad file (its mark, size, CRC or value wrong) is set aside (<file>.bad-<UTC time>),
-// never half-read. The keys are read once (one walk of the folder, at the first call) and kept,
+// never half-read; one that can't be read at the moment (another program holds it) stays where it is
+// and the get says so. The keys are read once (one walk of the folder, at the first call) and kept,
 // and so is each value once read whole (or put): a get after that answers from memory (a file
 // changed on disk while the game runs isn't seen till the next start).
 // One store a folder a process, shared by every game of the mod the process runs (a pool runs
@@ -17,6 +18,7 @@
 
 #include "value_codec.hpp"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -66,9 +68,9 @@ public:
     static std::optional<std::string> keyOf(std::string_view text);
 
     struct Got {
-        enum class State : std::uint8_t { Missing, Found, Damaged } state = State::Missing;
+        enum class State : std::uint8_t { Missing, Found, Damaged, Busy } state = State::Missing;
         std::vector<std::uint8_t> payload; ///< (Found) value_codec's bytes
-        std::string why;                   ///< (Damaged) what was wrong, where it went
+        std::string why;                   ///< (Damaged) what was wrong, where it went; (Busy) what couldn't be read
     };
     Got get(std::string_view key);
     /// Empty: queued; else why not ("full", "busy").
@@ -131,6 +133,8 @@ private:
     /// writer's failures and a damaged file's setting aside.
     std::map<std::string, Cached, std::less<>> cache_;
     std::size_t cachedBytes_ = 0;
+    /// Keys whose file couldn't be read: until when a get answers so at once (its tries hold up the game).
+    std::map<std::string, std::chrono::steady_clock::time_point, std::less<>> busyUntil_;
     std::map<std::string, std::uint64_t, std::less<>> locks_;
     std::vector<std::string> errors_;
 };

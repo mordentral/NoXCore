@@ -527,9 +527,9 @@ void exitCollide(Fight& fight, ServerObject& exit, ServerObject* other)
         return; // (noxcpp: a mode holding the exit for now)
     }
     if (other->player->laysGlyphs()) {
-        for (auto& [extent, o] : world.objects()) {
-            if (o.owner == other->extent && o.typeName == "Glyph" && o.holder == 0 && !o.pendingDelete) {
-                o.pendingDelete = true;
+        for (ServerObject* o : world.objectsOfType("Glyph")) {
+            if (o->owner == other->extent && o->holder == 0 && !o->pendingDelete) {
+                o->pendingDelete = true;
                 if (other->player->curTraps != 0) {
                     --other->player->curTraps;
                 }

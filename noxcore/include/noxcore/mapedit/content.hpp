@@ -8,11 +8,15 @@
 // only with "show all", since a map the game re-saves would lose them.
 #pragma once
 
+#include "noxcore/util/text.hpp"
+
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace nox::things {
@@ -71,6 +75,11 @@ struct ContentCatalog {
     /// Each folder's own name (its path's last part) as shown, by index into `folders` (made once
     /// by build, in the language in use then: the tree draws these every frame).
     std::vector<std::string> folderNames;
+    /// Each folder's parent (an index into `folders`; -1: at the top) and how many entries it and its sub-folders hold.
+    std::vector<std::int32_t> folderParents;
+    std::vector<std::uint32_t> folderCounts;
+    /// The entries by name (the first of a name).
+    std::unordered_map<std::string, std::uint32_t, util::StringHash, std::equal_to<>> byName;
 
     static ContentCatalog build(const things::ThingDb& things);
     /// Gives every entry its display name (thingDisplayName), which search then matches too.

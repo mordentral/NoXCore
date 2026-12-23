@@ -120,9 +120,26 @@ function loot.ground(): { [number]: any }
 	return ground
 end
 
--- An item gone without a pickup's word: out of the ground's index (its net code's entry is
--- checked as it's read).
+-- Each item lying with sparks: item id -> { op, x, y, every, next (frame) }; picked up or gone,
+-- its entry goes.
+local shown: { [number]: any } = {}
+local count = 0
+local beat: number? = nil
+
+local function hide(id: number)
+	if shown[id] then
+		shown[id] = nil
+		count -= 1
+	end
+end
+
+-- An item gone without a pickup's word: its sparks end, and it's out of the ground's index.
 function loot.forget(id: number)
+	hide(id)
+	local g = ground[id]
+	if g and byCode[g.code] == id then
+		byCode[g.code] = nil
+	end
 	ground[id] = nil
 	unplace(id)
 end
@@ -482,13 +499,14 @@ end
 
 -- ---- On the ground
 
--- Each item lying with sparks: item id -> { op, x, y, every, next (frame) }. One beat for all
--- of them (every quarter second) sends those due; picked up, an item's entry goes.
-local shown: { [number]: any } = {}
-local count = 0
-local beat: number? = nil
-
+-- One beat for all the items with sparks (every quarter second) sends those due.
 local function pulse()
+	if count == 0 then
+		-- (none left: the next one starts it again)
+		nox.cancelTimer(beat :: number)
+		beat = nil
+		return
+	end
 	local now = nox.frame()
 	for _, e in shown do
 		if now >= e.next then
@@ -512,13 +530,6 @@ local function showOnGround(id: number, rarity: string, x: number, y: number)
 		if not beat then
 			beat = nox.every(8, pulse)
 		end
-	end
-end
-
-local function hide(id: number)
-	if shown[id] then
-		shown[id] = nil
-		count -= 1
 	end
 end
 

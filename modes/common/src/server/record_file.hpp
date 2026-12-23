@@ -3,15 +3,17 @@
 // (Internal to the modes' sources.)
 #pragma once
 
+#include "noxcore/io/file.hpp"
+
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
+#include <span>
 #include <sstream>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace nox::server::detail {
@@ -61,18 +63,12 @@ void saveRecordLines(const std::filesystem::path& file, const std::vector<Record
     if (file.empty()) {
         return;
     }
-    const std::filesystem::path temp = file.string() + ".new";
-    {
-        std::ofstream out(temp, std::ios::trunc);
-        for (const Record& r : records) {
-            out << toLine(r) << '\n';
-        }
-        if (!out) {
-            return;
-        }
+    std::string text;
+    for (const Record& r : records) {
+        text += toLine(r);
+        text += '\n';
     }
-    std::error_code ec;
-    std::filesystem::rename(temp, file, ec);
+    tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()), ".new");
 }
 
 } // namespace nox::server::detail

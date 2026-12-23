@@ -254,9 +254,9 @@ void drawKillFeed(App& app)
             return s ? std::optional<nox::things::ImageRef>(s->icon) : std::nullopt;
         };
         // Kind 1: `weapon` is a thing type id (1-based).
-        if (k.kind == 1 && k.weapon >= 1 && k.weapon <= app.things.things.size()) {
-            if (const auto& img = app.things.things[k.weapon - 1u].prettyImage) {
-                return img;
+        if (k.kind == 1) {
+            if (const auto* t = app.things.byTypeId(k.weapon); t && t->prettyImage) {
+                return t->prettyImage;
             }
         } else if (k.kind == 2) {
             switch (k.weapon) {

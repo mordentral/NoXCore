@@ -4,6 +4,9 @@
 
 #include "noxcore/strings/l10n.hpp"
 
+#include "noxcore/io/file.hpp"
+#include <span>
+#include <sstream>
 #include <imgui.h>
 
 #include <algorithm>
@@ -33,6 +36,12 @@ const SDL_DialogFileFilter* packFileFilter()
 }
 
 fs::path pathFromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+
+fs::path exeDir()
+{
+    const char* base = SDL_GetBasePath();
+    return base ? pathFromUtf8(base) : fs::path();
+}
 
 std::string utf8(const fs::path& p)
 {
@@ -93,12 +102,15 @@ void loadSettings(const fs::path& file, Settings& s)
 
 void saveSettings(const fs::path& file, const Settings& s)
 {
-    std::ofstream out(file, std::ios::trunc);
+    std::ostringstream out;
     out << "gameDir=" << s.gameDir << "\npackPath=" << s.packPath << "\noutDir=" << s.outDir
         << "\nextractDir=" << s.extractDir << "\nsaveDir=" << s.saveDir << "\nzoom=" << s.zoom
         << "\nbackground=" << s.background << "\nspeed=" << s.speed << "\ncompare=" << s.compare
         << "\ntheme=" << s.theme << "\nuiScale=" << s.uiScalePercent << "\nfloating=" << (s.floating ? 1 : 0)
         << "\nmodsDir=" << s.modsDir << "\ncharactersDir=" << s.charactersDir << "\npackId=" << s.packId << "\n";
+    // (Whole or not at all: a write cut short leaves the settings as they were.)
+    const std::string text = out.str();
+    nox::tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
 // ------------------------------------------------------------------------------------- dialogs

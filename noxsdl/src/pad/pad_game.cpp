@@ -14,6 +14,7 @@
 // What the pad holds is let go whenever InputBindings::releaseAll is (the pad's layer sees its
 // releases() move on), as the keys' are.
 #include "app.hpp"
+#include "../exe_dir.hpp"
 #include "backend_hooks.hpp"
 #include "cursor_pick.hpp"
 #include "pad/pad_mod_windows.hpp"
@@ -25,6 +26,7 @@
 
 #include "noxcore/io/file.hpp"
 
+#include <span>
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -105,14 +107,13 @@ void padRumbleFrame(App& app)
 
 void startPads(App& app)
 {
-    const char* base = SDL_GetBasePath();
+    const auto exeDir = exeFolder();
     if (!app.padScript.empty()) {
         // (A test's made-up pad: its events whether the window has the focus or not, a hidden
         // window's never has it.)
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     }
-    if (!app.pads.init(base ? std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "gamecontrollerdb.txt"
-                            : std::filesystem::path())) {
+    if (!app.pads.init(exeDir.empty() ? exeDir : exeDir / "gamecontrollerdb.txt")) {
         return;
     }
     loadPadConfig(app);
@@ -203,13 +204,14 @@ const pad::HudPrompts* padHudPrompts(App& app)
 bool savePadConfig(const App& app)
 {
     const auto path = padConfigPath(app);
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    out << pad::formatPadConfig(app.padConfig);
-    if (!out) {
-        SDL_Log("%s: couldn't write it", nox::pathUtf8(path).c_str());
+    const std::string text = pad::formatPadConfig(app.padConfig);
+    try {
+        nox::rewriteFileBytes(path, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+        return true;
+    } catch (const std::exception& ex) {
+        SDL_Log("%s: couldn't write it: %s", nox::pathUtf8(path).c_str(), ex.what());
         return false;
     }
-    return true;
 }
 
 bool padGameInput(const App& app)
@@ -218,7 +220,7 @@ bool padGameInput(const App& app)
            !(app.quitMenu && app.quitMenu->isOpen()) && !(app.chat && app.chat->isOpen()) &&
            !(app.console && app.console->isOpen()) && !(app.options && app.options->isOpen()) &&
            !(app.inputConfig && app.inputConfig->isOpen()) && !(app.controllerWindow && app.controllerWindow->isOpen()) &&
-           !shadowSetupAsking(app);
+           !shadowSetupHasInput(app);
 }
 
 bool padHasMenus(const App& app)
@@ -226,7 +228,7 @@ bool padHasMenus(const App& app)
     if (editorHasInput(app)) {
         return false;
     }
-    if (!app.live || app.joinWaiting || (app.movie && app.movie->active()) || shadowSetupAsking(app)) {
+    if (!app.live || app.joinWaiting || (app.movie && app.movie->active()) || shadowSetupHasInput(app)) {
         return true;
     }
     // (and the game's windows that own Escape: the message of the day, the host's Server Settings,

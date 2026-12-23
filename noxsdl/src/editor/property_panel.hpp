@@ -58,6 +58,8 @@ void drawLightCone(ImDrawList* dl, const std::function<ImVec2(float, float)>& to
 
 class PropertyPanel {
 public:
+    /// What it keeps of the types let go (other tables take their place).
+    void forgetGameData();
     explicit PropertyPanel(MapEditor& editor);
     ~PropertyPanel();
     PropertyPanel(const PropertyPanel&) = delete;
@@ -92,6 +94,7 @@ private:
     using Apply = std::function<void(const nox::mapedit::FieldDesc&, const nox::mapedit::FieldValue&, std::uint64_t mask)>;
 
     void header(const std::vector<nox::mapedit::ObjId>& ids);
+    bool oldRecord(nox::mapedit::ObjId id) const;
     void fieldList(const std::vector<nox::mapedit::SharedField>& fields, const Apply& apply, const std::string& itemType,
                    std::optional<nox::mapedit::WorldPoint> origin, bool multi, const std::string& scope);
     void fieldWidget(const nox::mapedit::SharedField& f, const Apply& apply, const std::string& itemType,
@@ -184,6 +187,18 @@ private:
     mutable std::unordered_map<std::string, std::string> displayLower_;
     nox::mapedit::LinkIndex links_;                  ///< (links(): built for linksRevision_)
     std::uint64_t linksRevision_ = ~0ull;
+    std::unordered_map<std::uint32_t, nox::mapedit::ObjId> worldByExtent_; ///< (the overlay's: the first world object with each extent)
+    std::uint64_t worldByExtentRevision_ = ~0ull;
+    /// Several objects' shared fields, as of the document's revision (one object's are read at every frame).
+    struct SharedKept {
+        std::vector<nox::mapedit::ObjId> ids;
+        std::uint64_t revision = 0;
+        std::vector<nox::mapedit::SharedField> fields;
+        std::map<std::string, int> types; ///< how many of each type
+        bool old = false;                 ///< one of them is an older version's record
+    };
+    std::optional<SharedKept> shared_;
+    const SharedKept& sharedOf(const std::vector<nox::mapedit::ObjId>& ids);
 
     // The gizmos.
     enum class Gizmo { None, MoveA, MoveB, MoveFree, Rotate };

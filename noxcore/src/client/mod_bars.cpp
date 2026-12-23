@@ -1,4 +1,5 @@
 // The mod abilities' places on a mod's own characters' bars (mod_bars.hpp).
+#include "noxcore/util/text.hpp"
 #include "noxcore/client/mod_bars.hpp"
 
 #include "noxcore/client/character_notes.hpp"
@@ -28,12 +29,6 @@ std::string clean(std::string_view text)
     return character_notes::cleanText(text, kMaxText);
 }
 
-std::string lower(std::string s)
-{
-    std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return s;
-}
-
 std::optional<int> number(std::string_view s)
 {
     int v = 0;
@@ -58,8 +53,8 @@ bool inFolder(const std::filesystem::path& character, const std::filesystem::pat
     if (character.empty() || folder.empty()) {
         return false;
     }
-    const std::string file = lower(character.lexically_normal().generic_string());
-    std::string saves = lower(folder.lexically_normal().generic_string());
+    const std::string file = util::lowered(character.lexically_normal().generic_string());
+    std::string saves = util::lowered(folder.lexically_normal().generic_string());
     if (!saves.ends_with('/')) {
         saves += '/';
     }

@@ -112,6 +112,9 @@ public:
     {
         retryAtFrame_ = false;
         flush();
+        if (transfer_ && uploads_.empty() && SDL_GetTicks() - flushedMs_ > kIdleMs) {
+            releaseStaging();
+        }
     }
     /// A page's textures let go (its wrapper destroyed, then the GPU textures; SDL keeps them till
     /// the GPU is done with them). Its slot is reused.
@@ -187,6 +190,11 @@ private:
     std::vector<Upload> uploads_;
     SDL_GPUTransferBuffer* transfer_ = nullptr;
     std::uint32_t transferSize_ = 0;
+    /// The upload buffers let go once nothing has gone up for a while: a map's load leaves them at
+    /// their largest, tens of MB, for the few images a game asks for after it.
+    void releaseStaging();
+    static constexpr std::uint64_t kIdleMs = 5000;
+    std::uint64_t flushedMs_ = 0;
     std::size_t bytes_ = 0;
     std::size_t usedBytes_ = 0;
     bool failed_ = false; ///< a page couldn't be made (logged once)

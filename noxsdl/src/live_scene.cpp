@@ -209,7 +209,6 @@ float drawnHeight(const App& app, std::uint16_t netCode, const nox::client::Draw
 void sightBlockers(App& app, std::vector<SightMap::Blocker>& out)
 {
     namespace ObjectClass = nox::things::ObjectClass;
-    constexpr std::uint32_t kGate = 4; // the GATE subclass
     if (!app.live) {
         return;
     }
@@ -221,7 +220,7 @@ void sightBlockers(App& app, std::vector<SightMap::Blocker>& out)
         const auto p = app.interpolator.position(netCode, d);
         const std::uint32_t key = SightMap::liveKey(netCode);
         if (a->classes & ObjectClass::Door) {
-            if (!(a->subclasses & kGate)) {
+            if (!(a->subclasses & nox::things::ObjectSubclass::DoorGate)) {
                 const SDL_Point leaf = doorLeaf(d.special.value_or(0));
                 out.push_back({p.x, p.y, p.x + static_cast<float>(leaf.x), p.y + static_cast<float>(leaf.y), 0, 0, 0, key});
             }
@@ -1078,10 +1077,13 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     // net code (extent | 0x8000). Not round an invisible one unless we see the invisible.
     Anchors staticAnchors;
     if (app.view) {
-        for (const auto& [extent, st] : client.world().game().statics) {
-            if (!st.buffs || *st.buffs == 0) {
+        const auto& states = client.world().game().statics;
+        for (const std::uint16_t extent : app.view->enchantedStatics()) {
+            const auto state = states.find(extent);
+            if (state == states.end() || state->second.buffs.value_or(0u) == 0) {
                 continue;
             }
+            const auto& st = state->second;
             const auto o = app.view->staticLook(extent);
             if (!o || !o->art || hiddenWhileOff(*o->art, o->enabled)) {
                 continue;
@@ -1172,7 +1174,7 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
         const float y = at.y - bear->halfHeight - bear->z;
         const auto netCode = static_cast<std::uint16_t>(kFirstBear + i);
         Anchor anchor{at.x, at.y, x, y, app.sprites->indexOf(*bear->still)};
-        anchor.typeId = static_cast<std::uint16_t>(app.things.findThing("Bear") - app.things.things.data() + 1);
+        anchor.typeId = app.things.typeId("Bear");
         anchor.direction = 7;
         anchor.buffs = enchant ? kBearBuffs[static_cast<std::size_t>(i)] : 0;
         app.anchors[netCode] = anchor;
@@ -1192,7 +1194,7 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
         const float y = at.y - bear->halfHeight - bear->z;
         const auto netCode = static_cast<std::uint16_t>(kFirstBear - 16 + static_cast<int>(i));
         Anchor anchor{at.x, at.y, x, y, app.sprites->indexOf(*bear->still)};
-        anchor.typeId = static_cast<std::uint16_t>(app.things.findThing("Bear") - app.things.things.data() + 1);
+        anchor.typeId = app.things.typeId("Bear");
         anchor.direction = kFacings[i];
         anchor.buffs = (1u << 27) | (i == 7 ? 1u << 26 : 0u);
         app.anchors[netCode] = anchor;
@@ -1214,7 +1216,7 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
         // The first four in a row; the waypoint below, and the mana bomb in the middle.
         anchor.x = std::floor(app.camera.x) + static_cast<float>(i < 4 ? static_cast<int>(i) * 200 - 300 : 0);
         anchor.y = std::floor(app.camera.y) + (i < 4 ? 60.0f : i == 4 ? 200.0f : -150.0f);
-        anchor.typeId = static_cast<std::uint16_t>(def - app.things.things.data() + 1);
+        anchor.typeId = app.things.typeId(def);
         app.anchors[static_cast<std::uint16_t>(0x7FD0 + i)] = anchor;
     }
     // Objects whose own DRAW / CLIENTUPDATE functions make effects, circling the centre.
@@ -1232,7 +1234,7 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
         const float my = std::floor(app.camera.y) + static_cast<float>(std::sin(a) * 110);
         const float x = mx - art->halfWidth;
         const float y = my - art->halfHeight - art->z;
-        const auto typeId = static_cast<std::uint16_t>(def - app.things.things.data() + 1);
+        const auto typeId = app.things.typeId(def);
         Pose pose;
         // Facing along the circle: the 3 x 3 AnimDir grid from the velocity's signs.
         const double vx = -std::sin(a);
@@ -1334,8 +1336,7 @@ void fxDemo(App& app, std::uint32_t frame, std::vector<MapView::SceneSprite>& ex
     }
     if (show("summon")) {
         // MSG_FX_SUMMON: point, id, creature type, facing, duration; a bear over 50 frames.
-        if (const auto* def = app.things.findThing("Bear")) {
-            const int typeId = static_cast<int>(def - app.things.things.data() + 1);
+        if (const int typeId = app.things.typeId("Bear")) {
             auto bytes = bytesOf(Op::FxSummon, {cx, cy, 1, typeId});
             bytes.push_back(64); // facing south
             bytes.push_back(50);  // duration 50, 16-bit little-endian
@@ -1475,8 +1476,10 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
     constexpr std::uint8_t kMonsterDead = 10;
     // The map's own objects lit by an enchantment, as any drawable is (the glow below): an
     // invulnerable one blue, the Light enchantment white, in place of their own light.
-    for (const auto& [extent, st] : app.live->client().world().game().statics) {
-        const std::uint32_t buffs = st.buffs.value_or(0u);
+    const auto& states = app.live->client().world().game().statics;
+    for (const std::uint16_t extent : app.view->enchantedStatics()) {
+        const auto state = states.find(extent);
+        const std::uint32_t buffs = state == states.end() ? 0u : state->second.buffs.value_or(0u);
         if (!(buffs & (kEnchantBlueGlow | kEnchantLight)) || liveCodes.contains(extent)) {
             continue;
         }

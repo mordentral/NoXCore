@@ -112,9 +112,7 @@ void MoviePlayer::vqaTiming(const std::filesystem::path& file)
 bool MoviePlayer::openVqa(const std::filesystem::path& file)
 {
     try {
-        std::ifstream in(file, std::ios::binary);
-        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        std::shared_ptr<const std::vector<std::uint8_t>> data = bytes;
+        const auto data = std::make_shared<const std::vector<std::uint8_t>>(nox::readFileBytes(file));
         vqa_ = std::make_unique<nox::video::VqaDecoder>(data);
         vqaSound_ = std::make_unique<nox::video::VqaAudioDecoder>(data);
     } catch (const std::exception& ex) {
@@ -253,6 +251,12 @@ void MoviePlayer::finish()
     hdSound_.reset();
     vqa_.reset();
     vqaSound_.reset();
+    // (The last picture isn't shown again: an HD movie's would stay held all session.)
+    if (texture_) {
+        SDL_DestroyTexture(texture_);
+        texture_ = nullptr;
+    }
+    std::vector<std::uint8_t>().swap(rgba_);
     state_ = State::Done;
 }
 

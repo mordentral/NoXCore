@@ -278,6 +278,12 @@ struct ThingDb {
     /// names' index when it's of `things` as they stand, else by walking the list: the same
     /// answer either way.)
     const ThingDef* findThing(std::string_view name) const;
+    /// A thing type's number on the wire and in the game's tables: its place in `things`, from 1;
+    /// 0 for none.
+    std::uint16_t typeId(const ThingDef* def) const { return def ? static_cast<std::uint16_t>(def - things.data() + 1) : std::uint16_t{0}; }
+    /// A number's type; null for 0 and any past the last (numbers come off the wire).
+    const ThingDef* byTypeId(std::uint32_t id) const { return id >= 1 && id <= things.size() ? &things[id - 1u] : nullptr; }
+    std::uint16_t typeId(std::string_view name) const { return typeId(findThing(name)); }
     /// The one rebuild of every index and cache of this table: the names' index (each name's
     /// first entry), each thing's class bits (ThingDef::bits), the spells' index (each spell
     /// id's first SPEL record, each record's spell id) and the named images' index. parseThingDb

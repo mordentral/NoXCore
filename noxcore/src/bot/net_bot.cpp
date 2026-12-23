@@ -270,7 +270,8 @@ void viewInto(BotView& v, const client::HeadlessClient& client, const ItemKinds&
 
 std::uint32_t thingClassesById(const things::ThingDb* things, std::uint32_t typeId)
 {
-    return things && typeId != 0 && typeId <= things->things.size() ? things::thingClasses(things->things[typeId - 1u]) : 0;
+    const auto* t = things ? things->byTypeId(typeId) : nullptr;
+    return t ? things::thingClasses(*t) : 0;
 }
 
 NetBot::NetBot(client::PlayerProfile profile, const things::ThingDb& things, const ItemKinds& kinds,

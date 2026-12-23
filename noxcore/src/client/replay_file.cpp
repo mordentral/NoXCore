@@ -1,5 +1,6 @@
 // (noxcpp) Replays' files (replay_file.hpp): the header, the blocks and the trailer; the reader, the
 // folder's rotation and the recorder's writer thread.
+#include "noxcore/util/bytes.hpp"
 #include "noxcore/client/replay_file.hpp"
 
 #include "noxcore/io/file.hpp"
@@ -39,12 +40,7 @@ void putU8(std::vector<std::uint8_t>& out, std::uint8_t v)
     out.push_back(v);
 }
 
-void putU64(std::vector<std::uint8_t>& out, std::uint64_t v)
-{
-    for (int i = 0; i < 8; ++i) {
-        out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
-    }
-}
+using util::putU64;
 
 void putBytes(std::vector<std::uint8_t>& out, std::span<const std::uint8_t> b)
 {

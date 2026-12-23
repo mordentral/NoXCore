@@ -19,33 +19,20 @@ struct PSInput {
     float2 v_uv : TEXCOORD1;
 };
 
-static const float kFalloff = 961.0 * 66.0 / 65536.0; // (as fx_light_shadow's)
-static const float kThreshold = 4.0;
-static const float kRays = 512.0;
-static const float kTurn = 6.28318530718;
+#include "light_row.hlsli"
 
 float4 main(PSInput input) : SV_Target0
 {
     const float2 q = input.v_uv * 2.0 - 1.0; // offset / floor(I)
     const int row = (int)floor(input.v_color.a);
     const float numerator = (input.v_color.a - (float)row) * 64.0;
-    float amount = max(numerator / (1.0 + kFalloff * dot(q, q)) - kThreshold, 0.0) / 32.0;
+    float amount = amountAt(numerator, q);
     float height = 0.9;
     [branch] if (row > 0 && amount > 0.0) {
         const float4 light = u_table.Load(int3((int)kRays, row, 0));
         height = u_table.Load(int3((int)kRays + 1, row, 0)).y;
         const float d = length(q);
-        const float ray = (d > 1e-5 ? atan2(q.y, q.x) : 0.0) / kTurn * kRays - 0.5;
-        const float middle = floor(ray + 0.5);
-        float wall = 0.0, walls = 0.0;
-        for (int i = -1; i <= 1; ++i) {
-            const float narrow = max(0.0, 1.5 - abs(middle + float(i) - ray));
-            const float4 t = u_table.Load(int3((int)(middle + float(i) + kRays) & 511, row, 0));
-            wall += narrow * (d < t.r ? lerp(1.0, t.a, saturate(d * 4.0 - 0.5)) : 0.0);
-            walls += narrow;
-        }
-        const float weak = 1.0 - amount;
-        amount *= (1.0 + light.x * weak * weak * weak) * wall / walls;
+        amount = lifted(amount, light.x) * wallLeft(row, rayAt(q, d), d);
     }
     const float3 way = normalize(float3(-q, max(height, 0.05)));
     const float3 lit = input.v_color.rgb * amount * u_texture.SampleLevel(u_sampler, float2(0.5, 0.5), 0.0).a;

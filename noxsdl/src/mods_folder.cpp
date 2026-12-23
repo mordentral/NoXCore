@@ -1,5 +1,6 @@
 // noxcore.exe's mods folder (mods_folder.hpp).
 #include "mods_folder.hpp"
+#include "exe_dir.hpp"
 
 #include "noxcore/content/content_pack.hpp"
 #include "noxcore/modes/registry.hpp"
@@ -46,8 +47,8 @@ std::filesystem::path modsFolderPath()
     if (!folderOverride().empty()) {
         return folderOverride();
     }
-    const char* base = SDL_GetBasePath();
-    return nox::modes::modsFolder(base ? std::filesystem::path(reinterpret_cast<const char8_t*>(base)) : std::filesystem::current_path());
+    const auto exeDir = exeFolder();
+    return nox::modes::modsFolder(exeDir.empty() ? std::filesystem::current_path() : exeDir);
 }
 
 void loadModsAtStart()

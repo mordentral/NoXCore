@@ -42,6 +42,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "app.hpp"
+#include "exe_dir.hpp"
 #include "game_data_swap.hpp"
 #include "backend_hooks.hpp"
 #include "character_play.hpp"
@@ -696,8 +697,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     // folder the build was set up with (NOX_GAME_DIR), if any, is the last resort.
     std::string gameDirReason = "--game-dir";
     if (!opts.gameDirGiven) {
-        const char* base = SDL_GetBasePath();
-        if (auto found = nox::io::locateGameDir(base ? fs::path(base) : fs::path(), fs::path(NOXSDL_DEFAULT_GAME_DIR),
+        if (auto found = nox::io::locateGameDir(exeFolder(), fs::path(NOXSDL_DEFAULT_GAME_DIR),
                                                 [](const std::string& line) { SDL_Log("%s", line.c_str()); })) {
             app->gameDir = std::move(found->dir);
             gameDirReason = std::move(found->reason);
@@ -857,7 +857,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 if (app->shaders->weather()) {
                     app->weather = std::make_unique<WeatherFx>(app->shaders->weather(), app->white); // (nox.weather's drawing)
                 }
-                app->dynamic.makeLooks(app->renderer, *app->shaders, app->white);
+                app->dynamic.setGpu(app->renderer, app->shaders.get(), app->white);
             }
         }
         {
@@ -867,14 +867,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             // last update's replaced files removed (updater.hpp).
             const bool packGiven = !app->imagePack.empty();
             {
-                const char* base = SDL_GetBasePath();
-                const fs::path exeDir = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
+                const fs::path exeDir = exeFolder();
                 Updater::beforeStart(exeDir, {exeDir.empty() ? fs::path() : exeDir / "video_hd.nxp", gameDir / "video_hd.nxp"});
             }
             if (app->imagePack.empty()) {
                 // The HD image pack (video_hd.nxp): beside noxcore.exe, else in the game folder.
-                const char* base = SDL_GetBasePath();
-                for (const fs::path& p : {base ? fs::path(base) / "video_hd.nxp" : fs::path(), gameDir / "video_hd.nxp"}) {
+                const fs::path exeDir = exeFolder();
+                for (const fs::path& p : {exeDir.empty() ? fs::path() : exeDir / "video_hd.nxp", gameDir / "video_hd.nxp"}) {
                     if (!p.empty() && fs::exists(p)) {
                         app->imagePack = p;
                         break;
@@ -954,8 +953,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             }
             // (noxcpp) The update check, on its own thread while the rest loads: with a release
             // package's updateloc.txt and the switch on (updater.hpp).
-            const char* base = SDL_GetBasePath();
-            const fs::path exeDir = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::path();
+            const fs::path exeDir = exeFolder();
             std::error_code ec;
             app->updatePackaged = !exeDir.empty() && fs::is_regular_file(exeDir / nox::update::kLocationFile, ec);
             if (app->updatePackaged && extras.updateCheck && !app->noUpdateCheck) {
@@ -967,8 +965,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         try {
             // The game text's faces (the Nox-style fonts from the fonts folder beside the exe) and
             // the two Fonts set to the ones Original Style Fonts and Use HD Images pick.
-            const char* base = SDL_GetBasePath();
-            app->fontFaces = std::make_unique<GameFonts>(app->renderer, gameDir, fs::path(base ? base : "") / "fonts");
+            app->fontFaces = std::make_unique<GameFonts>(app->renderer, gameDir, exeFolder() / "fonts");
             app->font = std::make_unique<Font>(Font::kDefaultCell);
             app->largeFont = std::make_unique<Font>(Font::kLargeCell);
             applyFonts(*app);
@@ -1010,8 +1007,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         }
         {
             // The movies (movie_player.hpp): the HD ones from HDVideo\ beside noxcore.exe.
-            const char* base = SDL_GetBasePath();
-            const fs::path hdDir = !opts.hdDirArg.empty() ? opts.hdDirArg : (base ? fs::path(base) : fs::path()) / "HDVideo";
+            const fs::path hdDir = !opts.hdDirArg.empty() ? opts.hdDirArg : exeFolder() / "HDVideo";
             app->movie = std::make_unique<MoviePlayer>(app->renderer, app->audio.get(), gameDir, hdDir);
             app->movie->setDisabled(opts.noMovies);
             app->movie->setHdAllowed(!opts.noHdMovies);
@@ -1026,18 +1022,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         app->mapCache = opts.mapCache;
         if (app->mapCache.empty()) {
             // (Beside the exe, else the user's settings folder: never the current folder.)
-            fs::path exeDir;
-            if (const char* base = SDL_GetBasePath()) {
-                exeDir = fs::path(reinterpret_cast<const char8_t*>(base));
-            }
-            app->mapCache = defaultMapCache(exeDir, [] {
-                fs::path dir;
-                if (char* pref = SDL_GetPrefPath("noxcpp", "noxsdl")) {
-                    dir = fs::path(reinterpret_cast<const char8_t*>(pref));
-                    SDL_free(pref);
-                }
-                return dir;
-            });
+            app->mapCache = defaultMapCache(exeFolder(), prefFolder);
         }
         {
             const auto cache = app->mapCache.u8string();
@@ -1168,10 +1153,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 throw std::runtime_error("the server browser needs a font");
             }
             // servers.txt: the settings folder's (where Add/Remove saves) and the one beside the exe.
-            const char* base = SDL_GetBasePath();
             app->browser = std::make_unique<BrowserScreen>(
                 *app->font, opts.browserOptions,
-                serverListPaths(backend::settingsDirectory(gameDir), base ? fs::path(base) : fs::path{}));
+                serverListPaths(backend::settingsDirectory(gameDir), exeFolder()));
             // The game's menus; --browse goes straight to the game list.
             Menus::Callbacks callbacks = menusCallbacks(app, opts);
             app->menus =
@@ -2875,6 +2859,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 {
     auto* app = static_cast<App*>(appstate);
     LocalHost::pumpRetired(); // (hosts that left their game, gone once their players acked)
+    writeExtras(*app, SDL_GetTicks());
     tickHost(*app);
     checkSession(*app); // (a map editor session's client side)
     // A play-test in the editor's Map panel: the game's frame below, drawn into its texture, then
@@ -3420,6 +3405,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult /*result*/)
         if (app->live) {
             saveBars(*app); // leaving the game by closing the window
         }
+        writeExtras(*app); // (an option changed the moment before)
         characterNotesEnd(*app); // (noxcpp: labels no write took, written as the game ends: character_play.hpp)
         app->editor.reset(); // (its textures and ImGui's before the renderer)
         app->cinematics.reset();
@@ -3445,7 +3431,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult /*result*/)
         fxdraw::spellFx() = {};
         app->view3d.releaseGpu(); // (its depth pass's GPU objects: on the renderer's device, gone below)
         app->light.releaseGpu(); // (the dynamic shadows' table)
-        app->dynamic.releaseGpu();
+        app->dynamic.releaseGpu(*app);
         app->bloom.reset();
         app->shaders.reset(); // before the renderer and its GPU device go
         if (app->renderer) {

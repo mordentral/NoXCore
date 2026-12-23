@@ -194,11 +194,14 @@ void BrowserScreen::update(std::uint64_t nowMs)
     if (log_.size() > 3) {
         log_.erase(log_.begin(), log_.end() - 3);
     }
-    sortRows();
+    if (sorted_ != browser_.revision()) {
+        sortRows();
+    }
 }
 
 void BrowserScreen::sortRows()
 {
+    sorted_ = browser_.revision();
     // Keep the selection on the same server as the list changes.
     std::optional<std::string> keep;
     if (selected_ >= 0 && selected_ < static_cast<int>(rows_.size())) {

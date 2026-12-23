@@ -62,6 +62,7 @@ inline constexpr std::uint32_t StaffOblivionOrb = 0x4000000;
 inline constexpr std::uint32_t Shopkeeper = 0x8;
 inline constexpr std::uint32_t FemaleNpc = 0x20;
 inline constexpr std::uint32_t WoundedNpc = 0x80000;
+inline constexpr std::uint32_t DoorGate = 0x4; // GATE: bars, seen and lit through
 } // namespace ObjectSubclass
 
 /// Parses a CLASS value ("MONSTER+COMPLEX"). Like the game, "NULL" means none and unknown

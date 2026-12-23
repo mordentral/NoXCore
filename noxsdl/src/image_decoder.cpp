@@ -2,6 +2,8 @@
 // image's textures (its levels, tinted or in one colour).
 #include "image_decoder.hpp"
 
+#include "bc7_cut.hpp"
+
 #include "noxcore/io/file.hpp"
 
 #include <algorithm>
@@ -70,6 +72,30 @@ std::vector<std::uint8_t> halveLabels(const std::vector<std::uint8_t>& labels, i
         }
     }
     return out;
+}
+
+/// Which pixels of the next level have some of what's cut out in them.
+std::vector<std::uint8_t> halveCut(const std::vector<std::uint8_t>& cut, int w, int h)
+{
+    const int ow = (w + 1) / 2;
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(ow) * static_cast<std::size_t>((h + 1) / 2), 0);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            out[static_cast<std::size_t>(y / 2) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x / 2)] |=
+                cut[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)];
+        }
+    }
+    return out;
+}
+
+/// The painted shadow taken out of a picture's pixels, by the job's mask; which they were.
+std::vector<std::uint8_t> eraseShadowOf(const DecodeJob& job, const nox::video::PackImage& p, std::vector<std::uint8_t>& rgba,
+                                        std::span<const std::uint8_t> material)
+{
+    // (Unless it's the picture's own, the mask is of video.bag's image, whose box an HD one's own crop isn't.)
+    const PictureCrop crop = p.original && !job.withoutIsOwn ? PictureCrop{p.offsetX - p.original->offsetX, p.offsetY - p.original->offsetY, p.width, p.height}
+                                                             : PictureCrop{};
+    return erasePaintedShadow(rgba, material, p.pixelWidth, p.pixelHeight, *job.without, crop);
 }
 
 TextureLevel rgbaLevel(std::vector<std::uint8_t> bytes, int w, int h)
@@ -162,12 +188,28 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
         }
         const auto levels = nox::video::bc7Levels(static_cast<std::uint32_t>(w), static_cast<std::uint32_t>(h),
                                                   static_cast<std::uint32_t>(p.bc7.size()));
+        // (Without its painted shadow: the pixels without it, and which they were, a level at a time.)
+        std::vector<std::uint8_t> left;
+        std::vector<std::uint8_t> cut;
+        if (job.without && !levels.empty()) {
+            left = nox::video::decodeBc7(p.bc7.front(), levels.front());
+            cut = eraseShadowOf(job, p, left, material ? std::span<const std::uint8_t>(labels) : std::span<const std::uint8_t>());
+        }
         for (std::size_t i = 0; i < levels.size(); ++i) {
             const auto& l = levels[i];
             // (The RGBA path's rule: up to kMaxMips more levels while the next is at least kMinMipSide.)
             if (i > 0 && (static_cast<int>(i) > kMaxMips || static_cast<int>(levels[i - 1].width) / 2 < kMinMipSide ||
                           static_cast<int>(levels[i - 1].height) / 2 < kMinMipSide)) {
                 break;
+            }
+            if (!cut.empty()) {
+                if (i > 0) {
+                    int nw = 0;
+                    int nh = 0;
+                    left = halve(left, static_cast<int>(levels[i - 1].width), static_cast<int>(levels[i - 1].height), nw, nh);
+                    cut = halveCut(cut, static_cast<int>(levels[i - 1].width), static_cast<int>(levels[i - 1].height));
+                }
+                cutBc7(p.bc7[i], static_cast<int>(l.width), static_cast<int>(l.height), cut, left);
             }
             TextureLevel t;
             t.width = static_cast<int>(l.width);
@@ -193,10 +235,7 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
     std::vector<std::uint8_t> labels = std::move(p.material);
     const bool hasMaterial = labels.size() == static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
     if (job.without) {
-        // (The mask is of video.bag's image, whose box an HD one's own crop isn't.)
-        const PictureCrop crop = p.original ? PictureCrop{p.offsetX - p.original->offsetX, p.offsetY - p.original->offsetY, p.width, p.height}
-                                            : PictureCrop{};
-        erasePaintedShadow(rgba, hasMaterial ? std::span<const std::uint8_t>(labels) : std::span<const std::uint8_t>(), w, h, *job.without, crop);
+        eraseShadowOf(job, p, rgba, hasMaterial ? std::span<const std::uint8_t>(labels) : std::span<const std::uint8_t>());
     }
     if (job.kind == DecodeKind::Mono) {
         // Brightness as 0.30 R + 0.59 G + 0.11 B in 8-bit fixed point (0x4C, 0x96, 0x1C of 256),

@@ -53,6 +53,8 @@ const SDL_DialogFileFilter* packFileFilter();
 
 std::filesystem::path pathFromUtf8(const std::string& s);
 std::string utf8(const std::filesystem::path& p);
+/// This program's own folder; empty when SDL can't tell.
+std::filesystem::path exeDir();
 
 /// SDL's file dialogs, which may answer on another thread: each request has an id, and take()
 /// hands over the answer once (nothing if cancelled).

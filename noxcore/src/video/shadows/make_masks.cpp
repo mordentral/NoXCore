@@ -6,12 +6,16 @@
 #include "noxcore/video/catalog.hpp"
 #include "noxcore/video/image_pack.hpp"
 #include "noxcore/video/image_source.hpp"
+#include "noxcore/video/shadows/painted_shadow.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <deque>
+#include <cstdlib>
 #include <exception>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -58,6 +62,137 @@ std::int32_t frameOf(const catalog::Sequence* s, std::size_t track, std::size_t 
     return s && track < s->tracks.size() && frame < s->tracks[track].frames.size() ? s->tracks[track].frames[frame] : -1;
 }
 
+/// The colour of the ground shadow a new HD picture casts itself, whatever its original's is.
+constexpr Colour kNewShadow{8, 8, 8};
+
+/// Whether the pack holds the image in high definition (as noxsdl's SpriteCache::hdEntry: no floor tile or edge).
+bool inHd(const video::ImagePackReader& pack, std::int32_t image)
+{
+    if (image < 0 || static_cast<std::uint32_t>(image) >= pack.size()) {
+        return false;
+    }
+    const auto& e = pack.entry(static_cast<std::size_t>(image));
+    return e.present() && static_cast<std::int32_t>(e.pixelWidth) > e.width && e.width > 0 && e.height > 0 && e.type != 0 && e.type != 1;
+}
+
+/// A picture as the finder looks at it: at the original's scale, whichever art it's from.
+struct Seen {
+    video::DecodedImage image;
+    Colour key{};                        ///< its shadow's colour
+    std::optional<video::PackImage> hd; ///< the HD picture it's a reduction of
+};
+
+/// An HD picture at the original's scale, for the finder, which goes by one exact colour with a hard edge: a pixel
+/// is `key` where at least half of what it stands for is (nearly: BC7 and an upscaler's edges aren't exact), else the
+/// rest's average, and never quite `key`.
+Seen reduced(video::PackImage hd, const Colour& originalKey)
+{
+    const auto w = static_cast<std::size_t>(hd.width), h = static_cast<std::size_t>(hd.height);
+    const auto across = static_cast<std::size_t>(hd.pixelWidth), down = static_cast<std::size_t>(hd.pixelHeight);
+    const auto differs = [&](std::size_t i, const Colour& c) {
+        return std::max({std::abs(hd.rgba[i * 4] - c[0]), std::abs(hd.rgba[i * 4 + 1] - c[1]), std::abs(hd.rgba[i * 4 + 2] - c[2])});
+    };
+    const auto coloured = [&](std::size_t i) { return !hd.material.empty() && hd.material[i] != 0; };
+    Seen out;
+    out.key = originalKey;
+    if (hd.original && originalKey != kNewShadow) { // (a crop of its own: new art, not the original's enlarged)
+        std::size_t theirs = 0, news = 0;
+        for (std::size_t i = 0; i < across * down; ++i) {
+            if (hd.rgba[i * 4 + 3] >= 128 && !coloured(i)) {
+                theirs += differs(i, originalKey) <= 1 ? 1 : 0;
+                news += differs(i, kNewShadow) <= 1 ? 1 : 0;
+            }
+        }
+        if (news > theirs) {
+            out.key = kNewShadow;
+        }
+    }
+    constexpr int kNearly = 3; // (new art keeps its own darks at 12 and over)
+    video::DecodedImage& small = out.image;
+    small.type = hd.type;
+    small.width = hd.width;
+    small.height = hd.height;
+    small.offsetX = hd.offsetX;
+    small.offsetY = hd.offsetY;
+    small.rgba.assign(w * h * 4, 0);
+    if (!hd.material.empty()) {
+        small.material.assign(w * h, 0);
+    }
+    for (std::size_t y = 0; y < h; ++y) {
+        for (std::size_t x = 0; x < w; ++x) {
+            const std::size_t x0 = x * across / w, x1 = std::max(x0 + 1, (x + 1) * across / w);
+            const std::size_t y0 = y * down / h, y1 = std::max(y0 + 1, (y + 1) * down / h);
+            std::size_t shadow = 0, body = 0;
+            std::array<std::size_t, 3> sum{};
+            for (std::size_t v = y0; v < y1; ++v) {
+                for (std::size_t u = x0; u < x1; ++u) {
+                    const std::size_t i = v * across + u;
+                    if (hd.rgba[i * 4 + 3] < 128) {
+                        continue;
+                    }
+                    if (!coloured(i) && differs(i, out.key) <= kNearly) {
+                        ++shadow;
+                        continue;
+                    }
+                    ++body;
+                    for (std::size_t c = 0; c < 3; ++c) {
+                        sum[c] += hd.rgba[i * 4 + c];
+                    }
+                }
+            }
+            const std::size_t all = (x1 - x0) * (y1 - y0);
+            if ((shadow + body) * 2 < all) {
+                continue; // (clear)
+            }
+            std::uint8_t* to = &small.rgba[(y * w + x) * 4];
+            to[3] = 255;
+            if (shadow * 2 >= all || body == 0) {
+                std::ranges::copy(out.key, to);
+                continue;
+            }
+            for (std::size_t c = 0; c < 3; ++c) {
+                to[c] = static_cast<std::uint8_t>(sum[c] / body);
+            }
+            if (Colour{to[0], to[1], to[2]} == out.key) {
+                ++to[0];
+            }
+            if (!small.material.empty()) {
+                small.material[y * w + x] = hd.material[(y0 + y1) / 2 * across + (x0 + x1) / 2];
+            }
+        }
+    }
+    out.hd = std::move(hd);
+    return out;
+}
+
+/// The pictures masks are made of: video.bag's, or with an HD pack that one's where it has them. A thread's own.
+class Pictures {
+public:
+    Pictures(const GameArt& game, const std::filesystem::path& hdPack) : bag_(game.bag, game.idx)
+    {
+        if (!hdPack.empty()) {
+            pack_.emplace(hdPack);
+        }
+    }
+
+    /// `key`: the original's shadow's colour; `own`: video.bag's picture, whatever the pack has.
+    Seen look(std::int32_t image, const Colour& key, bool own)
+    {
+        if (!own && pack_ && inHd(*pack_, image)) {
+            if (auto hd = pack_->read(static_cast<std::size_t>(image))) {
+                return reduced(std::move(*hd), key);
+            }
+        }
+        return {bag_.decode(image), key, std::nullopt};
+    }
+
+    video::ImageSource& bag() { return bag_; }
+
+private:
+    video::ImageSource bag_;
+    std::optional<video::ImagePackReader> pack_;
+};
+
 Picture pictureOf(const video::DecodedImage& d) { return {d.width, d.height, d.rgba, d.material}; }
 
 /// The shadow of a thing that's a picture of its own (no layer), but for its crumbs.
@@ -73,16 +208,20 @@ Bits shadowOf(const Picture& picture, const Tables::Way& way)
     return mask;
 }
 
-Bits find(const Job& job, const video::DecodedImage& image, video::ImageSource& source, const std::vector<Body>& bodies)
+Bits find(const Job& job, const Seen& seenAs, Pictures& source, const std::vector<Body>& bodies, bool own)
 {
+    const video::DecodedImage& image = seenAs.image;
     if (!job.of) {
         return Bits(image.width, image.height);
     }
-    const Tables::Way& way = job.of->way;
+    Tables::Way way = job.of->way;
+    way.key = seenAs.key;
     const Picture picture = pictureOf(image);
     if (job.other >= 0) {
-        const Tables::Way& theirs = job.of->otherWay;
-        const auto other = source.decode(job.other);
+        Tables::Way theirs = job.of->otherWay;
+        const Seen otherAs = source.look(job.other, theirs.key, own);
+        const video::DecodedImage& other = otherAs.image;
+        theirs.key = otherAs.key;
         const Bits seen = seenPixels(picture);
         Bits mask = moved(shadowOf(pictureOf(other), theirs), image.width, image.height, image.offsetX - other.offsetX,
                           image.offsetY - other.offsetY) &
@@ -114,6 +253,116 @@ void touchUp(Bits& mask, const video::DecodedImage& image, const std::vector<Tou
             }
         }
     }
+}
+
+/// Whether an HD picture is its original with more pixels, shadow and all, so that the original's mask holds for it:
+/// the same outline (but for soft edges and glows), and the same colours where the shadow is. (The original's is the surer one then: an upscaler's colours
+/// aren't exact, and the corrections made by eye are of the original's pixels.)
+bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& hd)
+{
+    const video::DecodedImage& small = hd.image;
+    if (hd.hd->original || small.width != original.width || small.height != original.height) {
+        return false;
+    }
+    int both = 0, either = 0, shadow = 0, dark = 0;
+    for (int y = 0; y < original.height; ++y) {
+        for (int x = 0; x < original.width; ++x) {
+            const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(original.width) + static_cast<std::size_t>(x)) * 4;
+            const bool a = original.rgba[i + 3] != 0, b = small.rgba[i + 3] != 0;
+            both += a && b ? 1 : 0;
+            either += a || b ? 1 : 0;
+            if (mask.get(x, y)) {
+                ++shadow;
+                const auto off = [&](std::size_t c) { return std::abs(small.rgba[i + c] - original.rgba[i + c]); };
+                dark += b && std::max({off(0), off(1), off(2)}) <= 36 ? 1 : 0;
+            }
+        }
+    }
+    return both * 100 >= either * 75 && dark * 100 >= shadow * 90;
+}
+
+/// The shadow of new art (a crop of its own, or an in-between), in its own pixels: all that's of its one flat colour,
+/// which the art's makers keep out of the figure itself, as they do anything darker. A few pixels alone in the figure aren't it, though: that's
+/// BC7's doing.
+Bits newShadow(const video::PackImage& hd, const Colour& key)
+{
+    constexpr int kNearly = 3, kFew = 6;
+    Bits out(hd.pixelWidth, hd.pixelHeight);
+    const auto index = [&](int x, int y) { return static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) + static_cast<std::size_t>(x); };
+    const auto isKey = [&](int x, int y) {
+        const std::size_t i = index(x, y);
+        return hd.rgba[i * 4 + 3] >= 128 && (hd.material.empty() || hd.material[i] == 0) && hd.rgba[i * 4] <= key[0] + kNearly &&
+               hd.rgba[i * 4 + 1] <= key[1] + kNearly && hd.rgba[i * 4 + 2] <= key[2] + kNearly;
+    };
+    Bits seen(out.w, out.h);
+    std::vector<std::pair<int, int>> patch;
+    for (int y0 = 0; y0 < out.h; ++y0) {
+        for (int x0 = 0; x0 < out.w; ++x0) {
+            if (seen.get(x0, y0) || !isKey(x0, y0)) {
+                continue;
+            }
+            patch.assign(1, {x0, y0});
+            seen.set(x0, y0);
+            bool byFigure = false;
+            for (std::size_t n = 0; n < patch.size(); ++n) {
+                const auto [px, py] = patch[n];
+                for (int y = std::max(py - 1, 0); y <= std::min(py + 1, out.h - 1); ++y) {
+                    for (int x = std::max(px - 1, 0); x <= std::min(px + 1, out.w - 1); ++x) {
+                        if (isKey(x, y)) {
+                            if (!seen.get(x, y)) {
+                                seen.set(x, y);
+                                patch.emplace_back(x, y);
+                            }
+                        } else {
+                            byFigure = byFigure || hd.rgba[index(x, y) * 4 + 3] >= 128;
+                        }
+                    }
+                }
+            }
+            if (!byFigure || patch.size() >= static_cast<std::size_t>(kFew)) {
+                for (const auto& [x, y] : patch) {
+                    out.set(x, y);
+                }
+            }
+        }
+    }
+    // Its rim, where BC7 has mixed it with what's beside it: as dark, or see-through.
+    const Bits core = out;
+    for (int y = 0; y < out.h; ++y) {
+        for (int x = 0; x < out.w; ++x) {
+            const std::size_t i = index(x, y) * 4;
+            if (core.get(x, y) || hd.rgba[i + 3] == 0 || (hd.rgba[i + 3] >= 128 && std::max({hd.rgba[i], hd.rgba[i + 1], hd.rgba[i + 2]}) > key[0] + 6) ||
+                std::max({hd.rgba[i], hd.rgba[i + 1], hd.rgba[i + 2]}) > key[0] + 16) {
+                continue;
+            }
+            if (core.get(x - 1, y) || core.get(x + 1, y) || core.get(x, y - 1) || core.get(x, y + 1)) {
+                out.set(x, y);
+            }
+        }
+    }
+    return out;
+}
+
+/// A mask found at the original's scale, at the HD picture's.
+Bits enlarged(const Bits& mask, const video::PackImage& hd)
+{
+    video::ShadowMask small{0, 0, mask.w, mask.h, {}};
+    small.pixels.reserve(static_cast<std::size_t>(mask.w) * static_cast<std::size_t>(mask.h));
+    for (int y = 0; y < mask.h; ++y) {
+        for (int x = 0; x < mask.w; ++x) {
+            small.pixels.push_back(mask.get(x, y) ? 1 : 0);
+        }
+    }
+    const auto covered = paintedShadowIn(hd.rgba, hd.material, hd.pixelWidth, hd.pixelHeight, small);
+    Bits out(hd.pixelWidth, hd.pixelHeight);
+    for (int y = 0; y < out.h; ++y) {
+        for (int x = 0; x < out.w; ++x) {
+            if (covered[static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) + static_cast<std::size_t>(x)] != 0) {
+                out.set(x, y);
+            }
+        }
+    }
+    return out;
 }
 
 /// A mask cut to its box, as the pack has it.
@@ -156,18 +405,22 @@ video::ShadowBits packed(const Bits& mask, std::int32_t image, std::uint32_t gua
 /// Threads that each keep the game's pictures open.
 class Workers {
 public:
-    Workers(const GameArt& game, int threads, Progress& progress)
-        : game_(game), progress_(progress), sources_(static_cast<std::size_t>(std::max(threads, 1)))
+    Workers(const GameArt& game, const std::filesystem::path& hdPack, int threads, Progress& progress)
+        : game_(game), hdPack_(hdPack), progress_(progress), sources_(static_cast<std::size_t>(std::max(threads, 1)))
     {
     }
 
     /// fn(source, i) for each i up to `count`, where imageAt(i) is the image it reads, going up: a segment of
-    /// video.bag's at a time, so that no two threads unpack the same one. Throws what any fn did.
+    /// video.bag's at a time, so that no two threads unpack the same one (of an HD pack's own, each by itself).
+    /// A picture whose fn throws is left out; throws what one did if that's more than one in a hundred.
     template <class ImageAt, class Fn>
     void each(const video::VideoBag& bag, std::size_t count, ImageAt&& imageAt, Fn&& fn)
     {
         std::vector<std::size_t> starts;
-        const auto segment = [&](std::size_t i) { return bag.images().at(static_cast<std::size_t>(imageAt(i))).segment; };
+        const auto segment = [&](std::size_t i) -> std::uint64_t {
+            const auto image = static_cast<std::size_t>(imageAt(i));
+            return image < bag.images().size() ? bag.images()[image].segment : (std::uint64_t{1} << 32) + image;
+        };
         for (std::size_t i = 0; i < count; ++i) {
             if (i == 0 || segment(i) != segment(i - 1)) {
                 starts.push_back(i);
@@ -176,18 +429,24 @@ public:
         starts.push_back(count);
         std::atomic<std::size_t> next{0};
         std::mutex mutex;
-        std::exception_ptr failed;
-        const auto work = [&](std::unique_ptr<video::ImageSource>& source) {
+        std::exception_ptr failed, why;
+        const auto work = [&](std::unique_ptr<Pictures>& source) {
             try {
                 if (progress_.cancel) {
                     return;
                 }
                 if (!source) {
-                    source = std::make_unique<video::ImageSource>(game_.bag, game_.idx);
+                    source = std::make_unique<Pictures>(game_, hdPack_);
                 }
                 for (std::size_t run = 0; !progress_.cancel && (run = next.fetch_add(1)) + 1 < starts.size();) {
                     for (std::size_t i = starts[run]; i < starts[run + 1]; ++i) {
-                        fn(*source, i);
+                        try {
+                            fn(*source, i);
+                        } catch (const std::exception& ex) {
+                            const std::lock_guard lock(mutex);
+                            unread_.push_back("image " + std::to_string(imageAt(i)) + " can't be read: " + ex.what());
+                            why = std::current_exception();
+                        }
                     }
                     progress_.done += starts[run + 1] - starts[run];
                 }
@@ -206,17 +465,66 @@ public:
         if (failed) {
             std::rethrow_exception(failed);
         }
+        if (unread_.size() * 100 > count) {
+            std::rethrow_exception(why); // (not a picture or two: the files can't be read)
+        }
     }
+
+    const std::vector<std::string>& unread() const { return unread_; }
 
 private:
     const GameArt& game_;
+    const std::filesystem::path& hdPack_;
+    std::vector<std::string> unread_; // (the pictures that couldn't be, and why)
     Progress& progress_;
-    std::vector<std::unique_ptr<video::ImageSource>> sources_; // (a thread's own, opened on it)
+    std::vector<std::unique_ptr<Pictures>> sources_; // (a thread's own, opened on it)
 };
 
 } // namespace
 
-Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool lines, Progress* progress)
+namespace {
+
+/// The jobs of an HD pack's pictures: those of video.bag's it has in HD, and the in-betweens it shows between two
+/// of them, which go by the first one's animation.
+std::vector<Job> hdJobs(const std::vector<Job>& jobs, const video::ImagePackReader& pack)
+{
+    const auto of = [&](std::uint32_t image) -> const Job* {
+        const auto it = std::ranges::lower_bound(jobs, static_cast<std::int32_t>(image), {}, &Job::image);
+        return it != jobs.end() && it->image == static_cast<std::int32_t>(image) ? &*it : nullptr;
+    };
+    std::vector<Job> out;
+    std::ranges::copy_if(jobs, std::back_inserter(out), [&](const Job& j) { return inHd(pack, j.image); });
+    for (const auto& between : pack.inBetweens()) {
+        const Job* from = of(between.from);
+        const Job* to = of(between.to);
+        if (!from || !from->of || !inHd(pack, static_cast<std::int32_t>(between.slot))) {
+            continue;
+        }
+        Job job = *from;
+        job.image = static_cast<std::int32_t>(between.slot);
+        // (What it's held against, at the same moment; the frame before it where there's none.)
+        const auto then = [&](std::int32_t a, std::int32_t b) {
+            if (a >= 0 && b >= 0) {
+                for (const auto& other : pack.inBetweens(static_cast<std::uint32_t>(a), static_cast<std::uint32_t>(b))) {
+                    if (other.at == between.at && other.slot != video::kNoImage) {
+                        return static_cast<std::int32_t>(other.slot);
+                    }
+                }
+            }
+            return a;
+        };
+        job.body = then(from->body, to ? to->body : -1);
+        job.other = then(from->other, to ? to->other : -1);
+        out.push_back(job);
+    }
+    std::ranges::sort(out, {}, &Job::image);
+    out.erase(std::ranges::unique(out, {}, &Job::image).begin(), out.end());
+    return out;
+}
+
+} // namespace
+
+Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool lines, Progress* progress, const std::filesystem::path& hdPack)
 {
     Progress nobodys;
     Progress& told = progress ? *progress : nobodys;
@@ -317,10 +625,18 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
         }
     }
     std::erase_if(jobs, [](const Job& job) { return job.image < 0; });
+    std::optional<video::ImagePackReader> pack;
+    if (!hdPack.empty()) {
+        pack.emplace(hdPack);
+        made.imagePack = video::imagePackId(hdPack);
+        made.imageCount = pack->size();
+        jobs = hdJobs(jobs, *pack);
+    }
 
-    Workers workers(game, threads, told);
+    Workers workers(game, hdPack, threads, told);
     // The bare bodies first, each once: some thirty layers go over one.
-    std::vector<Body> bodies;
+    // (With an HD pack, both its own and the originals'.)
+    std::vector<Body> bodies, hdBodies;
     for (const Job& job : jobs) {
         if (job.body >= 0 && job.other < 0) {
             bodies.push_back({job.body, 0, 0, {}});
@@ -328,44 +644,79 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
     }
     std::ranges::sort(bodies, {}, &Body::image);
     bodies.erase(std::ranges::unique(bodies, {}, &Body::image).begin(), bodies.end());
-    told.total = bodies.size() + jobs.size();
-    workers.each(
-        bag, bodies.size(), [&](std::size_t i) { return bodies[i].image; },
-        [&](video::ImageSource& source, std::size_t i) {
-            Body& body = bodies[i];
-            const auto naked = source.decode(body.image);
-            body = {body.image, naked.offsetX, naked.offsetY, seenPixels(pictureOf(naked))};
-        });
+    if (pack) {
+        hdBodies = bodies;
+        std::erase_if(bodies, [&](const Body& b) { return static_cast<std::size_t>(b.image) >= bag.images().size(); });
+    }
+    told.total = bodies.size() + hdBodies.size() + jobs.size();
+    for (auto* these : {&bodies, &hdBodies}) {
+        workers.each(
+            bag, these->size(), [&](std::size_t i) { return (*these)[i].image; },
+            [&](Pictures& source, std::size_t i) {
+                Body& body = (*these)[i];
+                const auto naked = source.look(body.image, kNewShadow, these == &bodies).image;
+                body = {body.image, naked.offsetX, naked.offsetY, seenPixels(pictureOf(naked))};
+            });
+    }
 
     made.looked = jobs.size();
     made.lines.resize(lines ? jobs.size() : 0);
     std::vector<video::ShadowBits> masks(jobs.size());
     workers.each(
         bag, jobs.size(), [&](std::size_t i) { return jobs[i].image; },
-        [&](video::ImageSource& source, std::size_t i) {
+        [&](Pictures& source, std::size_t i) {
             const Job& job = jobs[i];
-            const auto bytes = source.imageBytes(job.image);
-            const auto image = video::decodeImage(bytes, bag.images()[static_cast<std::size_t>(job.image)].type);
-            if (image.rgba.empty()) {
-                return;
+            const Colour key = !job.of ? kNewShadow : job.of->way.key;
+            // video.bag's own picture and its shadow; none for one only the HD pack has (an in-between).
+            Seen seenAs;
+            Bits mask;
+            std::uint32_t guard = 0;
+            if (static_cast<std::size_t>(job.image) < bag.images().size()) {
+                const auto bytes = source.bag().imageBytes(job.image);
+                seenAs = {video::decodeImage(bytes, bag.images()[static_cast<std::size_t>(job.image)].type), key, std::nullopt};
+                guard = video::packCrc(bytes);
+                const video::DecodedImage& image = seenAs.image;
+                if (image.rgba.empty()) {
+                    return;
+                }
+                mask = find(job, seenAs, source, bodies, true);
+                if (job.of && job.of->touches && job.of->first >= 0) {
+                    const auto first = source.bag().decode(job.of->first);
+                    touchUp(mask, image, *job.of->touches, first.offsetX - image.offsetX, first.offsetY - image.offsetY);
+                }
+                if (const auto it = tables.touches.find(job.image); it != tables.touches.end()) {
+                    touchUp(mask, image, it->second, 0, 0);
+                }
             }
-            Bits mask = find(job, image, source, bodies);
-            if (job.of && job.of->touches && job.of->first >= 0) {
-                const auto first = source.decode(job.of->first);
-                touchUp(mask, image, *job.of->touches, first.offsetX - image.offsetX, first.offsetY - image.offsetY);
-            }
-            if (const auto it = tables.touches.find(job.image); it != tables.touches.end()) {
-                touchUp(mask, image, it->second, 0, 0);
+            bool redrawn = false; // (its shadow found in the HD picture alone)
+            Bits traced;          // (at its own size)
+            if (pack) {
+                Seen hd = source.look(job.image, key, false);
+                if (!hd.hd) {
+                    return;
+                }
+                redrawn = mask.w == 0 || !sameAs(seenAs.image, mask, hd);
+                if (redrawn && hd.key == kNewShadow && (hd.hd->original || mask.w == 0)) {
+                    traced = newShadow(*hd.hd, hd.key);
+                } else if (redrawn) {
+                    mask = find(job, hd, source, hdBodies, false);
+                }
+                seenAs = std::move(hd);
+                guard = pack->entry(static_cast<std::size_t>(job.image)).crc;
             }
             if (lines) {
-                const std::string how = !job.of ? "by hand" : job.other >= 0 ? "like " + job.of->way.like : job.of->way.fixed ? "corrected" : "table";
+                const std::string how = redrawn ? "its own" : !job.of ? "by hand" : job.other >= 0 ? "like " + job.of->way.like : job.of->way.fixed ? "corrected" : "table";
                 made.lines[i] = {job.image, job.of ? *job.of->thing : "(by hand)", job.of ? job.of->path : "", how,
-                                 seenPixels(pictureOf(image)).count(), mask.count()};
+                                 seenPixels(pictureOf(seenAs.image)).count(), traced.w != 0 ? traced.count() : mask.count()};
             }
-            if (mask.any()) {
-                masks[i] = packed(mask, job.image, video::packCrc(bytes));
+            if (traced.w == 0 && mask.any()) {
+                traced = seenAs.hd ? enlarged(mask, *seenAs.hd) : std::move(mask);
+            }
+            if (traced.any()) {
+                masks[i] = packed(traced, job.image, guard);
             }
         });
+    made.warnings.insert(made.warnings.end(), workers.unread().begin(), workers.unread().end());
     std::erase_if(masks, [](const video::ShadowBits& m) { return m.bits.empty(); });
     std::erase_if(made.lines, [](const Made::Line& l) { return l.thing.empty(); });
     made.masks = std::move(masks);

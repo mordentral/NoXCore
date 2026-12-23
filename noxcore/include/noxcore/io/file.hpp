@@ -23,6 +23,9 @@ void writeFileBytes(const std::filesystem::path& path, std::span<const std::uint
 /// temporary file is removed when either step fails. Throws std::system_error (the write's, as
 /// writeFileBytes) or std::filesystem::filesystem_error (the move's).
 void replaceFileBytes(const std::filesystem::path& path, std::span<const std::uint8_t> data, std::string_view tempSuffix = ".tmp");
+/// replaceFileBytes for a file the player's own settings are in: where the folder takes no new file but the old one can
+/// be written (a protected folder), it's written over in place, as before.
+void rewriteFileBytes(const std::filesystem::path& path, std::span<const std::uint8_t> data);
 /// Why a tryReplaceFileBytes failed: in its write of the temporary file, or in its move over the
 /// file (`error` the move's).
 struct ReplaceFailure {
@@ -56,6 +59,11 @@ bool isPlainFileName(std::string_view name) noexcept;
 /// `path` as UTF-8 text. (path::string() is the system's code page on Windows, and throws for a
 /// name it can't hold: a mod folder named in another script.)
 std::string pathUtf8(const std::filesystem::path& path);
+/// The path UTF-8 text names (fs::path(std::string) would read it in the system's code page).
+inline std::filesystem::path pathFromUtf8(std::string_view text)
+{
+    return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+}
 
 /// The game's data names its files in any case (Con01A.map in maps/con01a, inputcfg.wnd for
 /// InputCfg.wnd), as the case-insensitive file systems it ran on let it. On Windows `path` as it

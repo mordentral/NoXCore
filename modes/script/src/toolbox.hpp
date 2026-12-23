@@ -40,6 +40,9 @@ const ServerContext& contextOf(lua_State* L);
 const Manifest& manifestOf(lua_State* L);
 /// The host (null before start or after stop).
 server::GameHost* hostOf(lua_State* L);
+/// Whether `peer`'s client takes a mode's message that came with client level `level`: in the
+/// game, not held out, one that named ModeUi.
+bool clientTakes(const server::GameHost& host, std::uint8_t peer, int level);
 /// The game's world and its fight; an error before start.
 server::World& worldOf(lua_State* L);
 server::Fight fightOf(lua_State* L);

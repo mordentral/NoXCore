@@ -110,6 +110,8 @@ public:
     bool searching() const;
     /// The servers found so far.
     const std::vector<ServerEntry>& servers() const { return entries_; }
+    /// Another number each time servers() may have changed.
+    std::uint32_t revision() const { return revision_; }
     /// Progress and problems since the last call, for showing or logging.
     std::vector<std::string> takeLog() { return std::exchange(log_, {}); }
 
@@ -141,6 +143,7 @@ private:
     std::set<std::uint32_t> queried_;     ///< tokens of this search's extended queries
     std::vector<std::pair<net::Endpoint, bool>> queued_; ///< pings to send (broadcast?) on the next poll
     std::vector<ServerEntry> entries_;
+    std::uint32_t revision_ = 0;
     std::vector<std::string> log_;
 };
 

@@ -68,6 +68,7 @@ bool ServerBrowser::searching() const
 // The entry for this address and port, made if it isn't there yet.
 ServerEntry& ServerBrowser::upsert(std::uint32_t address, std::uint16_t port)
 {
+    ++revision_; // (asked for to be written to)
     const auto it = std::find_if(entries_.begin(), entries_.end(),
                                  [&](const ServerEntry& e) {
                                      return !e.unresolved && e.game.address == address && e.game.port == port;
@@ -145,6 +146,7 @@ void ServerBrowser::refreshListedServers(std::uint32_t nowMs)
 void ServerBrowser::startRefresh(std::uint32_t nowMs, const std::vector<GameListing>* xwisGames, bool keepXwisLogin)
 {
     entries_.clear();
+    ++revision_;
     pings_.clear();
     queried_.clear();
     if (!keepXwisLogin) {
@@ -251,6 +253,7 @@ void ServerBrowser::poll(std::uint32_t nowMs)
 // its last try runs out (pollUdp). Only when a ping is sent or given up, never per frame.
 void ServerBrowser::markChecking(const net::Endpoint& to, bool on)
 {
+    ++revision_;
     for (auto& e : entries_) {
         if (!e.unresolved && e.game.address == to.address && e.game.port == to.port) {
             e.checking = on;

@@ -19,7 +19,7 @@ namespace {
 constexpr std::array<std::uint8_t, 8> kMagic{'N', 'O', 'X', 'S', 'H', 'D', 'W', 0x1A};
 constexpr std::size_t kEntrySize = 20;
 /// The most a pack may hold once decompressed (the retail art's is about 20 MB).
-constexpr std::uint32_t kMaxRaw = 256u << 20;
+constexpr std::uint32_t kMaxRaw = 1u << 30;
 constexpr int kMaxSide = 4096; // (an image's: a few bytes of a damaged file can't ask for gigabytes)
 
 std::size_t rowBytes(std::size_t width) { return (width + 7) / 8; }
@@ -46,6 +46,7 @@ ShadowPack::ShadowPack(std::span<const std::uint8_t> file)
     const std::uint32_t storedSize = in.u32();
     const std::uint32_t crc = in.u32();
     imagePack_ = in.u32();
+    rules_ = in.u32();
     const auto stored = in.bytes(storedSize);
     in.expectEnd();
     // (What the frame says it holds is checked before anything is set aside for it.)
@@ -102,6 +103,14 @@ ShadowMask ShadowPack::mask(const Entry& e) const
     return out;
 }
 
+std::filesystem::path hdShadowPackFile(const std::filesystem::path& pack)
+{
+    std::filesystem::path file = pack;
+    file.replace_extension();
+    file += "_shadows.nxs";
+    return file;
+}
+
 std::vector<std::uint8_t> writeShadowPack(std::vector<ShadowBits> masks, const ShadowPackFor& madeFor, ShadowPress press)
 {
     std::ranges::sort(masks, {}, &ShadowBits::image);
@@ -141,7 +150,7 @@ std::vector<std::uint8_t> writeShadowPack(std::vector<ShadowBits> masks, const S
     ByteWriter out;
     out.bytes(kMagic);
     for (const std::uint32_t v : {kShadowPackVersion, madeFor.imageCount, madeFor.sourceIdxCrc, written, static_cast<std::uint32_t>(raw.size()),
-                                  static_cast<std::uint32_t>(size), packCrc(raw), madeFor.imagePack}) {
+                                  static_cast<std::uint32_t>(size), packCrc(raw), madeFor.imagePack, madeFor.rules}) {
         out.u32(v);
     }
     out.bytes(std::span(stored).first(size));

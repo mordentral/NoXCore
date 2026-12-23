@@ -43,6 +43,7 @@ void remakeFromTables(App& app)
         app.minimap->tablesChanged();
     }
     app.spellLimits.tablesChanged();
+    app.view3d.tablesChanged();
     if (app.chant) {
         app.chant = std::make_unique<SpellChant>(app.things);
     }
@@ -63,6 +64,9 @@ void remakeFromTables(App& app)
     if (!app.localBots.squad) {
         app.localBots.kinds.reset(); // (the bots' item kinds by type id: made again from these when bots are next asked for)
     }
+    if (app.editor) {
+        app.editor->gameDataChanged();
+    }
 }
 
 /// The install's tables back in the app's place, if a mod's are there (`bases`: and the content
@@ -79,6 +83,9 @@ void restoreInstall(App& app, bool bases)
     }
     if (!app.installTables) {
         return;
+    }
+    if (app.editor) {
+        app.editor->gameDataChanging(); // (its workers read the tables)
     }
     app.things = std::move(app.installTables->things);
     app.modifiers = std::move(app.installTables->modifiers);
@@ -122,6 +129,9 @@ std::string useGameData(App& app, std::uint32_t hash, const std::vector<nox::thi
     }
     LocalHost::finishRetired(0); // (a host that left its game may read the app's tables still)
     restoreInstall(app, false); // (the added types: this set's, below; a game we host has them already)
+    if (app.editor) {
+        app.editor->gameDataChanging();
+    }
     auto install = std::make_unique<App::InstallTables>();
     install->things = std::move(app.things);
     install->modifiers = std::move(app.modifiers);

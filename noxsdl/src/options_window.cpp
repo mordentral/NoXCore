@@ -116,11 +116,11 @@ constexpr std::array<nox::l10n::Key, 3> kWeatherNames{NOX_TRK("options.weather.o
                                                       NOX_TRK("options.weather.reduced", "Reduced"),
                                                       NOX_TRK("options.weather.off", "Off")};
 // The panel's tabs (noxsdl's), and the Server Settings' Game tab whose look they copy
-// (servopts.wnd: a radio button drawn with UITabs3, lit UITabs1)
+// (servopts.wnd: a radio button drawn with UITabs3, lit UITabs1; the one right of it: UITabs2)
 constexpr std::int32_t kTabGeneral = 2940, kTabMore = 2941, kTabLighting = 2942;
 constexpr std::array<std::int32_t, 3> kTabs{kTabGeneral, kTabMore, kTabLighting}; // (by page)
-constexpr int kTabAcross = 66, kTabStep = 60; // (three fit across the panel, a little over each other)
-constexpr std::int32_t kServOptsGameTab = 10160;
+constexpr int kTabAcross = 58, kTabStep = 60; // (three fit across the panel, side by side)
+constexpr std::int32_t kServOptsGameTab = 10160, kServOptsRightTab = 10159;
 constexpr int kTabHeight = 20;
 constexpr int kTabGroup = 0x7A;
 constexpr int kPageTop = 3 + kTabHeight + 2; // the pages' first row, under the tabs
@@ -147,7 +147,7 @@ constexpr std::array<LookSwitch, 5> kLooks{{
 /// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
-    if (id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
+    if (id == kLightLabel || id == kLightBox || id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
         return 2;
     }
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
@@ -450,15 +450,16 @@ std::string_view extraTooltip(std::int32_t id)
                       "and the interface and text sizes.");
     case kTabLighting:
         return NOX_TR("options.tip.tab_lighting",
-                      "What Dynamic Shadows add to the light, each with its\n"
-                      "own switch: to see a place with and without it.");
+                      "How the game's lights shine, and what Dynamic Shadows\n"
+                      "can add to them, each with its own switch.");
     default:
         return {};
     }
 }
 
 /// A tab narrower than the game's tab art (95 across, servopts.wnd): the art's left end and its right end, each clipped
-/// to its half of the tab, and the text centred.
+/// to its half of the tab, and the text centred, in the small font. (Unlit, the game's art is of two tabs, each without the
+/// end that's under the lit one: the left end is one's, the right end the other's, which enabledImage has.)
 void drawNarrowTab(gui::Window& w, gui::Painter& p)
 {
     constexpr int kArtAcross = 95;
@@ -473,14 +474,10 @@ void drawNarrowTab(gui::Window& w, gui::Painter& p)
         const int x0 = static_cast<int>(std::lround(f.x)), y0 = static_cast<int>(std::lround(f.y));
         const SDL_Rect clip{x0, y0, static_cast<int>(std::lround(f.x + f.w)) - x0, static_cast<int>(std::lround(f.y + f.h)) - y0};
         SDL_SetRenderClipRect(r, &clip);
-        p.image(w.backgroundImage, at.x + art, at.y);
-        if (gui::isChecked(w)) {
-            p.image(w.selectedImage, at.x + art, at.y);
-        }
+        p.image(gui::isChecked(w) ? w.selectedImage : from == 0 ? w.backgroundImage : w.enabledImage, at.x + art, at.y);
     }
     SDL_SetRenderClipRect(r, clipped ? &was : nullptr);
-    const bool large = w.largeFont && p.textWidth(w.text, true) <= w.rect.w - 6;
-    p.text(w.text, at.x + (w.rect.w - p.textWidth(w.text, large)) / 2, at.y + (w.rect.h - p.fontHeight(large)) / 2, large, w.textColor);
+    p.text(w.text, at.x + (w.rect.w - p.textWidth(w.text, false)) / 2, at.y + (w.rect.h - p.fontHeight(false)) / 2, false, w.textColor);
 }
 
 } // namespace
@@ -598,6 +595,20 @@ void OptionsWindow::showDrop(const DropDown& d, bool open)
         below.status = open || greyed ? below.status & ~nox::gui::status::Enabled : below.status | nox::gui::status::Enabled;
         below.status = open ? below.status | nox::gui::status::NoInput : below.status & ~nox::gui::status::NoInput;
     };
+    // The Lighting page's rows under Lighting's list the same.
+    if (d.box == kLightBox) {
+        const bool shadows = extras_.lighting == Extras::kLightShadows;
+        const auto row = [&](std::int32_t id, bool greyed) {
+            if (gui::Window* below = advanced_ ? advanced_->find(id) : nullptr) {
+                cover(*below, greyed);
+            }
+        };
+        row(kAutoAmbient, !shadows);
+        row(kAmbientSlider, !shadows || extras_.autoAmbient);
+        for (const LookSwitch& l : kLooks) {
+            row(l.id, !shadows);
+        }
+    }
     // ((noxcpp) The More page's sliders under Weather Effects the same: a click finds them first.)
     for (const std::int32_t id : {kInterfaceSlider, kTextSlider}) {
         gui::Window* below = advanced_ ? advanced_->find(id) : nullptr;
@@ -881,7 +892,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             return a != kAdvanced.end() && !a->acts;
         });
         // Three pages under the tabs, each its rows 20 apart: the rarely changed switches on the
-        // second (pageOf), dynamic shadows' looks on the third, the rest on the first.
+        // second (pageOf), the lighting and dynamic shadows' looks on the third, the rest on the first.
         paged_.clear();
         std::array<int, kTabs.size()> rows{};
         const auto place = [&](std::int32_t id, int page) {
@@ -893,6 +904,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
                 d.y = place(d.id, pageOf(d.id));
             }
         }
+        const int lightingRow = place(kLightLabel, pageOf(kLightLabel)); // (what the rest of its page goes by: first there)
         // noxsdl's switches: copies of the Render GUI checkbox, a row each below.
         const auto addSwitch = [&](std::int32_t id) {
             nox::gui::WindowDef d = base;
@@ -905,8 +917,9 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             addSwitch(s.id);
         }
         // The tabs: copies of the Server Settings' Game tab (the game's tab art, narrower: drawNarrowTab),
-        // overlapping as its two do, along the panel's top.
+        // along the panel's top.
         const auto servOpts = nox::gui::loadWindowFile(windowDir_ / "servopts.wnd");
+        const nox::gui::WindowDef* rightTab = servOpts.find(kServOptsRightTab);
         if (const nox::gui::WindowDef* tab = servOpts.find(kServOptsGameTab)) {
             for (std::size_t i = 0; i < kTabs.size(); ++i) {
                 nox::gui::WindowDef t = *tab;
@@ -918,6 +931,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
                 t.status = st::Image | st::Enabled;
                 t.group = kTabGroup; // (a group of their own: a click turns only the other off)
                 t.font = base.font;  // (the panel's large font in the menus and in a game alike)
+                t.enabledImage = rightTab ? rightTab->backgroundImage : t.backgroundImage; // (drawNarrowTab)
                 t.text.clear();
                 t.tooltip.clear();
                 t.children.clear();
@@ -976,7 +990,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             advancedDef.children.push_back(std::move(s));
         };
         placeSlider(kMouseLabel, kMouseSlider, kMouseSpeedMin, kMouseSpeedMax);
-        // The Lighting page: under Auto Ambient, what it's instead of, then the extra looks.
+        // The Lighting page: under Lighting and Auto Ambient, what that's instead of, then the extra looks.
         placeSlider(kAmbientLabel, kAmbientSlider, kAmbientMin, kAmbientMax);
         for (const LookSwitch& l : kLooks) {
             addSwitch(l.id);
@@ -988,7 +1002,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         // other drop-downs' buttons off under it.)
         std::vector<nox::gui::WindowDef> lists;
         for (const DropDown& d : drops()) {
-            const int y = place(d.label, pageOf(d.label));
+            const int y = d.label == kLightLabel ? lightingRow : place(d.label, pageOf(d.label));
             paged_.emplace_back(d.box, pageOf(d.box)); // (its choices: shown only while it's open, showDrop)
             // (Display's label is short and its choices long: its button starts further left;
             // Weather Effects' the other way round.)

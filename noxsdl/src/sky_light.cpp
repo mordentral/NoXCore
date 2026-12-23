@@ -45,6 +45,7 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
 {
     source_ = source;
     walls_ = walls;
+    lightshadow::index(wallCells_, walls);
     solid_.clear();
     solidIndices_.clear();
     masks_.clear();
@@ -52,8 +53,8 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
     const float dx = source.dirX * source.stretch;
     const float dy = source.dirY * source.stretch;
     for (const lightshadow::Segment& s : walls) {
-        const float x = dx * kWallTop;
-        const float y = dy * kWallTop;
+        const float x = dx * lightshadow::kWallHeight;
+        const float y = dy * lightshadow::kWallHeight;
         face({{s.x0, s.y0}, {s.x1, s.y1}, {s.x1 + x, s.y1 + y}, {s.x0 + x, s.y0 + y}});
     }
     for (const lightshadow::Caster& c : casters) {
@@ -134,17 +135,8 @@ SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Te
     }
     SDL_SetRenderDrawBlendMode(renderer, was);
     if (blur) {
-        const auto pass = [&](SDL_Texture* from, SDL_Texture* to, float x, float y) {
-            SDL_SetRenderTarget(renderer, to);
-            const float params[4] = {x, y, 0, 0};
-            SDL_SetGPURenderStateFragmentUniforms(blur, 0, params, sizeof(params));
-            SDL_SetTextureBlendMode(from, SDL_BLENDMODE_NONE);
-            SDL_SetGPURenderState(renderer, blur);
-            SDL_RenderTexture(renderer, from, nullptr, nullptr);
-            SDL_SetGPURenderState(renderer, nullptr);
-        };
-        pass(shadows_, spare_, kSoft / static_cast<float>(w), 0);
-        pass(spare_, shadows_, 0, kSoft / static_cast<float>(h));
+        blurPass(renderer, blur, shadows_, spare_, kSoft / static_cast<float>(w), 0);
+        blurPass(renderer, blur, spare_, shadows_, 0, kSoft / static_cast<float>(h));
     }
     SDL_SetRenderTarget(renderer, previous);
     return shadows_;
@@ -153,27 +145,25 @@ SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Te
 float SkyLight::share(float x, float y, float low, float high) const
 {
     // Back along the light's way: a wall `t` units off hides what's below its top less t / stretch.
-    const float furthest = std::max(kWallTop - low, 0.0f) * source_.stretch;
+    const float furthest = std::max(lightshadow::kWallHeight - low, 0.0f) * source_.stretch;
     float hidden = -1; // up to this high
-    for (const lightshadow::Segment& s : walls_) {
+    wallCells_.around(x, y, furthest, [&](std::uint32_t i) {
+        const lightshadow::Segment& s = walls_[i];
         const float ax = s.x0 - x;
         const float ay = s.y0 - y;
-        if (std::abs(ax) > furthest + 40 || std::abs(ay) > furthest + 40) {
-            continue; // (no wall's arm or door's leaf is longer)
-        }
         const float ex = s.x1 - s.x0;
         const float ey = s.y1 - s.y0;
         const float cross = source_.dirY * ex - source_.dirX * ey;
         if (std::abs(cross) < 1e-4f) {
-            continue;
+            return;
         }
         // (x, y) - dir t = the arm's start + e k
         const float t = (ax * ey - ay * ex) / cross;
         const float k = (ax * source_.dirY - ay * source_.dirX) / -cross;
         if (t > 0 && k >= 0 && k <= 1) {
-            hidden = std::max(hidden, kWallTop - t / source_.stretch);
+            hidden = std::max(hidden, lightshadow::kWallHeight - t / source_.stretch);
         }
-    }
+    });
     if (high > low) {
         return 1 - std::clamp((hidden - low) / (high - low), 0.0f, 1.0f);
     }

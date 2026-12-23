@@ -40,14 +40,17 @@ namespace nox::server {
 
 namespace {
 
-// A map section decoded, or none when the map file lacks it.
-template <class Section>
-std::optional<Section> optionalSection(const map::MapFile& map)
+using map::optionalSection;
+
+/// A map record's facing as an angle (xferDirectionToAngle: the table by dy x 3 + dx, each -1 to
+/// 1); none for any other pair.
+std::optional<std::uint16_t> facingAngle(std::int64_t dx, std::int64_t dy)
 {
-    if (!map.find(Section::kName)) {
+    static constexpr std::uint16_t kAngles[9] = {0xA0, 0xC0, 0xE0, 0x80, 0, 0, 0x60, 0x40, 0x20};
+    if (dx < -1 || dx > 1 || dy < -1 || dy > 1) {
         return std::nullopt;
     }
-    return map::decodeSection<Section>(map);
+    return kAngles[(dy * 3 + dx) + 4];
 }
 
 // A wall grid cell is 23 units square; the wall grid is 256 x 256 cells.
@@ -134,10 +137,8 @@ void applyInit(ServerObject& o, const things::ThingDef& t)
         // (An INIT with no numbers after its name has no space: nothing to read, rather than
         // reading from before the string.)
         const auto space = s.find(' ');
-        if (space != std::string::npos && std::sscanf(s.c_str() + space, "%d %d", &dx, &dy) == 2 &&
-            -1 <= dx && dx <= 1 && -1 <= dy && dy <= 1) {
-            static constexpr std::uint16_t kAngles[9] = {0xA0, 0xC0, 0xE0, 0x80, 0, 0, 0x60, 0x40, 0x20};
-            o.direction = kAngles[(dy * 3 + dx) + 4];
+        if (space != std::string::npos && std::sscanf(s.c_str() + space, "%d %d", &dx, &dy) == 2) {
+            o.direction = facingAngle(dx, dy).value_or(o.direction);
         }
     }
 }
@@ -249,7 +250,7 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
     o.kind = kindOf(o.typeName); // (before a creature's spells: they go by it)
     const things::ThingDef* t = things.findThing(type);
     if (t) {
-        o.type = static_cast<std::uint16_t>(t - things.things.data() + 1);
+        o.type = things.typeId(t);
         o.classes = things::thingClasses(*t);
         o.subclasses = things::thingSubclasses(*t);
         // The motion attributes, as the type reader leaves them (read_things_alternative; each line sets its
@@ -642,7 +643,7 @@ static void readItemXfer(World& world, ServerObject& o, const map::ObjectXfer& x
     const bool quest = world.quest();
     // A weapon's or armour's health from the file (at most its most) out of a network game or
     // while a quest's .plr is applied; else its definition's durability.
-    const bool anyTransfer = quest && std::ranges::any_of(world.objects(), [](const auto& kv) { return kv.second.player && kv.second.player->transfer; });
+    const bool anyTransfer = quest && std::ranges::any_of(world.playerUnits(), [](const ServerObject* p) { return p->player->transfer; });
     const auto health = [&](std::uint16_t fileHealth, const things::EquipDef* def) {
         const std::uint16_t h = std::min(fileHealth, o.maxHealth);
         if (!network || (quest && anyTransfer)) {
@@ -880,11 +881,8 @@ static void readNpcXfer(World& w, ServerObject& o, const map::ObjectXfer& xfer, 
     m.onHearEnemy = block(x->scripts.hearEnemy);
     m.onEndOfWaypoint = block(x->scripts.endOfWaypoint);
     m.onLostEnemy = block(x->scripts.lostEnemy);
-    // Its facing (xferDirectionToAngle: Direction1 and 2).
-    if (-1 <= x->direction[0] && x->direction[0] <= 1 && -1 <= x->direction[1] && x->direction[1] <= 1) {
-        static constexpr std::uint16_t kAngles[9] = {0xA0, 0xC0, 0xE0, 0x80, 0, 0, 0x60, 0x40, 0x20};
-        o.direction = kAngles[(x->direction[1] * 3 + x->direction[0]) + 4];
-    }
+    // Its facing (Direction1 and 2).
+    o.direction = facingAngle(x->direction[0], x->direction[1]).value_or(o.direction);
     // (The u32 after the hooks is read into a local and dropped.) The six colours.
     for (std::size_t i = 0; i < x->colors.size(); ++i) {
         setNpcColor(o, static_cast<std::uint8_t>(i), x->colors[i]);
@@ -1162,12 +1160,8 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
             m.field329 = std::bit_cast<float>(x.unknown329);
             m.field330 = std::bit_cast<float>(x.unknown330);
             m.startAction = MonsterAction::byName(x.action);
-            // Its facing (xferDirectionToAngle: Direction1 and 2 from the
-            // record's way, the table by dy x 3 + dx).
-            if (-1 <= x.direction[0] && x.direction[0] <= 1 && -1 <= x.direction[1] && x.direction[1] <= 1) {
-                static constexpr std::uint16_t kAngles[9] = {0xA0, 0xC0, 0xE0, 0x80, 0, 0, 0x60, 0x40, 0x20};
-                o.direction = kAngles[(x.direction[1] * 3 + x.direction[0]) + 4];
-            }
+            // Its facing (Direction1 and 2 from the record's way).
+            o.direction = facingAngle(x.direction[0], x.direction[1]).value_or(o.direction);
             // Its spells by name (the table emptied first), their delays, its power.
             m.spells.fill(0);
             for (const auto& sp : x.spells) {
@@ -3171,6 +3165,17 @@ std::uint8_t World::wallVariations(int material) const
                                                                                            : 0;
 }
 
+std::vector<ServerObject*> World::stillListed()
+{
+    std::vector<ServerObject*> out;
+    for (const std::uint32_t e : loadOrder) {
+        if (ServerObject* o = byExtent(e); o && o->holder == 0) {
+            out.push_back(o);
+        }
+    }
+    return out;
+}
+
 int World::wallMaterial(std::string_view name) const
 {
     // wallTileByName.
@@ -3752,9 +3757,7 @@ void World::sweepDeleted(std::minstd_rand* dropRng, const std::vector<std::uint3
             }
         }
         std::ranges::sort(slaves, [](const auto& a, const auto& b) {
-            return a.first != b.first ? a.first < b.first
-                   : a.second->ownedOrder != b.second->ownedOrder ? a.second->ownedOrder > b.second->ownedOrder
-                                                                  : a.second->extent > b.second->extent;
+            return a.first != b.first ? a.first < b.first : newestOwnedFirst(a.second, b.second);
         });
         // The deleted ones and the things they own, both sorted by owner: walked side by side.
         auto next = slaves.begin();

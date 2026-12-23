@@ -112,6 +112,7 @@ add_executable(noxsdl WIN32
     src/move_predictor.cpp
     src/input.cpp
     src/input_config_window.cpp
+    src/choice_box.cpp
     src/input_mode_ask.cpp
     src/controller_window.cpp
     src/inventory.cpp
@@ -124,6 +125,7 @@ add_executable(noxsdl WIN32
     src/summon_window.cpp
     src/trade_screens.cpp
     src/baked_shadow.cpp
+    src/bc7_cut.cpp
     src/shadow_setup.cpp
     src/light_cone.cpp
     src/dynamic_lighting.cpp
@@ -343,6 +345,8 @@ set(NOXSDL_SHADERS
 # shaders/<shader>.hlsl compiled to <format> (dxil, spv) by `compiler` and embedded as
 # kShader_<name>_<format>: <name> is a fragment shader's own name, view3d_scene_vert the vertex
 # shader's.
+# (What the shaders include: a change to one makes them all again.)
+file(GLOB NOXSDL_SHADER_PARTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.hlsli)
 function(noxsdl_add_shader shader format)
     set(src ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.hlsl)
     set(bin ${CMAKE_CURRENT_BINARY_DIR}/shaders/${shader}.${format})
@@ -370,8 +374,7 @@ function(noxsdl_add_shader shader format)
         OUTPUT ${bin}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
         COMMAND ${compile}
-        # (pending_common.hlsli: included by pending.frag and the material shaders)
-        DEPENDS ${src} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/pending_common.hlsli
+        DEPENDS ${src} ${NOXSDL_SHADER_PARTS}
         COMMENT "Compiling ${shader}.hlsl"
         VERBATIM
     )

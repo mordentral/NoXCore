@@ -293,9 +293,9 @@ Options switch unless noted.
   and creatures cast shadows in it, where the original's lights shine through them all: people,
   creatures, trees and poles their own outlines, as the light sees them (shadow_outlines.hpp),
   other things a wedge as wide as they are. What casts a
-  shadow is drawn without the one painted into its picture, by the finished masks of video_shadows.nxs
-  (noxcore/video/shadow_pack.hpp), which comes with the HD image pack or is made once from the game's
-  files, the player asked first (shadow_setup.hpp), and a painted
+  shadow is drawn without the one painted into its picture, by finished masks (shadow_pack.hpp):
+  the game's own pictures' come with the game and an HD image pack's with that pack, and are made again
+  only where the player has changed them, asked first (shadow_setup.hpp), and a painted
   shadow that's an object of its own (a street lamp's) isn't drawn. Cones of light have soft sides. Glowing missiles seen on the screen (pixies, fireballs, energy bolts) light what
   they pass, further than in the original (missile_lights.hpp), and magic missiles' random light is
   evened out. Torches, candles, fireplaces and flames, and whatever else has thing.bin's FLICKER but

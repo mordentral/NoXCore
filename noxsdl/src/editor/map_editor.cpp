@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <span>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -142,23 +143,63 @@ void MapEditor::applyModData()
     if (!ctx_.modData) {
         return;
     }
-    // (The content browser holds the types by their place in the table: made again over the
-    // tables now.)
+    // (Where the tables do change, gameDataChanging and gameDataChanged are called.)
     if (const std::string why = ctx_.modData(modDataDir_); !why.empty()) {
         status(nox::l10n::format(NOX_TR("editor.mod.status.data_failed", "The mod's game data can't be read: {why}"), {{"why", why}}));
         modDataDir_.clear();
         ctx_.modData({});
     }
+}
+
+void MapEditor::gameDataChanging()
+{
+    // (Nothing on another thread reads the tables while they change.)
+    if (validating_.valid()) {
+        validating_.wait();
+    }
+    if (objects_) {
+        objects_->stopThumbnails();
+    }
+    forgetGameData();
+}
+
+void MapEditor::gameDataChanged()
+{
+    // (The content browser holds the types by their place in the table.)
     if (objects_) {
         objects_->reloadThings();
     }
 }
 
+void MapEditor::forgetGameData()
+{
+    for (auto& [key, t] : thumbs_) {
+        if (t) {
+            editor::panelTextureForget(t);
+            SDL_DestroyTexture(t);
+        }
+    }
+    thumbs_.clear();
+    floorColours_.clear();
+    typeExtents_.clear();
+    // The map as drawn, which points into the types' art: made again from the document before its next draw.
+    view_.reset();
+    viewBuiltFor_ = ~0ull;
+    prefetchedFor_ = 0;
+    if (markers_) {
+        markers_->forgetGameData();
+    }
+    if (props_) {
+        props_->forgetGameData();
+    }
+    if (scriptPanel_) {
+        scriptPanel_->forgetGameData();
+    }
+}
+
 MapEditor::~MapEditor()
 {
-    if (validating_.valid()) {
-        validating_.wait();
-    }
+    gameDataChanging(); // (done here: the tables below change with the editor already out of the app's hands)
     if (!modDataDir_.empty() && ctx_.modData) {
         ctx_.modData({}); // (noxcpp: a mod project's types and pictures: the install's again)
     }
@@ -170,12 +211,6 @@ MapEditor::~MapEditor()
     scriptPanel_.reset(); // (ends a play-test it started)
     objects_.reset();
     view_.reset();
-    for (auto& [key, t] : thumbs_) {
-        if (t) {
-            editor::panelTextureForget(t);
-            SDL_DestroyTexture(t);
-        }
-    }
     if (mapTarget_) {
         SDL_DestroyTexture(mapTarget_);
     }
@@ -472,8 +507,13 @@ void MapEditor::autosave()
         if (!nox::isPlainFileName(name)) {
             name = "untitled"; // (a session host's map name isn't ours to make a path of: "..\x")
         }
-        std::ofstream(dir / (name + ".map"), std::ios::binary | std::ios::trunc)
-            .write(reinterpret_cast<const char*>(files.map.data()), static_cast<std::streamsize>(files.map.size()));
+        // (Whole or not at all: the last copy stays if this one can't be written. The script's source, and what is being
+        // typed in it, are in the sidecar beside it.)
+        nox::replaceFileBytes(dir / (name + ".map"), files.map);
+        me::Sidecar side = sidecar_;
+        scriptPanel_->storeForRecovery(side);
+        const std::string text = side.toJson();
+        nox::replaceFileBytes(dir / (name + ".nxe"), std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
         status(NOX_TR("editor.status.autosaved", "Autosaved a recovery copy"));
     } catch (const std::exception& ex) {
         status(format(NOX_TR("editor.status.autosave_failed", "Autosave failed: {error}"), {{"error", ex.what()}}));
@@ -586,6 +626,7 @@ bool MapEditor::perform(const me::Op& op)
     viewAfterOp(op);
     selectionAt_.erase(selectionAt_.upper_bound(before), selectionAt_.end()); // (the undone tail is gone)
     selectionAt_[before] = selection_;
+    selectionAt_.erase(selectionAt_.begin(), selectionAt_.lower_bound(history_.dropped())); // (the steps the history let go)
     locks_.touch(self_, SDL_GetTicks());
     selection_.prune(doc_);
     changedMs_ = SDL_GetTicks();
@@ -1471,8 +1512,8 @@ void MapEditor::runStep(std::string step)
             e.stockClient = stock != 0;
             e.player = player != 0;
             e.id = static_cast<std::uint16_t>(0x7000 + live_.size());
-            if (const auto* def = type[0] ? things_.findThing(type) : nullptr) {
-                e.typeId = static_cast<std::uint16_t>(def - things_.things.data() + 1);
+            if (type[0]) {
+                e.typeId = things_.typeId(type);
             }
             e.direction = static_cast<std::uint8_t>(dir);
             e.animState = static_cast<std::uint8_t>(state);
@@ -1653,9 +1694,8 @@ void MapEditor::frame()
         // A stroke previews in the working copy itself: the session's news wait till it's done.
         session_->setHold(strokeActive() || wallPreviewUndo_.has_value()); // (strokeActive: a drag's live preview too)
     }
-    static std::string shownTitle;
-    if (const std::string t = title(); t != shownTitle) {
-        shownTitle = t;
+    if (const std::string t = title(); t != shownTitle_) {
+        shownTitle_ = t;
         SDL_SetWindowTitle(ctx_.window, t.c_str());
     }
 }

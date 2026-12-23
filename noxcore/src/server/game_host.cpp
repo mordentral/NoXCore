@@ -721,7 +721,10 @@ void GameHost::afterFrame()
     }
     // A player moved at a stroke: everything's owed to it afresh, and it knows
     // nothing but the creatures and the always-sent (0x20400006) and the destroyed.
-    for (const std::uint32_t moved : std::exchange(server_.world().forgetting(), {})) {
+    std::vector<std::uint32_t> forgetting = std::exchange(server_.world().forgetting(), {});
+    std::ranges::sort(forgetting); // (once each, however often a script moved it this frame)
+    forgetting.erase(std::ranges::unique(forgetting).begin(), forgetting.end());
+    for (const std::uint32_t moved : forgetting) {
         for (auto& [peer, p] : players_) {
             if (p.extent != moved) {
                 continue;
@@ -1301,11 +1304,10 @@ void GameHost::updatePlayer(HostedPlayer& p)
         if (o.pendingDelete || o.holder != 0) { // (netSendObjects2Plr: not 0x20, ours' pendingDelete)
             continue;
         }
-        const bool inView = true; // (the grid found it in view)
         // A change in its friendship to this player (netSendObjects2Plr's first: SrvNet_SendFriendAddRemove,
         // MSG_OBJECT_FRIEND_ADD 0x34 / _REMOVE 0x35, its code), not its own: the client marks its
         // friends (our creatures' dot, MonsterDraw).
-        if (inView && !own && (o.friendOwed & bit) && !(o.classes & 0x40000000u)) {  // (that bit: ClientPredict)
+        if (!own && (o.friendOwed & bit) && !(o.classes & 0x40000000u)) {  // (that bit: ClientPredict)
             const std::uint16_t code = netCodeOf(o);
             sendImportant(p.peer, {static_cast<std::uint8_t>((o.friendOf & bit) ? 0x34 : 0x35), static_cast<std::uint8_t>(code),
                                    static_cast<std::uint8_t>(code >> 8)},
@@ -1314,7 +1316,7 @@ void GameHost::updatePlayer(HostedPlayer& p)
         }
         // The immobile in view that changed send their state (spriteState); no wall check for them.
         if ((o.classes & 0x400000u) && !(o.classes & 0x40000000u)) {  // (Immobile, not ClientPredict)
-            if (inView && (o.syncMask & bit)) {
+            if (o.syncMask & bit) {
                 spriteState(o);
             }
             continue;
@@ -1323,9 +1325,6 @@ void GameHost::updatePlayer(HostedPlayer& p)
         // (0x40000000).
         const bool streamed = (o.classes & (0x100000u | 0x200000u)) && !(o.classes & 0x40000000u);
         if (!streamed) {
-            continue;
-        }
-        if (!inView) {
             continue;
         }
         const bool known = p.knows.contains(extent);
@@ -1535,7 +1534,8 @@ void GameHost::updatePlayer(HostedPlayer& p)
     }
     // The stream gets what's left of a 1000-byte datagram after the timestamp and the notices.
     std::vector<bool>& written = scratch.written;
-    appendUpdateStream(payload, self, others, p.aliases, frame, 1000 - payload.size() - notices.size() - exact.size(), written, scratch.used);
+    const std::size_t taken = payload.size() + notices.size() + exact.size();
+    appendUpdateStream(payload, self, others, p.aliases, frame, taken < 1000 ? 1000 - taken : 0, written, scratch.used);
     // A record the stream had no room for wasn't taken: still owed to the player and not known by
     // it, as netSendObjects2Plr leaves an object whose record the update list refused (its
     // needSync bit set, its known bit not), so it goes in a later update. (Taken as sent, a
@@ -1559,7 +1559,16 @@ void GameHost::updatePlayer(HostedPlayer& p)
     }
     append(payload, notices);
     append(payload, exact);
-    transport_.sendUnreliable(p.peer, payload);
+    if (!transport_.sendUnreliable(p.peer, payload)) {
+        // (No room for the datagram: none of its records went.)
+        for (const auto& [o, wasKnown] : recordOf) {
+            o->syncMask |= bit;
+            if (!wasKnown) {
+                p.knows.erase(o->extent);
+                o->knownBy &= ~bit;
+            }
+        }
+    }
 }
 
 // A packet from a player: CLIENT_ACCEPT is a join; anything else is read as game messages back
@@ -2454,9 +2463,9 @@ void GameHost::onIncomingClient(std::uint8_t peer)
             continue;
         }
         sendImportant(peer, teamMessage(world, t));
-        for (const auto& [extent, o] : world.objects()) {
-            if (o.player && inTeam(world, o, t.id)) {
-                sendImportant(peer, teamMemberMessage(t, o));
+        for (const ServerObject* o : world.playerUnits()) {
+            if (inTeam(world, *o, t.id)) {
+                sendImportant(peer, teamMemberMessage(t, *o));
             }
         }
     }
@@ -3738,23 +3747,11 @@ GameHost::HostSwitches GameHost::hostSwitches()
     return s;
 }
 
-namespace {
-
-/// Compared in the "C" locale: equal but for the case of A-Z.
-template <typename S>
-bool sameIgnoringCase(const S& a, const S& b)
-{
-    const auto fold = [](auto c) { return (c >= 'A' && c <= 'Z') ? static_cast<decltype(c)>(c + 0x20) : c; };
-    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [&](auto x, auto y) { return fold(x) == fold(y); });
-}
-
-} // namespace
-
 void GameHost::setServerName(const std::string& name)
 {
     // gameSetServername: 15 letters at most; the same but for case, kept as it was.
     const std::string n = strings::fitWire8(name, 15); // (15 bytes as the wire carries them)
-    if (!n.empty() && !sameIgnoringCase(n, options_.serverName)) {
+    if (!n.empty() && !util::sameButAsciiCase(n, options_.serverName)) {
         options_.serverName = n;
         settingsChanged_ = true;
     }
@@ -3835,10 +3832,11 @@ void GameHost::sendSubstep()
         const std::uint32_t frame = server_.clock().frame();
         // MSG_NOXCPP_SUBSTEP: {op, substep, substeps a frame, count, u16 frame}, then {u16 code, u16 x,
         // u16 y} for each object.
-        std::vector<std::uint8_t> m0 = {static_cast<std::uint8_t>(net::Op::NoxcppSubstep), static_cast<std::uint8_t>(k),
-                                        static_cast<std::uint8_t>(m), 0, static_cast<std::uint8_t>(frame),
-                                        static_cast<std::uint8_t>(frame >> 8)};
-        std::vector<std::uint8_t> msg = m0;
+        const std::array<std::uint8_t, 6> header = {static_cast<std::uint8_t>(net::Op::NoxcppSubstep), static_cast<std::uint8_t>(k),
+                                                    static_cast<std::uint8_t>(m), 0, static_cast<std::uint8_t>(frame),
+                                                    static_cast<std::uint8_t>(frame >> 8)};
+        std::vector<std::uint8_t>& msg = updateScratch_.substep; // (its storage kept: this runs up to 120 times a second a client)
+        msg.assign(header.begin(), header.end());
         // One goes each substep even with nothing moving (the header alone): the client's clock
         // is fitted to them, and gaps would put it back to the frame's rate.
         bool sent = false;
@@ -3848,23 +3846,15 @@ void GameHost::sendSubstep()
                 transport_.flushUnreliable(peer);
                 sent = true;
             }
-            msg = m0;
+            msg.assign(header.begin(), header.end());
         };
-        // Its own unit first (the update stream's header carries it, not its known objects), then
-        // what it knows.
-        std::vector<std::uint32_t> extents{p.extent};
-        for (const std::uint32_t e : p.knows) {
-            if (e != p.extent) {
-                extents.push_back(e);
-            }
-        }
-        for (const std::uint32_t extent : extents) {
+        const auto carried = [&](std::uint32_t extent) {
             const ServerObject* o = world.byExtent(extent);
             // (Those moving, or carried off their frame's place: a player setting off from standing
             // has no motion yet, its frame's push to come: predictedFrameMove.)
             if (!o || o->priority != Priority::High || o->gone() || o->holder != 0 ||
                 (o->vx == 0 && o->vy == 0 && o->x == o->frameStartX && o->y == o->frameStartY)) {
-                continue;
+                return;
             }
             // (positions as the update stream truncates them: the FPU's chop mode)
             const auto x = static_cast<std::uint16_t>(static_cast<std::int32_t>(o->x));
@@ -3873,6 +3863,14 @@ void GameHost::sendSubstep()
                                    static_cast<std::uint8_t>(x >> 8), static_cast<std::uint8_t>(y), static_cast<std::uint8_t>(y >> 8)});
             if (++msg[3] == 100) {  // (at most 100 objects a datagram)
                 flush(false);
+            }
+        };
+        // Its own unit first (the update stream's header carries it, not its known objects), then
+        // what it knows.
+        carried(p.extent);
+        for (const std::uint32_t e : p.knows) {
+            if (e != p.extent) {
+                carried(e);
             }
         }
         flush(true);
@@ -4283,7 +4281,7 @@ void GameHost::renameTeam(std::uint8_t team, const std::string& name)
     ServerTeam* t = teamById(world, team);
     const std::u16string wide = strings::fromUtf8(name);
     if (!t || wide.empty() ||
-        std::ranges::any_of(world.teams, [&](const ServerTeam& o) { return o.active && sameIgnoringCase(o.name, wide); })) {
+        std::ranges::any_of(world.teams, [&](const ServerTeam& o) { return o.active && util::sameButAsciiCase(o.name, wide); })) {
         return; // (a team has it, by _wcsicmp)
     }
     server::renameTeam(world, *t, wide);
@@ -4322,7 +4320,7 @@ void GameHost::applyServerSettings(const ServerSettings& s)
         out.other = readRules(at, std::nullopt, 3, s.mode ? s.mode : world.gameFlags, things_).other;
         writeRules(at, "user.rul", out, s.mode ? s.mode : world.gameFlags, things_, world.wolGame);
     }
-    if (!sameIgnoringCase(map, mapPath_.stem().string())) {
+    if (!util::sameButAsciiCase(map, mapPath_.stem().string())) {
         nextMap(map);
     } else if (s.rules) {
         loadRules(); // (the same map: its rules read into slot 0)

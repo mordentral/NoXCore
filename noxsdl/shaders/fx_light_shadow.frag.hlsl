@@ -64,12 +64,10 @@ struct PSInput {
     float2 v_uv : TEXCOORD1;
 };
 
-static const float kFalloff = 961.0 * 66.0 / 65536.0; // (as fx_light's)
-static const float kThreshold = 4.0;
-static const float kRays = 512.0;
+#include "light_row.hlsli"
+
 static const int kCut = 514;     // a row's first CutTexels (lightshadow::kLightTexels after the rays)
 static const int kOutline = 520; // and its first outline (lightshadow::kFirstOutline)
-static const float kTurn = 6.28318530718;
 static const float2 kAtlas = float2(2048.0, 1024.0); // ShadowOutlines::kWidth, kHeight
 static const float kFlame = 3.0; // how much softer an outline's shadow gets towards its far end
 // How much of the light an outline takes, at its feet and at its top: more than an object's wedge, which would
@@ -110,39 +108,17 @@ float maskAt(float2 place, float blur)
     return sum / 8.0;
 }
 
-// A ray's number for an offset from the light `d` long.
-float rayAt(float2 q, float d)
-{
-    return (d > 1e-5 ? atan2(q.y, q.x) : 0.0) / kTurn * kRays - 0.5;
-}
-
-// So much of a light, brighter where it's weak (LightMap::amountAt).
-float lifted(float amount, float lift)
-{
-    const float weak = 1.0 - amount;
-    return amount * (1.0 + lift * weak * weak * weak);
-}
-
 // How dark the shadows of another light, the row's, look at `q` from it: as much as it gives there, or rather more.
 float darkness(int row, float2 q)
 {
     const float4 light = u_table.Load(int3((int)kRays, row, 0));
-    const float amount = max(light.w / (1.0 + kFalloff * dot(q, q)) - kThreshold, 0.0) / 32.0;
+    const float amount = amountAt(light.w, q);
     [branch] if (amount <= 0.0) {
         return 0.0;
     }
     const float d = length(q);
-    const float ray = rayAt(q, d);
-    const float middle = floor(ray + 0.5);
-    float wall = 0.0, walls = 0.0;
-    for (int i = -1; i <= 1; ++i) { // (as main weighs a wall)
-        const float narrow = max(0.0, 1.5 - abs(middle + float(i) - ray));
-        const float4 t = u_table.Load(int3((int)(middle + float(i) + kRays) & 511, row, 0));
-        wall += narrow * (d < t.r ? lerp(1.0, t.a, saturate(d * 4.0 - 0.5)) : 0.0);
-        walls += narrow;
-    }
     const float without = 1.0 - min(lifted(amount, light.x) * u_table.Load(int3((int)kRays + 1, row, 0)).x, 1.0);
-    return (1.0 - without * without * without) * wall / walls;
+    return (1.0 - without * without * without) * wallLeft(row, rayAt(q, d), d);
 }
 
 // How much of the light the outlines stop at `q`: the one that stops most. The row's `thrown` first, then its `cuts`.
@@ -192,8 +168,7 @@ float4 main(PSInput input) : SV_Target0
     const float2 q = input.v_uv * 2.0 - 1.0; // offset / floor(I)
     const float row = floor(input.v_color.a);
     const float numerator = (input.v_color.a - row) * 64.0;
-    const float v = numerator / (1.0 + kFalloff * dot(q, q));
-    float amount = max(v - kThreshold, 0.0) / 32.0;
+    float amount = amountAt(numerator, q);
     float taken = 0.0;
     [branch] if (row > 0.5 && amount > 0.0) {
         const float d = length(q);

@@ -19,8 +19,7 @@ namespace nox::modes::script {
 
 bool ModFx::reaches(const server::GameHost& host, std::uint8_t peer)
 {
-    return host.players().contains(peer) && !host.refused(peer) && (host.clientFeatures(peer) & lobby::ClientFeature::ModeUi) != 0 &&
-           host.clientLevel(peer) >= uimsg::kFxLevel;
+    return toolbox::clientTakes(host, peer, uimsg::kFxLevel);
 }
 
 std::uint16_t ModFx::nextId(std::uint16_t& counter)

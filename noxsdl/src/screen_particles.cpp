@@ -5,10 +5,11 @@
 #include "camera.hpp"
 #include "effects_draw.hpp"
 
+#include "noxcore/server/physics.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numbers>
 
 namespace noxsdl {
 
@@ -180,12 +181,9 @@ void ScreenParticles::shellPointer(SDL_Point mouse, bool pressed, const std::fun
         boom();
     }
     for (int n = 0; n < 0x4B; ++n) {
-        // The exe's 256-step table of (16 cos, 16 sin), rounded.
         const int a = rand(0, 0xFF);
         const int r = rand(6, 0xC);
-        const double angle = a * 2 * std::numbers::pi / 256;
-        const int c16 = static_cast<int>(std::lround(16 * std::cos(angle)));
-        const int s16 = static_cast<int>(std::lround(16 * std::sin(angle)));
+        const auto [c16, s16] = nox::server::sinCos16(a);
         const int vx = c16 * r / 16;
         const int vy = s16 * r / 16 - 6;
         const int size = rand(2, 5);

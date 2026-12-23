@@ -452,8 +452,8 @@ std::string SummonWindow::tooltip(float x, float y, int w, int h, const nox::cli
     if (const auto nc = creatureAt(world, gx, gy, w, h)) {
         // Its thing's pretty name.
         for (const auto& c : world.self().summons) {
-            if (c && c->netCode == *nc && c->typeId >= 1 && c->typeId <= things_.things.size()) {
-                return prettyName(things_.things[c->typeId - 1u], strings_); // (none for monsters)
+            if (const auto* t = c && c->netCode == *nc ? things_.byTypeId(c->typeId) : nullptr) {
+                return prettyName(*t, strings_); // (none for monsters)
             }
         }
     }

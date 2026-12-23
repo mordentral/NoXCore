@@ -162,9 +162,8 @@ nox::client::SightRegion::Target SightMap::target(const TypeArt& art, float x, f
 bool SightMap::drawableSeen(const TypeArt& art, std::uint32_t key, float x, float y, float z, std::uint8_t doorAngle,
                             const nox::client::DrawnImage& image) const
 {
-    constexpr std::uint32_t kGate = 4; // the DOOR subclass GATE
     const bool door = (art.classes & nox::things::ObjectClass::Door) != 0;
-    const bool gate = door && (art.subclasses & kGate);
+    const bool gate = door && (art.subclasses & nox::things::ObjectSubclass::DoorGate);
     if (art.shadow || (door && !gate)) {
         // Its mark from the sweep, cleared every frame for every sight blocker and set when its
         // interval made it in: one left out (invisible, shapeless, outside the view) isn't seen.
@@ -274,19 +273,30 @@ void SightMap::drawMask(SDL_Renderer* renderer, const Camera& camera)
     }
     // Drawn at twice the target's resolution and scaled down with linear filtering: each target
     // pixel averages 2 x 2 samples, so the edge is anti-aliased (the region itself is the game's).
-    constexpr int kSupersample = 2;
-    if (!mask_ || maskW_ != w * kSupersample || maskH_ != h * kSupersample) {
+    // With no memory for that, at the target's own; none at all is asked for again each second.
+    const std::uint64_t now = SDL_GetTicks();
+    if (maskW_ != w || maskH_ != h || (!mask_ && now - maskTried_ >= 1000)) {
+        maskTried_ = now;
         if (mask_) {
             SDL_DestroyTexture(mask_);
+            mask_ = nullptr;
         }
-        maskW_ = w * kSupersample;
-        maskH_ = h * kSupersample;
-        mask_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, maskW_, maskH_);
-        if (!mask_) {
-            return;
+        maskW_ = w;
+        maskH_ = h;
+        for (maskScale_ = 2; maskScale_ > 0 && !mask_; --maskScale_) {
+            mask_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w * maskScale_, h * maskScale_);
+            if (mask_) {
+                break;
+            }
+            SDL_Log("sight: no %d x %d mask: %s", w * maskScale_, h * maskScale_, SDL_GetError());
         }
-        SDL_SetTextureBlendMode(mask_, SDL_BLENDMODE_MUL);  // multiplied in: black hides, white leaves what's there
-        SDL_SetTextureScaleMode(mask_, SDL_SCALEMODE_LINEAR);
+        if (mask_) {
+            SDL_SetTextureBlendMode(mask_, SDL_BLENDMODE_MUL);  // multiplied in: black hides, white leaves what's there
+            SDL_SetTextureScaleMode(mask_, SDL_SCALEMODE_LINEAR);
+        }
+    }
+    if (!mask_) {
+        return;
     }
 
     // The polygon filled as the game's spans fill it, by the even-odd rule: a fan of triangles from
@@ -294,10 +304,10 @@ void SightMap::drawMask(SDL_Renderer* renderer, const Camera& camera)
     // polygon isn't always star-shaped round the eye: where a point made whole lands a little past
     // the next occluder's ray, the edge between them turns back, and a plain white fan would cover
     // the sliver past that shadow edge, leaving it lit between the soft edge and the black.
-    std::vector<SDL_Vertex> verts;
-    verts.reserve(polygon_.size() * 3);
+    std::vector<SDL_Vertex>& verts = maskVerts_;
+    verts.clear();
     const SDL_FColor white{1, 1, 1, 1};
-    const float scale = camera.zoom * kSupersample;
+    const float scale = camera.zoom * static_cast<float>(maskScale_);
     const auto screen = [&](float x, float y) {
         return SDL_FPoint{(x - camera.left()) * scale, (y - camera.top()) * scale};
     };

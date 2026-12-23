@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <span>
 
 namespace nox::mapedit {
 
@@ -122,13 +123,7 @@ std::filesystem::path savePrefab(const std::filesystem::path& dir, const Prefab&
     std::filesystem::create_directories(dir);
     const auto path = dir / prefabFileName(prefab.name);
     const std::string text = prefabToText(prefab, things);
-    const auto tmp = std::filesystem::path(path).concat(".tmp");
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        f.write(text.data(), static_cast<std::streamsize>(text.size()));
-        if (!f) throw std::runtime_error("can't write " + pathUtf8(tmp));
-    }
-    std::filesystem::rename(tmp, path);
+    replaceFileBytes(path, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
     return path;
 }
 

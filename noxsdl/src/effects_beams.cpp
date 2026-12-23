@@ -9,12 +9,12 @@
 #include "effects_draw.hpp"
 
 #include "noxcore/net/fx.hpp"
+#include "noxcore/server/physics.hpp"
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numbers>
 #include <span>
 #include <utility>
 
@@ -535,9 +535,7 @@ void Effects::stepOrbs(std::uint32_t frame, bool drawnOnly)
             const int r = o.distance - o.distance * elapsed / 60;
             const int turn = elapsed * 256 / 120;
             const int angle = (o.clockwise ? o.angle + turn : o.angle - turn) & 0xFF;
-            const double a = angle * 2 * std::numbers::pi / 256;
-            const int c = static_cast<int>(std::lround(16 * std::cos(a)));
-            const int s = static_cast<int>(std::lround(16 * std::sin(a)));
+            const auto [c, s] = nox::server::sinCos16(angle);
             o.x = c * r / 16 + o.targetX;
             o.y = s * r / 16 + o.targetY;
             continue;

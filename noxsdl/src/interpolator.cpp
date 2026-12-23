@@ -432,7 +432,7 @@ void Interpolator::updateVelocities()
 {
     // Over the last 3 frames (positions come in steps of 2 units), eased so a step in the
     // estimate doesn't jump what's drawn by it times the frames ahead.
-    if (snapshots_.size() < 4) {
+    if (others_ != Others::Ahead || snapshots_.size() < 4) { // (only Ahead reads them)
         velocity_.clear();
         return;
     }

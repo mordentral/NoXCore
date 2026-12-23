@@ -26,20 +26,8 @@ static const float kHigh = 64.0; // units: as high as it goes
 static const float kLow = 24.0;  // it's thinner by a factor of e each this much up
 static const float kCell = 26.0; // the dust: at most one in each square this size
 
-float hash(float2 p)
-{
-    p = frac(p * float2(0.1031, 0.1030));
-    p += dot(p, p.yx + 33.33);
-    return frac((p.x + p.y) * p.x);
-}
-
-float noise(float2 p)
-{
-    const float2 i = floor(p);
-    const float2 f = frac(p);
-    const float2 u = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(hash(i), hash(i + float2(1, 0)), u.x), lerp(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x), u.y);
-}
+#define NOISE_OF_WORLD
+#include "noise_common.hlsli"
 
 // Wisps, flatter than they're wide, the finer ones drifting past the others.
 float wisps(float2 p, float2 drift)

@@ -1,36 +1,39 @@
-// The shadow masks' pack (video_shadows.nxs): which pixels of video.bag's images are the shadow the art paints
-// on the ground, worked out once ahead of time (noxcore/video/shadows/make_masks.hpp) and never guessed while
-// playing. With dynamic shadows a picture is drawn without those pixels; the game's own files stay as they are,
-// and without the pack its pictures keep the shadows painted into them. Only noxsdl reads it.
+// The shadow masks' pack (.nxs): which pixels of a set of pictures are the shadow the art paints on the ground,
+// worked out once ahead of time (noxcore/video/shadows/make_masks.hpp) and never guessed while playing. With dynamic
+// shadows a picture is drawn without those pixels; the art's own files stay as they are, and without the masks its
+// pictures keep the shadows painted into them. Only noxsdl reads it.
+//
+// There are two, of the same format:
+//   video_shadows.nxs      video.bag's own pictures. Comes with the game.
+//   video_hd_shadows.nxs   an HD image pack's (video_hd.nxp: hdShadowPackFile), found in the HD pictures
+//                          themselves, at their size: their shadows needn't be the originals'. Comes with the pack.
 //
 // File, little endian:
-//   header (40 bytes)
+//   header (44 bytes)
 //     char[8] magic "NOXSHDW" 0x1A
-//     u32 version (1)
-//     u32 imageCount       slots: video.idx's images when it was made
+//     u32 version (2)
+//     u32 imageCount       slots: video.idx's images when it was made, or the HD pack's
 //     u32 sourceIdxCrc     CRC-32 of that video.idx
 //     u32 maskCount
 //     u32 rawSize          of what follows, once decompressed
 //     u32 storedSize       as stored
 //     u32 crc              CRC-32 of the raw bytes
-//     u32 imagePack        the HD image pack it was made for (image_pack.hpp's imagePackId); 0: none
+//     u32 imagePack        the HD image pack whose pictures it's of (image_pack.hpp's imagePackId); 0: video.bag's
+//     u32 rules            how they were found (kShadowRules): one made by older rules can be made again
 //   one zstd frame, whose raw bytes are
 //     maskCount entries of 20 bytes, by image:
-//       u32 image          its number in video.idx
-//       u32 guard          CRC-32 of the image's bytes in video.bag (VideoBag::readImage)
-//       u16 width, height  the image's size
+//       u32 image          its number in video.idx, or its slot in the HD pack
+//       u32 guard          CRC-32 of the image's bytes in video.bag (VideoBag::readImage), or the HD pack's own of
+//                          that image (PackEntry::crc)
+//       u16 width, height  the image's size (an HD one's in its stored pixels)
 //       u16 x, y           the mask's box in it
 //       u16 boxWidth, boxHeight   (never 0)
 //     then every mask's bits, in the same order: boxHeight rows of (boxWidth + 7) / 8 bytes, a pixel's bit
 //     from the lowest of its byte up, 1 the shadow's
 //
 // A mask is for the one picture it was made for. Another video.idx than the pack's (a mod's or a translation's
-// changed images) is no reason to refuse the pack: whoever draws checks each image's guard then, and leaves a
-// picture that isn't the same one alone.
-//
-// The masks come from video.bag's pictures alone: an HD picture goes by its original's, enlarged as it's drawn
-// (noxsdl's baked_shadow.hpp). imagePack is there to tell when the pack in use isn't the one the file came
-// with or was last made for, so that it can be made again.
+// changed images), or an HD pack with some of its pictures changed since, is no reason to refuse the masks: whoever
+// draws checks each image's guard then, and leaves a picture that isn't the same one alone.
 #pragma once
 
 #include <cstddef>
@@ -41,7 +44,10 @@
 
 namespace nox::video {
 
-inline constexpr std::uint32_t kShadowPackVersion = 1;
+inline constexpr std::uint32_t kShadowPackVersion = 2;
+/// How the masks are found (make_masks.cpp, shadow_keys.csv, shadow_fixes.txt): one more whenever that finds others,
+/// and masks made by an earlier one are made again.
+inline constexpr std::uint32_t kShadowRules = 1;
 
 /// A picture's shadow: a byte a pixel, 1 the shadow's.
 struct ShadowMask {
@@ -60,8 +66,9 @@ public:
 
     std::uint32_t imageCount() const { return imageCount_; }
     std::uint32_t sourceIdxCrc() const { return sourceIdxCrc_; }
-    /// The HD image pack it was made for (imagePackId); 0: none.
+    /// The HD image pack whose pictures it's of (imagePackId); 0: video.bag's.
     std::uint32_t imagePack() const { return imagePack_; }
+    std::uint32_t rules() const { return rules_; }
     std::size_t size() const { return entries_.size(); }
 
     struct Entry {
@@ -81,6 +88,7 @@ private:
     std::uint32_t imageCount_ = 0;
     std::uint32_t sourceIdxCrc_ = 0;
     std::uint32_t imagePack_ = 0;
+    std::uint32_t rules_ = 0;
     std::vector<Entry> entries_; ///< by image
     std::vector<std::uint8_t> bits_;
 };
@@ -95,14 +103,17 @@ struct ShadowBits {
     std::vector<std::uint8_t> bits;
 };
 
-/// The name it goes by, beside noxcore.exe, in the game folder or the settings folder, and in an HD pack's release.
+/// video.bag's: its name beside noxcore.exe, in the game folder or the settings folder.
 inline constexpr const char* kShadowPackFile = "video_shadows.nxs";
+/// An HD image pack's: beside the pack, by its name (video_hd.nxp: video_hd_shadows.nxs).
+std::filesystem::path hdShadowPackFile(const std::filesystem::path& pack);
 
 /// What a pack is made from and for: its header's (the file comment).
 struct ShadowPackFor {
     std::uint32_t imageCount = 0;
     std::uint32_t sourceIdxCrc = 0;
     std::uint32_t imagePack = 0;
+    std::uint32_t rules = kShadowRules;
 };
 
 /// How hard the pack is pressed, as zstd's level. Small takes seconds, for a pack that's passed on; Quick a

@@ -1,5 +1,6 @@
 // The 3D view's place in noxsdl's frame (view3d_app.hpp).
 #include "view3d_app.hpp"
+#include "exe_dir.hpp"
 
 #include "app.hpp"
 #include "input.hpp"
@@ -13,9 +14,9 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
     static bool modelPackLooked = false;
     if (!modelPackLooked) {
         modelPackLooked = true;
-        const char* base = SDL_GetBasePath();
+        const auto exeDir = exeFolder();
         const std::filesystem::path candidates[2] = {
-            base ? std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "models3d.nxm" : std::filesystem::path(),
+            exeDir.empty() ? exeDir : exeDir / "models3d.nxm",
             app.gameDir / "models3d.nxm"};
         app.view3d.findModelPack(candidates);
     }

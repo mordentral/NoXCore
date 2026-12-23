@@ -22,14 +22,6 @@ constexpr Rgb kMana{48, 188, 255};
 constexpr Rgb kCyanFloor{24, 125, 165};
 constexpr Rgb kBlueFloor{30, 80, 165};
 
-Rgb dimmed(Rgb color, float by)
-{
-    for (auto& c : color) {
-        c = static_cast<std::uint8_t>(std::clamp(static_cast<float>(c) * by, 0.0f, 255.0f));
-    }
-    return color;
-}
-
 /// How far a crystal floor's light reaches.
 constexpr float kFloorIntensity = 34;
 

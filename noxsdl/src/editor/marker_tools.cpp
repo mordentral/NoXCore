@@ -227,6 +227,12 @@ MarkerTools::MarkerTools(MapEditor& editor)
     }
 }
 
+void MarkerTools::forgetGameData()
+{
+    floorColours_.clear();
+    pictures_.reset(); // (its worker, which reads the types' table, ended; the picker reads them again)
+}
+
 MarkerTools::~MarkerTools()
 {
     if (minimap_) {
@@ -1933,7 +1939,7 @@ void MarkerTools::groupsPanel()
             ImGui::TableNextColumn();
             ImGui::Text("%zu", g.kind == nm::Group::Kind::Walls ? g.walls.size() : g.members.size());
             ImGui::TableNextColumn();
-            const auto problems = me::groupProblems(doc, i);
+            const auto problems = groupProblems(i);
             if (!problems.empty()) {
                 ImGui::TextColored(editor::themeColours().warning, "!");
                 if (ImGui::IsItemHovered()) {
@@ -1984,6 +1990,19 @@ void MarkerTools::groupsPanel()
     ImGui::End();
 }
 
+const std::vector<std::string>& MarkerTools::groupProblems(std::size_t index)
+{
+    // (Looked for once a change: the panel asks at every frame.)
+    const auto& groups = ed_.doc_.groups.groups;
+    if (groupProblemsRevision_ != ed_.history_.revision() || groupProblems_.size() != groups.size()) {
+        groupProblemsRevision_ = ed_.history_.revision();
+        groupProblems_.clear();
+        for (std::size_t i = 0; i < groups.size(); ++i) groupProblems_.push_back(me::groupProblems(ed_.doc_, i));
+    }
+    static const std::vector<std::string> kNone;
+    return index < groupProblems_.size() ? groupProblems_[index] : kNone;
+}
+
 void MarkerTools::groupDetails(std::size_t index)
 {
     auto& doc = ed_.doc_;
@@ -2025,7 +2044,7 @@ void MarkerTools::groupDetails(std::size_t index)
         }
         help(NOX_TR("editor.groups.fresh_id_help", "Another group has the same id: scripts reach only the last of them."));
     }
-    for (const auto& p : me::groupProblems(doc, index)) {
+    for (const auto& p : groupProblems(index)) {
         ImGui::PushTextWrapPos();
         ImGui::TextColored(editor::themeColours().warning, "! %s", p.c_str());
         ImGui::PopTextWrapPos();

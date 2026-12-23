@@ -5,6 +5,7 @@
 #pragma once
 
 #include "noxcore/video/shadow_pack.hpp"
+#include "noxcore/video/shadows/painted_shadow.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -24,15 +25,12 @@ struct BakedShadow {
 /// Looks for it in an original's pixels (width x height RGBA, straight alpha).
 BakedShadow findBakedShadow(std::span<const std::uint8_t> rgba, int width, int height);
 
-/// The part of the original a picture shows, in the original's pixels: an HD image may have a crop of its own
-/// (PackImage::original), which can also reach past the original's edges. No width: all of it.
-struct PictureCrop {
-    int x = 0, y = 0, width = 0, height = 0;
-};
-/// Takes a picture's painted shadow out of it: of the original the mask is for, or an upscaled one of that,
-/// or of the part of it that `crop` says (`material`: the picture's own material bytes, or empty).
-void erasePaintedShadow(std::vector<std::uint8_t>& rgba, std::span<const std::uint8_t> material, int width, int height,
-                        const nox::video::ShadowMask& shadow, const PictureCrop& crop = {});
+using nox::shadows::PictureCrop;
+/// Takes a picture's painted shadow out of it (paintedShadowIn): the picture the mask is for, or an upscaled one
+/// of that, or of the part of it that `crop` says (`material`: the picture's own material bytes, or empty).
+/// Which pixels it took, a byte each.
+std::vector<std::uint8_t> erasePaintedShadow(std::vector<std::uint8_t>& rgba, std::span<const std::uint8_t> material, int width, int height,
+                                            const nox::video::ShadowMask& shadow, const PictureCrop& crop = {});
 
 /// A picture without its painted shadow is an image of its own (SpriteCache): its number is the
 /// original's with this added, which is more than any other image's.

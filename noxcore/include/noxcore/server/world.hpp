@@ -1326,6 +1326,12 @@ struct WallCell {
     std::uint32_t serial = 0;
 };
 
+/// The order of an owner's list (firstOwned / nextOwned): the newest at its head.
+inline bool newestOwnedFirst(const ServerObject* a, const ServerObject* b)
+{
+    return a->ownedOrder != b->ownedOrder ? a->ownedOrder > b->ownedOrder : a->extent > b->extent;
+}
+
 /// A wall the Wall spell raised (the magic wall records): the spell's, where, whether
 /// it changed a wall that was there (and what that was), and the players it's been sent to.
 struct MagicWall {
@@ -2476,6 +2482,8 @@ public:
     /// then moving them newest first to the list's head), for the passes that walk the list then
     /// (rewards.hpp's).
     std::vector<std::uint32_t> loadOrder;
+    /// Those of them still there and not carried, in that order.
+    std::vector<ServerObject*> stillListed();
 
     using ObjectMap = IndexedMap<std::uint32_t, ServerObject, ExtentTable>;
     ObjectMap& objects() noexcept { return objects_; }

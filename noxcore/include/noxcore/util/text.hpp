@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,6 +54,12 @@ constexpr unsigned char lowerAscii(char c) noexcept
     const auto u = static_cast<unsigned char>(c);
     return u >= 'A' && u <= 'Z' ? static_cast<unsigned char>(u + ('a' - 'A')) : u;
 }
+
+/// A std::string index's hash looked up by any string_view without a copy (with std::equal_to<>).
+struct StringHash {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
+};
 
 /// A hash and equality without case (equalsNoCase's), for an index looked up by any string_view
 /// without a lower-case copy.
@@ -129,6 +137,59 @@ struct ImageNameEqual {
     bool operator()(RawImageName raw, std::string_view key) const noexcept { return NoCaseEqual{}(raw.stem(), key); }
     bool operator()(std::string_view key, RawImageName raw) const noexcept { return NoCaseEqual{}(raw.stem(), key); }
 };
+
+/// Two strings of any one kind (a name in UTF-8 or UTF-16) equal but for the case of A-Z.
+template <class A, class B>
+bool sameButAsciiCase(const A& a, const B& b)
+{
+    const auto fold = [](auto c) { return (c >= 'A' && c <= 'Z') ? static_cast<decltype(c)>(c + 0x20) : c; };
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [&](auto x, auto y) { return fold(x) == fold(y); });
+}
+
+/// The whole number `s` starts with (atoi's, no blanks or '+' first); 0 for none.
+inline int leadingNumber(std::string_view s)
+{
+    int v = 0;
+    std::from_chars(s.data(), s.data() + s.size(), v);
+    return v;
+}
+
+/// A line's words: split at any of `blanks`, a "quoted run" kept whole.
+inline std::vector<std::string> quotedWords(std::string_view line, std::string_view blanks)
+{
+    std::vector<std::string> out;
+    for (std::size_t i = line.find_first_not_of(blanks); i < line.size(); i = line.find_first_not_of(blanks, i)) {
+        const bool quoted = line[i] == '"';
+        i += quoted ? 1 : 0;
+        const std::size_t end = std::min(quoted ? line.find('"', i) : line.find_first_of(blanks, i), line.size());
+        out.emplace_back(line.substr(i, end - i));
+        i = end + (quoted ? 1 : 0);
+        if (i >= line.size()) {
+            break;
+        }
+    }
+    return out;
+}
+
+/// A character appended as UTF-8.
+inline void appendUtf8(std::string& out, char32_t c)
+{
+    if (c < 0x80) {
+        out += static_cast<char>(c);
+    } else if (c < 0x800) {
+        out += static_cast<char>(0xC0 | (c >> 6));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    } else if (c < 0x10000) {
+        out += static_cast<char>(0xE0 | (c >> 12));
+        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (c >> 18));
+        out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    }
+}
 
 /// How many of `s`'s bytes, `most` at most, end at a whole UTF-8 character: all of it when it
 /// fits, else `most` taken back to the start of the character it would split. (0 when every byte

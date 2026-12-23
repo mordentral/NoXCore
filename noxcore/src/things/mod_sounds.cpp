@@ -1,4 +1,5 @@
 // A mod's own sounds (mod_sounds.hpp).
+#include "noxcore/util/bytes.hpp"
 #include "noxcore/things/mod_sounds.hpp"
 
 #include "noxcore/audio/sound_names.hpp"
@@ -22,19 +23,6 @@ constexpr char kMagic[4] = {'N', 'X', 'S', 'B'};
 constexpr std::uint32_t kVersion = 1;         ///< every sound the defaults
 constexpr std::uint32_t kSettingsVersion = 2; ///< each sound's numbers in the index
 constexpr std::string_view kPrefix = "mod:";
-
-void put16(std::vector<std::uint8_t>& out, std::size_t v)
-{
-    out.push_back(static_cast<std::uint8_t>(v));
-    out.push_back(static_cast<std::uint8_t>(v >> 8));
-}
-
-void put32(std::vector<std::uint8_t>& out, std::size_t v)
-{
-    for (int i = 0; i < 4; ++i) {
-        out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
-    }
-}
 
 /// A WAV's header read and checked; its decoded size (16-bit samples, from the header alone).
 std::optional<audio::WavInfo> wavHeader(std::span<const std::uint8_t> wav, std::size_t& decoded, std::string& why)
@@ -448,16 +436,16 @@ std::vector<std::uint8_t> writeModSoundBank(std::vector<std::pair<std::string, s
     std::vector<std::uint8_t> out;
     out.reserve(total);
     out.insert(out.end(), std::begin(kMagic), std::end(kMagic));
-    put32(out, own ? kSettingsVersion : kVersion);
-    put32(out, sounds.size());
+    util::putU32(out, static_cast<std::uint32_t>(own ? kSettingsVersion : kVersion));
+    util::putU32(out, static_cast<std::uint32_t>(sounds.size()));
     for (const auto& [name, wav] : sounds) {
         out.push_back(static_cast<std::uint8_t>(name.size()));
         out.insert(out.end(), name.begin(), name.end());
-        put32(out, wav.size());
+        util::putU32(out, static_cast<std::uint32_t>(wav.size()));
         if (own) {
             const auto it = settings.find(name);
             const ModSoundSettings s = it != settings.end() ? it->second : ModSoundSettings{};
-            put16(out, static_cast<std::size_t>(s.range));
+            util::putU16(out, static_cast<std::uint16_t>(static_cast<std::size_t>(s.range)));
             out.push_back(static_cast<std::uint8_t>(s.volume));
             out.push_back(s.hearing);
         }

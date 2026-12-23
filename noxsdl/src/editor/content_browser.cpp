@@ -8,6 +8,7 @@
 #include "editor/ui_helpers.hpp"
 #include "sprite_cache.hpp"
 
+#include "noxcore/io/file.hpp"
 #include "noxcore/mapedit/paint.hpp"
 #include "noxcore/mapedit/walls.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <fstream>
 #include <optional>
+#include <span>
 
 namespace fs = std::filesystem;
 namespace me = nox::mapedit;
@@ -224,7 +226,21 @@ void ObjectTools::pickPaint(const std::string& folder, int index)
     }
 }
 
-std::vector<const me::ContentEntry*> ObjectTools::shown()
+const std::vector<const me::ContentEntry*>& ObjectTools::shown()
+{
+    // The favourites, the last used and the user's own folders are short, and change by themselves; a search or a
+    // folder of the catalog is gathered again only when what it asks for changes.
+    const bool searched = search_[0] != 0;
+    const bool listed = folder_ == kFolderFavourites || folder_ == kFolderRecent || folder_.starts_with(kUser);
+    ShownKey key{search_, folder_, classMask_, showAll_, recursive_};
+    if (listed || !shownKey_ || *shownKey_ != key) {
+        shown_ = gatherShown(searched && !listed);
+        shownKey_ = listed ? std::nullopt : std::optional(std::move(key));
+    }
+    return shown_;
+}
+
+std::vector<const me::ContentEntry*> ObjectTools::gatherShown(bool everywhere)
 {
     std::vector<const me::ContentEntry*> out;
     const std::string_view q = search_;
@@ -233,7 +249,7 @@ std::vector<const me::ContentEntry*> ObjectTools::shown()
         if (classMask_ != 0 && (e->classes & classMask_) == 0) return false;
         return q.empty() || me::matchesQuery(*e, q, displayName(*e));
     };
-    if (!q.empty() && folder_ != kFolderFavourites && folder_ != kFolderRecent && !folder_.starts_with(kUser)) {
+    if (everywhere) {
         // A search looks through everything.
         for (const auto& e : catalog_.entries) {
             if (keep(&e)) out.push_back(&e);
@@ -320,33 +336,30 @@ void ObjectTools::folderTree()
     ImGui::Separator();
     // The catalog's folders, nested by their paths (parents come before children).
     const auto& folders = catalog_.folders;
-    const auto drawChildren = [&](auto&& self, const std::string& parent) -> void {
-        for (const auto& f : folders) {
-            const auto slash = f.rfind('/');
-            const std::string p = slash == std::string::npos ? std::string() : f.substr(0, slash);
-            if (p != parent) continue;
+    const auto drawChildren = [&](auto&& self, std::int32_t parent) -> void {
+        for (std::size_t fi = 0; fi < folders.size(); ++fi) {
+            const std::string& f = folders[fi];
+            if (catalog_.folderParents[fi] != parent) continue;
             if (!showAll_ && f.starts_with("Hidden")) continue;
-            const auto fi = static_cast<std::size_t>(&f - folders.data());
             const std::string& name = catalog_.folderNames[fi]; // (as shown: the path stays its id)
-            const bool hasChildren = std::ranges::any_of(folders, [&](const std::string& g) { return g.size() > f.size() && g.starts_with(f) && g[f.size()] == '/'; });
+            const bool hasChildren = std::ranges::find(catalog_.folderParents, static_cast<std::int32_t>(fi)) != catalog_.folderParents.end();
             ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;
             if (!hasChildren) flags |= ImGuiTreeNodeFlags_Leaf;
             if (folder_ == f) flags |= ImGuiTreeNodeFlags_Selected;
             if (focusFolder_ && folder_.starts_with(f)) ImGui::SetNextItemOpen(true);
-            const std::size_t count = catalog_.inFolder(f, true).size();
-            const bool open = ImGui::TreeNodeEx(f.c_str(), flags, "%s  (%zu)", name.c_str(), count);
+            const bool open = ImGui::TreeNodeEx(f.c_str(), flags, "%s  (%u)", name.c_str(), catalog_.folderCounts[fi]);
             if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) folder_ = f;
             if (folder_ == f && focusFolder_) {
                 ImGui::SetScrollHereY();
                 focusFolder_ = false;
             }
             if (open) {
-                self(self, f);
+                self(self, static_cast<std::int32_t>(fi));
                 ImGui::TreePop();
             }
         }
     };
-    drawChildren(drawChildren, std::string());
+    drawChildren(drawChildren, -1);
     ImGui::Separator();
     leaf(NOX_TRI("editor.browser.folder.floors", "Floors"), kFloors, NOX_TRC("editor.browser.tree.floors_help", "thing.bin's floors: a click picks the floor brush's."));
     leaf(NOX_TRI("editor.browser.folder.walls", "Walls"), kWalls,
@@ -490,7 +503,7 @@ void ObjectTools::itemGrid()
         categoriesEditor();
         return;
     }
-    const auto list = shown();
+    const auto& list = shown();
     if (list.empty()) {
         ImGui::TextDisabled("%s", search_[0]                         ? NOX_TRC("editor.browser.no_match", "Nothing matches.")
                                   : folder_ == kFolderFavourites ? NOX_TRC("editor.browser.no_favourites", "No favourites: right click a thumbnail to star it.")
@@ -566,9 +579,9 @@ void ObjectTools::saveUserCategories()
     }
     std::error_code ec;
     fs::create_directories(writeDir_, ec);
-    std::ofstream out(writeDir_ / "categories.xml", std::ios::binary | std::ios::trunc);
-    out << me::categoriesXml(userCats_);
-    ed_.status(out ? nox::l10n::format(NOX_TR("editor.browser.user.saved", "Saved {n} categories (categories.xml)"), {{"n", userCats_.size()}})
+    const std::string text = me::categoriesXml(userCats_);
+    const bool ok = nox::tryReplaceFileBytes(writeDir_ / "categories.xml", std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+    ed_.status(ok ? nox::l10n::format(NOX_TR("editor.browser.user.saved", "Saved {n} categories (categories.xml)"), {{"n", userCats_.size()}})
                    : NOX_TR("editor.browser.user.save_failed", "categories.xml couldn't be written"));
 }
 

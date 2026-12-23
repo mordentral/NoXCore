@@ -13,8 +13,6 @@ namespace {
 
 constexpr float kTurn = 2 * std::numbers::pi_v<float>;
 constexpr float kRaysPerRadian = static_cast<float>(kRays) / kTurn;
-constexpr float kCell = 64; ///< Cells' cells, world units
-constexpr int kCellsMax = 128;
 
 struct Direction {
     float x = 0, y = 0;
@@ -62,14 +60,6 @@ float squaredToSegment(float x, float y, const Segment& s)
     return dx * dx + dy * dy;
 }
 
-/// The cell of `cells` in a row that a place `v` from their start is in, the nearest for one outside
-/// (a place that isn't a number: the first).
-int cellAt(float v, int cells)
-{
-    const float c = v / kCell;
-    return c > 0 ? static_cast<int>(std::min(c, static_cast<float>(cells - 1))) : 0;
-}
-
 /// Whether the light stands in the object (on its edge counts).
 bool holds(const Caster& c, float x, float y)
 {
@@ -99,81 +89,97 @@ bool shades(const Light& light, const Caster& c)
 
 } // namespace
 
-template <class At>
-void Builder::Cells::build(std::size_t count, float reachOf, At&& at)
+namespace {
+
+/// Numbers mixed into one, for telling whether anything has changed (two that differ give the same once in 2^64).
+class Key {
+public:
+    Key& with(std::uint64_t v)
+    {
+        key_ = (key_ ^ v) * 0x9E3779B97F4A7C15u;
+        key_ ^= key_ >> 32;
+        return *this;
+    }
+    Key& with(float a, float b) { return with(std::uint64_t{std::bit_cast<std::uint32_t>(a)} << 32 | std::bit_cast<std::uint32_t>(b)); }
+    std::uint64_t get() const { return key_; }
+
+private:
+    std::uint64_t key_ = 0x2545F4914F6CDD1Du;
+};
+
+} // namespace
+
+void index(Cells& cells, std::span<const Segment> segments)
 {
-    reach = reachOf;
-    width = height = 0;
-    entries.clear();
-    if (count == 0) {
-        return;
+    float half = 0;
+    for (const Segment& s : segments) {
+        half = std::max({half, std::abs(s.x1 - s.x0), std::abs(s.y1 - s.y0)});
     }
-    float right = 0;
-    float bottom = 0;
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto [x, y] = at(i);
-        left = i == 0 ? x : std::min(left, x);
-        right = i == 0 ? x : std::max(right, x);
-        top = i == 0 ? y : std::min(top, y);
-        bottom = i == 0 ? y : std::max(bottom, y);
-    }
-    width = cellAt(right - left, kCellsMax) + 1;
-    height = cellAt(bottom - top, kCellsMax) + 1;
-    const auto cellOf = [&](std::size_t i) {
-        const auto [x, y] = at(i);
-        const int cx = cellAt(x - left, width);
-        const int cy = cellAt(y - top, height);
-        return static_cast<std::size_t>(cy) * static_cast<std::size_t>(width) + static_cast<std::size_t>(cx);
-    };
-    first.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) + 1, 0);
-    for (std::size_t i = 0; i < count; ++i) {
-        ++first[cellOf(i) + 1];
-    }
-    for (std::size_t c = 1; c < first.size(); ++c) {
-        first[c] += first[c - 1];
-    }
-    fill.assign(first.begin(), first.end() - 1);
-    entries.resize(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        entries[fill[cellOf(i)]++] = static_cast<std::uint32_t>(i);
-    }
+    cells.build(segments.size(), half / 2, [&](std::size_t i) {
+        return std::pair{(segments[i].x0 + segments[i].x1) / 2, (segments[i].y0 + segments[i].y1) / 2};
+    });
 }
 
-template <class Fn>
-void Builder::Cells::around(float x, float y, float radius, Fn&& fn) const
+void index(Cells& cells, std::span<const Caster> casters)
 {
-    if (width == 0) {
-        return;
+    float widest = 0;
+    for (const Caster& c : casters) {
+        widest = std::max(widest, c.radius);
     }
-    const float r = radius + reach;
-    const int x0 = cellAt(x - r - left, width);
-    const int x1 = cellAt(x + r - left, width);
-    const int y0 = cellAt(y - r - top, height);
-    const int y1 = cellAt(y + r - top, height);
-    for (int cy = y0; cy <= y1; ++cy) {
-        const std::size_t row = static_cast<std::size_t>(cy) * static_cast<std::size_t>(width);
-        for (std::uint32_t e = first[row + static_cast<std::size_t>(x0)]; e < first[row + static_cast<std::size_t>(x1) + 1]; ++e) {
-            fn(entries[e]);
-        }
-    }
+    cells.build(casters.size(), widest, [&](std::size_t i) { return std::pair{casters[i].x, casters[i].y}; });
 }
 
 void Builder::setPieces(std::span<const Segment> segments, std::span<const Caster> casters)
 {
     segments_ = segments;
     casters_ = casters;
-    float half = 0;
+    index(segmentCells_, segments);
+    index(casterCells_, casters);
+    segmentKeys_.clear();
     for (const Segment& s : segments) {
-        half = std::max({half, std::abs(s.x1 - s.x0), std::abs(s.y1 - s.y0)});
+        segmentKeys_.push_back(Key{}.with(s.x0, s.y0).with(s.x1, s.y1).get());
     }
-    segmentCells_.build(segments.size(), half / 2, [&](std::size_t i) {
-        return std::pair{(segments_[i].x0 + segments_[i].x1) / 2, (segments_[i].y0 + segments_[i].y1) / 2};
-    });
-    float widest = 0;
+    casterKeys_.clear();
     for (const Caster& c : casters) {
-        widest = std::max(widest, c.radius);
+        Key key;
+        key.with(c.x, c.y).with(c.radius, c.top).with(std::uint64_t{c.key} << 3 | (c.box ? 4u : 0u) | (c.endless ? 2u : 0u) | (c.outline < 0 ? 0u : 1u));
+        for (std::size_t i = 0; c.box && i < c.corners.size(); i += 2) {
+            key.with(c.corners[i], c.corners[i + 1]);
+        }
+        casterKeys_.push_back(key.get());
     }
-    casterCells_.build(casters.size(), widest, [&](std::size_t i) { return std::pair{casters_[i].x, casters_[i].y}; });
+}
+
+std::uint64_t Builder::keyOf(const Light& light) const
+{
+    // (By where their middles are, not by the cells they're in, which go by all there is this frame.)
+    const auto near = [&](float x, float y, float reach) {
+        const float r = light.radius + reach;
+        return (x - light.x) * (x - light.x) + (y - light.y) * (y - light.y) < r * r;
+    };
+    std::uint64_t pieces = 0; // (added up: their order is no matter)
+    segmentCells_.around(light.x, light.y, light.radius, [&](std::uint32_t i) {
+        const Segment& s = segments_[i];
+        const float half = (std::abs(s.x1 - s.x0) + std::abs(s.y1 - s.y0)) / 2;
+        if (near((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, half)) {
+            pieces += segmentKeys_[i];
+        }
+    });
+    casterCells_.around(light.x, light.y, light.radius, [&](std::uint32_t i) {
+        if (near(casters_[i].x, casters_[i].y, casters_[i].radius)) {
+            pieces += casterKeys_[i];
+        }
+    });
+    return Key{}.with(light.x, light.y).with(light.height, light.radius).with(light.whole, 0).with(light.owner).with(pieces).get();
+}
+
+std::uint64_t Builder::keyOf(std::span<const std::uint32_t> casters) const
+{
+    std::uint64_t all = casters.size();
+    for (const std::uint32_t i : casters) {
+        all += casterKeys_[i];
+    }
+    return all;
 }
 
 Thrown throwOutline(const Light& light, float x, float y, float top)
@@ -194,6 +200,41 @@ Thrown throwOutline(const Light& light, float x, float y, float top)
     t.x = dx - t.dirX * t.distance;
     t.y = dy - t.dirY * t.distance;
     return t;
+}
+
+Point Builder::offWalls(const Light& light, const Point* shines) const
+{
+    // Which side of a wall's line something is on: over 0 below it on the screen (a line straight up: right of it).
+    const auto normalOf = [](const Segment& s) {
+        const float ex = s.x1 - s.x0;
+        const float ey = s.y1 - s.y0;
+        const float length = std::sqrt(ex * ex + ey * ey);
+        if (!(length > 0)) {
+            return Point{};
+        }
+        return ex > 0 || (ex == 0 && ey < 0) ? Point{-ey / length, ex / length} : Point{ey / length, -ex / length};
+    };
+    constexpr float kRightOn = 1; // (this far behind the wall counts as on it)
+    Point at{light.x, light.y};
+    // (Out from one wall may be nearer another: walls meet at right angles, so twice does.)
+    for (int i = 0; i < 2; ++i) {
+        segmentCells_.around(at.x, at.y, kHangs, [&](std::uint32_t n) {
+            const Segment& s = segments_[n];
+            if (squaredToSegment(at.x, at.y, s) >= kHangs * kHangs) {
+                return;
+            }
+            const Point normal = normalOf(s);
+            const auto off = [&](float x, float y) { return (x - s.x0) * normal.x + (y - s.y0) * normal.y; };
+            const float shone = shines ? shines->x * normal.x + shines->y * normal.y : 0;
+            const float side = shone != 0 ? shone : off(light.x, light.y) + kRightOn;
+            const float more = kHangs - (side < 0 ? -off(at.x, at.y) : off(at.x, at.y));
+            if (more > 0) {
+                at.x += (side < 0 ? -normal.x : normal.x) * more;
+                at.y += (side < 0 ? -normal.y : normal.y) * more;
+            }
+        });
+    }
+    return at;
 }
 
 float Builder::room(const Light& light) const
@@ -217,7 +258,7 @@ void Builder::walls(const Light& light, Row row) const
     }
 }
 
-void Builder::outlined(const Light& light, ConstRow row, std::vector<std::uint32_t>& out, std::size_t most) const
+void Builder::outlined(const Light& light, ConstRow row, std::vector<std::uint32_t>& out) const
 {
     out.clear();
     if (!(light.whole > 0 && light.radius > 0)) {
@@ -239,10 +280,7 @@ void Builder::outlined(const Light& light, ConstRow row, std::vector<std::uint32
             out.push_back(i);
         }
     });
-    if (out.size() > most) {
-        std::ranges::nth_element(out, out.begin() + static_cast<std::ptrdiff_t>(most), {}, away);
-        out.resize(most);
-    }
+    std::ranges::sort(out, {}, away);
 }
 
 void Builder::objects(const Light& light, Row row, std::span<const std::uint32_t> without) const

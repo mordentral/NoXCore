@@ -6,6 +6,7 @@
 // green, fading out: a cave's mouth in a wood isn't a wood.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -46,5 +47,7 @@ struct Tree {
 
 /// For each cell, row by row: 255 under the open sky, 0 not, less and less into a cave's mouth. `doors`: the cells of doors, by (x | y << 8).
 std::vector<std::uint8_t> find(std::span<const Tile> tiles, std::span<const Wall> walls, std::span<const std::uint16_t> doors, std::span<const Tree> trees);
+/// Whether any of such cells that touches the world rectangle (left, top, right, bottom) is under it, the least part.
+bool anyOpen(std::span<const std::uint8_t> cells, const std::array<float, 4>& area);
 
 } // namespace noxsdl::outdoors

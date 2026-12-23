@@ -25,6 +25,7 @@
 #include <fstream>
 #include <map>
 #include <numbers>
+#include <span>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -72,6 +73,10 @@ ObjectTools::ObjectTools(MapEditor& editor)
 void ObjectTools::reloadThings()
 {
     const auto& c = ed_.ctx_;
+    shownKey_.reset(); // (it holds the old catalog's entries)
+    shown_.clear();
+    rows_.clear(); // (their folders and names)
+    rowsRevision_ = ~0ull;
     factory_ = std::make_unique<me::ObjectFactory>(ed_.things_, c.modifiers, monsters_ ? &*monsters_ : nullptr, c.gameData);
     catalog_ = me::ContentCatalog::build(ed_.things_);
     catalog_.setDisplayNames(ed_.things_, c.strings, c.modifiers); // (the game's names: search finds them too)
@@ -91,6 +96,7 @@ void ObjectTools::reloadThings()
                 }
             }
         }
+        thumbs_.reset(); // (one worker at a time)
         thumbs_ = std::make_unique<editor::ThingThumbnails>(ed_.things_, c.gameDir, c.imagePack, writeDir_, c.modifiers, std::move(looks),
                                                             c.modImages ? c.modImages() : nullptr);
     }
@@ -677,7 +683,8 @@ void ObjectTools::saveState()
     out << "cell=" << cell_ << "\n";
     std::error_code ec;
     fs::create_directories(writeDir_, ec);
-    std::ofstream(writeDir_ / "content.txt", std::ios::trunc) << out.str();
+    const std::string text = out.str();
+    nox::tryReplaceFileBytes(writeDir_ / "content.txt", std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
 void ObjectTools::loadUserCategories()

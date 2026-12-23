@@ -148,9 +148,9 @@ end
 -- entries that count from that; an expedition's `rosterAt` in place of the index), by weight;
 -- `noRising`: none that rises again after its death (a roster entry's `rises`); `lightOnly`: only
 -- light ones (`light`), when the roster has any there.
-local function pickType(roster: any, area: any, noRising: boolean?, lightOnly: boolean?): string?
+function monsters.pickType(roster: any, area: any, noRising: boolean?, lightOnly: boolean?): string?
 	local list: { any }, total = {}, 0
-	local index: number = area.rosterAt or area.index
+	local index: number = area.rosterAt or area.index or 1
 	local function gather(light: boolean)
 		for _, e in roster do
 			if ((e.at and e.at <= index) or (e.from and e.from <= area.level)) and not (noRising and e.rises) and (not light or e.light) then
@@ -356,7 +356,7 @@ function monsters.populate(spots: any, area: any)
 		local plain = noRising(spot)
 		-- (the opening's first stretch: light monsters only, numbers.areas.opening's `light`)
 		local light = opening ~= nil and (tonumber(spot.along) or 0) < (opening.light or 0)
-		local leaderType = pickType(roster, area, plain, light)
+		local leaderType = monsters.pickType(roster, area, plain, light)
 		if leaderType then
 			local along = tonumber(spot.along) or 0
 			-- (the opening's quiet stretch: a normal leader and its fewest followers)
@@ -379,7 +379,7 @@ function monsters.populate(spots: any, area: any)
 			made(spawn(leaderType, spot.x, spot.y, tier, area.level))
 			-- Followers: the leader's kind or another of the roster's; a rare leader's are magic.
 			for _ = 1, followers do
-				local t = if nox.random() < 0.5 then leaderType else (pickType(roster, area, plain, light) or leaderType)
+				local t = if nox.random() < 0.5 then leaderType else (monsters.pickType(roster, area, plain, light) or leaderType)
 				made(spawn(t, spot.x, spot.y, if tier == "rare" then "magic" else "normal", area.level))
 			end
 			wake.pack(ids, tonumber(spot.room))
@@ -404,7 +404,7 @@ function monsters.populate(spots: any, area: any)
 		group.id = spawn(champ.type, g.x, g.y, "champion", area.level, champ)
 		made(group.id)
 		for _ = 1, if opening and opening.guards then opening.guards else (area.guards or champ.guards) do
-			made(spawn(pickType(roster, area) or champ.type, g.x, g.y, "magic", area.level))
+			made(spawn(monsters.pickType(roster, area) or champ.type, g.x, g.y, "magic", area.level))
 		end
 		wake.pack(ids, tonumber(g.room))
 		guarded = group

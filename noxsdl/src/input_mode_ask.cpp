@@ -1,21 +1,16 @@
 // (noxcpp) The question which the player plays with (input_mode_ask.hpp).
 #include "input_mode_ask.hpp"
 
+#include "choice_box.hpp"
+
 #include "noxcore/strings/l10n.hpp"
 
 #include <algorithm>
-#include <optional>
 
 namespace noxsdl {
 
 namespace {
 
-namespace st = nox::gui::status;
-
-// dlg.wnd
-constexpr std::int32_t kDlgText = 4004, kDlgTitle = 4005, kDlgNo = 4006, kDlgYes = 4007;
-// QuitMenu.wnd's large button, the art the two choices take.
-constexpr std::int32_t kQuitButton = 9001;
 // The layout (the 640 x 480 screen's units).
 constexpr int kWidth = 240, kHeight = 158;
 constexpr int kButtonW = 132, kButtonH = 24;
@@ -31,30 +26,19 @@ void InputModeAsk::open(std::function<void(bool pad)> onAnswer)
 {
     close();
     onAnswer_ = std::move(onAnswer);
-    nox::gui::WindowDef def;
-    std::optional<nox::gui::WindowDef> button;
+    ChoiceBox parts;
     try {
-        def = nox::gui::loadWindowFile(windowDir_ / "dlg.wnd");
-        const auto quit = nox::gui::loadWindowFile(windowDir_ / "QuitMenu.wnd");
-        if (const auto* b = quit.find(kQuitButton)) {
-            button = *b;
-        }
+        parts = loadChoiceBox(windowDir_, kWidth, kHeight, kButtonW, kButtonH);
     } catch (const std::exception& ex) {
+        // (No dlg.wnd: no question; the mouse's mode as before pad support.)
         SDL_Log("input mode question: %s", ex.what());
-        if (def.children.empty()) {
-            // (No dlg.wnd: no question; the mouse's mode as before pad support.)
-            const auto answer = std::move(onAnswer_);
-            if (answer) {
-                answer(false);
-            }
-            return;
+        const auto answer = std::move(onAnswer_);
+        if (answer) {
+            answer(false);
         }
+        return;
     }
-    // The message box made wider and taller for two big buttons, one over the other.
-    def.width = kWidth;
-    def.height = kHeight;
-    // Its title and text kept; its buttons and entry fields (all hidden till a dialog shows some) not.
-    std::erase_if(def.children, [](const nox::gui::WindowDef& c) { return c.id != kDlgTitle && c.id != kDlgText; });
+    nox::gui::WindowDef& def = parts.box;
     for (auto& c : def.children) {
         if (c.id == kDlgTitle) {
             c.x = 5;
@@ -67,29 +51,12 @@ void InputModeAsk::open(std::function<void(bool pad)> onAnswer)
             c.height = 44;
         }
     }
-    const auto choice = [&](std::int32_t id, int y) {
-        nox::gui::WindowDef b;
-        if (button) {
-            b = *button;
-        } else {
-            b.type = nox::gui::WindowType::PushButton;
-            b.typeName = "PUSHBUTTON";
-            b.status = st::Enabled;
-            b.style = nox::gui::style::MouseTrack;
-        }
-        b.id = id;
-        b.x = (kWidth - kButtonW) / 2;
-        b.y = y;
-        b.width = kButtonW;
-        b.height = kButtonH;
-        b.status = (b.status | st::Enabled) & ~st::Hidden;
-        b.text.clear();
-        b.tooltip.clear();
-        b.children.clear();
-        return b;
-    };
-    def.children.push_back(choice(kDlgYes, kControllerY));
-    def.children.push_back(choice(kDlgNo, kMouseY));
+    for (const auto& [id, y] : {std::pair{kDlgYes, kControllerY}, std::pair{kDlgNo, kMouseY}}) {
+        parts.button.id = id;
+        parts.button.x = (kWidth - kButtonW) / 2;
+        parts.button.y = y;
+        def.children.push_back(parts.button);
+    }
 
     dialog_ = gui_.load(def, [this](gui::Window&, int message, gui::Window& from) {
         if (message != gui::Clicked || (from.id != kDlgYes && from.id != kDlgNo)) {
@@ -107,7 +74,7 @@ void InputModeAsk::open(std::function<void(bool pad)> onAnswer)
         return true;
     });
     gui::centreOnScreen(*dialog_);
-    dialog_->status |= st::Above;
+    dialog_->status |= nox::gui::status::Above;
     if (gui::Window* t = dialog_->find(kDlgTitle)) {
         t->text = NOX_TR("input_mode.title", "Game Controller");
     }

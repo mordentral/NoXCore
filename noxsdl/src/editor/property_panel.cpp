@@ -657,7 +657,7 @@ void PropertyPanel::objects(const std::set<ObjId>& set)
                                                    {{"version", hexText(first.xferVersion)}})
                                      .c_str());
     }
-    const auto shared = me::sharedFields(ed_.doc_, ids, ctx_);
+    const auto shared = multi ? sharedOf(ids).fields : me::sharedFields(ed_.doc_, ids, ctx_); // (a copy: an edit in the list makes them again)
     fieldList(shared, selectionApply(ids), first.type, multi ? std::nullopt : std::optional(me::WorldPoint{first.header.x, first.header.y}), multi,
               "sel");
     if (!multi) {
@@ -668,6 +668,40 @@ void PropertyPanel::objects(const std::set<ObjId>& set)
         ImGui::Spacing();
         ImGui::TextDisabled("%s", NOX_TRC("editor.props.lists_single", "Lists (inventory, spells, shop, templates...) edit one object at a time."));
     }
+}
+
+bool PropertyPanel::oldRecord(ObjId id) const
+{
+    const auto& x = ed_.doc_.objects.at(id);
+    const auto* e = ed_.objects_->catalog().find(x.type);
+    return !std::holds_alternative<xf::Raw>(x.data) && e && (x.xferVersion < me::currentXferVersion(e->xfer) || x.header.version < 0x40);
+}
+
+const PropertyPanel::SharedKept& PropertyPanel::sharedOf(const std::vector<ObjId>& ids)
+{
+    // (Select All is thousands of objects: gathered once a change, not at every frame.)
+    const std::uint64_t revision = ed_.history_.revision();
+    const bool dragged = ed_.preview_.active(); // (a drag shown live changes the document with no change noted)
+    if (!shared_ || dragged || shared_->revision != revision || shared_->ids != ids) {
+        SharedKept k;
+        k.ids = ids;
+        k.revision = dragged ? ~std::uint64_t{0} : revision;
+        k.fields = me::sharedFields(ed_.doc_, ids, ctx_);
+        for (const ObjId id : ids) {
+            ++k.types[ed_.doc_.objects.at(id).type];
+            k.old = k.old || oldRecord(id);
+        }
+        shared_ = std::move(k);
+    }
+    return *shared_;
+}
+
+void PropertyPanel::forgetGameData()
+{
+    typesByClass_.clear();
+    carried_.reset();
+    displayLower_.clear();
+    shared_.reset();
 }
 
 void PropertyPanel::header(const std::vector<ObjId>& ids)
@@ -688,8 +722,7 @@ void PropertyPanel::header(const std::vector<ObjId>& ids)
                                       .c_str());
         ImGui::EndGroup();
     } else {
-        std::map<std::string, int> types;
-        for (const ObjId id : ids) ++types[ed_.doc_.objects.at(id).type];
+        const auto types = sharedOf(ids).types; // (a copy: a button below may change the selection)
         std::string s;
         for (const auto& [t, n] : types) s += (s.empty() ? "" : ", ") + std::to_string(n) + " " + t;
         ImGui::TextUnformatted(nox::l10n::format(NOX_TR("editor.props.n_objects", "{n} objects"), {{"n", ids.size()}}).c_str());
@@ -715,13 +748,7 @@ void PropertyPanel::header(const std::vector<ObjId>& ids)
         ImGui::TextDisabled("%s", NOX_TRC("editor.props.shared_fields", "Fields they share; a mixed value shows \"-\". An edit applies to all as one op."));
     }
     // Records older than the current versions: the fields the newer ones add aren't stored.
-    bool old = false;
-    for (const ObjId id : ids) {
-        const auto& x = ed_.doc_.objects.at(id);
-        const auto* e = ed_.objects_->catalog().find(x.type);
-        if (!std::holds_alternative<xf::Raw>(x.data) && e && (x.xferVersion < me::currentXferVersion(e->xfer) || x.header.version < 0x40)) old = true;
-    }
-    if (old) {
+    if (ids.size() > 1 ? sharedOf(ids).old : oldRecord(ids.front())) {
         if (ImGui::SmallButton(NOX_TRI("editor.props.upgrade", "Bring up to date"))) {
             std::vector<std::pair<ObjId, me::DocObject>> up;
             for (const ObjId id : ids) {
@@ -1973,19 +2000,26 @@ void PropertyPanel::drawOverlay(ImDrawList* dl, const ImVec2& origin)
     };
     const auto& sel = ed_.selection_.objects;
     if (ed_.settings_.layers.links && ed_.settings_.layers.objects) {
-        std::map<std::uint32_t, std::pair<ObjId, const me::DocObject*>> extents;
-        for (const auto& [id, o] : doc.objects) {
-            if (o.parent == 0) extents.try_emplace(o.header.extent, id, &o);
+        if (worldByExtentRevision_ != ed_.history_.revision()) {
+            worldByExtentRevision_ = ed_.history_.revision();
+            worldByExtent_.clear();
+            for (const auto& [id, o] : doc.objects) {
+                if (o.parent == 0) worldByExtent_.try_emplace(o.header.extent, id);
+            }
         }
         // A link is drawn hot when either end is selected (the selected object's incoming links too).
         bool srcHot = false;
         const me::DocObject* linked = nullptr;
         const auto target = [&](std::uint32_t e) -> const me::DocObject* {
-            const auto it = e ? extents.find(e) : extents.end();
-            linked = it == extents.end() ? nullptr : it->second.second;
+            const auto it = e ? worldByExtent_.find(e) : worldByExtent_.end();
+            const auto o = it == worldByExtent_.end() ? doc.objects.end() : doc.objects.find(it->second);
+            linked = o == doc.objects.end() ? nullptr : &o->second;
             return linked;
         };
-        const auto linkHot = [&](std::uint32_t e) { return srcHot || (e && extents.contains(e) && sel.contains(extents.at(e).first)); };
+        const auto linkHot = [&](std::uint32_t e) {
+            const auto it = worldByExtent_.find(e);
+            return srcHot || (e && it != worldByExtent_.end() && sel.contains(it->second));
+        };
         for (const auto& [id, o] : doc.objects) {
             if (o.parent != 0) continue;
             srcHot = sel.contains(id);

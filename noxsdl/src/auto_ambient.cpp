@@ -2,7 +2,9 @@
 #include "auto_ambient.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 
 namespace noxsdl {
 
@@ -42,6 +44,10 @@ Lamplight::Lamplight(std::span<const Point> floor, std::span<const Lamp> lamps)
         light[i] = std::min(light[i], 1.0f) * ground[i];
     }
     // Spread round about: what falls on the floor there, for how much floor there is.
+    std::array<float, 3 * kRound + 1> part; // of the light so many cells away
+    for (std::size_t k = 0; k < part.size(); ++k) {
+        part[k] = std::exp(-0.5f * static_cast<float>(k * k) / (kRound * kRound));
+    }
     const auto spread = [&](std::vector<float>& of) {
         for (const bool across : {true, false}) {
             const std::vector<float> was = of;
@@ -51,7 +57,7 @@ Lamplight::Lamplight(std::span<const Point> floor, std::span<const Lamp> lamps)
                     for (int k = -3 * kRound; k <= 3 * kRound; ++k) {
                         const int at = (across ? x : y) + k;
                         if (at >= 0 && at < kSide) {
-                            sum += was[across ? index(at, y) : index(x, at)] * std::exp(-0.5f * static_cast<float>(k * k) / (kRound * kRound));
+                            sum += was[across ? index(at, y) : index(x, at)] * part[static_cast<std::size_t>(std::abs(k))];
                         }
                     }
                     of[index(x, y)] = sum;

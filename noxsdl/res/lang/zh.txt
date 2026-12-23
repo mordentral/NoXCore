@@ -672,6 +672,7 @@ menuicon_add = 只有带 MENUICON 的类型才会保存在存档中：无法添�
 menuicon_remove = 只有带 MENUICON 的类型才会保存在存档中：无法移除。
 monster_not_type = monster.patch：{name}不是 thing.bin 中的类型：已拒绝（原版游戏会因此丢失所有怪物）
 new_left_out = thing.patch：NEW {name}：{why}（已略去）
+no_copy = 无法保留 {file} 的副本
 no_draw = 包不会改动 DRAW（动画数据）。
 no_like_type = 没有可仿照的类型{name}
 no_like_type_sentence = 没有可仿照的类型{name}。
@@ -5902,7 +5903,7 @@ smoothing_off = 关闭：一切都绘制在服务器最后给出的位置，\n�
 subtitles = 剧情台词说出时显示在屏幕底部，\n前提是没有对话框或聊天气泡\n已经显示它们。使用你的语言。
 sun_and_moon = 在户外，地图自身的光像太阳或月亮一样\n从一侧照来：长长的影子，还有云影。\n- 未使用动态阴影时为灰色不可用。
 tab_general = 日常设置。
-tab_lighting = 动态阴影为光照增添的效果，各有自己的开关：\n可以对比同一地点开启和关闭时的样子。
+tab_lighting = 游戏光源的照明方式，以及动态阴影可以增添的效果，\n每种效果都有自己的开关。
 tab_more = 很少更改的设置：视线的柔和边缘、\n物体淡出、HUD、帧率计数器、高清特效、\n你主持的游戏的原版精确运算、\n天气效果、原版风格字体，以及\n辅助功能：色盲配色、字幕\n以及界面和文字大小。
 text_size = 放大世界上方的文字：名字和聊天气泡、\n中间的消息、击杀信息、控制台、\n工具提示和字幕。窗口自身的文字\n随界面大小一起放大。
 update_check = 启动时向 NoX Core 网站询问是否有新版本\n（或更新的高清图像），并提供更新。\n除非你同意，否则不会下载任何内容。\n- 在没有正式版 updateloc.txt 的构建中显示为灰色。
@@ -6040,7 +6041,8 @@ not_now = 暂不
 ok = 确定
 start = 开始
 title = 动态阴影
-working = 正在查找画在图像里的阴影：{percent}%
+working_game = 正在查找画在游戏图像里的阴影，以便改为绘制动态阴影。\n\n可能需要一分钟。已完成 {percent}%。
+working_hd = 正在查找画在高清图像包图像里的阴影，以便改为绘制动态阴影。\n\n可能需要一分钟。已完成 {percent}%。
 
 [update]
 checking = 正在检查更新

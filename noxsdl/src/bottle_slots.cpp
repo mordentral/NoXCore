@@ -13,8 +13,7 @@ BottleSlots::Types BottleSlots::typesIn(const nox::things::ThingDb& things)
 {
     // guiHealthManaInit: by name, once.
     const auto id = [&](std::string_view name) -> std::uint16_t {
-        const nox::things::ThingDef* t = things.findThing(name);
-        return t ? static_cast<std::uint16_t>(t - things.things.data() + 1) : 0;
+        return things.typeId(name);
     };
     Types t{id("RedPotion"), id("BluePotion"), id("CurePoisonPotion"), id("RedApple"), id("Meat"), {}};
     // (noxcpp, VD-83) The other health potions, by their type data: FOOD with HEALTH_POTION (the

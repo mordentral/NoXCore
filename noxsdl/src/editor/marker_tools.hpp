@@ -46,6 +46,7 @@ public:
     /// Once a frame inside the ImGui frame: the Waypoints, Polygons, Groups, Map Info, Minimap and
     /// Game Texts panels (each when shown).
     void panels();
+    void forgetGameData();
     /// The Waypoint or Polygon tool's options (Tool Options panel), by the editor's current tool.
     void toolPanel();
     /// The Waypoint or Polygon tool's mouse in the map.
@@ -115,6 +116,7 @@ private:
     void polygonsPanel();
     void groupsPanel();
     void groupDetails(std::size_t index);
+    const std::vector<std::string>& groupProblems(std::size_t index);
     void mapInfoPanel();
     /// The quest intro's picture picker (Map Info): thing.bin's named images with thumbnails, the
     /// full-screen ones (and the stock maps' choices) first, a filter; a click sets the field.
@@ -221,6 +223,8 @@ private:
     bool minimapPolygons_ = true;
     bool minimapGuides_ = true;
     std::map<int, std::uint32_t> floorColours_;
+    std::vector<std::vector<std::string>> groupProblems_; ///< each group's, as of groupProblemsRevision_
+    std::uint64_t groupProblemsRevision_ = ~0ull;
 };
 
 } // namespace noxsdl

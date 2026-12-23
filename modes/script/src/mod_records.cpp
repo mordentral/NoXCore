@@ -5,6 +5,8 @@
 #include "mod_store.hpp"
 #include "toolbox.hpp"
 
+#include "noxcore/io/file.hpp"
+
 #include "lua.h"
 #include "lualib.h"
 
@@ -15,6 +17,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -319,21 +322,13 @@ void ModRecords::rewriteLocked()
     if (file_.empty()) {
         return;
     }
-    fs::path temp = file_;
-    temp += ".new";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        for (const auto& [key, row] : rows_) {
-            out << toLine(row) << '\n';
-        }
-        out.flush();
-        if (!out) {
-            return; // (the old file stays, the lines appended to it as before)
-        }
+    std::string text;
+    for (const auto& [key, row] : rows_) {
+        text += toLine(row);
+        text += '\n';
     }
-    std::error_code ec;
-    fs::rename(temp, file_, ec);
-    if (!ec) {
+    // (Not written: the old file stays, the lines appended to it as before.)
+    if (tryReplaceFileBytes(file_, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()), ".new")) {
         lines_ = rows_.size();
     }
 }

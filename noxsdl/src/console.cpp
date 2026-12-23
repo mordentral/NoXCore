@@ -142,7 +142,7 @@ std::string Console::text(std::string_view id, std::initializer_list<std::string
     return s;
 }
 
-void Console::logTo(const std::string& path)
+void Console::logTo(const std::filesystem::path& path)
 {
     logPath_ = path;
 }

@@ -80,8 +80,7 @@ bool RecordPanel::modForm(const content::Record& r)
 
     // The test launch: noxcore.exe from beside this program, hosting on this computer only.
     ImGui::SeparatorText(NOX_TRI("content.mod.try_it", "Try it"));
-    const char* base = SDL_GetBasePath();
-    const fs::path here = base ? fs::path(reinterpret_cast<const char8_t*>(base)) : fs::current_path();
+    const fs::path here = exeDir().empty() ? fs::current_path() : exeDir();
     const fs::path exe = nox::findNoCase(here, "noxcore.exe");
     const bool haveExe = fs::exists(exe, ec);
     const fs::path itsMods = here / "mods";

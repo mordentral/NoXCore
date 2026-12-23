@@ -18,14 +18,6 @@ float fireSize(float intensity) { return LightSource::kMaxIntensity * (1 - std::
 constexpr float kSways = 1.5f;
 constexpr float kFireSways = 2.5f;
 
-Rgb dimmed(Rgb color, float by)
-{
-    for (auto& c : color) {
-        c = static_cast<std::uint8_t>(static_cast<float>(c) * by);
-    }
-    return color;
-}
-
 } // namespace
 
 void burnEvenly(std::vector<LightSource>& lights, double time)

@@ -29,12 +29,6 @@ using content::RecordRef;
 
 namespace {
 
-fs::path exeDir()
-{
-    const char* base = SDL_GetBasePath();
-    return base ? pathFromUtf8(base) : fs::path();
-}
-
 /// The mods folder: as set, else mods beside this program (where noxcore.exe keeps them when the
 /// editor sits beside it).
 fs::path modsFolder(const Settings& s)
@@ -300,7 +294,32 @@ bool Shell::mayQuit()
 // ---------------------------------------------------------------------------------------------
 // The content pack
 
-void Shell::openContentPack(const std::string& id)
+void Shell::askDropPack(bool dirty, std::string text, std::function<void()> then)
+{
+    if (dirty) {
+        session_.confirm(NOX_TR("content.shell.drop_pack_title", "Drop the pack's edits?"), std::move(text), std::move(then));
+    } else {
+        then();
+    }
+}
+
+void Shell::newHdPack()
+{
+    askDropPack(session_.pack() && session_.pack()->editCount(), NOX_TR("content.shell.drop_pack_new", "The open pack has edits that aren't saved. Start a new one anyway?"), [this] {
+        session_.newPack();
+        images_.refresh();
+    });
+}
+
+void Shell::closeHdPack()
+{
+    askDropPack(session_.pack() && session_.pack()->editCount(), NOX_TR("content.shell.drop_pack_close", "The open pack has edits that aren't saved. Close it anyway?"), [this] {
+        session_.closePack();
+        images_.refresh();
+    });
+}
+
+void Shell::openContentPack(const std::string& id, bool keep)
 {
     if (id.empty()) {
         ws_->pack.closePack();
@@ -310,7 +329,7 @@ void Shell::openContentPack(const std::string& id)
     }
     const fs::path dir = modsDir_ / id / "content";
     packProblems_.clear();
-    for (const std::string& p : ws_->pack.openPack(dir, id)) {
+    for (const std::string& p : keep ? ws_->pack.openPackKeeping(dir, id) : ws_->pack.openPack(dir, id)) {
         const std::string line = nox::l10n::format(NOX_TR("content.shell.pack_problem", "content pack {id}: {problem}"), {{"id", id}, {"problem", p}});
         session_.log(line);
         packProblems_.push_back(line);
@@ -395,23 +414,7 @@ void Shell::packPopups()
         ImGui::BeginDisabled(!valid);
         if (ImGui::Button(exists ? NOX_TRI("content.shell.new_pack_open", "Open") : NOX_TRI("content.shell.new_pack_make", "Make")) || (enter && valid)) {
             // The edits made so far go along into the pack.
-            const auto carried = ws_->pack.edits();
-            const auto carriedThings = ws_->pack.thingEdits();
-            openContentPack(id);
-            for (const auto& e : carriedThings) {
-                if (e.value) {
-                    ws_->pack.setThing(e.type, e.key, *e.value);
-                } else {
-                    ws_->pack.removeThing(e.type, e.key);
-                }
-            }
-            for (const auto& e : carried) {
-                if (e.value) {
-                    ws_->pack.set(e.format, e.section, e.record, e.key, e.kind, *e.value);
-                } else {
-                    ws_->pack.remove(e.format, e.section, e.record, e.key, e.kind);
-                }
-            }
+            openContentPack(id, true);
             ImGui::CloseCurrentPopup();
             if (saveAfterNewPack_) {
                 saveAfterNewPack_ = false;
@@ -439,12 +442,18 @@ void Shell::packBar()
     const std::string current = pack.packOpen() ? pack.packId() : NOX_TR("content.shell.pack_none", "(none)");
     if (ImGui::BeginCombo("##pack", current.c_str())) {
         if (ImGui::Selectable(NOX_TRI("content.shell.pack_none_item", "(none: no pack open)"), !pack.packOpen())) {
-            openContentPack({});
+            askDropPack(pack.dirty() && (pack.packOpen() || pack.changeCount() > 0), NOX_TR("content.shell.drop_pack_close", "The open pack has edits that aren't saved. Close it anyway?"), [this] { openContentPack({}); });
         }
         for (const fs::path& m : ws_->files.mods()) {
             const std::string id = m.filename().string();
-            if (ImGui::Selectable(id.c_str(), pack.packOpen() && pack.packId() == id)) {
-                openContentPack(id);
+            const bool open = pack.packOpen() && pack.packId() == id;
+            if (ImGui::Selectable(id.c_str(), open) && !open) {
+                if (!pack.packOpen()) {
+                    openContentPack(id, true); // (edits made with none open go along into it)
+                } else {
+                    askDropPack(pack.dirty(), NOX_TR("content.shell.drop_pack_open", "The open pack has edits that aren't saved. Open another anyway?"),
+                                [this, id] { openContentPack(id); });
+                }
             }
         }
         ImGui::Separator();
@@ -501,12 +510,10 @@ void Shell::menuBar()
             session_.dialogs().request(kDialogPack, Dialogs::Open, session_.window(), start, packFileFilter(), 1);
         }
         if (ImGui::MenuItem(NOX_TRI("content.menu.new_hd_pack", "New HD pack"), nullptr, false, !busy && bag)) {
-            session_.newPack();
-            images_.refresh();
+            newHdPack();
         }
         if (ImGui::MenuItem(NOX_TRI("content.menu.close_hd_pack", "Close HD pack"), nullptr, false, !busy && pack)) {
-            session_.closePack();
-            images_.refresh();
+            closeHdPack();
         }
         ImGui::Separator();
         if (ImGui::MenuItem(NOX_TRI("content.menu.save_bag_as", "Save video.bag as..."), nullptr, false, !busy && bag)) {
@@ -614,12 +621,8 @@ void Shell::topBar()
     }
     if (const auto p = session_.dialogs().take(kDialogPack)) {
         const fs::path path = pathFromUtf8(*p);
-        if (session_.pack() && session_.pack()->editCount()) {
-            session_.confirm(NOX_TR("content.shell.drop_pack_title", "Drop the pack's edits?"),
-                             NOX_TR("content.shell.drop_pack_open", "The open pack has edits that aren't saved. Open another anyway?"), [this, path] { openPack(path); });
-        } else {
-            openPack(path);
-        }
+        askDropPack(session_.pack() && session_.pack()->editCount(), NOX_TR("content.shell.drop_pack_open", "The open pack has edits that aren't saved. Open another anyway?"),
+                    [this, path] { openPack(path); });
     }
     const auto& theme = noxsdl::editor::themeColours();
     const float s = host_.scale();
@@ -666,32 +669,14 @@ void Shell::topBar()
     ImGui::SameLine();
     ImGui::BeginDisabled(!session_.bagOpen());
     if (ImGui::Button(NOX_TRI("content.shell.new_pack", "New##pack"))) {
-        const auto make = [this] {
-            session_.newPack();
-            images_.refresh();
-        };
-        if (pack && pack->editCount()) {
-            session_.confirm(NOX_TR("content.shell.drop_pack_title", "Drop the pack's edits?"),
-                             NOX_TR("content.shell.drop_pack_new", "The open pack has edits that aren't saved. Start a new one anyway?"), make);
-        } else {
-            make();
-        }
+        newHdPack();
     }
     ImGui::SetItemTooltip("%s", NOX_TRC("content.shell.new_pack_tip", "An empty pack for this video.bag, to add HD images to"));
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!pack);
     if (ImGui::Button(NOX_TRI("content.shell.close_pack", "Close##pack"))) {
-        const auto close = [this] {
-            session_.closePack();
-            images_.refresh();
-        };
-        if (pack && pack->editCount()) {
-            session_.confirm(NOX_TR("content.shell.drop_pack_title", "Drop the pack's edits?"),
-                             NOX_TR("content.shell.drop_pack_close", "The open pack has edits that aren't saved. Close it anyway?"), close);
-        } else {
-            close();
-        }
+        closeHdPack();
     }
     ImGui::EndDisabled();
 

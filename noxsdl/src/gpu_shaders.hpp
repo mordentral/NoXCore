@@ -54,6 +54,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace noxsdl {
@@ -101,7 +102,7 @@ public:
     /// (LightMap makes one, which binds its shadow table). Null if it couldn't be made.
     SDL_GPUShader* lightShadow() const { return lightShadow_; }
     /// A shader for a render state its user makes (dynamic shadows' extra looks: light_looks.hpp), kept here till the
-    /// others go. Null (logged) if it couldn't be made.
+    /// others go: asked for again, it's the same one. Null (logged) if it couldn't be made.
     SDL_GPUShader* make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers);
 
 private:
@@ -112,6 +113,7 @@ private:
     SDL_GPUDevice* device_ = nullptr;
     SDL_GPUShaderFormat format_ = SDL_GPU_SHADERFORMAT_INVALID; ///< DXIL or SPIR-V, as the device takes
     std::vector<SDL_GPUShader*> shaders_;
+    std::vector<std::pair<ShaderId, SDL_GPUShader*>> made_; ///< make's, by which one
     SDL_GPURenderState* material_ = nullptr;
     SDL_GPUShader* materialSplit_ = nullptr;
     SDL_GPURenderState* disc_ = nullptr;

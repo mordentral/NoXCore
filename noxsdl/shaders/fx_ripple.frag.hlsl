@@ -30,19 +30,7 @@ struct PSInput {
 
 static const float kTau = 6.2831853;
 
-float hash(float2 p)
-{
-    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(float2 p)
-{
-    const float2 i = floor(p);
-    const float2 f = frac(p);
-    const float2 u = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(hash(i), hash(i + float2(1, 0)), u.x), lerp(hash(i + float2(0, 1)), hash(i + float2(1, 1)), u.x),
-                u.y);
-}
+#include "noise_common.hlsli"
 
 // The front's water height at p (the disc's radius is 1): rings running out from the middle (a
 // little wobbly), the drop at the centre, and a fainter set from off the centre crossing them.
