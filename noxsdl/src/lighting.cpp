@@ -169,7 +169,10 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
         if (light.cone) {
             // A cone never darkens (cliLight16's cone path passes "not anti").
             resolved.anti = false;
-            resolved.kite = lightcone::kite(light.x, light.y, static_cast<float>(coneRadius), *light.cone);
+            resolved.coned = true;
+            if (perPixel()) {
+                resolved.soft = lightcone::SoftKite(lightcone::kite(light.x, light.y, static_cast<float>(coneRadius), *light.cone));
+            }
             resolved.cone = *light.cone;
         }
         if (perPixel()) {
@@ -232,8 +235,8 @@ void LightMap::bucketLights(const Camera& camera)
     bucketTop_ = camera.top() - kBucketMargin;
     bucketsW_ = std::clamp(static_cast<int>(std::ceil(width / bucketCell_)), 1, kBucketsMax);
     bucketsH_ = std::clamp(static_cast<int>(std::ceil(height / bucketCell_)), 1, kBucketsMax);
-    // Each light's cells: those its box (the circle's square, or the kite's corners' box), grown a
-    // little, touches; all of them for a light whose box isn't a number.
+    // Each light's cells: those its box (the circle's square, or a cone's own), grown a little,
+    // touches; all of them for a light whose box isn't a number.
     const auto cellX = [&](float x) {
         return static_cast<int>(std::clamp(std::floor((x - bucketLeft_) / bucketCell_), -1.0f, static_cast<float>(bucketsW_)));
     };
@@ -248,15 +251,12 @@ void LightMap::bucketLights(const Camera& camera)
         float x1 = l.x + l.radius;
         float y0 = l.y - l.radius;
         float y1 = l.y + l.radius;
-        if (l.kite) {
-            x0 = x1 = (*l.kite)[0][0];
-            y0 = y1 = (*l.kite)[0][1];
-            for (const auto& corner : *l.kite) {
-                x0 = std::min(x0, corner[0]);
-                x1 = std::max(x1, corner[0]);
-                y0 = std::min(y0, corner[1]);
-                y1 = std::max(y1, corner[1]);
-            }
+        if (l.coned) {
+            const auto& box = l.soft.box();
+            x0 = l.x + box[0];
+            y0 = l.y + box[1];
+            x1 = l.x + box[2];
+            y1 = l.y + box[3];
         }
         std::array<int, 4> span{0, 0, bucketsW_ - 1, bucketsH_ - 1};
         if (std::isfinite(x0) && std::isfinite(x1) && std::isfinite(y0) && std::isfinite(y1) &&
@@ -366,11 +366,12 @@ Rgb LightMap::sumAt(float x, float y, bool everyLight, Shares&& shares, Sky&& sk
         const float dx = l.x - x;
         const float dy = l.y - y;
         const float d2 = dx * dx + dy * dy;
-        // A cone: inside its kite (no radius test); all round: within the radius.
-        if (l.kite ? !lightcone::contains(*l.kite, x, y) : d2 > l.radius * l.radius) {
+        // A cone: what its kite has of it there (no radius test); all round: within the radius.
+        const float part = l.coned ? l.soft.at(-dx, -dy) : d2 > l.radius * l.radius ? 0.0f : 1.0f;
+        if (part <= 0) {
             return;
         }
-        const float amount = amountAt(l, d2, shadowsBuilt_);
+        const float amount = amountAt(l, d2, shadowsBuilt_) * part;
         if (!shadowsBuilt_ || l.row == 0 || amount <= 0) {
             add(p, l, amount, shadowsBuilt_);
             return;
@@ -453,7 +454,7 @@ std::size_t LightMap::pointLights(float left, float top, float right, float bott
 {
     std::size_t n = 0;
     for (const Resolved& l : resolved_) {
-        if (l.anti || l.kite || l.radius <= 0 || l.x + l.radius < left || l.x - l.radius > right || l.y + l.radius < top ||
+        if (l.anti || l.coned || l.radius <= 0 || l.x + l.radius < left || l.x - l.radius > right || l.y + l.radius < top ||
             l.y - l.radius > bottom) {
             continue;
         }
@@ -634,7 +635,7 @@ void LightMap::giveRows()
             continue;
         }
         l.key = shadowBuilder_.keyOf(shadowLight(l)) ^ (l.shadowless ? 1u : 0u) ^
-                (l.kite ? std::uint64_t{0x100} | static_cast<std::uint64_t>(l.cone.direction) << 16 | static_cast<std::uint64_t>(l.cone.width) << 40 : 0u);
+                (l.coned ? std::uint64_t{0x100} | static_cast<std::uint64_t>(l.cone.direction) << 16 | static_cast<std::uint64_t>(l.cone.width) << 40 : 0u);
         if (const auto it = keptRows_.find(l.key); it != keptRows_.end() && !kept_[it->second].taken) {
             l.row = it->second;
             l.sameRow = true;
@@ -723,12 +724,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         // (A light that hangs on a wall lights the side it's on.)
         const float way = static_cast<float>(l.cone.direction) * kRadians;
         const lightshadow::Point shines{std::cos(way), std::sin(way)};
-        const lightshadow::Point at = shadowBuilder_.offWalls(shadowLight(l), l.kite ? &shines : nullptr);
-        if (l.kite) {
-            for (auto& corner : *l.kite) {
-                corner = {corner[0] + at.x - l.x, corner[1] + at.y - l.y};
-            }
-        }
+        const lightshadow::Point at = shadowBuilder_.offWalls(shadowLight(l), l.coned ? &shines : nullptr);
         l.x = at.x;
         l.y = at.y;
         if (l.swayX != 0 || l.swayY != 0) {
@@ -763,7 +759,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         KeptRow& kept = kept_[l.row];
         const auto buildWalls = [&] {
             shadowBuilder_.walls(light, row);
-            if (l.kite) {
+            if (l.coned) {
                 lightshadow::fadeSides(row, static_cast<float>(l.cone.direction) * kRadians, static_cast<float>(l.cone.width) * kRadians);
             }
         };
@@ -802,7 +798,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
                 packOutline(l, t, outline, out);
                 ++thrown;
                 // (A beam's many would take all the room there is; right behind a cone's light it lights nothing.)
-                if (!l.glow && !l.chained && (!l.kite || lightcone::contains(*l.kite, c.x, c.y))) {
+                if (!l.glow && !l.chained && (!l.coned || l.soft.at(c.x - l.x, c.y - l.y) > 0)) {
                     float reached = 0;
                     for (const float across : {-0.7f, 0.0f, 0.7f}) {
                         reached += lightshadow::wallShare(row, (c.x - l.x - t.dirY * across * c.radius) / l.whole, (c.y - l.y + t.dirX * across * c.radius) / l.whole) / 3;
@@ -883,22 +879,36 @@ void LightMap::addQuad(const Resolved& l, const Camera& camera, float row) const
     const float k = 0.5f * l.radius / l.whole; // uv * 2 - 1 = offset / floor(I)
     const SDL_FColor c{l.color[0] / 255.0f, l.color[1] / 255.0f, l.color[2] / 255.0f, row + l.numerator / 64.0f};
     const int at = static_cast<int>(vertices_.size());
-    if (l.kite) {
-        // A cone: its kite's two triangles (P0, P2, P1) and (P0, P1, P3) where the game fills them,
-        // the texture coordinates mapped as the quad's (uv * 2 - 1 = offset / floor(I)).
-        const auto& q = *l.kite;
-        for (std::size_t i = 0; i < 4; ++i) {
-            vertices_.push_back({{(q[i][0] - camera.left()) * camera.zoom, (q[i][1] - camera.top()) * camera.zoom}, c,
-                                 {0.5f + 0.5f * (q[i][0] - l.x) / l.whole, 0.5f + 0.5f * (q[i][1] - l.y) / l.whole}});
+    if (l.coned) {
+        // A cone: a mesh over what it lights, each corner's colour as much of the light's as its soft kite
+        // has there, the texture coordinates mapped as the quad's (uv * 2 - 1 = offset / floor(I)).
+        constexpr float kMesh = lightcone::SoftKite::kFades / 2;
+        const auto& box = l.soft.box();
+        const float x0 = std::max(box[0], camera.left() - l.x), y0 = std::max(box[1], camera.top() - l.y);
+        const float x1 = std::min(box[2], camera.right() - l.x), y1 = std::min(box[3], camera.bottom() - l.y);
+        if (x1 <= x0 || y1 <= y0) {
+            return; // (out of the view, or it lights nothing)
         }
-        const auto tri = [&](int a, int b, int d) {
-            // (wound as the game fills: negative, y down; the other way it lights nothing)
-            if ((q[b][0] - q[a][0]) * (q[d][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[d][0] - q[a][0]) < 0) {
-                indices_.insert(indices_.end(), {at + a, at + b, at + d});
+        // (The mesh starts at the box's corner, never the view's: a scroll moves nothing in it.)
+        const int i0 = static_cast<int>((x0 - box[0]) / kMesh), i1 = static_cast<int>(std::ceil((x1 - box[0]) / kMesh));
+        const int j0 = static_cast<int>((y0 - box[1]) / kMesh), j1 = static_cast<int>(std::ceil((y1 - box[1]) / kMesh));
+        const int across = i1 - i0 + 1;
+        for (int j = j0; j <= j1; ++j) {
+            for (int i = i0; i <= i1; ++i) {
+                const float dx = box[0] + kMesh * static_cast<float>(i), dy = box[1] + kMesh * static_cast<float>(j);
+                const float part = l.soft.at(dx, dy);
+                vertices_.push_back({{cx + dx * camera.zoom, cy + dy * camera.zoom}, {c.r * part, c.g * part, c.b * part, c.a},
+                                     {0.5f + 0.5f * dx / l.whole, 0.5f + 0.5f * dy / l.whole}});
+                if (i == i0 || j == j0) {
+                    continue;
+                }
+                const int v = static_cast<int>(vertices_.size()) - 1;
+                const auto dark = [&](int n) { return vertices_[static_cast<std::size_t>(n)].color.r + vertices_[static_cast<std::size_t>(n)].color.g + vertices_[static_cast<std::size_t>(n)].color.b <= 0; };
+                if (!dark(v) || !dark(v - 1) || !dark(v - across) || !dark(v - across - 1)) {
+                    indices_.insert(indices_.end(), {v - across - 1, v - across, v, v - across - 1, v, v - 1});
+                }
             }
-        };
-        tri(0, 2, 1);
-        tri(0, 1, 3);
+        }
         return;
     }
     if (cx + r <= 0 || cy + r <= 0 || cx - r >= static_cast<float>(camera.viewWidth) || cy - r >= static_cast<float>(camera.viewHeight)) {

@@ -2243,7 +2243,7 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   past the view's top edge is lit slanted there; a light set to an all-round cone of 180 degrees
   (or a width of 0) lights nothing.
 - **Ours:** the same filler, quirks kept (`noxsdl/src/light_cone.cpp`); the per-pixel lighting
-  fills the kite exactly (its edges aside).
+  fills the kite itself, its edges as soft as the grid's blend makes them on average.
 
 ### OB-220: A light aimed straight up faces 269 degrees
 - **Where:** colorLightAimAtTarget turns an aiming light toward its target by acos(dx / distance)

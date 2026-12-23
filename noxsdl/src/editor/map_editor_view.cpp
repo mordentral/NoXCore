@@ -702,6 +702,21 @@ void MapEditor::drawOverlays(ImDrawList* dl, const ImVec2& origin, const ImVec2&
         for (float k = std::floor((x0 - y1) / step) * step; k <= x1 - y0; k += step) dl->AddLine(S(k + y0, y0), S(k + y1, y1), c);
     }
 
+    // The map's limit: past it nothing can be placed. (Outlined, what lies beyond tinted.)
+    {
+        const float end = me::kWorldSize;
+        const ImU32 beyond = col(120, 40, 30, 60), line = col(255, 120, 90, 200);
+        const auto shade = [&](float ax, float ay, float bx, float by) {
+            ax = std::max(ax, x0), ay = std::max(ay, y0), bx = std::min(bx, x1), by = std::min(by, y1);
+            if (ax < bx && ay < by) dl->AddRectFilled(S(ax, ay), S(bx, by), beyond);
+        };
+        shade(x0, y0, x1, 0);
+        shade(x0, end, x1, y1);
+        shade(x0, 0, 0, end);
+        shade(end, 0, x1, end);
+        dl->AddRect(S(0, 0), S(end, end), line, 0, 0, 2.0f);
+    }
+
     if (L.view == 1) {
         drawSimpleObjects(dl, origin, size);
     }

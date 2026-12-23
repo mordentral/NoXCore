@@ -680,14 +680,15 @@ void GameHost::afterFrame()
     // a player's own before it's ready wait for it.
     auto broadcasts = std::exchange(server_.world().broadcasts(), {});
     const bool forPeer = static_cast<bool>(options_.forPeer); // (noxcpp: a mode's per-client wording)
-    // What left the world: the clients that knew it hear it's gone (MSG_DESTROY_OBJECT 0x31:
+    // What left the world: the clients that knew it hear it's gone (MSG_DESTROY_OBJECT 0x31, or
+    // MSG_OBJECT_IN_SHADOWS 0x33 for what decayed, which fades out there:
     // SrvNet_ReportDestroyObject's Net_QueueImportant(its index, .., onlyJoined 1)).
-    for (const std::uint32_t gone : std::exchange(server_.world().removed(), {})) {
+    for (const auto& [gone, fades] : std::exchange(server_.world().removed(), {})) {
+        const auto op = static_cast<std::uint8_t>(fades ? net::Op::ObjectInShadows : net::Op::DestroyObject);
         for (auto& [peer, p] : players_) {
             if (p.knows.erase(gone) != 0) {
                 sendImportant(peer,
-                              std::vector<std::uint8_t>{static_cast<std::uint8_t>(net::Op::DestroyObject), static_cast<std::uint8_t>(gone),
-                                                        static_cast<std::uint8_t>(gone >> 8)},
+                              std::vector<std::uint8_t>{op, static_cast<std::uint8_t>(gone), static_cast<std::uint8_t>(gone >> 8)},
                               true);
             }
         }

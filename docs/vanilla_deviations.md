@@ -287,7 +287,9 @@ Options switch unless noted.
 - **Soft puffs:** smoke blasts as particle puffs (Smooth FX); toxic clouds likewise, with HD Spell
   FX (VD-48).
 - **Per-pixel lighting, smooth effects, glows and bloom:** noxsdl's own (Options' Lighting: Pixel
-  Light, Smooth FX and Bloom); the original draws none of them.
+  Light, Smooth FX and Bloom); the original draws none of them. Per pixel, a cone of light's edges
+  fade over the 23 units to each side that the original's light grid blends them across, without the
+  grid's steps (light_cone.hpp, SoftKite).
 - **Dynamic shadows:** noxsdl's own (Options' Lighting: Dynamic Shadows, off by default;
   light_shadow.hpp, light_occluders.hpp). Walls and shut doors stop each light, and solid objects
   and creatures cast shadows in it, where the original's lights shine through them all: people,
@@ -2636,8 +2638,8 @@ The engine's logic is the exe's; these are where the output differs.
   <place>", all in the large font. With today's four-digit years, a long name or a long place the
   line wraps, and the list's columns no longer line up.
 - **Ours (`save_list.cpp`, `solo_saves::whenText`):** the date and time in the small font, the year
-  only for a save from another year; "<name> - <place>", with the class only when the saved games
-  are of more than one and it fits; a line still too long is cut with "...", a long name before its place. The
+  only for a save from another year; "<name> the <class> - <place>", cut with "..." when it's too
+  long, a long name before its class and place. The
   same on the Load Game screen, the in-game Save/Load menu and the list of backups.
 - **Why:** every save stays on one row and reads at a glance.
 - **Revert:** in `savelist::fill`, make the lines as the stock ones and leave out `setColumns`.

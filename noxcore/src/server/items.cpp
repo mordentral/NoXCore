@@ -533,7 +533,7 @@ bool Items::pickUpDefault(ServerObject& player, ServerObject& item, bool everyon
     }
     // Out of the world (servFinalizeDelObject: the clients that know it hear
     // it's gone), into the inventory, worn if it may be (its class told to everyone).
-    world.removed().push_back(item.extent);
+    world.removed().push_back({item.extent});
     item.flags &= ~ObjFlag::Active;
     // No longer decaying (held), its timer left at the
     // decay's end (what a save's header writes, less the frame).

@@ -43,13 +43,16 @@ std::string fit(gui::Gui& gui, const std::string& text, const gui::Window& list)
     return fitText(text, width.room, [&](const std::string& t) { return width(t); }, true);
 }
 
-std::string fitLine(gui::Gui& gui, const std::string& who, const std::string& rest, const gui::Window& list)
+std::string fitLine(gui::Gui& gui, const std::string& name, const std::string& pattern, const std::string& className,
+                    const std::string& rest, const gui::Window& list)
 {
     Measure width(gui, list);
-    const std::string after = " - " + rest;
-    // (At least half the row for the name: the end of a rest longer than that goes too.)
-    const int room = std::max(width.room - width(after), width.room / 2);
-    return fit(gui, fitText(who, room, [&](const std::string& t) { return width(t); }, true) + after, list);
+    const auto line = [&](const std::string& n) {
+        return nox::client::fields::fill(pattern, {n, className}, nox::client::fields::kStringsKept) + " - " + rest;
+    };
+    // (At least a quarter of the row for the name: the end of a rest longer than that goes too.)
+    const int room = std::max(width.room - width(line("")), width.room / 4);
+    return fit(gui, line(fitText(name, room, [&](const std::string& t) { return width(t); }, true)), list);
 }
 
 void setColumns(const Lists& lists)
@@ -69,11 +72,6 @@ void fill(gui::Gui& gui, const Lists& lists, const std::vector<saves::Slot>& slo
         l->lines.clear();
         l->selectedLine = -1;
     }
-    // The class is named only where it tells saves apart.
-    const auto firstSaved = std::ranges::find(slots, true, &saves::Slot::exists);
-    const bool classes = std::any_of(firstSaved, slots.end(), [&](const saves::Slot& s) {
-        return s.exists && s.info.characterClass != firstSaved->info.characterClass;
-    });
     const std::array<std::uint16_t, 8> now = saves::localTime();
     const nox::gui::Color dateColor = paletteWindowColor(14);
     for (std::size_t i = 0; i < slots.size(); ++i) {
@@ -86,23 +84,14 @@ void fill(gui::Gui& gui, const Lists& lists, const std::vector<saves::Slot>& slo
             continue;
         }
         const int cls = static_cast<int>(slot.info.characterClass);
-        const std::string name = nox::strings::toUtf8(slot.info.name);
         const std::string rest = slot.name == "AUTOSAVE" ? gui.text("AutoSaveLabel", "GUISave.c")
                                                          : campaignSavePlace(gui.text(std::string(saves::stageLabel(slot.info.questStage, cls))),
                                                                              slot.info.mapName, campaign);
-        std::string line = fitLine(gui, name, rest, *lists.names);
-        if (classes) {
-            const std::string whole = nox::client::fields::fill(gui.text("the", "GUISave.c"),
-                                                                {name, gui.text("nox.str:" + std::string(saves::className(cls)))},
-                                                                nox::client::fields::kStringsKept) +
-                                      " - " + rest;
-            if (fit(gui, whole, *lists.names) == whole) { // (no room for it: the name alone)
-                line = whole;
-            }
-        }
         // (The dates all in a saved game's colour: small, the auto save's can't be read on the selection.)
         lists.dates->lines.push_back({fit(gui, saves::whenText(slot.info.time, now), *lists.dates), dateColor});
-        lists.names->lines.push_back({std::move(line), c});
+        lists.names->lines.push_back({fitLine(gui, nox::strings::toUtf8(slot.info.name), gui.text("the", "GUISave.c"),
+                                              gui.text("nox.str:" + std::string(saves::className(cls))), rest, *lists.names),
+                                      c});
     }
     lists.whole->selectedLine = lists.dates->selectedLine = lists.names->selectedLine = saves::latest(slots);
 }

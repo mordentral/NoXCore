@@ -1930,7 +1930,7 @@ void pickupFlagCtf(Fight& fight, ServerObject& flag, ServerObject& player)
             }
         }
         // Out of the world (servFinalizeDelObject), into its inventory.
-        world.removed().push_back(flag.extent);
+        world.removed().push_back({flag.extent});
         flag.flags &= ~ObjFlag::Active;
         flag.decayAt = 0;
         items.receive(player, flag);

@@ -100,6 +100,33 @@ Kite kite(float x, float y, float radius, Cone cone);
 /// are wound the way the game's filler fills.
 bool contains(const Kite& k, float px, float py);
 
+/// (noxcpp) A cone's kite with soft edges, for the per-pixel lighting. The game lights grid points 23
+/// units apart and blends between them, which takes the light over an edge from all to none across
+/// the 23 units to each side of it, in steps that change with where the points happen to lie: this
+/// is that blend averaged over every way they could lie. Relative to the light, so moving it changes
+/// nothing here.
+class SoftKite {
+public:
+    SoftKite() = default;
+    explicit SoftKite(const Kite& k);
+    /// How much of the light there is `dx`, `dy` from it, 0-1; 0 outside box().
+    float at(float dx, float dy) const;
+    /// All it reaches (left, top, right, bottom; a cone that lights nothing: all 0).
+    const std::array<float, 4>& box() const { return box_; }
+    static constexpr float kFades = 23; ///< to each side of an edge
+
+private:
+    /// An edge's line: how far inside it a place is.
+    struct Edge {
+        float x = 0, y = 0, off = 0;
+        float in(float dx, float dy) const { return x * dx + y * dy + off; }
+    };
+    std::array<Edge, 2> sides_, fronts_; ///< the light's own two, and those across the far end
+    float sidesAlike_ = 0, frontsAlike_ = 0; ///< each two's directions: 1 one line, 0 a right angle, -1 back to back
+    bool wide_ = false; ///< more than half a turn: inside either side, not both
+    std::array<float, 4> box_{};
+};
+
 /// The grid points the game lights for a cone (cliLight16's scanline filler, exactly): the light
 /// at (relX, relY) world units from grid point (0, 0), points 23 units apart, `cols` x `rows` of
 /// them. Like the game's, it never fills the last row and stops spans short of the last column.

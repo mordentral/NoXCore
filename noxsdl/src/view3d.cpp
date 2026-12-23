@@ -1160,9 +1160,17 @@ void View3D::addWalls(const Frame& f)
             addModel(f, *model->mesh, static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f,
                      model->yaw, 0, f.light, false, false, 0);
         }
-        // Its centre in front of (or just behind) the eye counts as seen.
-        if (toCam(static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f, 0).depth > -30) {
-            f.view.seenWalls_.drawn(MapView::wallKey(w.x, w.y)); // (the minimap's seen walls)
+        // The minimap's seen walls: in a game those the 2D view would mark (reached by the sight, or
+        // drawn there); with no sight, one whose centre is in front of (or just behind) the eye.
+        if (const std::uint16_t cell = MapView::wallKey(w.x, w.y); !f.view.seenWalls_.test(cell)) {
+            if (sight_) {
+                f.view.seenWalls_.sightReached(sight_->region(), w.x, w.y);
+                if (sight_->wallRegion().wallDraw(w.x, w.y, w.direction, f.view.windows_.contains(cell))) {
+                    f.view.seenWalls_.drawn(cell);
+                }
+            } else if (toCam(static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f, 0).depth > -30) {
+                f.view.seenWalls_.drawn(cell);
+            }
         }
         arms.clear();
         wallArms(w, arms);

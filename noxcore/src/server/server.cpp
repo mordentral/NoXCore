@@ -1243,6 +1243,7 @@ void Server::updateWorld(std::uint32_t now)
     world_.stepSecretWalls();
     // What decays goes, the units update's end.
     for (ServerObject* o : decayed) {
+        o->xStatus |= ServerObject::kXStatusFades; // (the exe's decay sets it as it deletes)
         o->pendingDelete = true;
     }
     decayed.clear();

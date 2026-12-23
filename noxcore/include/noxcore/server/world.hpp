@@ -869,6 +869,7 @@ struct ServerObject {
     /// Its extra drawing state (xStatus: a pit's 2 shut, 4 opening, 8 open...), and the players
     /// owed it (MSG_REPORT_X_STATUS).
     std::uint32_t xStatus = 0;
+    static constexpr std::uint32_t kXStatusFades = 0x80; ///< (xStatus) decayed: its clients fade it out as it goes
     std::uint32_t xStatusOwed = 0;
     /// The players (a bit each, by slot) owed its height (MSG_REPORT_Z_PLUS / _MINUS),
     /// set by raise().
@@ -2889,9 +2890,13 @@ public:
         ObjectKey to = 0;
     };
     std::vector<Broadcast>& broadcasts() noexcept { return broadcasts_; }
-    /// Objects that left the world this frame (picked up, deleted): the clients that know them
+    /// An object that left the world this frame (picked up, deleted): the clients that know it
     /// are told (SrvNet_ReportDestroyObject).
-    std::vector<std::uint32_t>& removed() noexcept { return removed_; }
+    struct Removed {
+        std::uint32_t extent = 0;
+        bool fades = false; ///< its time ran out (kXStatusFades): told into shadows, so it fades
+    };
+    std::vector<Removed>& removed() noexcept { return removed_; }
     /// Players moved at a stroke this frame (Obj_SetPosition's): their clients
     /// forget what they knew (MSG_FORGET_DRAWABLES), and the network side sends all afresh.
     std::vector<std::uint32_t>& forgetting() noexcept { return forgetting_; }
@@ -3035,7 +3040,7 @@ private:
     std::vector<MagicWall> magicWalls_;
     std::vector<WallNotice> wallNotices_;
     std::vector<Broadcast> broadcasts_;
-    std::vector<std::uint32_t> removed_;
+    std::vector<Removed> removed_;
     std::vector<std::uint32_t> forgetting_;
     std::list<DurationSpell> durationSpells_;
     std::vector<std::uint32_t> pendingCasts_;

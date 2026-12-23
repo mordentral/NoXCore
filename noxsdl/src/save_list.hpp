@@ -23,8 +23,10 @@ struct Lists {
 /// `text` cut with "..." to one row of `list`. A line that wraps stands taller than its row in the
 /// lists beside it, whose selection is then drawn on another save's row.
 std::string fit(gui::Gui& gui, const std::string& text, const gui::Window& list);
-/// "<who> - <rest>" on one row of `list`: a long name is cut before the rest is.
-std::string fitLine(gui::Gui& gui, const std::string& who, const std::string& rest, const gui::Window& list);
+/// "<name> the <class> - <rest>" on one row of `list`, `pattern` the language's "%s the %s": a long
+/// name is cut before the class and the rest are.
+std::string fitLine(gui::Gui& gui, const std::string& name, const std::string& pattern, const std::string& className,
+                    const std::string& rest, const gui::Window& list);
 
 /// The dates in the small font, in a column as narrow as they are; the names get the room.
 void setColumns(const Lists& lists);

@@ -3806,7 +3806,7 @@ void World::sweepDeleted(std::minstd_rand* dropRng, const std::vector<std::uint3
             it->second.spawnedBy = 0;
         }
         if (it->second.holder == 0) {
-            removed_.push_back(it->first);
+            removed_.push_back({it->first, (it->second.xStatus & ServerObject::kXStatusFades) != 0});
         }
         if (ServerObject* h = it->second.holder ? byExtent(it->second.holder) : nullptr) {
             std::erase(h->inventory, it->first);

@@ -230,24 +230,23 @@ void Menus::fillRestoreList()
         const saves::Slot read = saves::readPlr(backups::plrOf(copy));
         // (The save's own time, else the copy's.)
         std::array<std::uint16_t, 8> when = backups::timeOf(copy.when);
-        std::string who = "?";
-        std::string rest;
+        std::string line = "?";
         if (read.exists && read.infoRead) {
             const int cls = static_cast<int>(read.info.characterClass);
             if (read.info.time[0] != 0) {
                 when = read.info.time;
             }
-            who = nox::strings::toUtf8(read.info.name);
-            rest = nox::l10n::format(NOX_TR("menus.restore.level", "level {level}"), {{"level", std::to_string(read.info.level)}});
+            std::string rest = nox::l10n::format(NOX_TR("menus.restore.level", "level {level}"), {{"level", std::to_string(read.info.level)}});
             if (restore_.game) {
                 rest += " - " + campaignSavePlace(gui_.text(std::string(saves::stageLabel(read.info.questStage, cls))), read.info.mapName, campaign);
-            } else {
-                who = format("GuiInv.c:ElaborateNameFormat", {who, gui_.text("nox.str:" + std::string(saves::className(cls)))});
             }
+            line = savelist::fitLine(gui_, nox::strings::toUtf8(read.info.name),
+                                     restore_.game ? gui_.text("the", "GUISave.c") : gui_.text("ElaborateNameFormat", "GuiInv.c"),
+                                     gui_.text("nox.str:" + std::string(saves::className(cls))), rest, *name);
         }
         lists->lines.push_back({" ", color});
         kind->lines.push_back({fitToList(when[0] == 0 ? copy.when : saves::whenText(when, now), *kind), color});
-        name->lines.push_back({rest.empty() ? who : savelist::fitLine(gui_, who, rest, *name), color});
+        name->lines.push_back({std::move(line), color});
     }
     const int selected = restoreCopies_.empty() ? -1 : 0;
     lists->selectedLine = kind->selectedLine = name->selectedLine = selected;

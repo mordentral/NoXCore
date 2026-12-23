@@ -249,6 +249,60 @@ bool contains(const Kite& k, float px, float py)
     return insideFilled(k[0], k[2], k[1], px, py) || insideFilled(k[0], k[1], k[3], px, py);
 }
 
+namespace {
+
+/// How much of a grid's blend (a tent 23 units to each side) lies inside an edge `in` units away.
+float softly(float in)
+{
+    const float t = std::clamp(in / SoftKite::kFades, -1.0f, 1.0f);
+    return t < 0 ? (1 + t) * (1 + t) / 2 : 1 - (1 - t) * (1 - t) / 2;
+}
+
+/// Inside two edges at once, each by itself `a` and `b`: exact for one line, a right angle and a strip.
+float both(float a, float b, float alike)
+{
+    const float square = a * b;
+    return alike >= 0 ? square + (std::min(a, b) - square) * alike : square + (std::max(a + b - 1, 0.0f) - square) * -alike;
+}
+
+} // namespace
+
+SoftKite::SoftKite(const Kite& k)
+{
+    const auto edge = [&](int from, int to) {
+        const float ax = k[from][0] - k[0][0], ay = k[from][1] - k[0][1];
+        const float x = k[to][1] - k[from][1], y = k[from][0] - k[to][0];
+        const float len = std::hypot(x, y);
+        return len > 0 ? Edge{x / len, y / len, -(x * ax + y * ay) / len} : Edge{};
+    };
+    // (wound as the game fills, else it lights nothing: a half width of 0, or half a turn and more)
+    if (cross(k[0], k[2], k[1][0], k[1][1]) >= 0 || cross(k[0], k[1], k[3][0], k[3][1]) >= 0) {
+        return;
+    }
+    sides_ = {edge(0, 2), edge(3, 0)};
+    fronts_ = {edge(2, 1), edge(1, 3)};
+    const auto alike = [](const std::array<Edge, 2>& e) { return std::clamp(e[0].x * e[1].x + e[0].y * e[1].y, -1.0f, 1.0f); };
+    sidesAlike_ = alike(sides_);
+    frontsAlike_ = alike(fronts_);
+    // (a side pointing back from where it shines)
+    wide_ = (k[2][0] - k[0][0]) * (k[1][0] - k[0][0]) + (k[2][1] - k[0][1]) * (k[1][1] - k[0][1]) < 0;
+    constexpr float kRoom = kFades * 1.4f;
+    for (const auto& corner : k) {
+        const float x = corner[0] - k[0][0], y = corner[1] - k[0][1];
+        box_ = {std::min(box_[0], x - kRoom), std::min(box_[1], y - kRoom), std::max(box_[2], x + kRoom), std::max(box_[3], y + kRoom)};
+    }
+}
+
+float SoftKite::at(float dx, float dy) const
+{
+    if (dx <= box_[0] || dy <= box_[1] || dx >= box_[2] || dy >= box_[3]) {
+        return 0;
+    }
+    const float a = softly(sides_[0].in(dx, dy)), b = softly(sides_[1].in(dx, dy));
+    const float sides = wide_ ? 1 - both(1 - a, 1 - b, sidesAlike_) : both(a, b, sidesAlike_);
+    return sides <= 0 ? 0.0f : sides * both(softly(fronts_[0].in(dx, dy)), softly(fronts_[1].in(dx, dy)), frontsAlike_);
+}
+
 void rasterize(int relX, int relY, int radius, Cone cone, int cols, int rows, std::vector<std::pair<int, int>>& out)
 {
     out.clear();

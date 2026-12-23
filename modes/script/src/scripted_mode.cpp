@@ -1205,7 +1205,7 @@ int noxTake(lua_State* L)
     luaL_argcheck(L, f.things != nullptr, 2, "no things");
     server::World& world = f.world;
     server::Items items{world, *f.things, f.modifiers, f.rng, f.frame};
-    world.removed().push_back(item.extent);
+    world.removed().push_back({item.extent});
     item.flags &= ~server::ObjFlag::Active;
     item.decayAt = 0;
     items.receive(u, item);

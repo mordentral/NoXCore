@@ -248,9 +248,10 @@ private:
         Rgb color{};
         bool anti = false;
         std::uint16_t row = 0; ///< its row of the shadow table; 0: unshadowed (pickShadowed)
-        std::optional<lightcone::Kite> kite; ///< a cone's kite (world units); nullopt: all round
+        bool coned = false; ///< a cone's: `soft` says where it lights; else all round
         // (Dynamic shadows' from here on. What's above is looked at for every sprite and wall: a cache line of it.)
-        lightcone::Cone cone;       ///< (the kite's)
+        lightcone::SoftKite soft;   ///< (a cone's)
+        lightcone::Cone cone;
         float swayX = 0, swayY = 0; ///< its Waver's, which buildShadows moves it by, as far as there's room
         float height = 0; ///< LightSource's, likewise its owner and whether it's live
         std::uint32_t owner = 0;
