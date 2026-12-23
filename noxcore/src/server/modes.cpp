@@ -975,6 +975,11 @@ void joinTeam(Fight& fight, ServerObject& unit)
 void chatBases(Fight& fight)
 {
     World& world = fight.world;
+    // A custom roster may have more teams than lobby flags. In that case
+    // proximity must not undo console assignments to teams without a base.
+    if (std::ranges::any_of(world.teams, [](const ServerTeam& t) { return t.active && !t.base; })) {
+        return;
+    }
     for (ServerObject* pu : world.playerUnits()) {
         ServerObject& o = *pu;
         // Observers are skipped, but not the eliminated (status 0x20).

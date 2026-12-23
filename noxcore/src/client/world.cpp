@@ -567,14 +567,23 @@ void World::team(std::span<const std::uint8_t> m)
         teams_[u32At(m, 2)].name = utf16At(m, 6, 20, linkText());
         break;
     case 0x05:
-        teams_[u32At(m, 2)].members.clear();
-        break;
     case 0x06:
-        teams_.erase(u32At(m, 2));
+    case 0x07: {
+        const auto id = sub == 0x07 ? 0u : u32At(m, 2);
+        for (auto& [_, p] : players_) {
+            if (sub == 0x07 || p.team == id) {
+                p.team = 0;
+            }
+        }
+        if (sub == 0x07) {
+            teams_.clear();
+        } else if (sub == 0x06) {
+            teams_.erase(id);
+        } else {
+            teams_[id].members.clear();
+        }
         break;
-    case 0x07:
-        teams_.clear();
-        break;
+    }
     case 0x08:
         teams_[u32At(m, 2)].score = u32At(m, 6);
         break;

@@ -1024,6 +1024,7 @@ private:
     void onSysopPassword(std::uint8_t peer, const std::u16string& password);
     /// The console's commands (host_console.cpp), `issuer` the player running it (0: none).
     void runConsole(std::string_view line, std::uint32_t issuer);
+    void teamCommand(const std::vector<std::string>& words);
 #ifndef NOX_NO_TEST_COMMANDS
     void testCommand(const std::vector<std::string>& words, std::uint32_t issuer);
 #endif

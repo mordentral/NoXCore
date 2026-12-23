@@ -439,6 +439,222 @@ void GameHost::onServerCmd(std::uint8_t peer, std::uint8_t cmd, const std::u16st
     }
 }
 
+namespace {
+
+constexpr auto teamUsage = "team list | create NAME | delete ID | rename ID NAME | assign ID PLAYER | shuffle | balance | clear";
+constexpr auto teamSettings = "set <teams|autoassign|teamdamage> <on|off>";
+
+int teamNumber(std::string_view text)
+{
+    int n = 0;
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, n);
+    return parsed.ec == std::errc{} && parsed.ptr == end && n >= 1 && n <= 16 ? n : -1;
+}
+
+ServerTeam* addConsoleTeam(World& world, std::u16string_view name)
+{
+    ServerTeam* team = createTeam(world, 0);
+    if (!team) {
+        return nullptr;
+    }
+    world.gameplayFlags |= 4u;
+    // The wire palette has nine usable colours for sixteen team slots.
+    team->color = static_cast<std::uint8_t>((team->id - 1) % 9 + 1);
+    setTeamName(*team, name, false);
+    world.broadcasts().push_back({teamMessage(world, *team), true, 0});
+    return team;
+}
+
+void balanceTeams(Fight& fight)
+{
+    World& world = fight.world;
+    shareOutPlayers(fight, false);
+    struct Roster {
+        ServerTeam* team;
+        std::vector<ServerObject*> players;
+    };
+    std::vector<Roster> rosters;
+    for (ServerTeam& t : world.teams) {
+        if (!t.active) {
+            continue;
+        }
+        auto& roster = rosters.emplace_back(Roster{&t, {}});
+        for (ServerObject* p : world.playerUnits()) {
+            if (p->player && !p->gone() && inTeam(world, *p, t.id) &&
+                (!(p->player->statusFlags & 1u) || (p->player->statusFlags & 0x20u))) {
+                roster.players.push_back(p);
+            }
+        }
+    }
+    while (rosters.size() > 1) {
+        const auto [small, large] = std::ranges::minmax_element(rosters, {}, [](const Roster& r) { return r.players.size(); });
+        if (large->players.size() <= small->players.size() + 1) {
+            break;
+        }
+        ServerObject* p = large->players.back();
+        moveTeamMember(world, *p, *small->team, true, fight.rng, fight.frame);
+        small->players.push_back(p);
+        large->players.pop_back();
+    }
+}
+
+} // namespace
+
+void GameHost::teamCommand(const std::vector<std::string>& w)
+{
+    World& world = server_.world();
+    const auto is = [&](std::size_t i, std::string_view word) { return i < w.size() && equalsNoCase(w[i], word); };
+    const bool setting = is(0, "set");
+    const bool fixed = (world.gameFlags & (GameFlag::CaptureTheFlag | GameFlag::FlagBall | GameFlag::KingOfTheRealm)) != 0;
+    const auto status = [&] {
+        printText(std::string("teams ") + ((world.gameplayFlags & 4u) ? "on" : "off") +
+                  ", autoassign " + ((world.gameplayFlags & 2u) ? "on" : "off") +
+                  ", teamdamage " + ((world.gameplayFlags & 1u) ? "on" : "off"));
+    };
+    if (!setting && (w.size() == 1 || (w.size() == 2 && is(1, "list")))) {
+        status();
+        const auto view = teamsView();
+        for (const ServerTeam& t : world.teams) {
+            if (t.active) {
+                printText(std::to_string(t.id) + " " + strings::toUtf8(t.name) + " (score " + std::to_string(t.lessons) + ")");
+                for (const auto& p : view.players) {
+                    if (p.team == t.id) {
+                        printText("  " + p.name);
+                    }
+                }
+            }
+        }
+        for (const auto& p : view.players) {
+            if (!p.team) {
+                printText("unassigned: " + p.name);
+            }
+        }
+        return;
+    }
+    // A queued map loads next tick. Its roster must already match the new mode.
+    if (server_.mapLoadRequested()) {
+        printText("team: wait for the map to load.");
+        return;
+    }
+    const auto option = is(1, "teamdamage") ? 1u : is(1, "autoassign") ? 2u : 4u;
+    if (!world.network() || world.quest() || (world.gameFlags & GameFlag::Solo) || !options_.modeName.empty() ||
+        (options_.gameplayPinned & option)) {
+        printText("team: unavailable in this game mode.");
+        return;
+    }
+    if (fixed && (is(1, "create") || is(1, "delete") || is(1, "clear") || is(1, "teams"))) {
+        printText("team: flags or crowns fix the teams. Use newgame to change them.");
+        return;
+    }
+    Fight fight = server_.fight();
+    if (setting || (is(1, "clear") && w.size() == 2)) {
+        if (setting && (w.size() != 3 || (!is(2, "on") && !is(2, "off")))) {
+            printText(teamSettings);
+            return;
+        }
+        const bool on = is(2, "on");
+        if (is(1, "teamdamage")) {
+            setTeamDamage(on);
+        } else if (is(1, "autoassign")) {
+            if (on && !teamCount(world)) {
+                printText("team: enable teams first.");
+                return;
+            }
+            setAutoAssign(on);
+        } else if (!on) {
+            setAutoAssign(false);
+            setUseTeams(false);
+        } else if (!teamCount(world)) {
+            if (world.gameFlags & GameFlag::Chat) {
+                setUseTeams(true);
+            }
+            flagGameTeams(world);
+            shareOutPlayers(fight, false);
+        }
+        settingsChanged_ = true;
+        status();
+        return;
+    }
+    if ((is(1, "shuffle") || is(1, "balance")) && w.size() == 2) {
+        if (teamCount(world) < 2) {
+            printText("team: need at least two teams.");
+            return;
+        }
+        if (is(1, "shuffle")) {
+            shuffleTeams();
+        } else {
+            balanceTeams(fight);
+        }
+        printText("team: " + w[1] + " complete.");
+        return;
+    }
+    const bool create = is(1, "create") && w.size() == 3;
+    if (!create && !(is(1, "delete") && w.size() == 3) && !((is(1, "rename") || is(1, "assign")) && w.size() == 4)) {
+        printText(teamUsage);
+        return;
+    }
+    const int id = create ? -1 : teamNumber(w[2]);
+    ServerTeam* t = id > 0 ? teamById(world, static_cast<std::uint8_t>(id)) : nullptr;
+    if (!create && !t) {
+        printText("team: unknown team ID.");
+        return;
+    }
+    if (is(1, "assign")) {
+        const HostedPlayer* p = playerNamed(w[3]);
+        const ServerObject* unit = p ? world.byExtent(p->extent) : nullptr;
+        if (!unit || !unit->player || unit->gone() || (unit->player->statusFlags & 1u)) {
+            printText("team: player not found or observing.");
+            return;
+        }
+        if (unit->team != t->id) {
+            assignToTeam({p->name}, t->id);
+        }
+        printText(p->name + " -> team " + w[2]);
+        return;
+    }
+    if (is(1, "delete")) {
+        if (teamCount(world) == 1) {
+            setAutoAssign(false);
+            setUseTeams(false);
+        } else {
+            if (t->base) {
+                setTeamBases(world, false);
+            }
+            removeTeam(world, *t, true);
+            if ((world.gameFlags & GameFlag::Chat) && !(world.gameplayFlags & 2u)) {
+                setTeamBases(world, true);
+            }
+            shareOutPlayers(fight, false);
+        }
+        settingsChanged_ = true;
+        printText("team: deleted " + w[2]);
+        return;
+    }
+    const auto name = strings::fromUtf8(w.back());
+    if (name.empty() || name.size() > 19 || w.back().find_first_not_of(" \t") == std::string::npos ||
+        std::ranges::any_of(world.teams, [&](const ServerTeam& other) {
+            return other.active && &other != t && util::sameButAsciiCase(other.name, name);
+        })) {
+        printText("team: use a unique name of 1-19 characters.");
+        return;
+    }
+    if (create) {
+        t = addConsoleTeam(world, name);
+        if (!t) {
+            printText("team: maximum of 16 teams.");
+            return;
+        }
+        if (world.gameplayFlags & 2u) {
+            shareOutPlayers(fight, false);
+        }
+        settingsChanged_ = true;
+    } else {
+        server::renameTeam(world, *t, name);
+    }
+    printText("team " + std::to_string(t->id) + ": " + w.back());
+}
+
 // One console line, run as the host: matched by its first word (and the second for list, show and
 // set), each command's reply printed through print().
 void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
@@ -490,14 +706,23 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
         return;
     }
 #endif
+    constexpr auto newGameUsage = "newgame [chat [MAP]] | newgame <arena|ctf|flagball|kotr|elimination> MAP [ffa|teams [N]]";
     if (is(0, "help") || is(0, "?")) {
 #ifndef NOX_NO_TEST_COMMANDS
-        printText("host commands: allow ban broadcast cheat exec kick list load set show unset" +
+        printText("host commands: allow ban broadcast cheat exec kick list load newgame set show team unset" +
                   std::string(options_.testCommands ? " nx (noxcpp tests: nx help)" : ""));
 #else
         // (A release build has no test commands: "nx" is an unknown command there.)
-        printText("host commands: allow ban broadcast cheat exec kick list load set show unset");
+        printText("host commands: allow ban broadcast cheat exec kick list load newgame set show team unset");
 #endif
+        printText(newGameUsage);
+        printText(teamUsage);
+        printText(teamSettings);
+        printText("show mode");
+        return;
+    }
+    if (is(0, "team") || (is(0, "set") && (is(1, "teams") || is(1, "autoassign") || is(1, "teamdamage")))) {
+        teamCommand(w);
         return;
     }
     if (is(0, "kick") && w.size() == 2) {
@@ -608,7 +833,54 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
         }
         return;
     }
-    if (is(0, "load") && w.size() == 2) {
+    const bool newGame = is(0, "newgame");
+    if (newGame || (is(0, "load") && w.size() == 2)) {
+        std::uint32_t mode = 0;
+        std::optional<int> requestedTeams;
+        if (newGame) {
+            if (!network || world.quest() || (world.gameFlags & GameFlag::Solo) || !options_.modeName.empty()) {
+                printText("newgame is only available in standard network games.");
+                return;
+            }
+            if (w.size() == 1 || is(1, "chat")) {
+                mode = GameFlag::Chat;
+            } else {
+                for (const auto flag : {GameFlag::Arena, GameFlag::CaptureTheFlag, GameFlag::FlagBall,
+                                        GameFlag::KingOfTheRealm, GameFlag::Elimination}) {
+                    if (is(1, lobby::gameModeName(flag))) {
+                        mode = flag;
+                        break;
+                    }
+                }
+            }
+            if (is(3, "ffa") && w.size() == 4) {
+                requestedTeams = 0;
+            } else if (is(3, "teams") && (w.size() == 4 || w.size() == 5)) {
+                requestedTeams = w.size() == 5 ? teamNumber(w[4]) : 2;
+                if (*requestedTeams < 2) {
+                    printText("newgame: expected 2-16 teams.");
+                    return;
+                }
+            }
+            if (!mode || (mode != GameFlag::Chat && w.size() < 3) || (w.size() > 3 && (!requestedTeams || mode == GameFlag::Chat))) {
+                printText(newGameUsage);
+                return;
+            }
+            const bool flags = mode == GameFlag::CaptureTheFlag || mode == GameFlag::FlagBall;
+            const bool crowns = mode == GameFlag::KingOfTheRealm;
+            if ((requestedTeams || flags) && (options_.gameplayPinned & 4u)) {
+                printText("newgame: team play is locked.");
+                return;
+            }
+            if (flags || crowns) {
+                const bool extraTeams = requestedTeams ? *requestedTeams > 2 :
+                    std::ranges::any_of(world.teams, [](const ServerTeam& t) { return t.active && t.id > 2; });
+                if (extraTeams || (flags && requestedTeams == 0) || (crowns && !requestedTeams && teamCount(world) == 1)) {
+                    printText("newgame: use teams 2 for flag games or team KotR.");
+                    return;
+                }
+            }
+        }
         // not in a quest; in a network game a map of this mode (a network game's, not a solo
         // map's; "NoMapLoadNewMode" for another mode's, but in a chat game); out of one a solo
         // map, with no mode test; then it's loaded ("maploaded"). (noxcpp: a map this game doesn't
@@ -619,7 +891,7 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
             return;
         }
         namespace fs = std::filesystem;
-        std::string name = w[1];
+        std::string name = newGame ? (w.size() >= 3 ? w[2] : "So_Druid") : w[1];
         if (name.size() > 4 && equalsNoCase(std::string_view(name).substr(name.size() - 4), ".map")) {
             name.resize(name.size() - 4);
         }
@@ -641,9 +913,6 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
             print("CannotAccessMap", {name});
             return;
         }
-        if (types == 0 || (types & 0x200u)) {
-            return;
-        }
         // (noxcpp) Another mod's map is this game's from its load on: found by name as the game's
         // own are (findMap), for its load, its download and a later way back to it.
         bool pinned = false;
@@ -655,6 +924,45 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
                 }
             }
         };
+        if (newGame) {
+            // setupMode gives solo, quest and chat maps precedence over the selected PvP mode.
+            const auto allowed = mapToGameFlags(types);
+            if ((types & 0x200u) || (allowed & (GameFlag::Coop | GameFlag::Quest)) || !(allowed & mode) ||
+                (mode != GameFlag::Chat && (allowed & GameFlag::Chat))) {
+                printText("newgame: " + pick.name + " does not support " + std::string(lobby::gameModeName(mode)));
+                return;
+            }
+            if (refusedForTricks(pick.name, file, "not loaded; the game stays on " + mapPath_.stem().string())) {
+                return;
+            }
+            if (requestedTeams) {
+                if (*requestedTeams == 0) {
+                    setAutoAssign(false);
+                }
+                setUseTeams(false);
+                if (*requestedTeams == 2) {
+                    flagGameTeams(world);
+                } else {
+                    for (int i = 1; i <= *requestedTeams; ++i) {
+                        addConsoleTeam(world, strings::fromUtf8("Team " + std::to_string(i)));
+                    }
+                }
+                if (*requestedTeams) {
+                    Fight fight = server_.fight();
+                    shareOutPlayers(fight, false);
+                }
+                settingsChanged();
+            } else if (mode == GameFlag::CaptureTheFlag || mode == GameFlag::FlagBall) {
+                flagGameTeams(world);
+            }
+            pin();
+            loadMapNamed(pick.name, mode);
+            print("maploaded", {pick.name});
+            return;
+        }
+        if (types == 0 || (types & 0x200u)) {
+            return;
+        }
         if ((types & 1u) && !world.network()) {
             // Out of a network game a solo map goes without the mode test, and its load is
             // the map's own file: nothing saved first, a visited map's saved copy in WORKING
@@ -701,6 +1009,10 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
     if (is(0, "show") && is(1, "game")) { // (in short)
         printText(options_.serverName + "  " + mapFile_ + "  " + std::to_string(players_.size()) + "/" + std::to_string(options_.maxPlayers) +
                   " players");
+        return;
+    }
+    if (is(0, "show") && is(1, "mode")) {
+        printText(std::string(lobby::gameModeName(world.gameFlags)));
         return;
     }
     if (is(0, "show") && is(1, "ai")) { // engine flag 8 (the AI's debug lines)

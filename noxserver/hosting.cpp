@@ -384,7 +384,9 @@ std::string usage()
            "  --teams               team play\n"
            "  --no-weapons-respawn  weapons and armour don't come back after they're taken\n"
            "  --auto-respawn        players come back without pressing a key\n"
+           "  --camper-alarm        mark campers (always on in CTF and elimination)\n"
            "  --map-cycle FILE      the maps in turn (the game folder's mapcycle.txt)\n"
+           "  --no-map-cycle        disable rotation even when mapcycle.txt exists\n"
            "  --no-map-vote         no map vote at a match's end\n"
            "  --kick-votes N        the votes that kick a player\n"
            "  --sysop PW            the password of the original game's sysop command (this console, from the game)\n"
@@ -413,6 +415,10 @@ std::optional<std::string> readArguments(const std::vector<std::string>& argumen
             o.serverOptions &= ~2u;
         } else if (a == "--auto-respawn") {
             o.autoRespawn = true;
+        } else if (a == "--camper-alarm") {
+            o.serverOptions |= 0x2000u;
+        } else if (a == "--no-map-cycle") {
+            o.mapCycleOn = false;
         } else if (a == "--local") {
             s.localOnly = true;
         } else if (a == "--no-map-vote") {
