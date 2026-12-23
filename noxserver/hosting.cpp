@@ -382,7 +382,7 @@ std::string usage()
            "  --lessons N           a match's lesson limit\n"
            "  --time MINUTES        a match's time limit\n"
            "  --teams               team play\n"
-           "  --weapons-respawn     weapons come back after they're taken\n"
+           "  --no-weapons-respawn  weapons and armour don't come back after they're taken\n"
            "  --auto-respawn        players come back without pressing a key\n"
            "  --map-cycle FILE      the maps in turn (the game folder's mapcycle.txt)\n"
            "  --no-map-vote         no map vote at a match's end\n"
@@ -408,7 +408,9 @@ std::optional<std::string> readArguments(const std::vector<std::string>& argumen
         if (a == "--teams") {
             o.gameplayFlags |= 4u;
         } else if (a == "--weapons-respawn") {
-            o.serverOptions |= 2u;
+            o.serverOptions |= 2u; // (as it starts)
+        } else if (a == "--no-weapons-respawn") {
+            o.serverOptions &= ~2u;
         } else if (a == "--auto-respawn") {
             o.autoRespawn = true;
         } else if (a == "--local") {

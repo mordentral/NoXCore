@@ -48,6 +48,9 @@ Examples
 
 The co-op campaign is hosted from the NoX Core client only.
 
+Weapons and armour come back 30 seconds after someone takes them, as the original game starts out.
+--no-weapons-respawn turns that off, and so does "set weapon respawn off" in the console.
+
 Maps change after each match by the game folder's mapcycle.txt, or the file --map-cycle names.
 Without one the same map is played again. NoX Core players can also vote for the next map.
 

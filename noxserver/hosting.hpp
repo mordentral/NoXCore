@@ -30,7 +30,11 @@ struct Settings {
     nox::modes::OptionValues options;  ///< --option key=value: the hosted mode's, over its own flags
     nox::server::GameHost::Options host;
 
-    Settings() { host.serverName = "NoX Core"; }
+    Settings()
+    {
+        host.serverName = "NoX Core";
+        host.serverOptions = 2u; // (taken weapons and armour come back: ItemRespawn = 1, as the game's default.cfg has it)
+    }
 };
 
 /// A development tool's additions; the server itself has none.
