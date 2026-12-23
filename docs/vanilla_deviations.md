@@ -304,8 +304,9 @@ Options switch unless noted.
   random every game frame, up to a quarter over its own (fire_lights.hpp, `burnEvenly`). Lights carry
   further (the walls and things take more light than the maps were made
   for), and where several overlap their sum is eased towards the art's own brightness, not cut off
-  at it. The glow the game gives players and monsters doesn't fill the outlines other lights
-  throw, and a monster's throws no shadows. Creatures the player can't see cast none. Obelisks, mana
+  at it, and a shadow takes its light's part of the outcome, or the others would drown it. The glow the
+  game gives players, monsters and what can be picked up doesn't fill the outlines other lights
+  throw, and a monster's or an item's throws no shadows. Creatures the player can't see cast none. Obelisks, mana
   crystals and floors and walls of crystal glow blue (mana_glow.hpp). Options' Ambient Light leaves
   20-100% of a map's ambient light (all of it by default), or with Auto Ambient (off by default)
   darkens bright places, not dark ones, most where there are lamps, fading from one place to the

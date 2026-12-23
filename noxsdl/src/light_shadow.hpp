@@ -241,7 +241,14 @@ inline constexpr float kOffWall = 5.5f;
 Point besideWall(std::uint8_t arms, float x, float y, Point from);
 /// And by a door hinged at (x, y), its leaf reaching to `leaf` from there: beside the leaf's middle.
 Point besideLeaf(float x, float y, Point leaf, Point from);
+/// What the walls let through of a light, and of that what the objects do.
+struct Shares {
+    float walls = 0;
+    float objects = 1;
+    float both() const { return walls * objects; }
+};
 /// The share of `light` that gets to `to`, by the light's row.
-float share(ConstRow row, const Light& light, const Receiver& to, const Look& look);
+Shares shares(ConstRow row, const Light& light, const Receiver& to, const Look& look);
+inline float share(ConstRow row, const Light& light, const Receiver& to, const Look& look) { return shares(row, light, to, look).both(); }
 
 } // namespace noxsdl::lightshadow

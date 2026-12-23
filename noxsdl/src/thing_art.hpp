@@ -63,6 +63,8 @@ struct TypeArt {
     /// fireplaces, the gauntlet exits); nullopt: all round.
     std::optional<lightcone::Cone> lightCone;
     bool flicker = false;        ///< FLAGS has FLICKER
+    /// Its light is only there for it to be found by: what can be picked up, but for the lamps (candles, lanterns, torches).
+    bool foundByGlow = false;
     bool editorOnly = false;     ///< FLAGS has EDIT_VISIBLE: markers such as PlayerStart
     bool visibleEnable = false;  ///< CLASS has VISIBLE_ENABLE: told when it's turned on or off (drawn off: hiddenWhileOff)
     /// The DRAW and CLIENTUPDATE function names: effects.hpp runs the ones that make effects.

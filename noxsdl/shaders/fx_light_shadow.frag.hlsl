@@ -38,8 +38,10 @@
 // before the outlines have where each one's light is, over floor(I), this light's floor(I) over that one's, and its row
 // (lightshadow::CutTexels). What that light doesn't get to isn't left out.
 //
-// The lights add up in a float target, past full light where they overlap. It's drawn over the scene by this shader
-// too, with an alpha below 0 and the map's ambient light as its colour: eased() (LightMap::eased is its CPU twin).
+// The lights add up in a float target, past full light where they overlap, and in its alpha how bright what the things'
+// shadows (not the walls') take is. It's drawn over the scene by this shader too, with an alpha below 0 and the map's
+// ambient light as its colour: eased() as it would be without those shadows, and as much of that as they leave
+// (LightMap::eased is its CPU twin). Eased with them, one light's shadow would be lost in the others' light.
 
 Texture2D u_texture : register(t0, space2); // the white pixel, or the lights' sum
 Texture2D u_table : register(t1, space2);   // the lights' rows
@@ -183,13 +185,16 @@ float4 main(PSInput input) : SV_Target0
 {
     [branch] if (input.v_color.a < 0.0) {
         // (-2: halved, for a blend that doubles it.)
-        return float4(eased(u_texture.SampleLevel(u_sampler, input.v_uv, 0.0).rgb, input.v_color.rgb) * (input.v_color.a < -1.5 ? 0.5 : 1.0), 1.0);
+        const float4 lights = max(u_texture.SampleLevel(u_sampler, input.v_uv, 0.0), 0.0);
+        const float3 clear = lights.rgb + lights.a;
+        return float4(eased(clear, input.v_color.rgb) * (lights.rgb / max(clear, 1e-4)) * (input.v_color.a < -1.5 ? 0.5 : 1.0), 1.0);
     }
     const float2 q = input.v_uv * 2.0 - 1.0; // offset / floor(I)
     const float row = floor(input.v_color.a);
     const float numerator = (input.v_color.a - row) * 64.0;
     const float v = numerator / (1.0 + kFalloff * dot(q, q));
     float amount = max(v - kThreshold, 0.0) / 32.0;
+    float taken = 0.0;
     [branch] if (row > 0.5 && amount > 0.0) {
         const float d = length(q);
         const float ray = rayAt(q, d);
@@ -218,9 +223,11 @@ float4 main(PSInput input) : SV_Target0
         amount = lifted(amount, light.x) * exp(-kHazeFade * u_haze * d) * wall / walls;
         [branch] if (amount > 0.0) {
             const float share = min(opens > 0.0 ? open / opens : 1.0, 1.0 - outlined((int)row, (int)light.y, (int)light.z, q));
-            amount *= 1.0 - (1.0 - share) * (1.0 - kHazeFill * u_haze);
+            taken = amount * (1.0 - share) * (1.0 - kHazeFill * u_haze);
+            amount -= taken;
         }
     }
     const float4 white = u_texture.Sample(u_sampler, saturate(input.v_uv));
-    return float4(input.v_color.rgb * white.rgb * amount, 1.0);
+    const float3 colour = input.v_color.rgb * white.rgb;
+    return float4(colour * amount, dot(colour, float3(0.3, 0.59, 0.11)) * taken);
 }

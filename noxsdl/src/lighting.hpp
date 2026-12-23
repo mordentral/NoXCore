@@ -81,10 +81,10 @@ struct LightSource {
     /// A creature has it about it: an enchantment's light, or its glow. It would fill the shadow the creature throws in
     /// another light, so with dynamic shadows it leaves that out; and it carries no further than the game's.
     bool carried = false;
-    /// (and `carried`) What the game gives players and monsters to show them in the dark: no lamp, so it leaves out the
-    /// other outlines that lights throw near it too.
+    /// (and `carried`) What the game gives players, monsters and what can be picked up to show them in the dark: no lamp,
+    /// so it leaves out the other outlines that lights throw near it too.
     bool glow = false;
-    /// Things throw no shadows in it (a monster's glow, a missile's trail).
+    /// Things throw no shadows in it (a monster's or an item's glow, a missile's trail).
     bool shadowless = false;
     /// One of many in a row (a beam's, a trail's): with dynamic shadows it carries no further than the game's.
     bool chained = false;
@@ -252,13 +252,13 @@ private:
     };
     const Accum* at(int i, int j) const;
     Rgb sampleExact(float x, float y) const;
-    /// sampleExact's sum at (x, y), each light by `share(light)` of it.
+    /// sampleExact's sum at (x, y), each light by `shares(light)` of it.
     /// (`sky`: how much of the sky's light gets there.)
-    template <class Share, class Sky, class FromSun>
-    Rgb sumAt(float x, float y, bool everyLight, Share&& share, Sky&& sky, FromSun&& sun) const;
+    template <class Shares, class Sky, class FromSun>
+    Rgb sumAt(float x, float y, bool everyLight, Shares&& shares, Sky&& sky, FromSun&& sun) const;
     lightshadow::ConstRow rowOf(const Resolved& l) const;
     /// How much of a light gets to the floor at (x, y).
-    float floorShare(const Resolved& l, float x, float y) const;
+    lightshadow::Shares floorShares(const Resolved& l, float x, float y) const;
     static lightshadow::Light shadowLight(const Resolved& l);
     /// The quad over a light's circle on `camera`, or a cone's kite: its corners, and the indexes to draw them by (how many).
     static int quadOf(const Resolved& l, const Camera& camera, float row, SDL_Vertex (&v)[4], int (&index)[6]);
@@ -272,8 +272,9 @@ private:
     /// One light's light there, added into p and clamped.
     /// (`summed`: with dynamic shadows, not clamped above: eased() at the end does.)
     static void add(Accum& p, const Resolved& l, float d2, bool summed = false, float share = 1);
-    /// Such a sum, of one colour, as it's shown; `hot`: setHot's, for that colour.
-    float eased(float sum, float ambient, float hot) const;
+    /// Such a sum, of one colour, as it's shown; `clear`: what it would be without the things' shadows; `hot`: setHot's,
+    /// for that colour.
+    static float eased(float sum, float clear, float ambient, float hot);
 
     int originI_ = 0; ///< lattice index of grid column 0 (world x = 23 * i - 11)
     int originJ_ = 0;

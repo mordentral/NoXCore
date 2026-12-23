@@ -112,7 +112,7 @@ void BounceLight::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture*
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     const SDL_FRect seen = place(view);
-    SDL_SetTextureBlendMode(sum, SDL_BLENDMODE_NONE);
+    SDL_SetTextureBlendMode(sum, add); // (not its alpha, which is what shadows take: here it tells the walls)
     SDL_RenderTexture(renderer, sum, nullptr, &seen);
     SDL_SetRenderDrawBlendMode(renderer, less);
     SDL_SetRenderDrawColor(renderer, ambient[0], ambient[1], ambient[2], 255);

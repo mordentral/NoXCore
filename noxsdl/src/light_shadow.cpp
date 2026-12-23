@@ -585,13 +585,13 @@ Point besideLeaf(float x, float y, Point leaf, Point from)
     return {mx - leaf.y * out, my + leaf.x * out};
 }
 
-float share(ConstRow row, const Light& light, const Receiver& to, const Look& look)
+Shares shares(ConstRow row, const Light& light, const Receiver& to, const Look& look)
 {
     const float scale = 1 / light.whole;
     const float walls = wallShare(row, (to.wallX - light.x) * scale, (to.wallY - light.y) * scale,
                                   std::hypot(to.x - light.x, to.y - light.y) * scale);
     if (walls <= 0) {
-        return 0;
+        return {};
     }
     float dx = to.objectX - light.x;
     float dy = to.objectY - light.y;
@@ -606,7 +606,7 @@ float share(ConstRow row, const Light& light, const Receiver& to, const Look& lo
         }
     }
     const float up = 1 / light.height;
-    return walls * objectShare(row, dx * scale, dy * scale, look, std::max(to.low, 0.0f) * up, std::max(to.high, 0.0f) * up);
+    return {walls, objectShare(row, dx * scale, dy * scale, look, std::max(to.low, 0.0f) * up, std::max(to.high, 0.0f) * up)};
 }
 
 } // namespace noxsdl::lightshadow
