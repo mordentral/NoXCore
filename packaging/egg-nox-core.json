@@ -1,0 +1,228 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "NoX Core Dedicated",
+    "author": "noxcore@example.org",
+    "description": "Builds mordentral/NoXCore without SDL. Upload your own installed Nox files into game/ before starting. Reinstall to rebuild; game/, mods/ and moddata/ are preserved.",
+    "features": [],
+    "docker_images": {
+        "Ubuntu 24.04": "ghcr.io/pelican-eggs/yolks:ubuntu"
+    },
+    "file_denylist": [],
+    "startup": "bash start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"on UDP port\"}",
+        "logs": "{}",
+        "stop": "quit"
+    },
+    "scripts": {
+        "installation": {
+            "container": "ubuntu:24.04",
+            "entrypoint": "bash",
+            "script": "#!/bin/bash\nset -euo pipefail\nexport DEBIAN_FRONTEND=noninteractive\napt-get update\napt-get install -y --no-install-recommends build-essential ca-certificates cmake git ninja-build pkg-config\n# Wings limits /tmp; use the disposable installer filesystem for sources and compiler scratch space.\nwork=$(mktemp -d /var/tmp/nox-build.XXXXXXXX)\nexport TMPDIR=\"$work\"\ncd \"$work\"\ngit init -q\ngit fetch --depth=1 https://github.com/mordentral/NoXCore.git \"$NOX_REF\"\ngit checkout --detach FETCH_HEAD\nif ! grep -qF -- '\"--camper-alarm\"' noxserver/hosting.cpp || ! grep -qF -- '\"--no-map-cycle\"' noxserver/hosting.cpp; then\n    git apply - <<'PATCH'\ndiff --git a/noxserver/hosting.cpp b/noxserver/hosting.cpp\nindex 81fc9f6..aae2aa3 100644\n--- a/noxserver/hosting.cpp\n+++ b/noxserver/hosting.cpp\n@@ -332,5 +332,7 @@ std::string usage()\n            \"  --weapons-respawn     weapons come back after they're taken\\n\"\n            \"  --auto-respawn        players come back without pressing a key\\n\"\n+           \"  --camper-alarm        mark campers (always on in CTF and elimination)\\n\"\n            \"  --map-cycle FILE      the maps in turn (the game folder's mapcycle.txt)\\n\"\n+           \"  --no-map-cycle        disable rotation even when mapcycle.txt exists\\n\"\n            \"  --no-map-vote         no map vote at a match's end\\n\"\n            \"  --kick-votes N        the votes that kick a player\\n\"\n@@ -359,4 +361,8 @@ std::optional<std::string> readArguments(const std::vector<std::string>& argumen\n         } else if (a == \"--auto-respawn\") {\n             o.autoRespawn = true;\n+        } else if (a == \"--camper-alarm\") {\n+            o.serverOptions |= 0x2000u;\n+        } else if (a == \"--no-map-cycle\") {\n+            o.mapCycleOn = false;\n         } else if (a == \"--local\") {\n             s.localOnly = true;\nPATCH\nfi\ncmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNOX_BUILD_SDL=OFF -DNOX_BUILD_TESTS=OFF -DNOX_TEST_COMMANDS=OFF\ncmake --build build --target noxserver --parallel 2\nbuild/noxserver/noxserver --help\ncd /mnt/server\nmkdir -p game mods\ninstall -m 755 \"$work/build/noxserver/noxserver\" noxserver.new\ncat > start.sh.new <<'START'\n#!/bin/bash\nset -euo pipefail\nif [[ ! -d game/maps ]]; then\n    echo 'Upload your installed Nox files to game/ (including game/maps/) before starting.' >&2\n    exit 1\nfi\nargs=(--game-dir \"$PWD/game\" --port \"$SERVER_PORT\" --name \"$NOX_NAME\" --max-players \"$NOX_PLAYERS\" --rate \"$NOX_RATE\")\ncase \"$NOX_MODE\" in\n    delve|undead-tide) args+=(\"--$NOX_MODE\") ;;\n    mod)\n        args+=(--mod \"${NOX_MOD:?Set the mod ID for mod mode}\")\n        if [[ -n ${NOX_MAP:-} ]]; then args+=(--host \"$NOX_MAP\"); fi ;;\n    *) args+=(--mode \"$NOX_MODE\" --host \"${NOX_MAP:?Set the starting map}\") ;;\nesac\nargs+=(--lessons \"$NOX_LESSONS\" --time \"$NOX_TIME\" --kick-votes \"$NOX_KICK_VOTES\" --min-client-level \"$NOX_MIN_CLIENT_LEVEL\")\nif [[ $NOX_TEAMS == 1 ]]; then args+=(--teams); fi\nif [[ $NOX_CAMPER_ALARM == 1 ]]; then args+=(--camper-alarm); fi\nif [[ $NOX_ITEM_RESPAWN == 1 ]]; then args+=(--weapons-respawn); fi\nif [[ $NOX_AUTO_RESPAWN == 1 ]]; then args+=(--auto-respawn); fi\nif [[ $NOX_MAP_CYCLE == 0 ]]; then args+=(--no-map-cycle); fi\nif [[ $NOX_MAP_VOTE == 0 ]]; then args+=(--no-map-vote); fi\nif [[ $NOX_NEAREST_MATHS == 1 ]]; then args+=(--nearest-maths); fi\nif [[ $NOX_SHOW_MOTD == 1 ]]; then\n    motd=game/motd.txt\n    if [[ -n ${NOX_MOTD:-} ]]; then\n        motd=/tmp/nox-motd.txt\n        printf '%s' \"$NOX_MOTD\" > \"$motd\"\n    elif [[ ! -s $motd ]]; then\n        echo 'Set NOX_MOTD or upload a non-empty game/motd.txt before enabling Show MOTD.' >&2\n        exit 1\n    fi\n    args+=(--motd \"$motd\")\nfi\nif [[ -n ${NOX_XWIS_LOGIN:-} ]]; then\n    : \"${NOXSERVER_XWIS_PASSWORD:?Set the XWIS password or clear the login}\"\n    args+=(--xwis \"$NOX_XWIS_LOGIN\")\nfi\n# Wings keeps stdin open after Stop. Send EOF after the last console command.\nexec ./noxserver \"${args[@]}\" < <(sed -u -E '/^(quit|exit)[[:space:]]*$/q')\nSTART\nbash -n start.sh.new\nmv -f noxserver.new noxserver\nmv -f start.sh.new start.sh\n"
+        }
+    },
+    "variables": [
+        {
+            "name": "Source revision",
+            "description": "Branch, tag or full commit SHA in mordentral/NoXCore. Applies on install or reinstall only.",
+            "env_variable": "NOX_REF",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|regex:~^[A-Za-z0-9_][A-Za-z0-9_./-]*$~"
+        },
+        {
+            "name": "Server name",
+            "description": "Name shown to players.",
+            "env_variable": "NOX_NAME",
+            "default_value": "NoX Core Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64"
+        },
+        {
+            "name": "Game mode",
+            "description": "arena, ctf, flagball, kotr, elimination, delve, undead-tide or mod.",
+            "env_variable": "NOX_MODE",
+            "default_value": "arena",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:arena,ctf,flagball,kotr,elimination,delve,undead-tide,mod"
+        },
+        {
+            "name": "Starting map",
+            "description": "Map name under game/maps/ (e.g. CapFlag for CTF). Ignored for Delve and Undead Tide. Clear for mods that generate their own lobby.",
+            "env_variable": "NOX_MAP",
+            "default_value": "Estate",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128"
+        },
+        {
+            "name": "Mod ID",
+            "description": "For mod mode only. Upload the mod to mods/ beside noxserver.",
+            "env_variable": "NOX_MOD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64"
+        },
+        {
+            "name": "Player limit",
+            "description": "Maximum players, subject to the game mode's limits.",
+            "env_variable": "NOX_PLAYERS",
+            "default_value": "8",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,32"
+        },
+        {
+            "name": "Update rate",
+            "description": "Updates per second for NoX Core clients: 30, 60, 90 or 120.",
+            "env_variable": "NOX_RATE",
+            "default_value": "60",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:30,60,90,120"
+        },
+        {
+            "name": "Camper Alarm",
+            "description": "1 = on, 0 = off. Mark campers. Always enabled in CTF and elimination.",
+            "env_variable": "NOX_CAMPER_ALARM",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Item Respawn",
+            "description": "1 = on, 0 = off. Respawn eligible pickups (the game's Item Respawn switch).",
+            "env_variable": "NOX_ITEM_RESPAWN",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Force Respawn",
+            "description": "1 = on, 0 = off. Respawn players without waiting for a key press.",
+            "env_variable": "NOX_AUTO_RESPAWN",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Show MOTD",
+            "description": "1 = on, 0 = off. Show the message of the day on join outside Quest.",
+            "env_variable": "NOX_SHOW_MOTD",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Message of the Day",
+            "description": "Leave blank to use game/motd.txt for a multiline message. Keep lines under 256 bytes for original clients.",
+            "env_variable": "NOX_MOTD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string"
+        },
+        {
+            "name": "Team Play",
+            "description": "1 = on, 0 = off. Enable teams. Some modes enforce their own team rules.",
+            "env_variable": "NOX_TEAMS",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Lesson Limit",
+            "description": "Score limit for a match (0 to 999).",
+            "env_variable": "NOX_LESSONS",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:0,999"
+        },
+        {
+            "name": "Time Limit",
+            "description": "Match duration in minutes (0 to 255).",
+            "env_variable": "NOX_TIME",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:0,255"
+        },
+        {
+            "name": "Map Cycle",
+            "description": "1 = on, 0 = off. Rotate maps using game/mapcycle.txt, if present.",
+            "env_variable": "NOX_MAP_CYCLE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Map Vote",
+            "description": "1 = on, 0 = off. Allow voting for the next map.",
+            "env_variable": "NOX_MAP_VOTE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "Kick Votes",
+            "description": "Votes needed to kick a player. 0 disables kicking by vote.",
+            "env_variable": "NOX_KICK_VOTES",
+            "default_value": "4",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:0,32"
+        },
+        {
+            "name": "Minimum Client Level",
+            "description": "Minimum NoX Core client level. 0 keeps the default.",
+            "env_variable": "NOX_MIN_CLIENT_LEVEL",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:0,65535"
+        },
+        {
+            "name": "Modern Rounding",
+            "description": "1 = on, 0 = off. Use nearest rounding instead of the original game's maths.",
+            "env_variable": "NOX_NEAREST_MATHS",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:0,1"
+        },
+        {
+            "name": "XWIS login",
+            "description": "Dedicated XWIS nickname. Leave empty to disable online listing.",
+            "env_variable": "NOX_XWIS_LOGIN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string"
+        },
+        {
+            "name": "XWIS password",
+            "description": "Required only for XWIS. Use a separate account: anyone who can run code in the server can read its environment.",
+            "env_variable": "NOXSERVER_XWIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string"
+        }
+    ]
+}

@@ -65,6 +65,42 @@ Type the original game's host commands while it runs:
 With --sysop PW, players on the original game who know the password can use them from the game,
 with its console's sysop command.
 
+Running under Pterodactyl 2.0
+-----------------------------
+Import packaging/egg-nox-core.json under Eggs. Create a server with a primary UDP allocation
+(e.g. 18591), leave the install script enabled and disable starting after installation. The
+installer needs Internet access and enough memory to compile two C++ files at once. It builds
+only noxserver from mordentral/NoXCore (NOX_REF defaults to main).
+
+Upload your installed Nox folder's contents into game/ or mount the folder at /home/container/game
+so game/maps/ and game/thing.bin are present. Generated maps need write access to game/maps/.
+Set the mode and map in Startup. For a mod, upload it to mods/, set NOX_MODE to
+mod and NOX_MOD to its id; clear NOX_MAP if it makes its own lobby. For XWIS, an administrator
+sets NOX_XWIS_LOGIN and NOXSERVER_XWIS_PASSWORD. Only give trusted users access to files and
+scripts: hiding a variable in the panel does not hide it from code running in the container.
+
+Startup switches use 1 for on and 0 for off. NOX_ITEM_RESPAWN is the game's Item Respawn
+(--weapons-respawn); NOX_AUTO_RESPAWN is for players. NOX_CAMPER_ALARM enables --camper-alarm
+outside CTF and elimination, where it is always on. Set NOX_MAP_CYCLE to 0 (--no-map-cycle)
+to disable rotation through game/mapcycle.txt independently of NOX_MAP_VOTE. The installer
+patches its temporary source tree if the selected revision lacks both switches.
+
+Set NOX_SHOW_MOTD to 1 to show NOX_MOTD on join (outside Quest). Leave the text empty to
+use game/motd.txt instead. Turning it off keeps both the text and the file.
+
+Start the server and use help in the console to see the commands available in your build.
+Forward the same UDP port as the primary allocation. Restart to apply settings; back up first
+and use Reinstall to update the binary and start.sh. After Update From File, existing servers
+need this reinstall once to pick up the new switches. The installer does not replace game/,
+mods/ or moddata/.
+
+Keep the egg's stop command set to quit. Wings keeps the console open after sending it.
+The launcher forwards each command immediately and closes noxserver's input after quit or
+exit so Linux builds that wait for input can shut down. For an older installation, replace
+the final exec line in start.sh without rebuilding:
+
+  exec ./noxserver "${args[@]}" < <(sed -u -E '/^(quit|exit)[[:space:]]*$/q')
+
 Running it as a service (Linux, systemd)
 ----------------------------------------
 /etc/systemd/system/noxserver.service:
