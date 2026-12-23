@@ -82,8 +82,8 @@ scripts: hiding a variable in the panel does not hide it from code running in th
 Startup switches use 1 for on and 0 for off. NOX_ITEM_RESPAWN is the game's Item Respawn
 (--weapons-respawn); NOX_AUTO_RESPAWN is for players. NOX_CAMPER_ALARM enables --camper-alarm
 outside CTF and elimination, where it is always on. Set NOX_MAP_CYCLE to 0 (--no-map-cycle)
-to disable rotation through game/mapcycle.txt independently of NOX_MAP_VOTE. The installer
-patches its temporary source tree if the selected revision lacks both switches.
+to disable rotation through game/mapcycle.txt independently of NOX_MAP_VOTE. Choose a
+NOX_REF that supports both switches; the installer builds that revision without patching it.
 
 Set NOX_SHOW_MOTD to 1 to show NOX_MOTD on join (outside Quest). Leave the text empty to
 use game/motd.txt instead. Turning it off keeps both the text and the file.
@@ -94,12 +94,8 @@ and use Reinstall to update the binary and start.sh. After Update From File, exi
 need this reinstall once to pick up the new switches. The installer does not replace game/,
 mods/ or moddata/.
 
-Keep the egg's stop command set to quit. Wings keeps the console open after sending it.
-The launcher forwards each command immediately and closes noxserver's input after quit or
-exit so Linux builds that wait for input can shut down. For an older installation, replace
-the final exec line in start.sh without rebuilding:
-
-  exec ./noxserver "${args[@]}" < <(sed -u -E '/^(quit|exit)[[:space:]]*$/q')
+Keep the egg's stop command set to quit. The launcher runs noxserver directly, so use
+a Linux build that can stop with stdin open.
 
 Running it as a service (Linux, systemd)
 ----------------------------------------
