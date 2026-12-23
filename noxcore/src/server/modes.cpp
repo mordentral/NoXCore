@@ -305,6 +305,7 @@ void removeTeam(World& world, ServerTeam& team, bool sendNet)
 void removeAllTeams(World& world, bool sendNet)
 {
     world.gameplayFlags &= ~4u;
+    world.consoleTeams = false;
     for (ServerTeam& t : world.teams) {
         if (t.active) {
             removeTeam(world, t, false);
@@ -975,9 +976,9 @@ void joinTeam(Fight& fight, ServerObject& unit)
 void chatBases(Fight& fight)
 {
     World& world = fight.world;
-    // A custom roster may have more teams than lobby flags. In that case
-    // proximity must not undo console assignments to teams without a base.
-    if (std::ranges::any_of(world.teams, [](const ServerTeam& t) { return t.active && !t.base; })) {
+    // (noxcpp) The host's console can make more teams than the lobby has flags. Standing near a
+    // flag must not undo its choices then.
+    if (world.consoleTeams && std::ranges::any_of(world.teams, [](const ServerTeam& t) { return t.active && !t.base; })) {
         return;
     }
     for (ServerObject* pu : world.playerUnits()) {
@@ -1492,6 +1493,24 @@ void matchWinner(Fight& fight)
     setTimerRunning(world, false, fight.frame);
 }
 
+namespace {
+constexpr const char* kColorTitles[10] = {
+    "advserv.wnd:None", "modifier.db:MaterialTeamRedDesc", "modifier.db:MaterialTeamBlueDesc",
+    "modifier.db:MaterialTeamGreenDesc", "modifier.db:MaterialTeamCyanDesc", "modifier.db:MaterialTeamYellowDesc",
+    "modifier.db:MaterialTeamVioletDesc", "modifier.db:MaterialTeamBlackDesc", "modifier.db:MaterialTeamWhiteDesc",
+    "modifier.db:MaterialTeamOrangeDesc"}; // (Team_GetColorTitle's)
+
+/// Team `id` (1 or 2, red or blue), named by its colour's title and told to everyone.
+void createColourTeam(World& world, std::uint8_t id)
+{
+    if (ServerTeam* team = createTeam(world, id)) {
+        setTeamName(*team, world.text(kColorTitles[id]), true);
+        team->color = id;
+        toAll(world, teamMessage(world, *team)); // (SrvNet_SendTeamCreate)
+    }
+}
+} // namespace
+
 void placeTeamMembers(World& world, std::uint32_t mapFlags, std::minstd_rand& rng, std::uint32_t frame)
 {
     if (!(world.gameFlags & GameFlag::Solo) && !(world.gameplayFlags & 4u)) {
@@ -1500,6 +1519,11 @@ void placeTeamMembers(World& world, std::uint32_t mapFlags, std::minstd_rand& rn
     for (auto& [extent, o] : world.objects()) {
         if (o.team == 0 || o.holder != 0 || ((o.classes & oc::Flag) && (mapFlags & 0x80000000u))) {
             continue;
+        }
+        // (noxcpp) The host's console can leave a network game without team 1 or 2: a map with
+        // that team's things brings it back, where addTeamMember's own would be nameless and untold.
+        if (world.consoleTeams && o.team <= 2 && !teamById(world, o.team)) {
+            createColourTeam(world, o.team);
         }
         addTeamMember(world, o.team, o, false, false, rng, frame);
     }
@@ -1613,29 +1637,18 @@ void shareOutPlayers(Fight& fight, bool emptyFirst)
     shareOutLoose(fight);
 }
 
-namespace {
-constexpr const char* kColorTitles[10] = {
-    "advserv.wnd:None", "modifier.db:MaterialTeamRedDesc", "modifier.db:MaterialTeamBlueDesc",
-    "modifier.db:MaterialTeamGreenDesc", "modifier.db:MaterialTeamCyanDesc", "modifier.db:MaterialTeamYellowDesc",
-    "modifier.db:MaterialTeamVioletDesc", "modifier.db:MaterialTeamBlackDesc", "modifier.db:MaterialTeamWhiteDesc",
-    "modifier.db:MaterialTeamOrangeDesc"}; // (Team_GetColorTitle's)
-} // namespace
-
 void flagGameTeams(World& world)
 {
     // Go (with Capture the Flag or Flag Ball, settings 0x60): teams made till there
     // are two (Team_Create(0)), the first coloured 1 when there was none, else 2, each named by
     // its colour's title (Team_GetColorTitle; a clan game's (clanTeams) would be nameless: no
     // clan games here) and told (SrvNet_SendTeamCreate); then team play (gameplay flag 4).
-    for (int n = teamCount(world); n < 2; ++n) {
-        ServerTeam* team = createTeam(world, 0);
-        if (!team) {
-            break;
+    // (noxcpp: teams 1 and 2, the flags' own. The game's lone team is always 1; the host's console
+    // can leave another.)
+    for (const std::uint8_t id : {std::uint8_t{1}, std::uint8_t{2}}) {
+        if (!teamById(world, id)) {
+            createColourTeam(world, id);
         }
-        const int color = (n != 0) + 1;
-        setTeamName(*team, world.text(kColorTitles[color]), true);
-        team->color = static_cast<std::uint8_t>(color);
-        toAll(world, teamMessage(world, *team));
     }
     world.gameplayFlags |= 4u;
 }

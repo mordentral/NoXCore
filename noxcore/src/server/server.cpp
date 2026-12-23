@@ -391,6 +391,7 @@ void Server::takeOptions(World* old)
     world_.soundLimit = options_.frameSounds;
     world_.playerAnimations = &playerAnimations_;
     world_.gameplayFlags = old ? old->gameplayFlags : options_.gameplayFlags;
+    world_.consoleTeams = old && old->consoleTeams;
     world_.lessonLimits = old ? old->lessonLimits : options_.lessonLimits;
     world_.timeLimits = old ? old->timeLimits : options_.timeLimits;
     world_.serverOptions = old ? old->serverOptions : options_.serverOptions;

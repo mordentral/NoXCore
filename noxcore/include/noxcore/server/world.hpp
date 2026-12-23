@@ -1897,6 +1897,7 @@ public:
     /// The host's gameplay switches (CheckGameplayFlags): bit 1 lets a player's
     /// own side hurt each other.
     std::uint32_t gameplayFlags = 0;
+    bool consoleTeams = false; ///< (noxcpp) the host's console made or removed a team: not the game's own two
     /// A quest's damage to players (1, set by up to PlayerDamageCap).
     float questDamage = 1.0f;
     /// noxcpp: a NoX Core mode's multiplier on the damage players take outside a quest (as the

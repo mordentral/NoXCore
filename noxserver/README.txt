@@ -52,8 +52,9 @@ Weapons and armour come back 30 seconds after someone takes them, as the origina
 --no-weapons-respawn turns that off, and so does "set weapon respawn off" in the console.
 
 Maps change after each match by the game folder's mapcycle.txt, or the file --map-cycle names.
-Without one the same map is played again. --no-map-cycle disables rotation without disabling
-the next-map vote for NoX Core players. --no-map-vote disables voting independently.
+Without one the same map is played again. With a cycle, NoX Core players vote for the next map
+when a match ends. --no-map-cycle turns the cycle off: the same map is played again unless a
+player calls a vote. --no-map-vote turns voting off.
 
 Use --camper-alarm to mark campers. The alarm is always on in CTF and Elimination.
 

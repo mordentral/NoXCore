@@ -461,6 +461,7 @@ ServerTeam* addConsoleTeam(World& world, std::u16string_view name)
     world.gameplayFlags |= 4u;
     // The wire palette has nine usable colours for sixteen team slots.
     team->color = static_cast<std::uint8_t>((team->id - 1) % 9 + 1);
+    world.consoleTeams = true;
     setTeamName(*team, name, false);
     world.broadcasts().push_back({teamMessage(world, *team), true, 0});
     return team;
@@ -492,10 +493,16 @@ void balanceTeams(Fight& fight)
         if (large->players.size() <= small->players.size() + 1) {
             break;
         }
-        ServerObject* p = large->players.back();
+        // (whoever carries a flag, weapon bit 1, stays: they can't change teams themselves either)
+        const auto last = std::ranges::find_if(large->players.rbegin(), large->players.rend(),
+                                               [](const ServerObject* o) { return !(o->player->weaponEquip & 1u); });
+        if (last == large->players.rend()) {
+            break;
+        }
+        ServerObject* p = *last;
         moveTeamMember(world, *p, *small->team, true, fight.rng, fight.frame);
         small->players.push_back(p);
-        large->players.pop_back();
+        large->players.erase(std::next(last).base());
     }
 }
 
@@ -622,6 +629,7 @@ void GameHost::teamCommand(const std::vector<std::string>& w)
                 setTeamBases(world, false);
             }
             removeTeam(world, *t, true);
+            world.consoleTeams = true;
             if ((world.gameFlags & GameFlag::Chat) && !(world.gameplayFlags & 2u)) {
                 setTeamBases(world, true);
             }
@@ -953,7 +961,12 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
                 }
                 settingsChanged();
             } else if (mode == GameFlag::CaptureTheFlag || mode == GameFlag::FlagBall) {
+                const bool alone = teamCount(world) == 1; // (a team alone: its players shared with the other)
                 flagGameTeams(world);
+                if (alone) {
+                    Fight fight = server_.fight();
+                    balanceTeams(fight);
+                }
             }
             pin();
             loadMapNamed(pick.name, mode);
