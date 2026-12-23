@@ -11,8 +11,8 @@
 //     stays Pixel Light till it's made. Not Now: it stays so, and turning dynamic shadows on asks again;
 //   - with a file that doesn't fit (the player has changed the HD pack, or the game's pictures), the pictures that are
 //     still the same are drawn by it meanwhile. Not Now: it goes on so, and the next start asks again.
-// They're made on a thread of its own, a box saying what's being done and how far it is, beside where they're looked
-// for or, where that can't be written, in the settings folder. A test run is never asked (but with
+// They're made on a thread of its own, a box saying what's being done and how far it is: the game's own into
+// the settings folder, an HD pack's beside it or, where that can't be written, in the settings folder too. A test run is never asked (but with
 // --ask-shadow-masks) and draws with what it finds.
 #pragma once
 

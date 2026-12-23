@@ -319,7 +319,7 @@ bool protectedPath(std::string_view path)
         }
     }
     for (const char* ext : {".plr", ".cfg", ".nxp", ".nxs", ".bmp"}) {
-        if (l.ends_with(ext)) {
+        if (l.ends_with(ext) && l != "video_shadows.nxs") { // (the game's own pictures' shadow masks come with the package)
             return true;
         }
     }

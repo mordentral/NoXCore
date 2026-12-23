@@ -84,7 +84,8 @@ std::optional<std::vector<std::string>> parseFileList(std::string_view text);
 /// whatever a list says: Save\, a mod's saves\ (mods\<id>\saves\) and a file loose in mods\,
 /// replays\, moddata\, maps\, screenshots\, HDVideo\, the updater's own folder, the settings
 /// (noxcore.cfg, nox.cfg), the log, any .plr, .cfg, .nxp or .nxs (the HD images pack and its shadow masks
-/// are updated on their own) or .bmp (a screenshot).
+/// are updated on their own; video_shadows.nxs, the game's own pictures', comes with the package) or .bmp
+/// (a screenshot).
 bool protectedPath(std::string_view path);
 
 /// What an update puts in place from a package listing `listed`, into `installDir`.

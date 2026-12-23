@@ -184,7 +184,8 @@ void start(App& app)
     const auto writable = [](const fs::path& dir) { return !dir.empty() && canWriteIn(dir) ? dir : prefFolder(); };
     std::vector<ShadowJob::Task> tasks;
     if (!s.fits) {
-        tasks.push_back({{}, writable(exeFolder()) / nox::video::kShadowPackFile, {}});
+        // (never beside noxcore.exe, where an update puts the one that comes with the game)
+        tasks.push_back({{}, prefFolder() / nox::video::kShadowPackFile, {}});
     }
     if (s.hdStale) {
         const fs::path hd = nox::video::hdShadowPackFile(app.imagePack);
