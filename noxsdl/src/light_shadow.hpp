@@ -84,6 +84,8 @@ struct Caster {
     bool endless = false;           ///< blocks sight: its shadow has no end, whatever the light's height
     std::uint32_t key = 0;          ///< the object's (Light::owner)
     std::int32_t outline = -1;      ///< its outline's number (ShadowOutlines), if it throws one
+    bool slight = false; ///< a crop, an item: its outline is on the floor alone, and it throws nothing without one
+    bool lies = false;   ///< it lies on the floor: its outline is its own shape there, moved a little (kLies)
 };
 
 struct Light {
@@ -109,6 +111,9 @@ struct Thrown {
 };
 inline constexpr float kWidest = 2.2f;
 inline constexpr float kLongest = 2.5f;
+/// What lies on the floor (Caster::lies) has its shadow this far to the side away from the light, world units. Such an
+/// outline goes to the shader with that, below 0, for its height.
+inline constexpr float kLies = 3.5f;
 Thrown throwOutline(const Light& light, float x, float y, float top);
 
 /// What a light's row of the table has after its rays, for fx_light_shadow: RowTexels; a texel for each outline of
@@ -142,7 +147,7 @@ struct CutTexels {
 struct OutlineTexels {
     float x = 0, y = 0;                               ///< Thrown's place, over the light's `whole`
     float dirX = 0, dirY = 0;                         ///< Thrown's way, over its distance and `whole`
-    float distance = 0, height = 0;                   ///< Thrown's
+    float distance = 0, height = 0;                   ///< Thrown's (or -kLies)
     float below = 0, top = 0, left = 0, right = 0;    ///< how far the masks go from the feet
     float strength = 0;                               ///< how much of its shadow there is
     float blend = 0;                                  ///< how much of the second mask is mixed into the first
@@ -235,12 +240,18 @@ void pack(const OutlineTexels& outline, std::span<std::uint16_t, kOutlineTexels 
 void pack(const RowTexels& texels, std::span<std::uint16_t, kLightTexels * 4> out);
 void pack(const CutTexels& cut, std::span<std::uint16_t, 4> out);
 
+/// Options' Shadows slider: how dark they are, percent. How much of its light a shadow takes at `darkness` that takes
+/// `part` of it at the usual one: none at 0, all of it at 100.
+inline constexpr int kUsualDarkness = 30;
+float taken(float part, int darkness);
+
 /// The shader's settings (fx_light_shadow's Look).
 struct Look {
     float softness = 0;       ///< how much wider an edge gets, rays for each `whole` behind the object
     float objectStrength = 1; ///< how much of a light an object takes
     float tip = 0; ///< how much of a shadow's length its far end fades over, on the floor (one with no end: none)
     float haze = 0; ///< how much the air scatters the light, 0-1 (fog, snow): shadows fill in and their edges soften
+    float deep = 1; ///< what the things' shadows leave of all the light at a place, to this power: 0, no shadows
 };
 /// How much of an object's shadow the light a full haze scatters fills in (a wall's stays: none gets through it),
 /// and how fast a light fades on its way in it, for each `whole`. (fx_light_shadow's.)

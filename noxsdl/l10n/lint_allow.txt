@@ -31,6 +31,10 @@ noxsdl/src/missile_lights.cpp: "Explosion"
 noxsdl/src/light_occluders.cpp: "Shadow"
 noxsdl/src/light_occluders.cpp: "Tall"
 noxsdl/src/light_occluders.cpp: "Back"
+noxsdl/src/light_occluders.cpp: "Torch"
+noxsdl/src/light_occluders.cpp: "Amulet"
+noxsdl/src/light_occluders.cpp: "Carcass"
+noxsdl/src/light_occluders.cpp: "Rubble"
 # noxcore.cfg's names
 noxsdl/src/app_settings.cpp: "Language"
 # a hosted game's XWIS log lines

@@ -294,7 +294,11 @@ Options switch unless noted.
   light_shadow.hpp, light_occluders.hpp). Walls and shut doors stop each light, and solid objects
   and creatures cast shadows in it, where the original's lights shine through them all: people,
   creatures, trees and poles their own outlines, as the light sees them (shadow_outlines.hpp),
-  other things a wedge as wide as they are. What casts a
+  other things a wedge as wide as they are. What can be picked up and what's walked through (crops,
+  plants, rubble, what's breaking) throw their outlines on the floor too, and what lies flat its own shape beside
+  it; rugs, floor pieces and what hangs on a wall throw none. Part of the map's own light comes from the side the
+  painted shadows have it from, so everything has a soft shadow away from the lamps too. How dark the shadows are is Options'
+  Shadows, 0-100% (30% by default). What casts a
   shadow is drawn without the one painted into its picture, by finished masks (shadow_pack.hpp):
   the game's own pictures' come with the game and an HD image pack's with that pack, and are made again
   only where the player has changed them, asked first (shadow_setup.hpp), and a painted

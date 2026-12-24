@@ -68,6 +68,7 @@ struct StartOptions {
     bool audioLog = false;       ///< --audio-log: log the sounds asked for
     bool gridLight = false;    ///< --grid-light: the game's light grid instead of per-pixel lighting
     bool dynamicShadows = false; ///< --dynamic-shadows: walls and objects stop the lights, for this run
+    std::optional<std::string> shadowDarkness; ///< --shadow-darkness N: how dark dynamic shadows are, percent, for this run
     std::optional<std::string> ambientLight; ///< --ambient-light N|auto: how much of a map's own light dynamic shadows leave (Extras::setAmbient), for this run
     std::optional<std::string> lightLooks; ///< --light-looks LIST: dynamic shadows' extra looks (light_looks.hpp), for this run
     float bloomStrength = 0.2f; ///< --bloom N: how much of it is added (0-1)

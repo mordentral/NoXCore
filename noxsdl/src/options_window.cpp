@@ -92,6 +92,8 @@ constexpr std::array<Switch, 16> kSwitches{{
 constexpr std::int32_t kMouseLabel = 2920, kMouseSlider = 2921;
 // Ambient Light: the same, on the Lighting page (Extras::ambientLight, percent)
 constexpr std::int32_t kAmbientLabel = 2926, kAmbientSlider = 2927;
+// Shadows: the same (Extras::shadowDarkness, percent)
+constexpr std::int32_t kShadowLabel = 2928, kShadowSlider = 2929;
 constexpr nox::gui::Color kSliderTrack{150, 110, 40};
 // (noxcpp) Interface Size and Text Size (the More page): the same, each its label and slider
 // (Extras::interfaceSize, ::textSize, percent: accessibility.hpp)
@@ -148,7 +150,7 @@ constexpr std::array<LookSwitch, 5> kLooks{{
 /// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
-    if (id == kLightLabel || id == kLightBox || id == kBloom || id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
+    if (id == kLightLabel || id == kLightBox || id == kBloom || id == kAutoAmbient || id == kAmbientLabel || id == kShadowLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
         return 2;
     }
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
@@ -232,6 +234,12 @@ std::string_view extraTooltip(std::int32_t id)
                       "+ Darker: lights, spells and shadows stand out more.\n"
                       "- Darker: harder to see what's away from a light.\n"
                       "- Greyed with Auto Ambient on, and without Dynamic Shadows.");
+    case kShadowLabel:
+    case kShadowSlider:
+        return NOX_TR("options.tip.shadow_darkness",
+                      "How dark Dynamic Shadows are: from none to black.\n"
+                      "Darker: people and things in a shadow are harder to see.\n"
+                      "- Greyed without Dynamic Shadows.");
     case kAutoAmbient:
         return NOX_TR("options.tip.auto_ambient",
                       "Darkens bright places, most where there are lamps and\n"
@@ -516,6 +524,27 @@ void OptionsWindow::setMouseText()
     }
 }
 
+namespace {
+
+/// The whole number `text` is.
+std::optional<int> wholeNumber(std::string_view text)
+{
+    int n = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), n);
+    return error == std::errc{} && end == text.data() + text.size() ? std::optional(n) : std::nullopt;
+}
+
+} // namespace
+
+bool OptionsWindow::Extras::setShadowDarkness(std::string_view text)
+{
+    const std::optional<int> percent = wholeNumber(text);
+    if (percent) {
+        shadowDarkness = a11y::stepped(*percent, 0, 100, kShadowStep);
+    }
+    return percent.has_value();
+}
+
 bool OptionsWindow::Extras::setAmbient(std::string_view text)
 {
     constexpr std::string_view kAuto = "auto";
@@ -523,27 +552,30 @@ bool OptionsWindow::Extras::setAmbient(std::string_view text)
         autoAmbient = true;
         return true;
     }
-    int percent = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), percent);
-    if (error != std::errc{} || end != text.data() + text.size()) {
+    const std::optional<int> percent = wholeNumber(text);
+    if (!percent) {
         return false;
     }
     autoAmbient = false;
-    ambientLight = a11y::stepped(percent, kAmbientMin, kAmbientMax, kAmbientStep);
+    ambientLight = a11y::stepped(*percent, kAmbientMin, kAmbientMax, kAmbientStep);
     return true;
 }
 
-void OptionsWindow::setAmbientText()
+void OptionsWindow::setLightTexts()
 {
-    const bool usable = extras_.lighting == Extras::kLightShadows && !extras_.autoAmbient;
-    setExtraEnabled(kAmbientLabel, usable);
-    setExtraEnabled(kAmbientSlider, usable);
-    if (gui::Window* w = advanced_ ? advanced_->find(kAmbientSlider) : nullptr) {
-        w->enabledColor = usable ? kSliderTrack : nox::gui::Color{70, 70, 70}; // (its thumb's too while it's off)
-    }
-    if (gui::Window* w = advanced_ ? advanced_->find(kAmbientLabel) : nullptr) {
-        w->text = nox::l10n::format(NOX_TR("options.ambient_light", "Ambient Light {percent}%"),
-                                    {{"percent", std::to_string(extras_.ambientLight)}});
+    const bool shadows = extras_.lighting == Extras::kLightShadows;
+    for (const auto& [label, slider, usable, percent, text] :
+         {std::tuple{kAmbientLabel, kAmbientSlider, shadows && !extras_.autoAmbient, extras_.ambientLight,
+                     NOX_TR("options.ambient_light", "Ambient Light {percent}%")},
+          std::tuple{kShadowLabel, kShadowSlider, shadows, extras_.shadowDarkness, NOX_TR("options.shadow_darkness", "Shadows {percent}%")}}) {
+        setExtraEnabled(label, usable);
+        setExtraEnabled(slider, usable);
+        if (gui::Window* w = advanced_ ? advanced_->find(slider) : nullptr) {
+            w->enabledColor = usable ? kSliderTrack : nox::gui::Color{70, 70, 70}; // (its thumb's too while it's off)
+        }
+        if (gui::Window* w = advanced_ ? advanced_->find(label) : nullptr) {
+            w->text = nox::l10n::format(text, {{"percent", std::to_string(percent)}});
+        }
     }
 }
 
@@ -609,6 +641,7 @@ void OptionsWindow::showDrop(const DropDown& d, bool open)
         };
         row(kAutoAmbient, !shadows);
         row(kAmbientSlider, !shadows || extras_.autoAmbient);
+        row(kShadowSlider, !shadows);
         for (const LookSwitch& l : kLooks) {
             row(l.id, !shadows);
         }
@@ -692,7 +725,7 @@ void OptionsWindow::lightingChanged(int lighting)
             setDropText(d);
         }
     }
-    setAmbientText();
+    setLightTexts();
     setLooksUsable();
 }
 
@@ -998,6 +1031,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         placeSlider(kMouseLabel, kMouseSlider, kMouseSpeedMin, kMouseSpeedMax);
         // The Lighting page: under Lighting and Auto Ambient, what that's instead of, then the extra looks.
         placeSlider(kAmbientLabel, kAmbientSlider, kAmbientMin, kAmbientMax);
+        placeSlider(kShadowLabel, kShadowSlider, 0, 100);
         for (const LookSwitch& l : kLooks) {
             addSwitch(l.id);
         }
@@ -1073,7 +1107,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // alike, whatever their lengths: none falls to the small font by its length while the one
     // beside it stays large.)
     for (const std::int32_t id :
-         {kLightLabel, kAmbientLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
+         {kLightLabel, kAmbientLabel, kShadowLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true;
             w->largeFont = false;
@@ -1182,7 +1216,10 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     if (gui::Window* sl = advanced_->find(kAmbientSlider)) {
         sl->sliderValue = extras_.ambientLight;
     }
-    setAmbientText();
+    if (gui::Window* sl = advanced_->find(kShadowSlider)) {
+        sl->sliderValue = extras_.shadowDarkness;
+    }
+    setLightTexts();
     setLooksUsable();
     if (gui::Window* sl = advanced_->find(kInterfaceSlider)) {
         sl->sliderValue = a11y::interfacePercent(extras_.interfaceSize);
@@ -1337,13 +1374,16 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         }
         return true;
     }
-    // Ambient Light, in its steps, applied as it moves.
-    if (message == gui::SliderChanged && from.id == kAmbientSlider) {
-        const int percent = a11y::stepped(from.sliderValue, kAmbientMin, kAmbientMax, kAmbientStep);
+    // Ambient Light and Shadows, in their steps, applied as they move.
+    if (message == gui::SliderChanged && (from.id == kAmbientSlider || from.id == kShadowSlider)) {
+        const bool ambient = from.id == kAmbientSlider;
+        const int percent = ambient ? a11y::stepped(from.sliderValue, kAmbientMin, kAmbientMax, kAmbientStep)
+                                    : a11y::stepped(from.sliderValue, 0, 100, kShadowStep);
         from.sliderValue = percent;
-        if (percent != extras_.ambientLight) {
-            extras_.ambientLight = percent;
-            setAmbientText();
+        int& to = ambient ? extras_.ambientLight : extras_.shadowDarkness;
+        if (percent != to) {
+            to = percent;
+            setLightTexts();
             if (callbacks_.onExtras) {
                 callbacks_.onExtras(extras_);
             }
@@ -1436,7 +1476,7 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
             showDrop(d, false);
             gui_.padFocus(advanced_->find(d.box));
             setDropText(d);
-            setAmbientText(); // (Lighting's: there with dynamic shadows alone)
+            setLightTexts(); // (Lighting's: there with dynamic shadows alone)
             setLooksUsable();
             if (callbacks_.onExtras) {
                 callbacks_.onExtras(extras_);
@@ -1508,7 +1548,7 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
     }
     if (const auto s = std::ranges::find(kSwitches, from.id, &Switch::id); s != kSwitches.end()) {
         extras_.*s->field = (from.state & gui::kPressed) != 0;
-        setAmbientText(); // (greyed with Auto Ambient)
+        setLightTexts(); // (greyed with Auto Ambient)
         if (callbacks_.onExtras) {
             callbacks_.onExtras(extras_);
         }

@@ -167,6 +167,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
         } else if (name == "AmbientLight") {
             e.ambientLight = a11y::stepped(std::atoi(line.c_str() + eq + 1), OptionsWindow::kAmbientMin, OptionsWindow::kAmbientMax,
                                            OptionsWindow::kAmbientStep);
+        } else if (name == "ShadowDarkness") {
+            e.shadowDarkness = a11y::stepped(std::atoi(line.c_str() + eq + 1), 0, 100, OptionsWindow::kShadowStep);
         } else if (name == "AutoAmbient") {
             e.autoAmbient = on;
         } else if (name == "LightLooks") {
@@ -305,7 +307,7 @@ void saveExtras(App& app, const OptionsWindow::Extras& e)
     std::ostringstream out;
     out << "FrameRate = " << e.frameRate << "\nBloom = " << e.bloom << "\nPerPixelLight = " << (e.lighting != e.kLightGrid)
         << "\nDynamicShadows = " << (e.lighting == e.kLightShadows) << "\nAmbientLight = " << e.ambientLight
-        << "\nAutoAmbient = " << e.autoAmbient
+        << "\nShadowDarkness = " << e.shadowDarkness << "\nAutoAmbient = " << e.autoAmbient
         << "\nLightLooks = " << e.looks.text()
         << "\nSmoothEffects = " << e.smoothEffects << "\nHDSpellFX = " << e.hdSpellFx << "\nSmoothing = " << e.smoothing
         << "\nHDImages = " << e.hdImages << "\nHDAnimations = " << e.hdAnimations << "\nOriginalFonts = " << e.originalFonts << "\nGamma = " << e.gamma << "\nMouseAccel = " << e.mouseAccel
@@ -367,6 +369,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.bloom = app.bloom != nullptr;
     e.lighting = app.light.shadows() || app.shadowSetup.waiting ? e.kLightShadows : app.light.perPixel() ? e.kLightPixel : e.kLightGrid;
     e.ambientLight = app.dynamic.ambientLight;
+    e.shadowDarkness = app.dynamic.shadowDarkness;
     e.autoAmbient = app.dynamic.autoAmbientOn;
     e.looks = app.dynamic.looks;
     e.smoothEffects = fxdraw::smoothOn();
@@ -665,6 +668,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     app.interpolator.setPrediction(app.predictMovement);
     setOtherUnits(app);
     app.dynamic.ambientLight = e.ambientLight;
+    app.dynamic.shadowDarkness = e.shadowDarkness;
     app.dynamic.autoAmbientOn = e.autoAmbient;
     app.dynamic.looks = e.looks;
     // (The lights before the images: what's drawn without its painted shadow is wanted that way too.)

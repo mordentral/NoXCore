@@ -178,6 +178,8 @@ public:
     void setSkyBlur(SDL_GPURenderState* blur) { skyBlur_ = blur; }
     /// With dynamic shadows, before build(): how far past the art's own brightness the lights may take it (0: not at all).
     void setHot(float hot);
+    /// With dynamic shadows, before build(): how dark the things' shadows are, percent (lightshadow::taken).
+    void setDarkness(int darkness);
     /// With dynamic shadows, before drawPerPixel: what adds the light bounced off the floor; null: none.
     void setBounce(BounceLight* bounce) { bounce_ = bounce; }
     /// And before buildShadows: the frame's sun or moon (sun.hpp); null: none.
@@ -188,11 +190,16 @@ public:
     /// Which of the last build()'s lights get shadows this frame, and the world rectangle they reach
     /// (left, top, right, bottom): what could be in their way is in it. Nullopt: none, or shadows off.
     std::optional<std::array<float, 4>> pickShadowed();
+    static constexpr float kShadeX = -SkyLight::kPaintedX * SkyLight::kPainted * SkyLight::kHighest;
+    static constexpr float kShadeY = -SkyLight::kPaintedY * SkyLight::kPainted * SkyLight::kHighest;
     /// Those lights' rows, with these in their way: once a frame, before anything's drawn with them
     /// (the table is one texture, and SDL runs an upload ahead of the draws it still holds back).
     /// Without this call after a build() (the 3D view, the map editor), nothing is shadowed.
     /// `outlines` gives those of the casters that have one (null: they're all circles and boxes), and then
     /// has the masks to draw into outlineAtlas(). `sunWalls`: what's in the sun's way instead of `walls`.
+    /// Part of the ambient light comes from one way as well, and each thing throws a faint shadow in it, the way the
+    /// painted ones fall; where there's a sun, that does. Those reach the view from kShadeX and kShadeY past its right
+    /// and bottom edges.
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                       ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
     /// The outlines' mask atlas (ShadowOutlines::kWidth x kHeight), a render target; null with shadows off.
@@ -291,8 +298,8 @@ private:
     /// (`summed`: with dynamic shadows, not clamped above: eased() at the end does.)
     static void add(Accum& p, const Resolved& l, float amount, bool summed = false);
     /// Such a sum, of one colour, as it's shown; `clear`: what it would be without the things' shadows; `hot`: setHot's,
-    /// for that colour.
-    static float eased(float sum, float clear, float ambient, float hot);
+    /// for that colour; `deep`: Look's.
+    static float eased(float sum, float clear, float ambient, float hot, float deep);
 
     int originI_ = 0; ///< lattice index of grid column 0 (world x = 23 * i - 11)
     int originJ_ = 0;
@@ -367,8 +374,12 @@ private:
     BounceLight* bounce_ = nullptr;
     Sun* sun_ = nullptr;
     lightshadow::Look look_; ///< the shader's settings, with the air's haze
+    int darkness_ = lightshadow::kUsualDarkness; ///< setDarkness's
     std::optional<SkyLight::Source> skySource_;
     SkyLight sky_;
+    SkyLight ambientShade_; ///< the shadows in the part of the ambient light that comes from one way
+    bool ambientShaded_ = false; ///< there are some this frame
+    std::vector<lightshadow::Caster> indoors_; ///< buildShadows': the casters the sun isn't over
     SDL_GPURenderState* skyBlur_ = nullptr;
     bool drawnSummed_ = false; ///< drawPerPixel last drew into sum_, not target_
 };

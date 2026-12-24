@@ -686,6 +686,13 @@ std::vector<Console::Command> consoleCommands(App& app)
              const std::string now = app.dynamic.autoAmbientOn ? "auto (" + std::to_string(app.dynamic.autoAmbient.percent()) + "% here)" : std::to_string(app.dynamic.ambientLight);
              con.print("ambientlight " + now + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
          }},
+        {"shadowdarkness", Console::kNoxsdl, "[0-100]: how dark dynamic shadows are, percent (--shadow-darkness)",
+         [&app, &con, extras](const Args& a) {
+             if (!a.empty()) {
+                 extras([&a](OptionsWindow::Extras& e) { e.setShadowDarkness(a[0]); });
+             }
+             con.print("shadowdarkness " + std::to_string(app.dynamic.shadowDarkness) + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
+         }},
         {"stockeffects", Console::kNoxsdl, "[on|off]: the effects' pixel shapes and sprites: Smooth Spell FX and HD FX off (--stock-effects)",
          [onOff, says, extras](const Args& a) {
              const bool stock = onOff(a, !fxdraw::smoothOn() && !fxdraw::spellFxOn());

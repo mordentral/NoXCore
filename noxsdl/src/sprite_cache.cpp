@@ -610,6 +610,7 @@ void SpriteCache::setShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, 
     shadowMasks_ = std::move(masks);
     checkPictures_ = checkPictures;
     samePicture_.clear();
+    ++masksSerial_;
 }
 
 const nox::video::ShadowPack::Entry* SpriteCache::shadowMask(std::int32_t index)
@@ -650,6 +651,7 @@ void SpriteCache::setHdShadowMasks(const std::filesystem::path& pack, std::uniqu
 
 void SpriteCache::matchMasks()
 {
+    ++masksSerial_;
     fileMasks_.clear();
     if (pack_) {
         for (const auto& file : pack_->index()->files) {

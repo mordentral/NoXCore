@@ -146,7 +146,7 @@ void Builder::setPieces(std::span<const Segment> segments, std::span<const Caste
         for (std::size_t i = 0; c.box && i < c.corners.size(); i += 2) {
             key.with(c.corners[i], c.corners[i + 1]);
         }
-        casterKeys_.push_back(key.get());
+        casterKeys_.push_back(c.slight ? 0 : key.get()); // (which no ray has)
     }
 }
 
@@ -175,9 +175,9 @@ std::uint64_t Builder::keyOf(const Light& light) const
 
 std::uint64_t Builder::keyOf(std::span<const std::uint32_t> casters) const
 {
-    std::uint64_t all = casters.size();
+    std::uint64_t all = 0;
     for (const std::uint32_t i : casters) {
-        all += casterKeys_[i];
+        all += casterKeys_[i] + !casters_[i].slight;
     }
     return all;
 }
@@ -243,7 +243,7 @@ float Builder::room(const Light& light) const
     segmentCells_.around(light.x, light.y, kRoomy, [&](std::uint32_t i) { near = std::min(near, std::sqrt(squaredToSegment(light.x, light.y, segments_[i]))); });
     casterCells_.around(light.x, light.y, kRoomy, [&](std::uint32_t i) {
         const Caster& c = casters_[i];
-        if (!(light.owner != 0 && c.key == light.owner) && c.radius > 0 && (c.endless || c.top > 0)) {
+        if (!c.slight && !(light.owner != 0 && c.key == light.owner) && c.radius > 0 && (c.endless || c.top > 0)) {
             near = std::min(near, std::hypot(c.x - light.x, c.y - light.y) - c.radius);
         }
     });
@@ -343,7 +343,7 @@ void Builder::addCaster(const Light& light, const Caster& c, Row row) const
     const float dy = c.y - light.y;
     const float distance2 = dx * dx + dy * dy;
     const float reach = light.radius + c.radius;
-    if (!(distance2 < reach * reach) || !shades(light, c)) {
+    if (c.slight || !(distance2 < reach * reach) || !shades(light, c)) {
         return;
     }
     const float scale = 1 / light.whole;
@@ -498,6 +498,14 @@ struct Window {
 };
 
 } // namespace
+
+float taken(float part, int darkness)
+{
+    if (darkness <= 0 || darkness >= 100) {
+        return darkness <= 0 ? 0.0f : 1.0f;
+    }
+    return std::pow(part, std::log(static_cast<float>(darkness) / 100) / std::log(static_cast<float>(kUsualDarkness) / 100));
+}
 
 float wallShare(ConstRow row, float x, float y, float from)
 {

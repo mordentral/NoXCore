@@ -29,11 +29,12 @@ void SkyLight::release()
 }
 
 // A convex face of a shadow.
-void SkyLight::face(std::initializer_list<SDL_FPoint> corners)
+void SkyLight::face(std::initializer_list<SDL_FPoint> corners, float far)
 {
     const int first = static_cast<int>(solid_.size());
     for (const SDL_FPoint& p : corners) {
-        solid_.push_back({p, {0, 0, 0, 1}, {0, 0}});
+        const bool last = static_cast<int>(solid_.size()) - first + 2 >= static_cast<int>(corners.size());
+        solid_.push_back({p, {0, 0, 0, last ? far : 1.0f}, {0, 0}});
     }
     for (int i = 2; i < static_cast<int>(corners.size()); ++i) {
         solidIndices_.insert(solidIndices_.end(), {first, first + i - 1, first + i});
@@ -58,25 +59,33 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
         face({{s.x0, s.y0}, {s.x1, s.y1}, {s.x1 + x, s.y1 + y}, {s.x0 + x, s.y0 + y}});
     }
     for (const lightshadow::Caster& c : casters) {
-        const float top = c.endless ? kHighest : std::min(c.top, kHighest);
+        const float top = c.endless ? source.highest : std::min(c.top, source.highest);
         if (!(top > 0) || !(c.radius > 0)) {
             continue;
         }
         if (const auto seen = outlines && c.outline >= 0 ? outlines->seenAlong(c.outline, source.dirX, source.dirY) : std::nullopt) {
-            // Its picture laid down from its feet: across it as it is, up it along the light's way.
+            // Its picture laid down from its feet: across it as it is, up it along the light's way. (Or as it lies.)
             for (std::size_t i = 0; i < 2; ++i) {
                 const float part = seen->strength * (i == 0 ? 1 - seen->blend : seen->blend);
                 if (!(part > 0.01f)) {
                     continue;
                 }
                 const int first = static_cast<int>(masks_.size());
+                const auto dark = [&](float h) { return part * std::lerp(1.0f, source.tip, c.lies ? 0.0f : std::clamp(h / std::max(seen->top, 1.0f), 0.0f, 1.0f)); };
+                const auto at = [&](float u, float h) {
+                    return c.lies ? SDL_FPoint{c.x + u + source.dirX * lightshadow::kLies, c.y - h + source.dirY * lightshadow::kLies}
+                                  : SDL_FPoint{c.x - source.dirY * u + dx * h, c.y + source.dirX * u + dy * h};
+                };
                 for (const auto& [u, h] : {std::pair{-seen->left, seen->top}, {seen->right, seen->top}, {seen->right, -seen->below}, {-seen->left, -seen->below}}) {
-                    masks_.push_back({{c.x - source.dirY * u + dx * h, c.y + source.dirX * u + dy * h},
-                                      {0, 0, 0, part},
+                    masks_.push_back({at(u, h),
+                                      {0, 0, 0, dark(h)},
                                       {(seen->feet[i].x + u) / ShadowOutlines::kWidth, (seen->feet[i].y - h) / ShadowOutlines::kHeight}});
                 }
                 maskIndices_.insert(maskIndices_.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
             }
+            continue;
+        }
+        if (c.slight) {
             continue;
         }
         // Its foot pushed along: each side's band, then the foot itself and its top's place.
@@ -92,9 +101,11 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
         for (std::size_t i = 0; i < corners; ++i) {
             const SDL_FPoint a = foot[i];
             const SDL_FPoint b = foot[(i + 1) % corners];
-            face({a, b, {b.x + x, b.y + y}, {a.x + x, a.y + y}});
+            face({a, b, {b.x + x, b.y + y}, {a.x + x, a.y + y}}, source.tip);
             face({{c.x, c.y}, a, b});
-            face({{c.x + x, c.y + y}, {a.x + x, a.y + y}, {b.x + x, b.y + y}});
+            if (!(source.tip < 1)) {
+                face({{c.x + x, c.y + y}, {a.x + x, a.y + y}, {b.x + x, b.y + y}});
+            }
         }
     }
 }
@@ -132,6 +143,10 @@ SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Te
         SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
         SDL_RenderGeometry(renderer, atlas, onScreen_.data(), static_cast<int>(onScreen_.size()), maskIndices_.data(), static_cast<int>(maskIndices_.size()));
         SDL_SetTextureBlendMode(atlas, atlasWas);
+    }
+    if (source_.least > 0) {
+        SDL_SetRenderDrawColorFloat(renderer, 1, 1, 1, source_.least);
+        SDL_RenderFillRect(renderer, nullptr);
     }
     SDL_SetRenderDrawBlendMode(renderer, was);
     if (blur) {

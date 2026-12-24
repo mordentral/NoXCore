@@ -28,6 +28,9 @@ constexpr float kFurthest = 300;
 
 bool throwsOutline(const TypeArt& art, SpriteCache& sprites)
 {
+    if (castsSlightly(art, sprites)) {
+        return true;
+    }
     if (art.outlined) {
         return *art.outlined;
     }
@@ -50,18 +53,19 @@ void ShadowOutlines::begin(SpriteCache& sprites)
 {
     sprites_ = &sprites;
     subjects_.clear();
+    placed_.clear();
     pieces_.clear();
     masks_.clear();
     shelfX_ = shelfY_ = shelfHeight_ = 0;
 }
 
-std::int32_t ShadowOutlines::live(std::uint16_t netCode, float lift, float strength)
+std::int32_t ShadowOutlines::live(std::uint16_t netCode, float lift, float strength, bool lies)
 {
     const auto it = looks_.find(netCode);
     if (it == looks_.end()) {
         return -1;
     }
-    subjects_.push_back({&it->second, -1, it->second.art, lift, strength});
+    subjects_.push_back({&it->second, -1, it->second.art, lift, strength, lies});
     return static_cast<std::int32_t>(subjects_.size()) - 1;
 }
 
@@ -76,8 +80,11 @@ std::int32_t ShadowOutlines::placed(const TypeArt& art, std::int32_t image)
     if (image < 0) {
         return -1;
     }
-    subjects_.push_back({nullptr, image, &art});
-    return static_cast<std::int32_t>(subjects_.size()) - 1;
+    const auto [it, fresh] = placed_.try_emplace({&art, image}, static_cast<std::int32_t>(subjects_.size()));
+    if (fresh) {
+        subjects_.push_back({nullptr, image, &art});
+    }
+    return it->second;
 }
 
 void ShadowOutlines::addPiece(const Subject& subject, std::int32_t image, bool tinted)
@@ -205,7 +212,10 @@ std::optional<ShadowOutlines::Seen> ShadowOutlines::seenAlong(std::int32_t outli
     Subject& subject = subjects_[static_cast<std::size_t>(outline)];
     // (Only creatures are drawn from 8 sides.)
     const bool turns = subject.look && (subject.art->classes & (oc::Monster | oc::Player));
-    const SeenFacing facing = turns ? seenFacing(subject.look->pose.direction, dx, dy) : SeenFacing{};
+    // (One that lies there is seen from above, the way it's drawn.)
+    const SeenFacing facing = turns && !subject.lies ? seenFacing(subject.look->pose.direction, dx, dy)
+                              : turns                ? SeenFacing{subject.look->pose.direction}
+                                                     : SeenFacing{};
     const std::int32_t first = maskOf(subject, facing.direction);
     if (first < 0) {
         return std::nullopt;

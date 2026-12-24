@@ -49,6 +49,7 @@
 #include "accessibility.hpp"
 #include "gui.hpp"
 #include "light_looks.hpp"
+#include "light_shadow.hpp"
 #include "options_trip.hpp"
 #include "spell_set_keys.hpp"
 
@@ -88,6 +89,10 @@ public:
         bool autoAmbient = false;
         /// Either, from "60" or "auto"; whether it's one of them.
         bool setAmbient(std::string_view text);
+        /// Shadows: how dark dynamic shadows are, percent (0-100, in steps of kShadowStep): 0, none show.
+        int shadowDarkness = lightshadow::kUsualDarkness;
+        /// It, from "40"; whether it's a number.
+        bool setShadowDarkness(std::string_view text);
         LightLooks looks; ///< the Lighting page's: dynamic shadows' extra looks that are on
         bool smoothEffects = true; ///< effects drawn smooth at the screen's resolution (sparks, rays, glows)
         /// HD Spell FX (the More page): the poison cloud and Force Field drawn as noxsdl's own shader
@@ -201,6 +206,7 @@ public:
     };
     static constexpr int kMouseSpeedMin = 25, kMouseSpeedMax = 300;
     static constexpr int kAmbientMin = 20, kAmbientMax = 100, kAmbientStep = 5;
+    static constexpr int kShadowStep = 5;
     /// Sound effects, speech and music on (the checkboxes; not kept in nox.cfg, whose volumes say
     /// whether each starts on).
     using SoundOn = std::array<bool, 3>;
@@ -280,7 +286,7 @@ private:
     /// The mouse speed's label, with the speed ("Mouse x1.25").
     void setMouseText();
     /// Ambient Light's label, with how much ("Ambient Light 70%"), it and its slider greyed without dynamic shadows.
-    void setAmbientText();
+    void setLightTexts();
     /// The Lighting page's switches greyed without dynamic shadows.
     void setLooksUsable();
     /// (noxcpp) Interface Size's and Text Size's labels, with their sizes ("Text x1.50").

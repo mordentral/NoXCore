@@ -6,6 +6,9 @@
 // each thing's shadow is its own shape pushed over the floor: a wall's a band beside it, a box's or a
 // barrel's a wedge that ends, a tree's or a person's its outline (shadow_outlines.hpp) laid down. They're
 // drawn black on white into a texture over the view, and the light is added by it.
+//
+// The sun is one too (sun.hpp), and so is part of the map's ambient light (LightMap::buildShadows): both throw their
+// shadows the way those painted into the pictures fall, kPainted.
 #pragma once
 
 #include "camera.hpp"
@@ -24,13 +27,19 @@ class ShadowOutlines;
 
 class SkyLight {
 public:
+    /// The highest a thing counts as, so how far outside the view one's shadow may come from.
+    static constexpr float kHighest = 150;
+
     struct Source {
         std::array<float, 3> color{}; ///< what it adds to the light where it falls, 0-1
         float dirX = 0, dirY = 1;     ///< the way it throws shadows, one long
         float stretch = 1.5f;         ///< how long: units for each unit of height
+        float tip = 1;                ///< how much of a shadow is left at its far end
+        float highest = kHighest;     ///< the highest a wedge's thing counts as
+        float least = 0;              ///< how light the darkest shadow is in the texture, 0-1
     };
-    /// The highest a thing counts as, so how far outside the view one's shadow may come from.
-    static constexpr float kHighest = 150;
+    /// The painted shadows' way, one long, and how far they go for each unit of height.
+    static constexpr float kPaintedX = -0.97f, kPaintedY = -0.243f, kPainted = 1.3f;
 
     ~SkyLight() { release(); }
     void release();
@@ -44,7 +53,8 @@ public:
     float share(float x, float y, float low, float high) const;
 
 private:
-    void face(std::initializer_list<SDL_FPoint> corners);
+    /// `far`: how much of the shadow its last two corners have.
+    void face(std::initializer_list<SDL_FPoint> corners, float far = 1);
 
     Source source_;
     std::span<const lightshadow::Segment> walls_;

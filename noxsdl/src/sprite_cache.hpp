@@ -184,6 +184,8 @@ public:
     std::int32_t withoutShadow(std::int32_t imageIndex, bool tinted);
     /// Whether the image, the one that's drawn, has a shadow painted into it that withoutShadow can take out.
     bool hasPaintedShadow(std::int32_t imageIndex);
+    /// Another number, never 0, once its answers may have changed.
+    std::uint32_t masksSerial() const { return masksSerial_; }
     /// The game's own picture for `imageIndex`, never the pack's HD one (nor asked of it), without the
     /// shadow painted into it; for its outline alone: its colours aren't right (`tinted`: the scene draws it
     /// with tinted()). Nullptr: there's none.
@@ -549,6 +551,7 @@ private:
     using TintKey = std::pair<std::int32_t, MaterialColours>;
     std::map<TintKey, std::map<std::string, Entry>::iterator> tintIndex_; ///< the CPU's tints in composites_
     std::unique_ptr<nox::video::ShadowPack> shadowMasks_;   ///< setShadowMasks
+    std::uint32_t masksSerial_ = 1;
     bool checkPictures_ = false;                            ///< and its check: of each image once,
     std::map<std::filesystem::path, HdMasks> hdShadowMasks_; ///< by pack (setHdShadowMasks)
     std::vector<const HdMasks*> fileMasks_;                 ///< by pack_'s files: their masks, or null

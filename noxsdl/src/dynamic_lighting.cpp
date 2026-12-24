@@ -113,13 +113,14 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
     }
     const bool mood = on && d.looks.mood;
     app.light.setHot(mood ? mood::kHot : 0);
+    app.light.setDarkness(d.shadowDarkness);
     if (mood) {
         mood::warm(lights, time);
     }
     Sun* const sun = d.sun.get();
     if (sun) {
         const auto& sky = app.view->openSky(); // (worked out here if it's not yet, and its number with it)
-        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, time, sky, app.view->openSkySerial(),
+        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, d.shadowDarkness, time, sky, app.view->openSkySerial(),
                    {app.camera.left() - LightMap::kViewMargin, app.camera.top() - LightMap::kViewMargin, app.camera.right() + LightMap::kViewMargin,
                     app.camera.bottom() + LightMap::kViewMargin});
     }
@@ -139,6 +140,8 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     if (lit) {
         area = {std::min(area[0], (*lit)[0]), std::min(area[1], (*lit)[1]), std::max(area[2], (*lit)[2]), std::max(area[3], (*lit)[3])};
     }
+    area[2] = std::max(area[2], camera.right() + LightMap::kShadeX);
+    area[3] = std::max(area[3], camera.bottom() + LightMap::kShadeY);
     const auto fromOutside = [&](float units) {
         area = {std::min(area[0], camera.left() - units), std::min(area[1], camera.top() - units), std::max(area[2], camera.right() + units),
                 std::max(area[3], camera.bottom() + units)};
@@ -158,17 +161,17 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     occluders.gather(app, liveCodes, sight, area);
     app.light.buildShadows(occluders.walls(), occluders.casters(), &outlines, occluders.highWalls());
     outlines.draw(app.renderer, app.light.outlineAtlas());
+    if (!contact) {
+        return;
+    }
     // After the floor's own things (rugs, plates), before the walls and what stands (scene::groups);
     // placed at the eye, always in sight.
     MapView::SceneSprite contacts;
     contacts.sortY = -MapView::kBelow * 0.6f;
     contacts.lightX = sight ? static_cast<float>(sight->region().eyeX()) : camera.x;
     contacts.lightY = sight ? static_cast<float>(sight->region().eyeY()) : camera.y;
-    contacts.draw = [&app, contact](SDL_Renderer* renderer, const Camera& at) {
-        if (contact) {
-            app.dynamic.contactShade->draw(renderer, at, app.dynamic.occluders.walls(), app.dynamic.occluders.standing());
-        }
-        app.dynamic.occluders.drawContacts(renderer, at);
+    contacts.draw = [&app](SDL_Renderer* renderer, const Camera& at) {
+        app.dynamic.contactShade->draw(renderer, at, app.dynamic.occluders.walls(), app.dynamic.occluders.standing());
     };
     extra.push_back(std::move(contacts));
 }

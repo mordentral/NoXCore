@@ -902,6 +902,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             if (opts.ambientLight && !extras.setAmbient(*opts.ambientLight)) {
                 SDL_Log("--ambient-light %s: a percentage or auto", opts.ambientLight->c_str());
             }
+            if (opts.shadowDarkness && !extras.setShadowDarkness(*opts.shadowDarkness)) {
+                SDL_Log("--shadow-darkness %s: a percentage", opts.shadowDarkness->c_str());
+            }
             if (opts.lightLooks && !extras.looks.set(*opts.lightLooks)) {
                 LightLooks all;
                 all.set("all");

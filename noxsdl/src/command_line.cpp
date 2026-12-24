@@ -335,9 +335,12 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             opts.otherUnits = v == "ahead" ? 2 : v == "newest" ? 1 : 0;
         } else if (a == "--no-audio") {
             opts.noAudio = true; // the game's -noaudio
-        } else if (a == "--audio-capture" || a == "--light-looks" || a == "--ambient-light") { // (one branch: as below)
-            // The WAV file what's played is recorded to; dynamic shadows' extra looks (LightLooks); 20-100 percent, or auto.
-            (a == "--light-looks" ? opts.lightLooks.emplace() : a == "--ambient-light" ? opts.ambientLight.emplace() : opts.audioCapture) = next();
+        } else if (a == "--audio-capture" || a == "--light-looks" || a == "--ambient-light" || a == "--shadow-darkness") { // (one branch: as below)
+            // The WAV file what's played is recorded to; dynamic shadows' extra looks (LightLooks); 20-100 percent, or auto; 0-100.
+            (a == "--light-looks"       ? opts.lightLooks.emplace()
+             : a == "--ambient-light"   ? opts.ambientLight.emplace()
+             : a == "--shadow-darkness" ? opts.shadowDarkness.emplace()
+                                        : opts.audioCapture) = next();
         } else if (a == "--audio-log") {
             opts.audioLog = true;
         } else if (a == "--grid-light" || a == "--dynamic-shadows") {

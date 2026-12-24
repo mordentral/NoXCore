@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace noxsdl {
@@ -32,7 +33,7 @@ struct Sprite;
 
 /// Whether things of this type throw their outline rather than a wedge: creatures and people, and what's round
 /// and much taller than it's wide (trees, torch poles, stalagmites) but doesn't block sight. Of those that
-/// castsShadow (light_occluders.hpp).
+/// castsShadow, and all that castsSlightly (light_occluders.hpp).
 bool throwsOutline(const TypeArt& art, SpriteCache& sprites);
 
 class ShadowOutlines {
@@ -57,10 +58,11 @@ public:
     /// The frame's outlines, in place of the last's.
     void begin(SpriteCache& sprites);
     /// The number of a live thing's, `lift` over the floor, with `strength` (0 to 1) of its shadow; -1: it isn't drawn.
-    std::int32_t live(std::uint16_t netCode, float lift, float strength = 1);
+    /// `lies`: Caster::lies.
+    std::int32_t live(std::uint16_t netCode, float lift, float strength = 1, bool lies = false);
     /// How many times its own size it's drawn.
     float scale(std::int32_t outline) const;
-    /// And of a thing of the map's, by its picture.
+    /// And of a thing of the map's, by its picture. (The same for all that look the same: a field of corn has a few.)
     std::int32_t placed(const TypeArt& art, std::int32_t image);
 
     /// An outline as a light sees it: one mask, or two mixed.
@@ -84,6 +86,7 @@ private:
         const TypeArt* art = nullptr;
         float lift = 0;
         float strength = 1;
+        bool lies = false;
         std::array<std::int32_t, 9> masks{kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone, kNone}; ///< by AnimDir
     };
     struct Piece {
@@ -109,6 +112,13 @@ private:
     SpriteCache* sprites_ = nullptr;
     std::unordered_map<std::uint16_t, Look> looks_;
     std::vector<Subject> subjects_;
+    struct SameLook {
+        std::size_t operator()(const std::pair<const TypeArt*, std::int32_t>& of) const
+        {
+            return std::hash<const void*>{}(of.first) ^ static_cast<std::size_t>(of.second) * 0x9E3779B1u;
+        }
+    };
+    std::unordered_map<std::pair<const TypeArt*, std::int32_t>, std::int32_t, SameLook> placed_; ///< the map's, by picture
     std::vector<Piece> pieces_;
     std::vector<Mask> masks_;
     int shelfX_ = 0, shelfY_ = 0, shelfHeight_ = 0;

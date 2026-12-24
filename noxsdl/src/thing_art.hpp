@@ -91,7 +91,10 @@ struct TypeArt {
     /// ALLOW_OVERLAP (a trap's glyph, a plate, an arch) in its FLAGS.
     bool solid = false;
     mutable float standing = -1; ///< standingHeight's answer (light_receivers.hpp), once it's been asked for
-    mutable std::optional<bool> casts; ///< castsShadow's (light_occluders.hpp), likewise
+    mutable std::optional<bool> casts; ///< castsShadow's (light_occluders.hpp), for what's solid, likewise
+    /// And for what's picked up or walked through, by the masks of so many changes (SpriteCache::masksSerial).
+    mutable std::uint32_t slightFor = 0;
+    mutable bool slight = false;
     mutable std::optional<bool> castersShadow; ///< shadowOfCaster's, likewise
     mutable std::optional<bool> outlined; ///< throwsOutline's (shadow_outlines.hpp), likewise
     /// A BELOW thing the scene draws with the floor's decals (the scene's second list: StaticDraw

@@ -441,7 +441,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     const bool dynamicShadows = dynamicShadowsOn(app);
     const auto withoutShadow = [&](const TypeArt& a, const nox::client::Drawable& d) {
         return dynamicShadows && !(d.buffs & kEnchantInvisible) &&
-               (castsShadow(a, *app.sprites) || shadowOfCaster(a, *app.art, *app.sprites)) && !lies(a, d.animState, d.xStatus);
+               (castsShadow(a, *app.sprites) || shadowOfCaster(a, *app.art, *app.sprites));
     };
     const auto picture = [&](const nox::things::ImageRef& image, const TypeArt& a, const nox::client::Drawable& d, bool tinted) {
         const std::int32_t index = app.sprites->indexOf(image);

@@ -47,7 +47,7 @@ namespace nox::video {
 inline constexpr std::uint32_t kShadowPackVersion = 2;
 /// How the masks are found (make_masks.cpp, shadow_keys.csv, shadow_fixes.txt): one more whenever that finds others,
 /// and masks made by an earlier one are made again.
-inline constexpr std::uint32_t kShadowRules = 1;
+inline constexpr std::uint32_t kShadowRules = 2;
 
 /// A picture's shadow: a byte a pixel, 1 the shadow's.
 struct ShadowMask {
@@ -105,6 +105,9 @@ struct ShadowBits {
 
 /// video.bag's: its name beside noxcore.exe, in the game folder or the settings folder.
 inline constexpr const char* kShadowPackFile = "video_shadows.nxs";
+/// The current HD image pack's, made since that pack by newer rules (kShadowRules): beside noxcore.exe, used while the
+/// pack's own are older. (Not a .nxs: an update leaves every other one of those alone, update.cpp's protectedPath.)
+inline constexpr const char* kNewerHdShadowFile = "video_hd_shadows.bin";
 /// An HD image pack's: beside the pack, by its name (video_hd.nxp: video_hd_shadows.nxs).
 std::filesystem::path hdShadowPackFile(const std::filesystem::path& pack);
 

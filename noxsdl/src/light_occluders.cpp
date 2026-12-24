@@ -25,6 +25,8 @@ constexpr float kLeastRadius = 5;
 constexpr float kLeastSide = 6;
 constexpr float kLeastHeight = 12;
 constexpr float kLeafLength = 32;
+// The highest an item that lies on the floor is.
+constexpr float kFlat = 5;
 
 /// A creature that's drawn and seen on the screen (liveSprites' own tests), and may be known of.
 bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netCode, const nox::client::Drawable& d, const TypeArt& a,
@@ -35,8 +37,8 @@ bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netC
         return false; // (nothing's drawn of it without its record)
     }
     if (a.classes & oc::Monster) {
-        // (9: dying.)
-        if (client.frame() > d.lastSeenFrame + 5 && d.animState != 9) {
+        // (9: dying, 10: dead.)
+        if (client.frame() > d.lastSeenFrame + 5 && d.animState != 9 && d.animState != 10) {
             return false;
         }
     } else {
@@ -53,7 +55,34 @@ bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netC
 
 } // namespace
 
-bool castsShadow(const TypeArt& art, SpriteCache& sprites)
+bool castsSlightly(const TypeArt& art, SpriteCache& sprites)
+{
+    if (art.slightFor == sprites.masksSerial()) {
+        return art.slight;
+    }
+    art.slightFor = sprites.masksSerial();
+    art.slight = false;
+    const bool item = (art.classes & (oc::Pickup | oc::Flag)) != 0;
+    if (!art.still || art.hanging || art.airborne || art.editorOnly || art.extentBox || !(art.extentRadius > 0) || (art.solid && !item) ||
+        (art.classes & (oc::Missile | oc::Fire | oc::Monster | oc::Player | oc::Door | oc::Exit)) || art.name.find("Shadow") != std::string::npos) {
+        return false;
+    }
+    return art.slight = item || sprites.hasPaintedShadow(sprites.indexOf(*art.still));
+}
+
+namespace {
+
+/// Whether one of those lies flat. (By their names what the data doesn't tell from what stands.)
+bool liesFlat(const TypeArt& art)
+{
+    const auto named = [&](std::string_view part) { return art.name.find(part) != std::string::npos; };
+    if (art.classes & oc::Pickup) {
+        return art.zSizeMax <= kFlat || (art.classes & oc::Key) || named("Torch") || named("Amulet");
+    }
+    return named("OnGround") || named("Carcass") || named("Rubble");
+}
+
+bool solidCasts(const TypeArt& art, SpriteCache& sprites)
 {
     if (art.casts) {
         return *art.casts;
@@ -72,6 +101,10 @@ bool castsShadow(const TypeArt& art, SpriteCache& sprites)
     }
     return *art.casts;
 }
+
+} // namespace
+
+bool castsShadow(const TypeArt& art, SpriteCache& sprites) { return solidCasts(art, sprites) || castsSlightly(art, sprites); }
 
 bool shadowOfCaster(const TypeArt& art, ThingArt& types, SpriteCache& sprites)
 {
@@ -96,9 +129,9 @@ bool onlyCastersShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites
     return shadowOfCaster(art, types, sprites) && !(art.still && sprites.hasPaintedShadow(sprites.indexOf(*art.still)));
 }
 
-const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const TypeArt& art)
+const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const TypeArt& art, bool fallen)
 {
-    const auto [it, fresh] = shapes_.try_emplace(&art);
+    const auto [it, fresh] = (fallen ? fallen_ : shapes_).try_emplace(&art);
     Shape& s = it->second;
     if (!fresh) {
         return s;
@@ -108,6 +141,14 @@ const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const
         return s;
     }
     if (!castsShadow(art, sprites)) {
+        return s;
+    }
+    if (fallen || castsSlightly(art, sprites)) {
+        s.kind = Shape::Kind::Round;
+        s.radius = art.extentRadius;
+        s.slight = true;
+        s.lies = fallen || liesFlat(art);
+        s.top = s.lies ? kFlat : std::max(standingHeight(art, &sprites), kFlat);
         return s;
     }
     s.top = standingHeight(art, &sprites);
@@ -142,7 +183,7 @@ bool LightOccluders::add(const Shape& shape, float x, float y, float z, std::uin
     if (!(shape.top + z > 0) && !(shape.endless && z >= 0)) {
         return false;
     }
-    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key});
+    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies});
     return true;
 }
 
@@ -162,6 +203,11 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
     windows_.clear();
     casters_.clear();
     contacts_.clear();
+    if (shapesFor_ != app.sprites->masksSerial()) {
+        shapesFor_ = app.sprites->masksSerial();
+        shapes_.clear();
+        fallen_.clear();
+    }
     const MapView& view = *app.view;
     const auto inView = [&](float x, float y, float reach) {
         return x + reach >= app.camera.left() && x - reach <= app.camera.right() && y + reach >= app.camera.top() && y - reach <= app.camera.bottom();
@@ -183,15 +229,15 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
     }
     app.dynamic.outlines.begin(*app.sprites);
     view.objectsNear(area[0], area[1], area[2], area[3], [&](const MapView::PlacedObject& o) {
-        if ((!app.live || !liveCodes.contains(o.extent)) && !lies(o.art, 0, o.xStatus)) {
-            const Shape& shape = shapeOf(*app.sprites, o.art);
+        if (!app.live || !liveCodes.contains(o.extent)) {
+            const Shape& shape = shapeOf(*app.sprites, o.art, lies(o.art, 0, o.xStatus));
             if (!add(shape, o.x, o.y, 0, o.doorAngle, LightSource::mapOwner(o.extent), area)) {
                 return;
             }
             if (throwsOutline(o.art, *app.sprites)) {
                 casters_.back().outline = app.dynamic.outlines.placed(o.art, view.pictureOf(o, *app.sprites));
             }
-            if (inView(o.x, o.y, shape.radius) && view.seen(o, sight)) {
+            if (!shape.slight && inView(o.x, o.y, shape.radius) && view.seen(o, sight)) {
                 contacts_.push_back({casters_.size() - 1, 0});
             }
         }
@@ -203,10 +249,10 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
     for (const auto& [netCode, d] : client.world().drawables()) {
         const TypeArt* a = app.art->get(d.typeId);
         // (`told`: the server has hidden it, and it only fades out where it was last seen.)
-        if (!a || hiddenWhileOff(*a, d.enabled, client.world().game().gameFlags) || d.fade.told || (d.buffs & kInvisible) || lies(*a, d.animState, d.xStatus)) {
+        if (!a || hiddenWhileOff(*a, d.enabled, client.world().game().gameFlags) || d.fade.told || (d.buffs & kInvisible)) {
             continue;
         }
-        const Shape& shape = shapeOf(*app.sprites, *a);
+        const Shape& shape = shapeOf(*app.sprites, *a, lies(*a, d.animState, d.xStatus));
         if (shape.kind == Shape::Kind::None) {
             continue;
         }
@@ -225,10 +271,10 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
             constexpr float kComesIn = 40;
             const float in = std::min({at.x - app.camera.left(), app.camera.right() - at.x, at.y - app.camera.top(), app.camera.bottom() - at.y});
             const bool all = !creature || netCode == client.netCode();
-            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, all ? 1.0f : std::clamp(in / kComesIn, 0.0f, 1.0f));
+            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, all ? 1.0f : std::clamp(in / kComesIn, 0.0f, 1.0f), shape.lies);
             casters_.back().top = shape.top * app.dynamic.outlines.scale(casters_.back().outline) + at.z;
         }
-        if (inView(at.x, at.y, shape.radius) &&
+        if (!shape.slight && inView(at.x, at.y, shape.radius) &&
             (creature || !sight || sight->drawableSeen(*a, SightMap::liveKey(netCode), at.x, at.y, at.z, d.special.value_or(0), d.drawn))) {
             contacts_.push_back({casters_.size() - 1, at.z});
         }
@@ -245,66 +291,6 @@ std::vector<const lightshadow::Caster*> LightOccluders::standing() const
         }
     }
     return out;
-}
-
-void LightOccluders::drawContacts(SDL_Renderer* renderer, const Camera& camera)
-{
-    // Each a dark middle that fades out across the extent's edge: its corners, or a circle's.
-    constexpr int kRound = 16;
-    constexpr float kDark = 0.45f;
-    constexpr float kInside = 4; // units, but no more than kMost of the way to the middle
-    constexpr float kMost = 0.4f;
-    constexpr float kOutside = 4;
-    constexpr float kHigh = 48; // as far off the floor (or down a lift's shaft), none
-    vertices_.clear();
-    indices_.clear();
-    const float left = camera.left();
-    const float top = camera.top();
-    for (const Contact& c : contacts_) {
-        const lightshadow::Caster& a = casters_[c.caster];
-        const float dark = kDark * (1 - std::abs(c.lift) / kHigh);
-        if (!(dark > 0)) {
-            continue;
-        }
-        const int first = static_cast<int>(vertices_.size());
-        const auto put = [&](float dx, float dy, float alpha) {
-            vertices_.push_back({{(a.x + dx - left) * camera.zoom, (a.y + dy - top) * camera.zoom}, {0, 0, 0, alpha}, {0, 0}});
-        };
-        put(0, 0, dark);
-        const int sides = a.box ? 4 : kRound;
-        // (A box's halves of its sides: the way from its middle to each side, and how far that is.)
-        const auto& k = a.corners;
-        const float ux = (k[2] - k[0]) / 2, uy = (k[3] - k[1]) / 2, vx = (k[4] - k[2]) / 2, vy = (k[5] - k[3]) / 2;
-        const float u = std::max(std::hypot(ux, uy), 1.0f), v = std::max(std::hypot(vx, vy), 1.0f);
-        const auto side = [&](int i, float by, float alpha) { // corner i, or place i of the circle, `by` further out
-            if (a.box) {
-                const float s = (i == 1 || i == 2 ? 1 : -1) * (1 + by / u);
-                const float t = (i == 2 || i == 3 ? 1 : -1) * (1 + by / v);
-                put(ux * s + vx * t, uy * s + vy * t, alpha);
-            } else {
-                const float turn = static_cast<float>(i) * 2 * SDL_PI_F / kRound;
-                put(std::cos(turn) * (a.radius + by), std::sin(turn) * (a.radius + by), alpha);
-            }
-        };
-        const float inside = std::min(kInside, kMost * (a.box ? std::min(u, v) : a.radius));
-        for (int i = 0; i < sides; ++i) {
-            side(i, -inside, dark);
-            side(i, kOutside, 0);
-        }
-        for (int i = 0; i < sides; ++i) {
-            const int in = first + 1 + i * 2;
-            const int next = first + 1 + (i + 1) % sides * 2;
-            for (const int corner : {first, in, next, in, in + 1, next + 1, in, next + 1, next}) {
-                indices_.push_back(corner);
-            }
-        }
-    }
-    if (indices_.empty()) {
-        return;
-    }
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_RenderGeometry(renderer, nullptr, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(),
-                       static_cast<int>(indices_.size()));
 }
 
 } // namespace noxsdl

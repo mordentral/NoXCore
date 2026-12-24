@@ -120,6 +120,9 @@ void look(App& app)
             files.push_back(hd);
             files.push_back(prefFolder() / hd.filename());
         }
+        if (!hdPacks(app).empty()) {
+            files.push_back(exeFolder() / nox::video::kNewerHdShadowFile);
+        }
     }
     struct Found {
         std::unique_ptr<nox::video::ShadowPack> masks;
