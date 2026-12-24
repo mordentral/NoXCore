@@ -237,7 +237,7 @@ std::string_view extraTooltip(std::int32_t id)
     case kShadowLabel:
     case kShadowSlider:
         return NOX_TR("options.tip.shadow_darkness",
-                      "How dark Dynamic Shadows are: from none to black.\n"
+                      "How dark Dynamic Shadows are: from none to nearly black.\n"
                       "Darker: people and things in a shadow are harder to see.\n"
                       "- Greyed without Dynamic Shadows.");
     case kAutoAmbient:

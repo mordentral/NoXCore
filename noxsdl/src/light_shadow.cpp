@@ -501,10 +501,7 @@ struct Window {
 
 float taken(float part, int darkness)
 {
-    if (darkness <= 0 || darkness >= 100) {
-        return darkness <= 0 ? 0.0f : 1.0f;
-    }
-    return std::pow(part, std::log(static_cast<float>(darkness) / 100) / std::log(static_cast<float>(kUsualDarkness) / 100));
+    return 1 - std::pow(1 - part, static_cast<float>(darkness) / kNormalDarkness);
 }
 
 float wallShare(ConstRow row, float x, float y, float from)

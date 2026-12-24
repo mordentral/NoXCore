@@ -46,9 +46,10 @@ constexpr float kEased = 0.7f;
 constexpr float kShadowRadius = 40;
 constexpr float kLeastHeight = 12;
 // How much of the map's ambient light comes from one way and has shadows, what's left of one at its far end, and the
-// highest a wedge's thing counts as in it. (The first at Options' usual darkness.)
-constexpr float kShade = 0.66f;
-constexpr float kShadeTip = 0.35f;
+// highest a wedge's thing counts as in it. (The first at kNormalDarkness.)
+constexpr float kShade = 0.85f;
+constexpr float kShadeTip = 0.6f;
+constexpr float kShadeFeet = 1.0f; // (and how dark it is under people's and creatures' feet: SkyLight::foot)
 constexpr float kShadeHighest = 60;
 // With more outlines in a light than its row has room for, the furthest of them fade out over so many units.
 constexpr float kCrowdFades = 30;
@@ -57,11 +58,11 @@ constexpr float kRadians = 2 * SDL_PI_F / 65536; // of a cone's 16-bit angles
 // light an object takes (chosen by eye: a little left keeps the shape of what's behind it), and how much
 // of a shadow's length its far end fades over.
 constexpr lightshadow::Look kLook{.softness = 2, .objectStrength = 0.8f, .tip = 0.5f};
-constexpr float kDeep = 1.15f; // (Look::deep at the usual darkness)
+constexpr float kDeep = 1.15f; // (Look::deep at kNormalDarkness)
 
 float deepAt(int darkness)
 {
-    return kDeep * static_cast<float>(darkness) / lightshadow::kUsualDarkness;
+    return kDeep * static_cast<float>(darkness) / lightshadow::kNormalDarkness;
 }
 
 // The lattice index at or before a world coordinate (left of it, or above it).
@@ -743,7 +744,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     }
     ambientShaded_ = darkness_ > 0 && !shaded.empty() && std::ranges::max(ambient_) > 0;
     if (ambientShaded_) {
-        ambientShade_.gather({{}, SkyLight::kPaintedX, SkyLight::kPaintedY, SkyLight::kPainted, kShadeTip, kShadeHighest, 1 - lightshadow::taken(kShade, darkness_)}, {}, shaded, outlines);
+        ambientShade_.gather({{}, SkyLight::kPaintedX, SkyLight::kPaintedY, SkyLight::kPainted, kShadeTip, kShadeHighest, kShadeFeet, kShade, darkness_}, {}, shaded, outlines);
     }
     if (shadowRows_ <= 1) {
         shadowsBuilt_ = shadowRows_ == 1; // (No light has a row, but they add up as in the frames where one has.)

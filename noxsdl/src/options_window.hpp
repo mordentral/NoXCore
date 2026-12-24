@@ -90,7 +90,7 @@ public:
         /// Either, from "60" or "auto"; whether it's one of them.
         bool setAmbient(std::string_view text);
         /// Shadows: how dark dynamic shadows are, percent (0-100, in steps of kShadowStep): 0, none show.
-        int shadowDarkness = lightshadow::kUsualDarkness;
+        int shadowDarkness = lightshadow::kDefaultDarkness;
         /// It, from "40"; whether it's a number.
         bool setShadowDarkness(std::string_view text);
         LightLooks looks; ///< the Lighting page's: dynamic shadows' extra looks that are on

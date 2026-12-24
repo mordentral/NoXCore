@@ -240,9 +240,11 @@ void pack(const OutlineTexels& outline, std::span<std::uint16_t, kOutlineTexels 
 void pack(const RowTexels& texels, std::span<std::uint16_t, kLightTexels * 4> out);
 void pack(const CutTexels& cut, std::span<std::uint16_t, 4> out);
 
-/// Options' Shadows slider: how dark they are, percent. How much of its light a shadow takes at `darkness` that takes
-/// `part` of it at the usual one: none at 0, all of it at 100.
-inline constexpr int kUsualDarkness = 30;
+/// Options' Shadows slider: how dark they are, percent. The strengths in the code are what they have at kNormalDarkness; at
+/// 60 they're twice as strong, at 100 three times and a third: what one leaves of its light is taken to that power.
+inline constexpr int kNormalDarkness = 30;
+inline constexpr int kDefaultDarkness = 20;
+/// How much of its light a shadow takes at `darkness` that takes `part` of it at kNormalDarkness.
 float taken(float part, int darkness);
 
 /// The shader's settings (fx_light_shadow's Look).

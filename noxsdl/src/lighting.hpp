@@ -374,7 +374,7 @@ private:
     BounceLight* bounce_ = nullptr;
     Sun* sun_ = nullptr;
     lightshadow::Look look_; ///< the shader's settings, with the air's haze
-    int darkness_ = lightshadow::kUsualDarkness; ///< setDarkness's
+    int darkness_ = lightshadow::kDefaultDarkness; ///< setDarkness's
     std::optional<SkyLight::Source> skySource_;
     SkyLight sky_;
     SkyLight ambientShade_; ///< the shadows in the part of the ambient light that comes from one way
