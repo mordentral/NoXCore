@@ -43,14 +43,16 @@ public:
     bool shown() const { return mode_ != 0; }
     /// The quest list and the full board, which the original shows modal.
     bool modal() const { return mode_ == 1 || mode_ == 2; }
+    /// A quest's start, and its exit's countdown (Gui_Rank_Open): on its first page, whatever it showed.
+    void open(bool quest, bool online);
     /// A game's end (Gui_Rank_ShowOnGameOver): the board opens, keeping the mode it
     /// was in; already on the full board it stays.
     void gameOver(bool quest, bool online);
     /// Each frame (the board's draw, at its start): once the game is no longer over, the mode it had before.
     void update(bool over, bool quest, bool online);
 
-    /// Draws it on a w x h view (the HUD's scale) for the local player `us`.
-    void draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, int w, int h);
+    /// Draws it on a w x h view (the HUD's scale) for the local player `us`, the timer as it stands at `frame`.
+    void draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, std::uint32_t frame, int w, int h);
 
 private:
     struct Line {

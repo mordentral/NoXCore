@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
+#include <numbers>
 #include <span>
 #include <utility>
 
@@ -210,7 +212,7 @@ void Effects::addPointRay(Ray::Kind kind, int x1, int y1, int x2, int y2, std::u
     // Its drawable midway between the message's points (each half chopped toward zero).
     r.mid = SDL_Point{(x2 - x1) / 2 + x1, (y2 - y1) / 2 + y1};
     r.fade = nox::client::madeAt(frame_.value_or(0));
-    rays_.push_back(r);
+    rays_.push_back(std::move(r));
 }
 
 bool Effects::placeRay(Ray& ray) const
@@ -259,6 +261,9 @@ void Effects::moveBeamLights(bool on, const SightMap* sight)
         case Ray::Kind::EnergyBolt:
             color = {255, 225, 105};
             intensity = std::min(50.0f + r.width, 58.0f);
+            break;
+        case Ray::Kind::Plasma:
+            color = {90, 190, 255};
             break;
         default:
             continue;
@@ -442,9 +447,16 @@ bool Effects::rayFx(const nox::client::FxEvent& fx, std::uint32_t frame)
                 return true;
             }
             // Cli_AddDurationRay: 1 plasma, 2 charm, 3 chain lightning, 4 energy bolt,
-            // 5 drain mana, 6 heal, 7 harpoon rope. Plasma (single player only) isn't drawn yet.
+            // 5 drain mana, 6 heal, 7 harpoon rope. Plasma is only drawn in a solo game.
             Ray r;
             switch (m->kind) {
+            case 1:
+                if ((gameFlags_ & 0x800u) == 0) {
+                    return true;
+                }
+                r.kind = Ray::Kind::Plasma;
+                r.plasma = std::make_unique<PlasmaBeam>();
+                break;
             case 7:
                 r.kind = Ray::Kind::HarpoonRope;
                 break;
@@ -484,7 +496,7 @@ bool Effects::rayFx(const nox::client::FxEvent& fx, std::uint32_t frame)
                 r.mid = SDL_Point{(static_cast<int>(b->x) - ax) / 2 + ax, (static_cast<int>(b->y) - ay) / 2 + ay};
             }
             r.fade = nox::client::madeAt(frame);
-            rays_.push_back(r);
+            rays_.push_back(std::move(r));
         }
         return true;
     default:
@@ -538,9 +550,71 @@ void Effects::stepRays(std::uint32_t frame)
             maybeOrb("CharmOrb", bx, by, ax, ay);
             maybeOrb("CharmOrb", ax, ay, bx, by);
             break;
+        case Ray::Kind::Plasma:
+            stepPlasma(r, {static_cast<float>(ax), static_cast<float>(ay) - kRayHeight},
+                       {static_cast<float>(bx), static_cast<float>(by) - kRayHeight}, frame);
+            break;
         case Ray::Kind::HarpoonRope:
             break;
         }
+    }
+}
+
+void Effects::stepPlasma(Ray& r, SDL_FPoint a, SDL_FPoint b, std::uint32_t frame)
+{
+    // It leaves its caster toward the pointer; another player's, which the original aims at our
+    // pointer too, the way they face.
+    static constexpr std::array<std::uint8_t, 9> kFacing{160, 192, 224, 128, 64, 0, 96, 64, 32}; // (by AnimDir)
+    std::uint8_t facing = 0;
+    if (r.netCode1 == us_) {
+        const float turn = std::atan2(pointer_.y - a.y, pointer_.x - a.x) * (128 / std::numbers::pi_v<float>);
+        facing = static_cast<std::uint8_t>(static_cast<int>(turn + 256) & 0xFF);
+    } else if (const auto it = anchors_ ? anchors_->find(r.netCode1) : Anchors::const_iterator{}; anchors_ && it != anchors_->end()) {
+        facing = kFacing[std::min<std::size_t>(it->second.direction, kFacing.size() - 1)];
+    }
+    const SparkType* type = sparkType("CyanSpark");
+    r.plasma->step(
+        a, b, facing, frame, [this](int lo, int hi) { return random(lo, hi); },
+        [&](SDL_FPoint p) {
+            // Draw_SpawnPlasmaSparks: two from each.
+            for (int i = 0; type && i < 2; ++i) {
+                Spark& s = addSpark(*type, static_cast<int>(p.x), static_cast<int>(p.y), frame);
+                s.angle = static_cast<std::uint8_t>(random(0, 255));
+                s.speed = random(1, 3000);
+                s.death = frame + static_cast<std::uint32_t>(random(5, 20));
+                s.z = static_cast<std::int16_t>(random(0, 20) + 8);
+                s.velZ = static_cast<std::int8_t>(random(0, 4));
+            }
+        });
+}
+
+void Effects::drawPlasma(SDL_Renderer* renderer, const Camera& camera, const Ray& r, SDL_FPoint a, SDL_FPoint b, SDL_Texture* glow) const
+{
+    struct Look {
+        SDL_Color color;
+        float radius;
+        int intensity;
+    };
+    static constexpr std::array<Look, PlasmaBeam::kStrands> kLooks{
+        {{{0x28, 0xB4, 0xFF, 255}, 8, 0x10}, {{255, 255, 255, 255}, 12, 0x18}, {{0x28, 0xB4, 0xFF, 255}, 8, 0x10}}};
+    PlasmaBeam::Path path;
+    for (std::size_t i = 0; i < kLooks.size(); ++i) {
+        path.clear();
+        r.plasma->lay(i, a, b, path);
+        fxdraw::glowPath(renderer, camera, glow, path, kLooks[i].color, kLooks[i].radius, kLooks[i].intensity);
+        if (i == 1) {
+            // The middle one three lines thick, across its minor axis.
+            const std::size_t lines = path.size();
+            for (std::size_t k = 0; k < lines; ++k) {
+                const auto [p, q] = path[k];
+                const bool flat = std::abs(q.y - p.y) < std::abs(q.x - p.x);
+                for (const float s : {-1.0f, 1.0f}) {
+                    const SDL_FPoint o{flat ? 0 : s, flat ? s : 0};
+                    path.push_back({{p.x + o.x, p.y + o.y}, {q.x + o.x, q.y + o.y}});
+                }
+            }
+        }
+        fxdraw::linePath(renderer, camera, path, kLooks[i].color);
     }
 }
 
@@ -649,6 +723,10 @@ void Effects::drawRays(SDL_Renderer* renderer, const Camera& camera, const Sight
         }
         const auto a = endPoint(r.from);
         const auto b = endPoint(r.to);
+        if (r.plasma && a && b) {
+            drawPlasma(renderer, camera, r, {a->x, a->y - kRayHeight}, {b->x, b->y - kRayHeight}, glow);
+            continue;
+        }
         if (!look || !a || !b) {
             continue;
         }

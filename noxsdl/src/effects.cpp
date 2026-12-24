@@ -1065,9 +1065,9 @@ const TypeArt* Effects::tailArt(int kind)
 const TypeArt* Effects::rayArt(int kind)
 {
     // By Ray::Kind; the drain, heal and charm rays draw nothing (NoDraw).
-    static constexpr std::array<std::string_view, 8> kNames{"DynamicLightning", "DynamicChainLightning", "DynamicEnergyBolt",
+    static constexpr std::array<std::string_view, 9> kNames{"DynamicLightning", "DynamicChainLightning", "DynamicEnergyBolt",
                                                             "GreenZap",         "",                      "",
-                                                            "",                 "HarpoonRope"};
+                                                            "",                 "HarpoonRope",      "PlasmaRay"};
     const auto i = static_cast<std::size_t>(kind) % kNames.size();
     if (!rayArts_[i] && !kNames[i].empty()) {
         rayArts_[i] = art_.get(kNames[i]);
@@ -1608,6 +1608,9 @@ void Effects::lights(std::vector<LightSource>& out, bool glowLights, bool dynami
             case Ray::Kind::EnergyBolt:
                 color = {255, 255, 0};
                 intensity = std::min(24.0f + r.width, 31.0f);
+                break;
+            case Ray::Kind::Plasma:
+                color = {40, 180, 255};
                 break;
             default:
                 continue;

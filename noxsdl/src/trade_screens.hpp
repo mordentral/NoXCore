@@ -124,6 +124,8 @@ public:
     void setPadNavigation(bool on) { gui_.setPadNavigation(on); }
     /// Whether these windows have the window system's pad focus now.
     bool hasPad() const { return gui::navOwner() == &gui_; }
+    /// The amount box, if it's up, answered yes with what it says (Gui_ItemAmount_Confirm).
+    void confirmAmount();
     /// The amount box or a message is up (over everything: it has the pad).
     bool modalUp() const { return amount_.has_value() || messageBox_ != nullptr; }
     /// Where the pad's focus is here, in output pixels (the cell it's on in the stock or an offer,

@@ -2,6 +2,7 @@
 // animation frame a drawable shows for its pose.
 #include "thing_art.hpp"
 
+#include "effects_draw.hpp"
 #include "scene_order.hpp"
 
 #include "noxcore/client/fade.hpp"
@@ -88,6 +89,7 @@ DrawFn drawFnOf(std::string_view name)
         {"MonsterGeneratorDraw", DrawFn::MonsterGenerator},
         {"GlyphDraw", DrawFn::Glyph},
         {"StaticRandomDraw", DrawFn::StaticRandom},
+        {"BlackPowderDraw", DrawFn::BlackPowder},
     };
     for (const auto& [n, fn] : kNames) {
         if (n == name) {
@@ -521,6 +523,7 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 if (def->lastAttribute("WEIGHT")) {
                     a.classes |= nox::things::ObjectClass::Pickup; // the client's WEIGHT reader
                 }
+                a.afterImages = a.airborne && (a.classes & nox::things::ObjectClass::Weapon) && (a.subclasses & 0xC0u); // CHAKRAM, SHURIKEN
                 a.visibleEnable = (a.classes & nox::things::ObjectClass::VisibleEnable) != 0;
                 // (Candles and lanterns are what's turned on and off of the things with a weight; the torches aren't.)
                 a.foundByGlow = (a.classes & nox::things::ObjectClass::Pickup) && !a.visibleEnable && !a.name.starts_with("Torch");
@@ -551,6 +554,16 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
         it = types_.emplace(std::string(name), std::move(art)).first;
     }
     return it->second;
+}
+
+void drawBlackPowder(SDL_Renderer* renderer, const Camera& camera, float x, float y)
+{
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(renderer, 0x73, 0x73, 0x73, 255);
+    fxdraw::fillRect(renderer, camera, x - 1, y - 1, 3, 3);
+    fxdraw::fillRect(renderer, camera, x - 5, y, 1, 1);
+    fxdraw::fillRect(renderer, camera, x, y + 7, 1, 1);
+    fxdraw::fillRect(renderer, camera, x + 8, y - 2, 1, 1);
 }
 
 } // namespace noxsdl

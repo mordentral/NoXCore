@@ -211,6 +211,7 @@ public:
     }
 
     SimClock& clock() noexcept { return clock_; }
+    const SimClock& clock() const noexcept { return clock_; }
     const SoundTable& soundTable() const noexcept { return soundTable_; }
     World& world() noexcept { return world_; }
     ScriptHost* script() noexcept { return script_.get(); }

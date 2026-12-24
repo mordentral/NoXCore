@@ -2196,6 +2196,26 @@ void updateGameWindows(App& app)
         }
         app.gameWasOver = game.over;
         app.rankBoard->update(game.over, quest, app.online);
+        // A quest opens it as it starts and, if it isn't up, as its exit's countdown does. (noxcpp: not a
+        // mode's quest, which has screens of its own.)
+        if ((app.questBoards.changed(game.questBoards) | (app.countdownBoards.changed(game.countdownBoards) && !app.rankBoard->shown())) &&
+            !playingMode(app)) {
+            app.rankBoard->open(quest, app.online);
+        }
+    }
+    const auto& told = app.live->client().world();
+    if (app.optionsChanges.changed(told.game().optionsChanges)) {
+        centredMessage(app, gameString(app, "cdecode.c:OptionsChanged"));
+    }
+    if (app.deaths.changed(told.self().deaths)) {
+        // We died: the amount box answered with what it says, what's dragged put back.
+        if (app.tradeScreens) {
+            app.tradeScreens->confirmAmount();
+        }
+        if (app.inventory) {
+            app.inventory->cancelDrag();
+        }
+        app.barDrag.reset();
     }
     if (app.mapVote) {
         app.mapVote->update(app.live->client().mapVote(), SDL_GetTicks());
@@ -2780,7 +2800,7 @@ void drawGameHud(App& app)
         drawGameOverBanner(app); // (under the windows, the scoreboard among them)
     }
     if (app.rankBoard && app.renderGui) {
-        app.rankBoard->draw(app.renderer, client.world(), client.netCode(), app.camera.viewWidth,
+        app.rankBoard->draw(app.renderer, client.world(), client.netCode(), gameFrame(app), app.camera.viewWidth,
                              app.camera.viewHeight);
     }
     if (app.mapVote && app.renderGui) {
@@ -3156,6 +3176,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             extra = liveSprites(*app, markers, healthBars);
             app->effects->setView(app->camera);
             app->effects->setGameData(&app->gameData, gameFlags(*app));
+            const SDL_FPoint pointer = mousePos(*app);
+            app->effects->setAim(client.netCode(), {app->camera.left() + pointer.x / app->camera.zoom,
+                                                    app->camera.top() + pointer.y / app->camera.zoom});
             app->effects->update(app->interpolator.gameTime(), app->anchors, app->sprites.get());
             // The game we host paused (a solo game's: the level-up's 5 s): the level-up's orb rain
             // falls on as the game draws (paused_draw.hpp).

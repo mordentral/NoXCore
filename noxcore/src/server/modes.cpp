@@ -752,13 +752,18 @@ std::uint8_t enforcedTimeLimit(const World& world)
     return world.modeOwnsLimits ? 0 : timeLimit(world); // (noxcpp: told clients, the mode's to act on)
 }
 
+std::uint32_t timerRemainingMs(const World& world, std::uint32_t frame)
+{
+    // (Frames to ms, at 30 frames a second.)
+    return static_cast<std::uint32_t>(static_cast<std::int32_t>(
+        (static_cast<std::int64_t>(world.timerEnd) - static_cast<std::int64_t>(frame)) * 1000 / 30));
+}
+
 std::vector<std::uint8_t> timerStatus(const World& world, std::uint32_t frame)
 {
     std::vector<std::uint8_t> m = {0xD3};
     putU32(m, world.timerRunning ? 1u : 0u);
-    // (Frames to ms, at 30 frames a second.)
-    const auto ms = static_cast<std::int32_t>((static_cast<std::int64_t>(world.timerEnd) - static_cast<std::int64_t>(frame)) * 1000 / 30);
-    putU32(m, static_cast<std::uint32_t>(ms));
+    putU32(m, timerRemainingMs(world, frame));
     putU32(m, frame);
     return m;
 }

@@ -6,6 +6,8 @@
 // function once per type and keep the per-drawable part.
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -50,6 +52,64 @@ constexpr std::uint32_t boulderDraw(BoulderRoll& roll, std::int32_t x, std::int3
     }
     return roll.image();
 }
+
+/// The way MonsterDraw (and MaidenDraw) shows a creature facing: `shown` since game frame `since`.
+struct HeldFacing {
+    std::uint8_t shown = 0;
+    std::uint32_t since = 0;
+};
+
+/// How many game frames it shows one facing before another.
+inline constexpr std::uint32_t kFacingHeld = 30 / 4;
+
+/// The facing it's drawn in this `frame`, told to face `direction` in animation `state`: a new one
+/// only once the last has been shown for kFacingHeld, but in states 1, 3 and 5, which show it at
+/// once (and leave the one held as it was).
+constexpr std::uint8_t heldFacing(HeldFacing& held, std::uint8_t direction, std::uint8_t state, std::uint32_t frame) noexcept
+{
+    if (direction == held.shown || state == 1 || state == 3 || state == 5) {
+        return direction;
+    }
+    if (frame - held.since >= kFacingHeld) {
+        held.since = frame;
+        held.shown = direction;
+    }
+    return held.shown;
+}
+
+/// The after-images of a thrown chakram or shuriken: where it was drawn in the last game frames,
+/// the newest first, `at[0]` this frame's. It is drawn again at each older one, fainter and fainter.
+struct AfterImages {
+    struct Point {
+        float x = 0;
+        float y = 0;
+        constexpr bool operator==(const Point&) const = default;
+    };
+    static constexpr std::size_t kImages = 5;
+
+    std::array<Point, kImages + 1> at{};
+    std::size_t count = 0; ///< how many of `at` are known
+
+    /// It's drawn at `now` in a new game frame. Come to rest, its images gone into one, it has none.
+    constexpr void step(Point now) noexcept
+    {
+        const bool resting = count > 0 && std::ranges::all_of(at.begin(), at.begin() + static_cast<std::ptrdiff_t>(count),
+                                                              [&](const Point& p) { return p == now; });
+        if (resting) {
+            count = 1;
+            return;
+        }
+        std::shift_right(at.begin(), at.end(), 1);
+        at[0] = now;
+        count = std::min(count + 1, at.size());
+    }
+    /// Image `i` (1 the newest), `blend` (0-1) of the way into the frame: it follows on smoothly.
+    constexpr Point image(std::size_t i, float blend) const noexcept
+    {
+        return {at[i].x + (at[i - 1].x - at[i].x) * blend, at[i].y + (at[i - 1].y - at[i].y) * blend};
+    }
+    static constexpr std::uint8_t alpha(std::size_t i) noexcept { return static_cast<std::uint8_t>(255 - 42 * i); }
+};
 
 /// MonsterDraw's look about, of a creature of SUBCLASS LOOK_AROUND standing (IDLE): its five frames
 /// are its head turned one way (0, 1), straight ahead (2) and the other way (3, 4). `frame` is

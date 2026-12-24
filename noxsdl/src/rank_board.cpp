@@ -62,6 +62,12 @@ void RankBoard::cycle(bool quest, bool online)
     }
 }
 
+void RankBoard::open(bool quest, bool online)
+{
+    mode_ = 0;
+    cycle(quest, online);
+}
+
 void RankBoard::gameOver(bool quest, bool online)
 {
     if (mode_ != 2) {
@@ -84,7 +90,7 @@ void RankBoard::update(bool over, bool quest, bool online)
     }
 }
 
-void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, int w, int h)
+void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, std::uint32_t frame, int w, int h)
 {
     if (mode_ == 0 || !font_) {
         return;
@@ -328,7 +334,7 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
         put(format(text("guirank.c:LessonLimit"), {std::to_string(game.fragLimit)}), x0, y0 + 2 * fh, White);
     }
     if (game.timerRunning) {
-        const std::uint32_t ms = game.timeRemainingMs;
+        const std::uint32_t ms = game.timeRemainingMs(frame);
         put(format(text("guirank.c:TimeRemaining"), {std::to_string(ms / 60000), std::to_string(ms % 60000 / 1000)}), x0,
             y0 + 3 * fh, Red);
     }

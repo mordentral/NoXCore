@@ -270,6 +270,10 @@ net::msg::GameSettings2 GameHost::gameSettings2() const
     }
     s.gameData44 = rules_.weapons;
     s.gameData48 = rules_.armor;
+    // The timer's time left, while one runs for a time limit or a quest exit's countdown; else 0: none.
+    if (world.timerRunning && (world.countdown || enforcedTimeLimit(world) != 0)) {
+        s.timeRemainingMs = timerRemainingMs(world, server_.clock().frame());
+    }
     return s;
 }
 

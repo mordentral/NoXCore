@@ -307,6 +307,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     std::unordered_map<std::uint16_t, App::NpcPick> picks;
     std::unordered_map<std::uint16_t, App::BoulderPick> rolls;
     std::unordered_map<std::uint16_t, App::LookPick> looks;
+    std::unordered_map<std::uint16_t, App::Trail> trails;
     std::vector<std::uint16_t> ended; // self-removing animations past their last frame
     app.anchors.clear();
     app.minionDots.clear();
@@ -479,6 +480,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         AnimTrack track{d.animState, time};
         if (const auto it = app.animTracks.find(netCode); it != app.animTracks.end()) {
             const AnimTrack& was = it->second;
+            track.facing = was.facing;
             // A player landing from a jump (JUMP 3, RUNNING_JUMP 7) goes to WALK (4) for at least
             // a frame, IDLE (0) if that frame had no move, before its next move makes it RUN (6):
             // the server's state machine lands in walk (Plr_UpdateState). Not shown: the jump's
@@ -507,10 +509,13 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         if (d.frame) {
             noteFrame(track.steps, *d.frame, time);
         }
-        tracks[netCode] = track;
-
         Pose pose;
         pose.direction = d.direction;
+        if (a->drawFn == DrawFn::Monster || a->drawFn == DrawFn::Maiden) {
+            // (MonsterDraw: it turns, but no more than about four times a second.)
+            pose.direction = nox::client::heldFacing(track.facing, d.direction, d.animState, static_cast<std::uint32_t>(std::max(time, 0.0)));
+        }
+        tracks[netCode] = track;
         pose.animState = track.state;
         pose.variant = d.frame.value_or(static_cast<std::uint8_t>(netCode));
         if (a->drawFn == DrawFn::Door) {
@@ -799,6 +804,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 look.weaponEquip = player->weaponEquip;
                 // (a muted player's line makes no bubble: playerCanTalkMB)
                 const bool bubbleUp = hasChatBubble(client.world(), netCode, frame) && !app.muted.contains(netCode);
+                look.talking = bubbleUp;
                 plateHere = namePlate(client, *player, d, p.x, p.y, bubbleUp, gameFlags(app), app.partyNames);
                 // (Who's editing) An editor of the map editor session we're in: the pencil with
                 // their name (shown where the name would be, so not over the invisible).
@@ -1022,6 +1028,29 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     overlay(netCode, d, *a, p.x, p.y, p.z, [&app, spot](SDL_Renderer*, const Camera&) { app.modeLabelSpots.push_back(spot); });
                 }
             }
+            if (a->afterImages) {
+                // Drawn again where it was these last frames, fainter and fainter.
+                auto& trail = trails[netCode];
+                if (const auto it = app.trails.find(netCode); it != app.trails.end()) {
+                    trail = it->second;
+                }
+                if (const auto frame = static_cast<std::uint32_t>(std::max(time, 0.0)); trail.frame != frame) {
+                    trail.frame = frame;
+                    trail.images.step({p.x, p.y});
+                }
+                const auto blend01 = static_cast<float>(std::max(time, 0.0) - std::floor(std::max(time, 0.0)));
+                const MapView::SceneSprite body = out.back();
+                for (std::size_t i = 1; i < trail.images.count; ++i) {
+                    const auto was = trail.images.image(i, blend01);
+                    MapView::SceneSprite image = body;
+                    image.x += was.x - p.x;
+                    image.y += was.y - p.y;
+                    image.alpha = static_cast<std::uint8_t>(body.alpha * nox::client::AfterImages::alpha(i) / 255);
+                    image.fadeMin = true;
+                    image.image = -1; // (no shadow of its own)
+                    out.push_back(std::move(image));
+                }
+            }
             // What its DRAW draws over that image through the same generic draw (MonsterGeneratorDraw's
             // fifth animation): the same marks, coloured alike.
             FrameBlend overBlend;
@@ -1069,6 +1098,10 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         if ((a->classes & nox::things::ObjectClass::Immobile) && (a->subclasses & 0x8u) && app.minimap &&  // SUBCLASS VISIBLE_OBELISK
             (!sight || sight->drawableSeenOnScreen(*a, SightMap::liveKey(netCode), p.x, p.y, p.z, d.special.value_or(0), d.drawn))) {
             overlay(netCode, d, *a, p.x, p.y, p.z, [&app, netCode](SDL_Renderer*, const Camera&) { app.minimap->markDrawn(netCode); });
+        }
+        if (a->drawFn == DrawFn::BlackPowder) {
+            overlay(netCode, d, *a, p.x, p.y, p.z, [x = p.x, y = p.y](SDL_Renderer* r, const Camera& c) { drawBlackPowder(r, c, x, y); });
+            out.back().sortY = p.y - MapView::kBelow; // (BELOW: it lies on the floor)
         }
         // FlagDraw's team name over the flag (drawFlagLabels).
         if (a->drawFn == DrawFn::Flag && app.font && app.namePlates && (client.world().game().gameFlags & 0x80)) {
@@ -1136,6 +1169,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     app.npcPicks = std::move(picks);
     app.boulderRolls = std::move(rolls);
     app.looks = std::move(looks);
+    app.trails = std::move(trails);
     // The map's useable objects (levers, switches, buttons) are under the mouse too; the one
     // furthest forward wins against the drawables (clientOnCursorHover goes through both alike).
     if (app.view) {

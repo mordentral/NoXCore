@@ -37,6 +37,12 @@ float f32At(std::span<const std::uint8_t> m, std::size_t off)
     return std::bit_cast<float>(u32At(m, off));
 }
 
+// A timer's ms left (signed: one that has run out can be below 0) in game frames, 30 a second.
+std::uint32_t framesOf(std::uint32_t ms)
+{
+    return static_cast<std::uint32_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(ms)) * 30 / 1000);
+}
+
 // A zero-terminated UTF-16LE string of at most `chars` characters, returned as UTF-8 (as Unicode:
 // strings::fromWire, a Russian install's Windows-1251 bytes as Cyrillic).
 std::string utf16At(std::span<const std::uint8_t> m, std::size_t off, std::size_t chars, strings::LegacyText text)
@@ -697,6 +703,7 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
    case Op::GameSettings:
         // the limits changing marks the options changed (the sound comes with 0xB0).
         optionsChanged_ = game_.fragLimit != m[18] || game_.timeLimitMinutes != m[19];
+        settingsFrame_ = u32At(m, 1);
         {
             // The CTF flag icons: up with two, all at home, as the CTF flag comes on (Gui_Ctf_Show);
             // down while it's off (Gui_Ctf_Hide).
@@ -750,8 +757,12 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         // compares with what the game list showed, which matches; we have nothing yet.
         if (optionsChanged_ && settingsSeen_) {
             queueAudio({frame, AudioCue::Kind::Local, 0x136, 100, 0});
+            ++game_.optionsChanges;
         }
         settingsSeen_ = true;
+        // The timer's ms left, 0 with none running; as of the MSG_GAME_SETTINGS it comes right after.
+        game_.timerRunning = u32At(m, 45) != 0;
+        game_.timerEnd = settingsFrame_ + framesOf(u32At(m, 45));
         break;
     }
     case Op::UpdateGuiGameSettings: { // u8 slot, then the gamedata block
@@ -874,6 +885,13 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
     case Op::PlayerDied:
         if (auto p = players_.find(u16At(m, 1)); p != players_.end()) {
             p->second.dead = true;
+            if (p->first == self_.netCode) {
+                ++self_.deaths;
+            }
+            // Off the minimap (Cli_RemoveMinimapMarker with 3: Tag's, a camper's).
+            if (const auto d = drawables_.find(p->first); d != drawables_.end()) {
+                d->second.interestKinds &= static_cast<std::uint8_t>(~3u);
+            }
             // (CliNet_OnPacket's 0xE8) Outside quest games the body drops everything: no weapons (nor a
             // carried flag, drawn while weapon bit 1 is on), no armour but the street clothes.
             if (!(game_.gameFlags & 0x1000)) {
@@ -924,8 +942,10 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         queueAudio({frame, AudioCue::Kind::SpellChant, m.size() >= 2 ? m[1] : std::uint8_t{0}, 0, 0});
         break;
     case Op::TimerStatus:
+        // (The game takes one only within 30 frames of when it was sent, and asks again for an older
+        // one. Counted from the frame it was sent in, an old one is as good.)
         game_.timerRunning = u32At(m, 1) != 0;
-        game_.timeRemainingMs = u32At(m, 5);
+        game_.timerEnd = u32At(m, 9) + framesOf(u32At(m, 5));
         break;
     case Op::ReportFlagStatus: {
         FlagStatus& f = game_.flags[m[2]];
@@ -1298,6 +1318,11 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
             self_.level = m[13];
         }
         break;
+    case Op::ReportStatModifier:
+        if (u16At(m, 1) == self_.netCode && m[7] == 0) { // (Cli_SetStatModifier; only stat 0 is ever read)
+            self_.speedModifier = f32At(m, 3);
+        }
+        break;
     case Op::ReportArmorValue:
         self_.armorValue = f32At(m, 1);
         break;
@@ -1659,6 +1684,12 @@ void World::gauntletMessage(std::span<const std::uint8_t> m, std::uint32_t frame
         return;
     }
     switch (m[1]) {
+    case 0x00:
+        ++game_.questBoards; // (Gui_Rank_Open)
+        break;
+    case 0x14:
+        ++game_.countdownBoards; // (Gui_Rank_Open, if it isn't up already)
+        break;
     case 0x01:
         queueAudio({frame, AudioCue::Kind::Local, 0x3F0, 100, 0}); // QuestPlayerJoinGame
         break;

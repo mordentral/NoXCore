@@ -16,6 +16,7 @@ constexpr std::uint8_t kIdle = 0;
 constexpr std::uint8_t kWalk = 4;
 constexpr std::uint8_t kRun = 6;
 constexpr std::uint8_t kPoint = 16;
+constexpr std::uint8_t kTalk = 19;
 constexpr std::uint8_t kAxeStrike = 35;
 constexpr std::uint8_t kGreatSwordStrike = 37;
 constexpr std::uint8_t kHammerStrike = 39;
@@ -51,6 +52,8 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
     if (!npc) {
         if (stateIndex == kWalk && (look.buffs & kEnchantSneak)) {
             stateIndex = kSneak;
+        } else if (stateIndex == kIdle && look.talking) {
+            stateIndex = kTalk;
         }
         // A state without art falls back to IDLE (a player's only).
         if (stateIndex >= draw.playerStates.size() || !draw.playerStates[stateIndex]) {

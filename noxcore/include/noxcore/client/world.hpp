@@ -245,6 +245,10 @@ struct LocalPlayer {
     }
     std::uint16_t carryCapacity = 0;
     std::uint16_t speed = 0;
+    /// What our things add to our speed (MSG_REPORT_STAT_MODIFIER 0: speed boots), in a warrior's most
+    /// speed times 1e-6: the stats page's, not in `speed`.
+    float speedModifier = 0;
+    std::uint32_t deaths = 0; ///< how many times we've died (MSG_PLAYER_DIED with our code)
     std::uint16_t strength = 0;
     std::uint8_t level = 0;
     std::uint32_t experience = 0;
@@ -402,8 +406,22 @@ struct GameState {
         std::uint16_t type = 0;
     };
     std::vector<JournalEntry> journal;
+    /// The match's (or a quest exit's) timer, on the score board: whether it runs, and the game frame it
+    /// runs out in (MSG_TIMER_STATUS and MSG_GAME_SETTINGS_2 tell what's left as they're sent).
     bool timerRunning = false;
-    std::uint32_t timeRemainingMs = 0;
+    std::uint32_t timerEnd = 0;
+    /// What's left of it at `frame`, in ms (30 frames a second); 0 once it's run out.
+    std::uint32_t timeRemainingMs(std::uint32_t frame) const
+    {
+        const auto left = static_cast<std::int32_t>(timerEnd - frame);
+        return left > 0 ? static_cast<std::uint32_t>(left) * 100u / 3u : 0u;
+    }
+    /// How many times the server changed the options under us (cdecode.c:OptionsChanged is shown).
+    std::uint32_t optionsChanges = 0;
+    /// How many times a quest asked for the score board: as it starts (MSG_GAUNTLET 0x00), and as its
+    /// exit's countdown does (0x14: only if it isn't up already).
+    std::uint32_t questBoards = 0;
+    std::uint32_t countdownBoards = 0;
     std::map<std::uint8_t, FlagStatus> flags; ///< by CTF GUI slot
     /// The CTF flag icons at the bottom right (GUI_CTF.wnd). MSG_GAME_SETTINGS turning the CTF
     /// game flag (0x20) on puts them up (Gui_Ctf_Show: two of them, all at home), turning it off
@@ -731,6 +749,7 @@ private:
     std::uint32_t applyFrame_ = 0;    ///< the frame of the message being applied
     bool optionsChanged_ = false;     ///< (the limits changed since the last settings)
     bool settingsSeen_ = false;
+    std::uint32_t settingsFrame_ = 0; ///< the server's frame as it sent the last MSG_GAME_SETTINGS
     bool settingsAcquired_ = false;   ///< (g_cliGameSettingsAcquired: an 0xB1 since JOIN_DATA / USE_MAP)
     std::array<std::uint32_t, 2> settings2Extra_{};
     std::uint32_t rng_ = 0x4E6F78;    ///< the client's visual random numbers

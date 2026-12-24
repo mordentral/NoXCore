@@ -8,6 +8,8 @@
 #include "pad/pad_panels.hpp"
 #include "replay_host_calls.hpp"
 
+#include "noxcore/io/byte_reader.hpp"
+#include "noxcore/net/messages.hpp"
 #include "noxcore/client/inform_text.hpp"
 #include "noxcore/client/replay_file.hpp"
 #include "noxcore/content/content_pack.hpp"
@@ -245,10 +247,24 @@ void serverMessageText(App& app, std::span<const std::uint8_t> m)
         app.centred.clear();
         return;
     }
-    if ((m[0] != 0xA9 && m[0] != 0xF0) || !app.live) {
+    if ((m[0] != 0xA9 && m[0] != 0xF0 && m[0] != 0x4E) || !app.live) {
         return;
     }
     const auto& world = app.live->client().world();
+    if (m[0] == 0x4E) {
+        // MSG_REPORT_LESSON: in an elimination game (flag 0x400), a player with no lives left.
+        if (m.size() < nox::net::msg::ReportLesson::kSize) {
+            return;
+        }
+        nox::ByteReader r{m.subspan(1)};
+        const auto lesson = nox::net::msg::ReportLesson::read(r);
+        if (const auto out = world.players().find(lesson.netCode);
+            out != world.players().end() && (world.game().gameFlags & 0x400) &&
+            static_cast<std::int32_t>(world.game().fragLimit) <= static_cast<std::int32_t>(lesson.kills)) {
+            centredMessage(app, nox::client::inform::format(gameString(app, "cdecode.c:Eliminated"), {out->second.name}));
+        }
+        return;
+    }
     nox::client::inform::Lookups l;
     l.text = [&app](std::string_view label) { return gameString(app, label); };
     l.playerName = [&world](std::uint32_t nc) -> std::optional<std::string> {

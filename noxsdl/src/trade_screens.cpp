@@ -344,14 +344,7 @@ TradeScreens::TradeScreens(gui::Resources res, std::filesystem::path windowDir, 
         // Yes (or a click on the label) confirms; the count is clamped to the most once more.
         case kAmtYes:
         case kAmtLabel: {
-            auto yes = amount_->yes;
-            const int count = std::min(amount_->count, amount_->max);
-            deferred_.push_back([this, yes, count] {
-                closeAmount();
-                if (yes) {
-                    yes(count);
-                }
-            });
+            deferred_.push_back([this] { confirmAmount(); });
             return true;
         }
         case kAmtNo: {
@@ -1139,6 +1132,19 @@ SDL_FPoint TradeScreens::pointer() const
     SDL_FPoint m{};
     SDL_GetMouseState(&m.x, &m.y);
     return m;
+}
+
+void TradeScreens::confirmAmount()
+{
+    if (!amount_) {
+        return;
+    }
+    const auto yes = amount_->yes;
+    const int count = std::min(amount_->count, amount_->max);
+    closeAmount();
+    if (yes) {
+        yes(count);
+    }
 }
 
 void TradeScreens::closeAmount()

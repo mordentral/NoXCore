@@ -363,6 +363,8 @@ std::vector<Console::Command> consoleCommands(App& app)
                    }},
                   {"mmx", 3, "", [&con](const Args&) { con.print("no MMX: not used here", Yellow); }},
                   {"seq", 0x13, "", notYet("show seq")}}});
+    // Left out for now: it can be abused (VD-94). Our servers still take the
+    // original client's.
     c.push_back({"sysop", 7, "", notYet("sysop")});
     c.push_back({"telnet", 1, "", {}, {{"on", 1, "", hostOnly}, {"off", 1, "", hostOnly}}});
     c.push_back({"unset", 3, "", {},

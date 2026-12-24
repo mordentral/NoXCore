@@ -81,6 +81,15 @@ bool listedCharacter(const App& app, const fs::path& plr)
     return !folder.empty() && fs::equivalent(plr.parent_path(), folder, ec) && !ec;
 }
 
+bool playingMode(const App& app)
+{
+    if (app.host) {
+        return !app.host->modeId().empty();
+    }
+    return app.live && app.live->extended() &&
+           ((app.live->extended()->features & nox::lobby::ServerFeature::CoopCampaign) != 0 || !app.live->extended()->modeName.empty());
+}
+
 void characterPlayedHere(App& app)
 {
     if (app.characterPlace) {

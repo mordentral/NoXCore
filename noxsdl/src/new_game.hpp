@@ -33,6 +33,10 @@ void freshGameState(App& app)
     app.running = false; // (the new game's client has never been told of a move)
     // The scoreboard opens when the World's game-over count moves; a new World's is 0.
     app.gameOversSeen = 0;
+    app.questBoards = {};
+    app.countdownBoards = {};
+    app.optionsChanges = {};
+    app.deaths = {};
     app.gameWasOver = false;
     app.banner.reset();
     app.kills.clear();
@@ -43,6 +47,7 @@ void freshGameState(App& app)
     app.dynamic.clear();
     app.boulderRolls.clear();
     app.looks.clear();
+    app.trails.clear();
     app.anchors.clear();
     app.centred.clear();
     app.muted.clear();

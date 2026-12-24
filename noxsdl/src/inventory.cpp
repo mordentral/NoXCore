@@ -1910,14 +1910,21 @@ void Inventory::drawStats(SDL_Renderer* r, const nox::client::World& world, std:
     // One stat row: its label, a 0x5A-wide bar scaled to the class's most (the maximum in a lighter colour
     // behind the current value), "max / most" right-aligned and the current value at the bar's left.
     const auto bar = [&](const char* label, SDL_Color bg, std::optional<SDL_Color> maxColour, SDL_Color cur, float maxVal,
-                         float curVal, float statMax, const std::string& range, const std::string& now) {
+                         float curVal, float statMax, const std::string& range, const std::string& now,
+                         SDL_Color rangeColour = {255, 255, 255, 255}, float extra = 0) {
         say(text(label), a3, yy, false);
         fill(x + 0x49, yy, 0x5A, fh, bg);
         if (maxColour) {
             fill(x + 0x49, yy, std::floor(maxVal * 0x5A / statMax), fh, *maxColour);
         }
-        fill(x + 0x49, yy, std::floor(curVal * 0x5A / statMax), fh, cur);
-        say(range, a3 - width(range, true) + 0xC1, yy + smallOff, true);
+        const float shown = std::floor(curVal * 0x5A / statMax);
+        fill(x + 0x49, yy, shown, fh, cur);
+        if (extra > 0) {
+            fill(x + 0x49 + shown, yy, std::min(std::trunc(extra), 0x5A - shown), fh, cur);
+        } else if (extra < 0) {
+            fill(x + 0x49 + shown + std::trunc(extra), yy, std::trunc(-extra), fh, {0, 0, 0x8C, 255});
+        }
+        say(range, a3 - width(range, true) + 0xC1, yy + smallOff, true, rangeColour);
         say(now, x + 0x3A, yy + smallOff, true);
         yy += 1 + fh;
     };
@@ -1937,12 +1944,22 @@ void Inventory::drawStats(SDL_Renderer* r, const nox::client::World& world, std:
     bar("GuiInv.c:StatsStrength", {0x73, 0x73, 0x73, 255}, std::nullopt, {0xD4, 0xD4, 0xD4, 255}, 0, self.strength,
         strengthMost, format(minMax, {std::to_string(self.strength), std::to_string(std::lround(strengthMost))}),
         std::to_string(self.strength));
-    // Speed as a percentage of a warrior's most (the haste and run extras not shown).
-    const long speedNow = std::lround(self.speed * 100.0f / warrior[2] + 0.5f);
-    const long speedMost = std::lround(most[2] * 100.0f / warrior[2]);
-    bar("GuiInv.c:StatsSpeed", {0xF0, 0xB4, 0x2A, 255}, std::nullopt, {255, 255, 0, 255}, 0, self.speed, most[2],
+    // Speed as a percentage of a warrior's most, with what's worn for it, Haste and Slow: what they
+    // add in the bar's own units (its range then blue) or take off it (dark blue).
+    const float speedBar = std::trunc(self.speed * 0x5A / most[2] + 0.5f);
+    float extra = self.speedModifier / (warrior[2] * 1e-6f);
+    const auto* own = world.drawable(us);
+    if (own && (own->buffs & 0x200u)) { // ENCHANT_HASTED
+        extra = (speedBar + extra) * 1.25f - speedBar;
+    }
+    if (own && (own->buffs & 0x10u)) { // ENCHANT_SLOWED
+        extra = (speedBar + extra) * 0.5f - speedBar;
+    }
+    const int speedNow = static_cast<int>(self.speed * 100.0f / warrior[2] + extra * 100.0f / 90.0f + 0.5f);
+    const int speedMost = static_cast<int>(most[2] * 100.0f / warrior[2]);
+    bar("GuiInv.c:StatsSpeed", {0xF0, 0xB4, 0x2A, 255}, std::nullopt, {255, 255, 0, 255}, 0, speedBar, 0x5A,
         format(minMax, {std::to_string(speedNow), std::to_string(speedMost)}),
-        std::to_string(speedNow));
+        std::to_string(speedNow), extra > 0 ? SDL_Color{0, 0, 255, 255} : SDL_Color{255, 255, 255, 255}, extra);
     yy += fh * 2 + 2 - (1 + fh);
     // Armour (the absorbed fraction in thousandths) and what's carried.
     const std::string armorLabel = text("GuiInv.c:StatsArmorLabel");

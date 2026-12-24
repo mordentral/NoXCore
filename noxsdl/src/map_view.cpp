@@ -1781,6 +1781,10 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
         drawPlate(renderer, camera, o);
         return;
     }
+    if (o.art->drawFn == DrawFn::BlackPowder) {
+        drawBlackPowder(renderer, camera, o.x, o.y);
+        return;
+    }
     if (!o.layers.empty()) {
         // The editor's NPC: its layers back to front, each from the object's origin (NPCDraw).
         const std::uint8_t alpha = item.alpha >= 0 ? static_cast<std::uint8_t>(item.alpha) : std::uint8_t{255};

@@ -130,6 +130,8 @@ std::uint8_t timeLimit(const World& world);
 /// itself (World::modeOwnsLimits).
 std::uint8_t enforcedTimeLimit(const World& world);
 std::vector<std::uint8_t> timerStatus(const World& world, std::uint32_t frame);
+/// The timer's ms left at `frame`, as an i32 (below 0 once it's past its end).
+std::uint32_t timerRemainingMs(const World& world, std::uint32_t frame);
 void setTimerRunning(World& world, bool running, std::uint32_t frame);
 void startMatchTimer(World& world, std::uint32_t frame);
 bool timerRunOut(const World& world, std::uint32_t frame);

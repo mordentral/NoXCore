@@ -2714,6 +2714,8 @@ void View3D::addEffects(const Frame& f)
             core = {255, 255, 255, 255};
             glow = {255, 255, 0, 255};
             break;
+        case Effects::Ray::Kind::Plasma:
+            break; // (its strands, below)
         default:
             continue; // (drain, heal, charm: their orbs; the harpoon's rope: not yet)
         }
@@ -2723,6 +2725,19 @@ void View3D::addEffects(const Frame& f)
             continue;
         }
         constexpr float kRayHeight = 20;
+        if (r.plasma) {
+            PlasmaBeam::Path path;
+            for (std::size_t i = 0; i < PlasmaBeam::kStrands; ++i) {
+                const SDL_Color strand = i == 1 ? SDL_Color{255, 255, 255, 255} : SDL_Color{0x28, 0xB4, 0xFF, 255};
+                path.clear();
+                r.plasma->lay(i, *a, *b, path);
+                for (const auto& [p, q] : path) {
+                    addRibbon(p.x, p.y, kRayHeight, q.x, q.y, kRayHeight, i == 1 ? 4.0f : 3.0f, strand, 0.3f);
+                    addRibbon(p.x, p.y, kRayHeight, q.x, q.y, kRayHeight, i == 1 ? 1.2f : 0.6f, strand, 1);
+                }
+            }
+            continue;
+        }
         const float len = std::hypot(b->x - a->x, b->y - a->y);
         // A piece every 14 units or so (2-24), the inner points jittered up to 6 each way; seeded from
         // the ray, so the path is the same until its seed changes.

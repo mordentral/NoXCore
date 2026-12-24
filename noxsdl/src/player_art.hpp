@@ -81,6 +81,7 @@ struct PlayerLook {
     /// weaponEquip in place of what's held): its layer, when no worn one's record colours it,
     /// drawn in its item's own colours (its definition's, no modifiers). 0: none.
     std::uint32_t lentWeapon = 0;
+    bool talking = false; ///< a chat bubble is up over them: standing, they're drawn in TALK
 };
 
 /// The layers to draw, back to front, for a player in `pose`.

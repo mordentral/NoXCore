@@ -143,6 +143,7 @@ namespace movies = nox::client::movies;
 
 struct AnimTrack {
     std::uint8_t state = 0;
+    nox::client::HeldFacing facing; ///< a creature's, held a moment before it shows another
     double start = 0;   ///< game frame (interpolated clock) the state was first seen
     double landed = -1; ///< a player's jump held past its landing: when the landing came (else -1)
     FrameSteps steps;   ///< the server's frames of it (a Slave animation's)
@@ -771,6 +772,13 @@ struct App {
         nox::client::LookAround look;
     };
     std::unordered_map<std::uint16_t, LookPick> looks;
+    /// Live: where each thrown chakram and shuriken was these last game frames, its after-images
+    /// (`frame`: the last it was noted in).
+    struct Trail {
+        std::uint32_t frame = ~0u;
+        nox::client::AfterImages images;
+    };
+    std::unordered_map<std::uint16_t, Trail> trails;
     /// Live: this frame's overlays drawn over the scene, each noted by its drawable's scene item as
     /// the scene's sort draws the drawable (liveSprites' overlay): the friend dots, the flags whose
     /// team name is drawn, the drawables whose damage numbers are drawn.
@@ -927,6 +935,14 @@ struct App {
     std::uint32_t flightFrame = 0; ///< the last client frame (30 a second) it was stepped on
     bool forceAwardFlight = false; ///< --award-flight: fly awards as a solo game does (tests)
     std::uint32_t gameOversSeen = 0; ///< the World's game-over count the scoreboard has opened for
+    /// A count of the World's that has gone on since it was last looked at.
+    struct CountSeen {
+        std::uint32_t seen = 0;
+        bool changed(std::uint32_t now) { return std::exchange(seen, now) != now && now != 0; }
+    };
+    CountSeen questBoards, countdownBoards; ///< the quest's openings of the scoreboard
+    CountSeen optionsChanges;               ///< the options the server changed
+    CountSeen deaths;                       ///< our own
     /// The game-over banner (Gui_SetGameOverBanner): its words, GameDefeat rather than
     /// GameVictory, and when it went up (it's shown 10 seconds).
     struct GameOverBanner {

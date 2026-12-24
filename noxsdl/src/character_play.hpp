@@ -22,6 +22,9 @@ struct App;
 /// mod's folder).
 bool listedCharacter(const App& app, const std::filesystem::path& plr);
 
+/// Whether the game we're in is a mode's (a mod's, the co-op campaign's), hosted here or joined.
+bool playingMode(const App& app);
+
 /// The game we're in is now in its world (once a game): the place it's played at put in the labels
 /// of the character we joined with, when it's a mode's (hosted here: its id and name; a remote
 /// host's: the name its extended reply gives, its id when we have a mode of that name). The co-op

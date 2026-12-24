@@ -5,6 +5,7 @@
 // when it's made and applied as it's drawn), and z is the drawable's current height.
 #pragma once
 
+#include "camera.hpp"
 #include "cursor_pick.hpp"
 #include "light_cone.hpp"
 
@@ -32,7 +33,7 @@ enum class ItemColours { None, Weapon, Armor };
 enum class DrawFn : std::uint8_t {
     Other, Door, NPC, Maiden, Monster, Flag, Slave, PressurePlate, Harpoon,
     Magic, MagicMissile, Pixie, SpiderSpit, PlayerWaypoint, Arrow, WeakArrow, LevelUp, OblivionUp, BlueRain,
-    Boulder, MonsterGenerator, Glyph, StaticRandom,
+    Boulder, MonsterGenerator, Glyph, StaticRandom, BlackPowder,
 };
 
 /// The CLIENTUPDATE functions the effects run, named once like DrawFn (from TypeArt::clientUpdate:
@@ -83,6 +84,8 @@ struct TypeArt {
     /// FLAGS has AIRBORNE and NO_COLLIDE, not EDIT_VISIBLE: a wall hanging (shields,
     /// banners, torches), drawn after the back walls and before every sorted object.
     bool hanging = false;
+    /// Thrown with after-images behind it: a chakram or a shuriken in flight (WEAPON, AIRBORNE).
+    bool afterImages = false;
     bool airborne = false;   ///< FLAGS has AIRBORNE: a flying creature, or a thing fixed on a wall
     /// Something bumps into it and stops: a COLLIDE function but a pickup's, and no NO_COLLIDE or
     /// ALLOW_OVERLAP (a trap's glyph, a plate, an arch) in its FLAGS.
@@ -128,6 +131,9 @@ inline bool playsFrames(const TypeArt& art)
     return art.draw.kind != Kind::Static &&
            (art.draw.kind != Kind::Random || art.drawFn == DrawFn::Slave || art.drawFn == DrawFn::Boulder);
 }
+
+/// BlackPowderDraw: a pinch of black powder on the floor, four grey dots round (x, y), unlit.
+void drawBlackPowder(SDL_Renderer* renderer, const Camera& camera, float x, float y);
 
 /// A door's leaf for each of its 32 angles (the exe's table): from the door's position to this
 /// offset, 32 units long, stepping 11.25 degrees from north-west. DoorDraw draws image[angle].

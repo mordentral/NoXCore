@@ -2650,3 +2650,12 @@ The engine's logic is the exe's; these are where the output differs.
   same on the Load Game screen, the in-game Save/Load menu and the list of backups.
 - **Why:** every save stays on one row and reads at a glance.
 - **Revert:** in `savelist::fill`, make the lines as the stock ones and leave out `setColumns`.
+
+### VD-94: The client's `sysop` command is out for now
+
+- **Stock:** `sysop <password>` in a joined game sends the server the password (MSG_SYSOP_PW). When
+  it's right, the player may give the server its console commands from then on.
+- **Ours (`noxsdl/src/console_commands.cpp`):** the command says it isn't in NoX Core yet. Our servers
+  still take the password from the original client.
+- **Why:** it can be abused.
+- **Revert:** send the password in the command's handler; the server's side is done.
