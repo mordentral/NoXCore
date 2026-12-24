@@ -32,16 +32,23 @@ public:
         if (!startMs_ || nowMs < *startMs_) {
             startMs_ = nowMs;
             done_ = 0;
+            fraction_ = 0;
             return 0;
         }
-        const std::uint64_t due = (nowMs - *startMs_) * kPerSecond / 1000;
+        const std::uint64_t scaled = (nowMs - *startMs_) * kPerSecond;
+        fraction_ = static_cast<float>(scaled % 1000) / 1000.0f;
+        const std::uint64_t due = scaled / 1000;
         const std::uint64_t n = due - done_;
         done_ = due;
         // (a stalled frame catches up a little, not with a burst)
         return static_cast<int>(std::min(n, kMostAtOnce));
     }
 
+    /// The draws that keep moving during a pause follow this clock between steps, too.
+    float blend(float gameBlend) const { return startMs_ ? fraction_ : gameBlend; }
+
 private:
+    float fraction_ = 0;
     static constexpr std::uint64_t kPerSecond = 30; ///< the game's frame rate
     static constexpr std::uint64_t kMostAtOnce = 3;
     std::optional<std::uint64_t> startMs_; ///< when the pause was first seen

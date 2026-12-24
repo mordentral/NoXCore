@@ -660,8 +660,10 @@ void Effects::drawOrbs(SDL_Renderer* renderer, const Camera& camera, SDL_Texture
         if (!o.shown) {
             continue;
         }
-        const float x = static_cast<float>(o.prevX) + static_cast<float>(o.x - o.prevX) * t;
-        const float ground = static_cast<float>(o.prevY) + static_cast<float>(o.y - o.prevY) * t;
+        // Only the orbs made by landed rain keep moving while the game is paused.
+        const float blend = o.movesInDraw ? pausedDraw_.blend(t) : t;
+        const float x = static_cast<float>(o.prevX) + static_cast<float>(o.x - o.prevX) * blend;
+        const float ground = static_cast<float>(o.prevY) + static_cast<float>(o.y - o.prevY) * blend;
         const float y = ground - kOrbHeight;
         if (glow) {
             fxdraw::glow(renderer, camera, glow, x, y, o.palette.glow, static_cast<float>(o.radius + 4), 5 << 5);
