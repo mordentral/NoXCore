@@ -1,6 +1,7 @@
 // The DRAW functions that pick their image from the drawable's own state rather than from its
 // payload's kind alone (things/draw.hpp): BoulderDraw, from how far and which way it has moved
-// while drawn; MonsterGeneratorDraw, from the generator's xStatus. And GlyphDraw, which picks its
+// while drawn; MonsterGeneratorDraw, from the generator's xStatus; MonsterDraw, for a creature that
+// looks around as it stands. And GlyphDraw, which picks its
 // image as AnimateDraw does but its alpha from how far it is from us. The renderers resolve the draw
 // function once per type and keep the per-drawable part.
 #pragma once
@@ -48,6 +49,56 @@ constexpr std::uint32_t boulderDraw(BoulderRoll& roll, std::int32_t x, std::int3
         roll.lastY = y;
     }
     return roll.image();
+}
+
+/// MonsterDraw's look about, of a creature of SUBCLASS LOOK_AROUND standing (IDLE): its five frames
+/// are its head turned one way (0, 1), straight ahead (2) and the other way (3, 4). `frame` is
+/// the one it shows, the server's as it came to stand and the client's own from then on.
+struct LookAround {
+    enum class Turn : std::uint8_t { Back, Down, Up }; ///< to the middle; to frame 0; to frame 4
+
+    std::uint32_t frame = 0;
+    Turn turn = Turn::Back;
+
+    /// Whether the next step waits on a random pick: straight ahead, or turned all the way.
+    constexpr bool waits() const noexcept { return frame == 0 || frame == 2 || frame == 4; }
+};
+
+/// How many game frames one step of it takes, and the creature's subclass bit and animation state.
+inline constexpr std::uint32_t kLookAroundStep = 4;
+inline constexpr std::uint32_t kLookAroundSubclass = 0x40000;
+inline constexpr std::uint8_t kLookAroundState = 8;
+
+/// One step of it, with a pick of 0 to 100: straight ahead it starts to one side (under 5) or the
+/// other (under 10); turned all the way it starts back (under 15); on its way it turns a frame on.
+constexpr void lookAroundStep(LookAround& look, int pick) noexcept
+{
+    using enum LookAround::Turn;
+    switch (look.frame) {
+    case 0:
+    case 4:
+        if (pick < 15) {
+            look.turn = Back;
+            look.frame = look.frame == 0 ? 1 : 3;
+        }
+        break;
+    case 2:
+        if (pick < 5) {
+            look.turn = Down;
+            look.frame = 1;
+        } else if (pick < 10) {
+            look.turn = Up;
+            look.frame = 3;
+        }
+        break;
+    default:
+        if (look.turn == Up || (look.turn == Back && look.frame < 2)) {
+            ++look.frame;
+        } else {
+            --look.frame;
+        }
+        break;
+    }
 }
 
 /// MonsterGeneratorDraw: which of the generator's five animations it draws for its xStatus:

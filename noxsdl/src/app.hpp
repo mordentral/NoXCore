@@ -764,6 +764,13 @@ struct App {
         nox::client::BoulderRoll roll;
     };
     std::unordered_map<std::uint16_t, BoulderPick> boulderRolls;
+    /// Live: how each creature that looks around as it stands holds its head, stepped once every
+    /// kLookAroundStep game frames (`step`: the last it stepped in).
+    struct LookPick {
+        std::uint32_t step = 0;
+        nox::client::LookAround look;
+    };
+    std::unordered_map<std::uint16_t, LookPick> looks;
     /// Live: this frame's overlays drawn over the scene, each noted by its drawable's scene item as
     /// the scene's sort draws the drawable (liveSprites' overlay): the friend dots, the flags whose
     /// team name is drawn, the drawables whose damage numbers are drawn.

@@ -42,6 +42,7 @@ void freshGameState(App& app)
     app.animTracks.clear();
     app.dynamic.clear();
     app.boulderRolls.clear();
+    app.looks.clear();
     app.anchors.clear();
     app.centred.clear();
     app.muted.clear();
