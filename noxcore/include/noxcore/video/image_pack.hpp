@@ -111,6 +111,7 @@
 #include "noxcore/util/text.hpp"
 #include "noxcore/video/sprite.hpp"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -266,26 +267,53 @@ struct EncodedImage {
 /// Throws FormatError if its planes or levels don't match its size.
 EncodedImage encodePackImage(const PackImage& image, int level = 19, bool gradient = true);
 
+/// What a pack says of its images: the index, the names, the source boxes and the in-betweens, read
+/// once and never changed after, so any number of readers on any threads share one (ImagePackReader).
+struct ImagePackIndex {
+    std::array<std::uint8_t, 64> header{}; ///< as in the file (what tells another reader it's the same one)
+    std::uint64_t fileSize = 0; ///< (what the entries' offsets and sizes are checked against)
+    std::uint32_t sourceImages = 0;
+    std::uint32_t sourceIdxCrc = 0;
+    std::uint32_t flags = 0;
+    std::vector<PackEntry> entries;
+    std::vector<PackInBetween> inBetweens;
+    std::string names;
+
+    std::string_view name(std::size_t index) const;
+    long find(std::string_view name) const;
+
+private:
+    mutable std::once_flag named_;
+    mutable std::unordered_map<std::string, std::uint32_t, util::ImageNameHash, util::ImageNameEqual> byName_; ///< (find's)
+};
+
 /// Reads a pack. Opening reads the header, index and names; each image is one read and one
-/// decompression. Not thread-safe (one file handle): give each thread its own.
+/// decompression. Not thread-safe (one file handle): give each thread its own, on the first one's
+/// index (index()), so there's one copy of it.
 class ImagePackReader {
 public:
     /// Throws FormatError / std::system_error.
     explicit ImagePackReader(const std::filesystem::path& path);
+    /// Another reader of the same file, its index not read again. Throws FormatError when `path`
+    /// isn't the file `index` was read from (its header or size differs), and as above.
+    ImagePackReader(const std::filesystem::path& path, std::shared_ptr<const ImagePackIndex> index);
 
-    std::uint32_t size() const { return static_cast<std::uint32_t>(entries_.size()); }
-    std::uint32_t sourceImages() const { return sourceImages_; }
-    std::uint32_t sourceIdxCrc() const { return sourceIdxCrc_; }
+    /// Its index, for more readers of the same file.
+    std::shared_ptr<const ImagePackIndex> index() const { return index_; }
+
+    std::uint32_t size() const { return static_cast<std::uint32_t>(index_->entries.size()); }
+    std::uint32_t sourceImages() const { return index_->sourceImages; }
+    std::uint32_t sourceIdxCrc() const { return index_->sourceIdxCrc; }
     /// Whether its entries carry sourceKey (kPackSourceKeys).
-    bool sourceKeys() const { return (flags_ & kPackSourceKeys) != 0; }
+    bool sourceKeys() const { return (index_->flags & kPackSourceKeys) != 0; }
     /// Whether it keeps source boxes (kPackSourceBoxes): the entries' sourceBox where they have one.
-    bool sourceBoxes() const { return (flags_ & kPackSourceBoxes) != 0; }
-    const PackEntry& entry(std::size_t index) const { return entries_.at(index); }
+    bool sourceBoxes() const { return (index_->flags & kPackSourceBoxes) != 0; }
+    const PackEntry& entry(std::size_t index) const { return index_->entries.at(index); }
     /// Its in-betweens (kPackInBetweens), by from, to and at; and those from one image to another,
     /// in the order they're shown (none for most pairs).
-    std::span<const PackInBetween> inBetweens() const { return inBetweens_; }
+    std::span<const PackInBetween> inBetweens() const { return index_->inBetweens; }
     std::span<const PackInBetween> inBetweens(std::uint32_t from, std::uint32_t to) const;
-    std::string_view name(std::size_t index) const;
+    std::string_view name(std::size_t index) const { return index_->name(index); }
 
     /// The image in slot `index`, or nullopt if the slot is empty. With `verify`, checks the
     /// CRC. A kCodecBc7 image comes with its `bc7` levels, and with level 0 decoded into `rgba`
@@ -297,22 +325,11 @@ public:
 
     /// Slot by name, case-insensitive and ignoring the extension, as VideoBag::findImage; or -1;
     /// the first filled slot of a name. (By an index of the names made at the first call.)
-    long find(std::string_view name) const;
+    long find(std::string_view name) const { return index_->find(name); }
 
 private:
     std::ifstream file_;
-    std::uint64_t fileSize_ = 0; ///< (what the index's offsets and sizes are checked against)
-    std::vector<PackEntry> entries_;
-    std::vector<PackInBetween> inBetweens_;
-    std::string names_;
-    struct NameIndex {
-        std::once_flag made;
-        std::unordered_map<std::string, std::uint32_t, util::ImageNameHash, util::ImageNameEqual> byName;
-    };
-    std::unique_ptr<NameIndex> index_ = std::make_unique<NameIndex>(); ///< (find's)
-    std::uint32_t sourceImages_ = 0;
-    std::uint32_t sourceIdxCrc_ = 0;
-    std::uint32_t flags_ = 0;
+    std::shared_ptr<const ImagePackIndex> index_; ///< (never null)
 };
 
 /// Writes a pack: images in any order into their slots, then finish() writes the names and the

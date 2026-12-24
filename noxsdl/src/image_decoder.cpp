@@ -276,8 +276,9 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
     return r;
 }
 
-ImageDecoder::ImageDecoder(std::filesystem::path pack, int threads, DecodeLimits limits)
-    : path_(std::move(pack)), limits_(limits)
+ImageDecoder::ImageDecoder(std::filesystem::path pack, std::shared_ptr<const nox::video::ImagePackIndex> index, int threads,
+                           DecodeLimits limits)
+    : path_(std::move(pack)), index_(std::move(index)), limits_(limits)
 {
     for (int i = 0; i < std::max(1, threads); ++i) {
         workers_.emplace_back([this] { run(); });
@@ -495,7 +496,7 @@ void ImageDecoder::run()
     const auto haveReader = [&] {
         if (!reader) {
             try {
-                reader = std::make_unique<nox::video::ImagePackReader>(path_);
+                reader = std::make_unique<nox::video::ImagePackReader>(path_, index_);
             } catch (const std::exception& ex) {
                 if (!std::exchange(openFailed, true)) {
                     SDL_Log("image decoder: %s: %s", nox::pathUtf8(path_).c_str(), ex.what());

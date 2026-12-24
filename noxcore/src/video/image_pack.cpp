@@ -445,38 +445,40 @@ std::uint32_t imagePackId(const std::filesystem::path& pack)
 ImagePackReader::ImagePackReader(const std::filesystem::path& path)
     : file_(path, std::ios::binary)
 {
-    const auto header = openHeader(file_, path, fileSize_);
-    ByteReader h(std::span<const std::uint8_t>(header).subspan(kMagic.size() + 4), "image pack header"); // (past its magic and version)
+    auto made = std::make_shared<ImagePackIndex>();
+    ImagePackIndex& x = *made;
+    x.header = openHeader(file_, path, x.fileSize);
+    ByteReader h(std::span<const std::uint8_t>(x.header).subspan(kMagic.size() + 4), "image pack header"); // (past its magic and version)
     const std::uint32_t count = h.u32();
     const std::uint64_t indexOffset = h.u64();
     const std::uint64_t namesOffset = h.u64();
     const std::uint32_t namesSize = h.u32();
-    sourceImages_ = h.u32();
-    sourceIdxCrc_ = h.u32();
-    flags_ = h.u32();
+    x.sourceImages = h.u32();
+    x.sourceIdxCrc = h.u32();
+    x.flags = h.u32();
     const std::uint64_t boxesOffset = h.u64();
     const std::uint32_t boxesCount = h.u32();
     const std::uint32_t inBetweensCount = h.u32();
 
     // (The names and the index checked against the file before their buffers are made: the
     // header's counts are a u32 and the offsets a u64 each.)
-    const auto within = [&](std::uint64_t offset, std::uint64_t size) { return offset <= fileSize_ && size <= fileSize_ - offset; };
+    const auto within = [&](std::uint64_t offset, std::uint64_t size) { return offset <= x.fileSize && size <= x.fileSize - offset; };
     if (!within(namesOffset, namesSize) || !within(indexOffset, std::uint64_t{count} * kEntrySize)) {
         throw FormatError("image pack: index or names past the end of the file");
     }
-    names_.resize(namesSize);
-    readAt(file_, namesOffset, {reinterpret_cast<std::uint8_t*>(names_.data()), names_.size()});
+    x.names.resize(namesSize);
+    readAt(file_, namesOffset, {reinterpret_cast<std::uint8_t*>(x.names.data()), x.names.size()});
     std::vector<std::uint8_t> index(static_cast<std::size_t>(count) * kEntrySize);
     readAt(file_, indexOffset, index);
     ByteReader r(index, "image pack index");
-    entries_.reserve(count);
+    x.entries.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
-        entries_.push_back(readEntry(r));
-        const PackEntry& e = entries_.back();
+        x.entries.push_back(readEntry(r));
+        const PackEntry& e = x.entries.back();
         // Present entries must name within the names block and match their plane sizes. (Their
         // sides at most kMaxPackSide and their raw bytes kMaxPackRaw: past those the sizes' product
         // wraps, or one image would want gigabytes; no image the game draws comes near.)
-        if (e.present() && (static_cast<std::size_t>(e.nameOffset) + e.nameLength > names_.size() ||
+        if (e.present() && (static_cast<std::size_t>(e.nameOffset) + e.nameLength > x.names.size() ||
                             (e.codec == kCodecBc7 && e.levels == 0) || e.pixelWidth > kMaxPackSide ||
                             e.pixelHeight > kMaxPackSide || e.rawSize > kMaxPackRaw ||
                             e.rawSize != rawSizeOf(e.pixelWidth, e.pixelHeight, e.planes, e.codec, e.levels))) {
@@ -485,7 +487,7 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
     }
     // The source boxes (kPackSourceBoxes): each on its slot's entry. (Before they were kept the
     // header's bytes there were reserved, zero.)
-    if (flags_ & kPackSourceBoxes) {
+    if (x.flags & kPackSourceBoxes) {
         if (boxesCount > count || !within(boxesOffset, std::uint64_t{boxesCount} * kSourceBoxSize)) {
             throw FormatError("image pack: source boxes past the end of the file");
         }
@@ -502,13 +504,13 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
             if (slot >= count || box.width < 0 || box.height < 0) {
                 throw FormatError("image pack: bad source box " + std::to_string(i));
             }
-            entries_[slot].sourceBox = box;
+            x.entries[slot].sourceBox = box;
         }
     }
     // The in-betweens (kPackInBetweens), after the source boxes. (Before they were kept the
     // header's bytes there were reserved, zero.)
-    if (flags_ & kPackInBetweens) {
-        const std::uint64_t boxesSize = (flags_ & kPackSourceBoxes) ? std::uint64_t{boxesCount} * kSourceBoxSize : 0;
+    if (x.flags & kPackInBetweens) {
+        const std::uint64_t boxesSize = (x.flags & kPackSourceBoxes) ? std::uint64_t{boxesCount} * kSourceBoxSize : 0;
         const std::uint64_t size = std::uint64_t{inBetweensCount} * kInBetweenSize;
         if (!within(boxesOffset, boxesSize) || !within(boxesOffset + boxesSize, size)) {
             throw FormatError("image pack: in-betweens past the end of the file");
@@ -516,7 +518,7 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
         readAt(file_, boxesOffset + boxesSize, bytes);
         ByteReader b(bytes, "image pack in-betweens");
-        inBetweens_.reserve(inBetweensCount);
+        x.inBetweens.reserve(inBetweensCount);
         for (std::uint32_t i = 0; i < inBetweensCount; ++i) {
             PackInBetween between;
             between.from = b.u32();
@@ -526,29 +528,39 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
             if (!goodInBetween(between, count)) {
                 throw FormatError("image pack: bad in-between " + std::to_string(i));
             }
-            inBetweens_.push_back(between);
+            x.inBetweens.push_back(between);
         }
-        std::ranges::sort(inBetweens_, InBetweenOrder{});
+        std::ranges::sort(x.inBetweens, InBetweenOrder{});
+    }
+    index_ = std::move(made);
+}
+
+ImagePackReader::ImagePackReader(const std::filesystem::path& path, std::shared_ptr<const ImagePackIndex> index)
+    : file_(path, std::ios::binary), index_(std::move(index))
+{
+    std::uint64_t fileSize = 0;
+    if (openHeader(file_, path, fileSize) != index_->header || fileSize != index_->fileSize) {
+        throw FormatError(pathUtf8(path) + " isn't the image pack its index was read from any more");
     }
 }
 
 std::span<const PackInBetween> ImagePackReader::inBetweens(std::uint32_t from, std::uint32_t to) const
 {
-    const auto range = std::ranges::equal_range(inBetweens_, std::pair{from, to}, {},
+    const auto range = std::ranges::equal_range(index_->inBetweens, std::pair{from, to}, {},
                                                 [](const PackInBetween& b) { return std::pair{b.from, b.to}; });
     return {range.begin(), range.end()};
 }
 
-std::string_view ImagePackReader::name(std::size_t index) const
+std::string_view ImagePackIndex::name(std::size_t index) const
 {
-    const PackEntry& e = entries_.at(index);
-    return std::string_view(names_).substr(e.nameOffset, e.nameLength);
+    const PackEntry& e = entries.at(index);
+    return std::string_view(names).substr(e.nameOffset, e.nameLength);
 }
 
 std::vector<std::uint8_t> ImagePackReader::readStored(std::size_t index)
 {
-    const PackEntry& e = entries_.at(index);
-    if (e.present() && (e.offset > fileSize_ || e.storedSize > fileSize_ - e.offset)) {
+    const PackEntry& e = index_->entries.at(index);
+    if (e.present() && (e.offset > index_->fileSize || e.storedSize > index_->fileSize - e.offset)) {
         throw FormatError("image pack: slot " + std::to_string(index) + " runs past the end of the file");
     }
     std::vector<std::uint8_t> stored(e.present() ? e.storedSize : 0);
@@ -560,7 +572,7 @@ std::vector<std::uint8_t> ImagePackReader::readStored(std::size_t index)
 
 std::optional<PackImage> ImagePackReader::read(std::size_t index, bool verify, bool blocksOnly)
 {
-    const PackEntry& e = entries_.at(index);
+    const PackEntry& e = index_->entries.at(index);
     if (!e.present()) {
         return std::nullopt;
     }
@@ -653,17 +665,17 @@ std::optional<PackImage> ImagePackReader::read(std::size_t index, bool verify, b
 }
 
 // Each normalised name's first filled slot, indexed once from the names as read.
-long ImagePackReader::find(std::string_view name) const
+long ImagePackIndex::find(std::string_view name) const
 {
-    std::call_once(index_->made, [&] {
-        for (std::size_t i = 0; i < entries_.size(); ++i) {
-            if (entries_[i].present()) {
-                index_->byName.try_emplace(normalizeName(this->name(i)), static_cast<std::uint32_t>(i));
+    std::call_once(named_, [&] {
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (entries[i].present()) {
+                byName_.try_emplace(normalizeName(this->name(i)), static_cast<std::uint32_t>(i));
             }
         }
     });
-    const auto it = index_->byName.find(util::RawImageName{name});
-    return it == index_->byName.end() ? -1 : static_cast<long>(it->second);
+    const auto it = byName_.find(util::RawImageName{name});
+    return it == byName_.end() ? -1 : static_cast<long>(it->second);
 }
 
 // ------------------------------------------------------------------------------------ writer

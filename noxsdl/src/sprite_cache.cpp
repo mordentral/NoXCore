@@ -1432,7 +1432,7 @@ void SpriteCache::setPack(std::unique_ptr<nox::video::ImagePackReader> pack, con
     }
     if (pack_ && !path.empty()) {
         const int threads = ImageDecoder::defaultThreads();
-        decoder_ = std::make_unique<ImageDecoder>(path, threads);
+        decoder_ = std::make_unique<ImageDecoder>(path, pack_->index(), threads);
         SDL_Log("image pack: HD images decoded on %d worker thread%s%s", threads, threads == 1 ? "" : "s",
                 placeholders_ ? " (the originals drawn till they're in: --hd-placeholders)" : "");
     }

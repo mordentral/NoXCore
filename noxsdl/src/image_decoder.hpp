@@ -1,5 +1,5 @@
 // The image pack's images decoded off the drawing thread: a few worker threads, each with its own
-// ImagePackReader on the pack, read and decompress an image and make what its textures are made
+// ImagePackReader on the pack (all on one index, SpriteCache's), read and decompress an image and make what its textures are made
 // from (the image's levels, each half the one before, tinted or in one colour as asked; a BC7
 // image's levels as the pack stores them, nothing decoded). The drawing thread takes the results
 // between frames and only makes and uploads the textures (SpriteCache): the session's and each
@@ -148,8 +148,9 @@ struct DecodeLimits {
 
 class ImageDecoder {
 public:
-    /// Starts `threads` workers on the pack at `pack` (each opens its own reader).
-    ImageDecoder(std::filesystem::path pack, int threads, DecodeLimits limits = {});
+    /// Starts `threads` workers on the pack at `pack`, its index already read (each opens its own reader on it).
+    ImageDecoder(std::filesystem::path pack, std::shared_ptr<const nox::video::ImagePackIndex> index, int threads,
+                 DecodeLimits limits = {});
     ~ImageDecoder();
     ImageDecoder(const ImageDecoder&) = delete;
     ImageDecoder& operator=(const ImageDecoder&) = delete;
@@ -218,6 +219,7 @@ private:
     void run();
 
     std::filesystem::path path_;
+    std::shared_ptr<const nox::video::ImagePackIndex> index_;
     const DecodeLimits limits_;
     mutable std::mutex mutex_;
     std::condition_variable wake_;
