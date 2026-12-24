@@ -1150,12 +1150,20 @@ void MapView::listDoors()
     }
 }
 
+namespace {
+
+/// drawSprite's pivot when there's none: the image's own middle.
+constexpr float kNoPivot = std::numeric_limits<float>::quiet_NaN();
+
+} // namespace
+
 void MapView::drawSprite(SDL_Renderer* renderer, SpriteCache& sprites, const Camera& camera, const Sprite& s,
                          float x, float y, Rgb light, float clipLeft, float clipRight, std::uint8_t alpha,
                          bool bloom, float clipBottom, std::uint8_t look, std::int32_t image, float drawScale, float pivotX,
-                         float pivotY) const
+                         float pivotY, bool frame) const
 {
-    SDL_FRect dst = camera.toScreen(x + s.offsetX, y + s.offsetY, s.width, s.height);
+    SDL_FRect dst = frame ? camera.frameToScreen(x, y, s.offsetX, s.offsetY, s.width, s.height)
+                          : camera.toScreen(x + s.offsetX, y + s.offsetY, s.width, s.height);
     if (drawScale != 1.0f) {
         // (A mode's draw scale: about its drawable's pivot, or without one the image's middle.)
         drawscale::Point pivot{dst.x + dst.w / 2, dst.y + dst.h / 2};
@@ -1754,7 +1762,7 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
                        inFloor ? Rgb{255, 255, 255} : e.light ? *e.light : light.on(e.litAs, e.lightX, e.lightY),
                        -1e9f, 1e9f,
                        item.alpha >= 0 ? static_cast<std::uint8_t>(item.alpha) : e.alpha, e.bloom && !inFloor, e.clipBottom,
-                       e.pendingLook, e.pendingImage, e.scale, e.pivotX, e.pivotY);
+                       e.pendingLook, e.pendingImage, e.scale, e.pivotX, e.pivotY, !e.sightArt || playsFrames(*e.sightArt));
             if (e.notesImage && e.drawnImage) {
                 noteImage(*e.drawnImage, *e.sprite, e.sightZ);
             }
@@ -1780,7 +1788,8 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
             const std::int32_t image = pictureOf(o, ref, sprites);
             if (const Sprite* s = colours ? sprites.tinted(image, *colours) : sprites.get(image)) {
                 drawSprite(renderer, sprites, camera, *s, o.x - o.art->halfWidth, o.y - o.art->halfHeight - o.art->z,
-                           light.on({o.art, o.x, o.y}, o.x, o.y), -1e9f, 1e9f, alpha);
+                           light.on({o.art, o.x, o.y}, o.x, o.y), -1e9f, 1e9f, alpha, false, 1e9f, 0, -1, 1.0f, kNoPivot, kNoPivot,
+                           playsFrames(*o.art));
             }
         }
         return;
@@ -1821,7 +1830,7 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
                    -1e9f, 1e9f,
                    item.alpha >= 0 ? static_cast<std::uint8_t>(item.alpha) : std::uint8_t{255},
                    (o.art->classes & nox::things::ObjectClass::Light) != 0 && !inFloor, // light sources bloom
-                   1e9f, o.look, o.look ? sprites.indexOf(*image) : -1);
+                   1e9f, o.look, o.look ? sprites.indexOf(*image) : -1, 1.0f, kNoPivot, kNoPivot, playsFrames(*o.art));
         if (o.art->fades) {
             noteImage(o.drawn, *s, 0);
         }

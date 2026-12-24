@@ -120,6 +120,15 @@ struct TypeArt {
     bool nameRound = false;
 };
 
+/// Whether it's drawn frame by frame (Camera::frameToScreen), not as a picture of its own: that one's
+/// edges stay on whole pixels, so pieces set side by side meet (Camera::toScreen).
+inline bool playsFrames(const TypeArt& art)
+{
+    using Kind = nox::things::DrawKind;
+    return art.draw.kind != Kind::Static &&
+           (art.draw.kind != Kind::Random || art.drawFn == DrawFn::Slave || art.drawFn == DrawFn::Boulder);
+}
+
 /// A door's leaf for each of its 32 angles (the exe's table): from the door's position to this
 /// offset, 32 units long, stepping 11.25 degrees from north-west. DoorDraw draws image[angle].
 SDL_Point doorLeaf(std::uint8_t angle);

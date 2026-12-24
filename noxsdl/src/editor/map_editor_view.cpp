@@ -296,7 +296,7 @@ void MapEditor::renderMap()
         for (const auto& o : liveOver_) {
             const Sprite* s = o.colours ? ctx_.sprites->tinted(o.image, *o.colours) : ctx_.sprites->get(o.image);
             if (!s) continue;
-            const SDL_FRect dst = camera_.toScreen(o.x + s->offsetX, o.y + s->offsetY, s->width, s->height);
+            const SDL_FRect dst = camera_.frameToScreen(o.x, o.y, s->offsetX, s->offsetY, s->width, s->height);
             const SDL_FRect src{0, 0, s->imageWidth(), s->rect.h};
             s->scale = s->hd ? SDL_SCALEMODE_LINEAR : camera_.artScaleMode();
             SDL_SetTextureColorMod(s->texture, 255, 255, 255);

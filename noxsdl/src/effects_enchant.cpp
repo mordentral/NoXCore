@@ -79,7 +79,7 @@ SDL_Point offsetFor(const std::array<SDL_Point, 9>& table, std::uint8_t dir)
 void drawSpriteAt(SDL_Renderer* renderer, const Camera& camera, const Sprite& s, float x, float y, SDL_Color mod,
                   std::uint8_t alpha)
 {
-    const SDL_FRect dst = camera.toScreen(x + s.offsetX, y + s.offsetY, s.width, s.height);
+    const SDL_FRect dst = camera.frameToScreen(x, y, s.offsetX, s.offsetY, s.width, s.height);
     s.scale = s.hd ? SDL_SCALEMODE_LINEAR : camera.artScaleMode();
     SDL_SetTextureColorMod(s.texture, mod.r, mod.g, mod.b);
     SDL_SetTextureAlphaMod(s.texture, alpha);

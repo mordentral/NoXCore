@@ -170,7 +170,7 @@ void MapEditor::drawSimpleMap(const std::vector<MapView::SceneSprite>& ghosts)
             g.draw(ctx_.renderer, camera_);
         } else if (g.sprite) {
             const Sprite& s = *g.sprite;
-            const SDL_FRect dst = camera_.toScreen(g.x + static_cast<float>(s.offsetX), g.y + static_cast<float>(s.offsetY), s.width, s.height);
+            const SDL_FRect dst = camera_.frameToScreen(g.x, g.y, s.offsetX, s.offsetY, s.width, s.height);
             const SDL_FRect src{0, 0, s.imageWidth(), s.rect.h};
             s.scale = s.hd ? SDL_SCALEMODE_LINEAR : camera_.artScaleMode();
             SDL_SetTextureColorMod(s.texture, 255, 255, 255);

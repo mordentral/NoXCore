@@ -169,7 +169,7 @@ std::vector<LightSource> crystalFloorLights(std::span<const CrystalTile> tiles)
 
 void drawManaHalo(SDL_Renderer* renderer, const Camera& camera, const Sprite& halo, float x, float y, float strength, float clipLeft, float clipRight)
 {
-    SDL_FRect dst = camera.toScreen(x + halo.offsetX, y + halo.offsetY, halo.width, halo.height);
+    SDL_FRect dst = camera.frameToScreen(x, y, halo.offsetX, halo.offsetY, halo.width, halo.height);
     // (A wall seen in part has its halo there alone.)
     const float left = std::max(dst.x, (clipLeft - camera.left()) * camera.zoom);
     const float right = std::min(dst.x + dst.w, (clipRight - camera.left()) * camera.zoom);

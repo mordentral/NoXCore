@@ -700,12 +700,13 @@ private:
     /// columns [clipLeft, clipRight]. `look`: a session's pending look (its alpha, and the pending
     /// shader or, without it, the CPU's copy of video.bag image `image`). `scale`: drawn that much
     /// larger about world (pivotX, pivotY) (NaN: the image's middle; a mode's draw scale; 1 as it is).
+    /// `frame`: one frame of an animation (Camera::frameToScreen).
     /// (With dynamic shadows' relief it's noted too, as what stand_ says it is.)
     void drawSprite(SDL_Renderer* renderer, SpriteCache& sprites, const Camera& camera, const Sprite& s, float x,
                     float y, Rgb light, float clipLeft = -1e9f, float clipRight = 1e9f, std::uint8_t alpha = 255,
                     bool bloom = false, float clipBottom = 1e9f, std::uint8_t look = 0, std::int32_t image = -1,
                     float scale = 1.0f, float pivotX = std::numeric_limits<float>::quiet_NaN(),
-                    float pivotY = std::numeric_limits<float>::quiet_NaN()) const;
+                    float pivotY = std::numeric_limits<float>::quiet_NaN(), bool frame = false) const;
     /// Without line of sight: whether a wall is a front wall seen from (eyeX, eyeY), drawn last and
     /// translucent (drawBlack's rule, for every wall in view). With it, the sight says.
     bool frontWall(const nox::map::Wall& w, float eyeX, float eyeY) const;

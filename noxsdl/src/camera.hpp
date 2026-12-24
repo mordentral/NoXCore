@@ -29,6 +29,26 @@ struct Camera {
     /// Screen rectangle for a world rectangle, with edges snapped to whole pixels.
     SDL_FRect toScreen(float wx, float wy, float ww, float wh) const
     {
+        const SDL_FPoint a = pixelAt(wx, wy);
+        const SDL_FPoint b = pixelAt(static_cast<double>(wx) + ww, static_cast<double>(wy) + wh);
+        return {a.x, a.y, b.x - a.x, b.y - a.y};
+    }
+
+    /// Screen rectangle for one frame of an animation: `offsetX`, `offsetY` and its size from the
+    /// world point (wx, wy) all its frames share, that point alone snapped to a whole pixel. The
+    /// frames are cropped to different sizes: with their edges snapped (toScreen) each would be
+    /// stretched its own way at a zoom between whole ones, and what stands still in them (a torch's
+    /// pole under its flame) would shift up to a pixel as it plays. At a whole zoom, the same as toScreen.
+    SDL_FRect frameToScreen(float wx, float wy, float offsetX, float offsetY, float ww, float wh) const
+    {
+        const SDL_FPoint a = pixelAt(wx, wy);
+        return {a.x + offsetX * zoom, a.y + offsetY * zoom, ww * zoom, wh * zoom};
+    }
+
+private:
+    /// The whole screen pixel a world point is on.
+    SDL_FPoint pixelAt(double wx, double wy) const
+    {
         // In doubles, a hair over: many edges fall exactly on a pixel (a whole world unit at a
         // zoom like 1.25 or 1.5), and a camera on whole screen pixels sits at fractions of a unit
         // a float can't hold, so float rounding put each edge on either side of its pixel as the
@@ -37,11 +57,7 @@ struct Camera {
         const double z = zoom;
         const double l = static_cast<double>(x) - viewWidth / (2 * z);
         const double t = static_cast<double>(y) - viewHeight / (2 * z);
-        const auto x0 = static_cast<float>(std::floor((wx - l) * z + kHair));
-        const auto y0 = static_cast<float>(std::floor((wy - t) * z + kHair));
-        const auto x1 = static_cast<float>(std::floor((static_cast<double>(wx) + ww - l) * z + kHair));
-        const auto y1 = static_cast<float>(std::floor((static_cast<double>(wy) + wh - t) * z + kHair));
-        return {x0, y0, x1 - x0, y1 - y0};
+        return {static_cast<float>(std::floor((wx - l) * z + kHair)), static_cast<float>(std::floor((wy - t) * z + kHair))};
     }
 };
 
