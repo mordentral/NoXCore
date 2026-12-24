@@ -83,7 +83,7 @@ Sun::~Sun()
     }
 }
 
-void Sun::begin(Rgb map, Rgb ambient, float cover, int darkness, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial,
+void Sun::begin(Rgb map, Rgb ambient, float cover, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial,
                 const std::array<float, 4>& view)
 {
     shines_ = false;
@@ -111,8 +111,7 @@ void Sun::begin(Rgb map, Rgb ambient, float cover, int darkness, double time, co
         const float moon = kMoon[i] * (1 - day) * std::min(shown / 25, 1.0f);
         const float full = own * std::lerp(kMoonlit[i], kSunny[i], day);
         const float lit = full + moon;
-        const float shade = full * (1 - lightshadow::taken(std::lerp(kNight[i], kShady[i], day), darkness)) +
-                            moon * (1 - lightshadow::taken(kNoMoon, darkness));
+        const float shade = full * (1 - std::lerp(kNight[i], kShady[i], day)) + moon * (1 - kNoMoon);
         light_[i] = (lit - shade) * left;
         less_[i] = (own - shade) * left;
     }
@@ -180,7 +179,7 @@ float Sun::open(float x, float y) const
     return std::lerp(std::lerp(cell(ix, iy), cell(ix + 1, iy), fx), std::lerp(cell(ix, iy + 1), cell(ix + 1, iy + 1), fx), fy);
 }
 
-std::array<float, 3> Sun::at(float x, float y, float low, float high) const
+std::array<float, 4> Sun::at(float x, float y, float low, float high) const
 {
     const float open = gathered_ ? this->open(x, y) : 0;
     if (!(open > 0)) {
@@ -210,9 +209,11 @@ std::array<float, 3> Sun::at(float x, float y, float low, float high) const
         lit *= 1 - 0.85f * part * (1 - smooth(0.5f, 1, across / wide));
     });
     lit *= 1 - clouds_ * cloud(x - drift_[0], y - drift_[1]);
-    std::array<float, 3> out{};
+    std::array<float, 4> out{};
+    constexpr std::array<float, 3> kBright{0.3f, 0.59f, 0.11f};
     for (std::size_t i = 0; i < 3; ++i) {
-        out[i] = (light_[i] * lit - less_[i]) * open * 255;
+        out[i] = (light_[i] - less_[i]) * open * 255;
+        out[3] += (light_[i] * lit - less_[i]) * open * 255 * kBright[i];
     }
     return out;
 }

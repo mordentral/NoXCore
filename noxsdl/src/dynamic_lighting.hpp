@@ -47,7 +47,7 @@ struct DynamicLighting {
     // Options' and the console's:
     int ambientLight = 100;     ///< Ambient Light: how much of the map's own there is, percent
     bool autoAmbientOn = false; ///< Auto Ambient: autoAmbient's instead
-    int shadowDarkness = lightshadow::kDefaultDarkness; ///< Shadows: how dark they are, percent (lightshadow::taken)
+    int shadowDarkness = lightshadow::kDefaultDarkness; ///< Shadows: how dark they are, percent (lightshadow::deep)
     LightLooks looks;           ///< the extra looks: which are on
 
     AutoAmbient autoAmbient;

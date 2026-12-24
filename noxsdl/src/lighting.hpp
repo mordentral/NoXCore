@@ -299,7 +299,7 @@ private:
     static void add(Accum& p, const Resolved& l, float amount, bool summed = false);
     /// Such a sum, of one colour, as it's shown; `clear`: what it would be without the things' shadows; `hot`: setHot's,
     /// for that colour; `deep`: Look's.
-    static float eased(float sum, float clear, float ambient, float hot, float deep);
+    static float eased(float sum, float ambient, float hot);
 
     int originI_ = 0; ///< lattice index of grid column 0 (world x = 23 * i - 11)
     int originJ_ = 0;

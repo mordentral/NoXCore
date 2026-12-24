@@ -661,6 +661,36 @@ cut 132132 0 52 20 2 dark 24
 cut 132134 0 0 32 44
 cut 132134 0 44 17 9
 cut 132134 0 44 32 10 dark 16
+# And the stones themselves, whose sides those shadows used to hide: the tallest is cut off straight down its left
+# side, square at the foot, so it gets a round one; and blades of grass and specks as dark as the shadow go.
+cut 132115 0 105 1 8
+cut 132115 0 113 2 7
+cut 132115 0 120 3 6
+cut 132115 0 126 4 5
+cut 132115 0 131 5 4
+cut 132115 0 135 6 3
+cut 132115 0 138 8 3
+cut 132115 0 141 10 2
+cut 132115 0 143 12 2
+cut 132115 0 145 14 2
+cut 132115 0 147 16 2
+cut 132115 0 149 18 2
+cut 132115 0 151 20 2
+cut 132115 0 153 22 1
+cut 132115 0 154 24 1
+cut 132115 63 22 2 13
+cut 132116 0 119 8 17
+cut 132117 0 137 4 5
+cut 132118 0 82 5 10
+cut 132120 0 85 3 14
+cut 132121 47 1 1 1
+cut 132121 52 2 2 1
+cut 132121 55 3 4 1
+cut 132121 61 4 3 1
+cut 132121 0 64 7 36
+cut 132122 0 93 6 17
+cut 132123 0 87 2 6
+cut 132133 0 83 4 6
 
 # What's picked up, and what's walked through: crops, plants, rubble, things breaking.
 colour BlackFlag animation 8 8 8          # (its cloth is black)

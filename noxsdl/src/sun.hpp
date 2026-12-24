@@ -32,19 +32,19 @@ public:
     Sun& operator=(const Sun&) = delete;
 
     /// A new frame. `map`: the map's own light, `ambient`: that as it's shown (the slider, the weather). `cover`: how much
-    /// of the sky the weather hides, 0-1. `darkness`: of the shade, percent (lightshadow::taken). `open`: the map's cells under the sky (outdoors::find), another `serial` for others.
+    /// of the sky the weather hides, 0-1. `open`: the map's cells under the sky (outdoors::find), another `serial` for others.
     /// With none of them in `view` (left, top, right, bottom: what's drawn and lit) there's no sun this frame.
-    void begin(Rgb map, Rgb ambient, float cover, int darkness, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial,
+    void begin(Rgb map, Rgb ambient, float cover, double time, const std::vector<std::uint8_t>& open, std::uint64_t serial,
                const std::array<float, 4>& view);
     /// Whether it lights anything in view.
     bool shines() const { return shines_; }
 
     /// As SkyLight's, for its shadows.
     void gather(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters, ShadowOutlines* outlines);
-    /// Its light added to the lights' sum over the view, the render target: less than none in the shade.
+    /// Its light added to the lights' sum over the view, the render target; to its alpha less than none in the shade.
     void add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur);
-    /// The same at a place, 0-255, for something from `low` to `high` over the floor there.
-    std::array<float, 3> at(float x, float y, float low, float high) const;
+    /// The same at a place, 0-255, for something from `low` to `high` over the floor there: the colour, and the alpha's.
+    std::array<float, 4> at(float x, float y, float low, float high) const;
     /// For the relief, after add(): how much light it is there (0), and that times its way across (1) or down (2).
     void addWay(SDL_Renderer* renderer, const Camera& camera, int which);
 

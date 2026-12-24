@@ -39,6 +39,10 @@ SDL_BlendMode added();
 SDL_BlendMode addedWhole();
 /// What's drawn taken from the colour there; the alpha there kept.
 SDL_BlendMode takenAway();
+/// The same, its alpha taken too.
+SDL_BlendMode takenAwayWhole();
+/// The alpha there times what's drawn's; the colour there kept.
+SDL_BlendMode alphaMultiplied();
 /// Twice what's there times what's drawn: a half leaves it as it is.
 SDL_BlendMode twiceMultiplied();
 

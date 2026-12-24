@@ -120,7 +120,7 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
     Sun* const sun = d.sun.get();
     if (sun) {
         const auto& sky = app.view->openSky(); // (worked out here if it's not yet, and its number with it)
-        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, d.shadowDarkness, time, sky, app.view->openSkySerial(),
+        sun->begin(mapAmbient, ambient, weather ? weather->cover() : 0, time, sky, app.view->openSkySerial(),
                    {app.camera.left() - LightMap::kViewMargin, app.camera.top() - LightMap::kViewMargin, app.camera.right() + LightMap::kViewMargin,
                     app.camera.bottom() + LightMap::kViewMargin});
     }

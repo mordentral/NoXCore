@@ -86,7 +86,7 @@ void BounceLight::pass(SDL_Renderer* renderer, SDL_Texture* from, SDL_Texture* t
     SDL_SetGPURenderState(renderer, nullptr);
 }
 
-void BounceLight::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* sum, const std::array<std::uint8_t, 3>& ambient)
+void BounceLight::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* sum, SDL_GPURenderState* lights, const std::array<std::uint8_t, 3>& ambient)
 {
     if (!state_ || !floor_.texture || !targets(renderer, camera)) {
         return;
@@ -109,8 +109,18 @@ void BounceLight::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture*
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     const SDL_FRect seen = place(view);
-    SDL_SetTextureBlendMode(sum, added()); // (not its alpha, which is what shadows take: here it tells the walls)
-    SDL_RenderTexture(renderer, sum, nullptr, &seen);
+    SDL_SetTextureBlendMode(sum, added()); // (not its alpha: here that tells the walls)
+    // (By fx_light_shadow, which tells what it's for by the alpha.)
+    const auto over = [&](SDL_Texture* texture, const SDL_FRect& at, float what) {
+        const SDL_FColor c{1, 1, 1, what};
+        const float right = at.x + at.w, bottom = at.y + at.h;
+        const SDL_Vertex corners[4] = {{{at.x, at.y}, c, {0, 0}}, {{right, at.y}, c, {1, 0}}, {{right, bottom}, c, {1, 1}}, {{at.x, bottom}, c, {0, 1}}};
+        constexpr int kQuad[6] = {0, 1, 2, 0, 2, 3};
+        SDL_SetGPURenderState(renderer, lights);
+        SDL_RenderGeometry(renderer, texture, corners, 4, kQuad, 6);
+        SDL_SetGPURenderState(renderer, nullptr);
+    };
+    over(sum, seen, -3);
     SDL_SetRenderDrawBlendMode(renderer, takenAway());
     SDL_SetRenderDrawColor(renderer, ambient[0], ambient[1], ambient[2], 255);
     SDL_RenderFillRect(renderer, nullptr);
@@ -148,10 +158,10 @@ void BounceLight::add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture*
     pass(renderer, light_[0], gathered_, false, camera);
     pass(renderer, gathered_, light_[1], true, camera);
     SDL_SetRenderTarget(renderer, sum);
-    SDL_SetTextureBlendMode(light_[1], added());
+    SDL_SetTextureBlendMode(light_[1], addedWhole());
     const SDL_FRect at = world();
     const SDL_FRect whole{(at.x - camera.left()) * camera.zoom, (at.y - camera.top()) * camera.zoom, at.w * camera.zoom, at.h * camera.zoom};
-    SDL_RenderTexture(renderer, light_[1], nullptr, &whole);
+    over(light_[1], whole, -4);
     SDL_SetTextureBlendMode(sum, sumWas);
     SDL_SetRenderTarget(renderer, previous);
     done_ = true;

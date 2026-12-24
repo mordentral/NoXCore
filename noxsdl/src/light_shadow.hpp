@@ -243,8 +243,8 @@ void pack(const CutTexels& cut, std::span<std::uint16_t, 4> out);
 /// Options' Shadows slider: how dark they are, percent. The strengths in the code are what they have at the default; at 40
 /// they're twice as strong, at 100 five times: what one leaves of its light is taken to that power.
 inline constexpr int kDefaultDarkness = 20;
-/// How much of its light a shadow takes at `darkness` that takes `part` of it at the default.
-float taken(float part, int darkness);
+/// That power (Look::deep).
+constexpr float deep(int darkness) { return static_cast<float>(darkness) / kDefaultDarkness; }
 
 /// The shader's settings (fx_light_shadow's Look).
 struct Look {

@@ -59,11 +59,6 @@ constexpr float kRadians = 2 * SDL_PI_F / 65536; // of a cone's 16-bit angles
 // of a shadow's length its far end fades over.
 constexpr lightshadow::Look kLook{.softness = 2, .objectStrength = 0.8f, .tip = 0.5f};
 
-float deepAt(int darkness)
-{
-    return static_cast<float>(darkness) / lightshadow::kDefaultDarkness;
-}
-
 // The lattice index at or before a world coordinate (left of it, or above it).
 int latticeFloor(float world)
 {
@@ -349,20 +344,20 @@ void LightMap::add(Accum& p, const Resolved& l, float amount, bool summed)
     p.b = std::clamp(p.b + l.color[2] * amount, 0.0f, most);
 }
 
-float LightMap::eased(float sum, float clear, float ambient, float hot, float deep)
+float LightMap::eased(float sum, float ambient, float hot)
 {
     // (fx_light_shadow's, for the sprites: change both)
     const float room = 255 - ambient;
-    float shown = clear;
+    float shown = sum;
     if (room <= 0) {
-        shown = std::min(clear, 255.0f);
-    } else if (clear - ambient > room * kEased) {
-        const float x = (clear - ambient) / room;
+        shown = std::min(sum, 255.0f);
+    } else if (sum - ambient > room * kEased) {
+        const float x = (sum - ambient) / room;
         const float left = (1 - kEased) * room + hot * 255;
         shown = hot > 0 ? ambient + room * kEased + left * (1 - std::exp((kEased - x) * room / left))
                         : ambient + room * (1 - (1 - kEased) * std::exp((kEased - x) / (1 - kEased)));
     }
-    return clear > 0 ? std::min(shown * (sum < clear ? std::pow(std::max(sum / clear, 1e-4f), deep) : 1.0f), 255.0f) : 0.0f;
+    return shown;
 }
 
 template <class Shares, class Sky, class FromSun>
@@ -372,7 +367,8 @@ Rgb LightMap::sumAt(float x, float y, bool everyLight, Shares&& shares, Sky&& sk
     // lights whose bucket holds the point can reach it (the rest are skipped below anyway), in
     // the same order; outside the buckets, every light.
     Accum p{float(ambient_[0]), float(ambient_[1]), float(ambient_[2])};
-    float taken = 0; // (what the things' shadows take, how bright it is)
+    const auto bright = [](const auto& c) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; };
+    float left = bright(ambient_); // (how bright it is with the things' shadows; `p` is without them)
     const auto light = [&](const Resolved& l) {
         const float dx = l.x - x;
         const float dy = l.y - y;
@@ -383,13 +379,9 @@ Rgb LightMap::sumAt(float x, float y, bool everyLight, Shares&& shares, Sky&& sk
             return;
         }
         const float amount = amountAt(l, d2, shadowsBuilt_) * part;
-        if (!shadowsBuilt_ || l.row == 0 || amount <= 0) {
-            add(p, l, amount, shadowsBuilt_);
-            return;
-        }
-        const lightshadow::Shares got = shares(l);
-        add(p, l, amount * got.both(), true);
-        taken += (0.3f * l.color[0] + 0.59f * l.color[1] + 0.11f * l.color[2]) * amount * got.walls * (1 - got.objects);
+        const lightshadow::Shares got = shadowsBuilt_ && l.row != 0 && amount > 0 ? shares(l) : lightshadow::Shares{1, 1};
+        add(p, l, amount * got.walls, shadowsBuilt_);
+        left = std::max(left + bright(l.color) * amount * (l.anti ? -1.0f : got.both()), 0.0f);
     };
     bool inside = false;
     const auto near = bucketAt(x, y, inside);
@@ -406,19 +398,21 @@ Rgb LightMap::sumAt(float x, float y, bool everyLight, Shares&& shares, Sky&& sk
         if (skySource_) {
             if (const float part = sky(); part > 0) {
                 p = {p.r + skySource_->color[0] * 255 * part, p.g + skySource_->color[1] * 255 * part, p.b + skySource_->color[2] * 255 * part};
+                left += bright(skySource_->color) * 255 * part;
             }
         }
         if (sun_) {
-            const std::array<float, 3> more = sun();
-            p = {std::max(p.r + more[0], 0.0f), std::max(p.g + more[1], 0.0f), std::max(p.b + more[2], 0.0f)};
+            const std::array<float, 4> more = sun();
+            p = {p.r + more[0], p.g + more[1], p.b + more[2]};
+            left = std::max(left + more[3], 0.0f);
         }
+        const float share = std::pow(std::clamp(left / std::max(bright(std::array{p.r, p.g, p.b}), 1e-2f), 1e-4f, 1.0f), look_.deep);
         // (Magic's blue and green go hardly past the art's brightness, as in fx_light_shadow.)
-        const Accum clear{p.r + taken, p.g + taken, p.b + taken};
-        const float other = std::max({clear.g - ambient_[1], clear.b - ambient_[2], 0.0255f});
-        const float warm = std::clamp(((clear.r - ambient_[0]) / other - 0.25f) * 2, 0.0f, 1.0f);
+        const float other = std::max({p.g - ambient_[1], p.b - ambient_[2], 0.0255f});
+        const float warm = std::clamp(((p.r - ambient_[0]) / other - 0.25f) * 2, 0.0f, 1.0f);
         const float hot = hot_ * (0.15f + 0.85f * warm);
-        p = {eased(p.r, clear.r, ambient_[0], hot, look_.deep), eased(p.g, clear.g, ambient_[1], hot, look_.deep),
-             eased(p.b, clear.b, ambient_[2], hot, look_.deep)};
+        const auto shown = [&](float sum, float ambient) { return std::min(eased(sum, ambient, hot) * share, 255.0f); };
+        p = {shown(p.r, ambient_[0]), shown(p.g, ambient_[1]), shown(p.b, ambient_[2])};
     }
     return {static_cast<std::uint8_t>(p.r), static_cast<std::uint8_t>(p.g), static_cast<std::uint8_t>(p.b)};
 }
@@ -565,7 +559,7 @@ void LightMap::setShadows(SDL_Renderer* renderer, SDL_GPUShader* shader)
         return;
     }
     look_ = kLook;
-    look_.deep = deepAt(darkness_);
+    look_.deep = lightshadow::deep(darkness_);
     setLook();
 }
 
@@ -590,7 +584,7 @@ void LightMap::setDarkness(int darkness)
 {
     if (shadows() && darkness_ != darkness) {
         darkness_ = darkness;
-        look_.deep = deepAt(darkness);
+        look_.deep = lightshadow::deep(darkness);
         setLook();
     }
 }
@@ -743,7 +737,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     }
     ambientShaded_ = darkness_ > 0 && !shaded.empty() && std::ranges::max(ambient_) > 0;
     if (ambientShaded_) {
-        ambientShade_.gather({{}, SkyLight::kPaintedX, SkyLight::kPaintedY, SkyLight::kPainted, kShadeTip, kShadeHighest, kShadeFeet, kShade, darkness_}, {}, shaded, outlines);
+        ambientShade_.gather({{}, SkyLight::kPaintedX, SkyLight::kPaintedY, SkyLight::kPainted, kShadeTip, kShadeHighest, kShadeFeet, kShade}, {}, shaded, outlines);
     }
     if (shadowRows_ <= 1) {
         shadowsBuilt_ = shadowRows_ == 1; // (No light has a row, but they add up as in the frames where one has.)
@@ -1036,20 +1030,29 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
     SDL_Texture* skyLit = summed && skySource_ ? sky_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
     SDL_Texture* shadeLit = summed && ambientShaded_ ? ambientShade_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
     // Each light's quad adds its colour into the target (or takes it away for an anti-light); alpha is left alone,
-    // but for the float target's: what the things' shadows take adds up in it.
-    // (The float target doesn't clamp at 0 either: black over an anti-light, whichever is lighter.)
+    // but for the float target's: how bright it is with the things' shadows, which the colour is without.
+    // (The float target doesn't clamp at 0 either: nothing over an anti-light, whichever is more.)
     static const SDL_BlendMode atLeast = SDL_ComposeCustomBlendMode(
-        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM, SDL_BLENDFACTOR_ZERO,
-        SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM, SDL_BLENDFACTOR_ONE,
+        SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM);
 
     constexpr int kQuad[6] = {0, 1, 2, 0, 2, 3};
     SDL_Texture* previous = SDL_GetRenderTarget(renderer);
     SDL_SetRenderTarget(renderer, summed ? sum_ : target_);
-    SDL_SetRenderDrawColorFloat(renderer, ambient_[0] / 255.0f, ambient_[1] / 255.0f, ambient_[2] / 255.0f, summed ? 0.0f : 1.0f);
+    SDL_SetRenderDrawColorFloat(renderer, ambient_[0] / 255.0f, ambient_[1] / 255.0f, ambient_[2] / 255.0f,
+                                summed ? (0.3f * ambient_[0] + 0.59f * ambient_[1] + 0.11f * ambient_[2]) / 255 : 1.0f);
     SDL_RenderClear(renderer);
     SDL_GPURenderState* const state = shadowsBuilt_ ? shadowState_ : perPixel_;
     SDL_SetGPURenderState(renderer, state);
     const SDL_BlendMode adding = summed ? addedWhole() : added();
+    // A sky light and its shadows over the view, by the same shader, which tells them by the alpha.
+    const auto overView = [&](SDL_Texture* texture, SDL_BlendMode mode, float r, float g, float b) {
+        const SDL_FColor c{r, g, b, -4};
+        const float right = static_cast<float>(w), bottom = static_cast<float>(h);
+        const SDL_Vertex v[4] = {{{0, 0}, c, {0, 0}}, {{right, 0}, c, {1, 0}}, {{right, bottom}, c, {1, 1}}, {{0, bottom}, c, {0, 1}}};
+        SDL_SetTextureBlendMode(texture, mode);
+        SDL_RenderGeometry(renderer, texture, v, 4, kQuad, 6);
+    };
     // The ambient light's shadows. The faint glows of creatures and items are brightest right at their feet, where
     // theirs start: they're darkened with it. (Not with an anti-light about, which takes from the lights before it.)
     const bool glowsFirst = shadeLit && std::ranges::none_of(resolved_, &Resolved::anti);
@@ -1062,10 +1065,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         drawQuads(renderer, adding);
     }
     if (shadeLit) {
-        SDL_SetGPURenderState(renderer, nullptr);
-        SDL_SetTextureBlendMode(shadeLit, SDL_BLENDMODE_MOD);
-        SDL_RenderTexture(renderer, shadeLit, nullptr, nullptr);
-        SDL_SetGPURenderState(renderer, state);
+        overView(shadeLit, alphaMultiplied(), 1, 1, 1);
     }
     for (const Resolved& l : resolved_) {
         if (l.whole <= 0 || (glowsFirst && l.glow)) {
@@ -1077,7 +1077,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         }
         addQuad(l, camera, shadowsBuilt_ ? static_cast<float>(l.row) : 0.0f);
         if (l.anti) {
-            drawQuads(renderer, takenAway());
+            drawQuads(renderer, summed ? takenAwayWhole() : takenAway());
             if (summed) {
                 addQuad(l, camera, 0);
                 for (SDL_Vertex& corner : vertices_) {
@@ -1094,16 +1094,11 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         SDL_SetGPURenderState(renderer, shadowState_);
     }
     if (skyLit) {
-        SDL_SetGPURenderState(renderer, nullptr);
-        SDL_SetTextureBlendMode(skyLit, added());
-        SDL_SetTextureColorModFloat(skyLit, skySource_->color[0], skySource_->color[1], skySource_->color[2]);
-        SDL_RenderTexture(renderer, skyLit, nullptr, nullptr);
-        SDL_SetTextureColorModFloat(skyLit, 1, 1, 1);
-        SDL_SetGPURenderState(renderer, shadowState_);
+        overView(skyLit, addedWhole(), skySource_->color[0], skySource_->color[1], skySource_->color[2]);
     }
     if (bounce_ && summed) {
         SDL_SetGPURenderState(renderer, nullptr);
-        bounce_->add(renderer, camera, sum_, ambient_);
+        bounce_->add(renderer, camera, sum_, shadowState_, ambient_);
         SDL_SetGPURenderState(renderer, shadowState_);
     }
     SDL_SetRenderTarget(renderer, previous);

@@ -499,11 +499,6 @@ struct Window {
 
 } // namespace
 
-float taken(float part, int darkness)
-{
-    return 1 - std::pow(1 - part, static_cast<float>(darkness) / kDefaultDarkness);
-}
-
 float wallShare(ConstRow row, float x, float y, float from)
 {
     const Window w(x, y);

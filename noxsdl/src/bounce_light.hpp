@@ -34,8 +34,8 @@ public:
     void begin(std::span<const lightshadow::Segment> walls);
     /// The floor as it was drawn, unlit: `src` of `texture` lies at `world`.
     void floor(SDL_Texture* texture, const SDL_FRect& src, const SDL_FRect& world);
-    /// Works it out from the lights' `sum` over the view and adds it to that.
-    void add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* sum, const std::array<std::uint8_t, 3>& ambient);
+    /// Works it out from the lights' `sum` over the view and adds it to that. `lights`: their shader's state (fx_light_shadow).
+    void add(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* sum, SDL_GPURenderState* lights, const std::array<std::uint8_t, 3>& ambient);
 
     /// For the relief: this frame's, and the world it covers. Null: none.
     SDL_Texture* light() const { return done_ ? light_[1] : nullptr; }

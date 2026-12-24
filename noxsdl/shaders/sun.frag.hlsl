@@ -1,5 +1,6 @@
-// Dynamic shadows' sun and moon (sun.cpp), added to the lights' sum over the view: its light less its shadows and the
-// clouds', less what's taken off the map's own light, where the sky is open. Or, for the relief, the light's ways.
+// Dynamic shadows' sun and moon (sun.cpp), added to the lights' sum over the view: its light, less what's taken off the map's
+// own light, where the sky is open; and in the alpha how bright that is less its shadows and the clouds' (fx_light_shadow).
+// Or, for the relief, the light's ways.
 
 Texture2D u_texture : register(t0, space2); // its shadows over the view: white where it shines
 Texture2D u_open : register(t1, space2);    // the map's cells: white under the open sky
@@ -34,7 +35,8 @@ float4 main(PSInput input) : SV_Target0
     const float open = u_open.Sample(u_openSampler, world / u_drift.z).r;
     const float lit = u_texture.Sample(u_sampler, input.v_uv).r * (1.0 - u_light.a * cloud(world - u_drift.xy));
     if (u_less.a < 0.5) {
-        return float4((u_light.rgb * lit - u_less.rgb) * open, 0.0);
+        const float3 kBright = float3(0.3, 0.59, 0.11);
+        return float4((u_light.rgb - u_less.rgb) * open, dot(u_light.rgb * lit - u_less.rgb, kBright) * open);
     }
     const float3 light = u_light.rgb * lit * open;
     if (u_less.a < 1.5) {

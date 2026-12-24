@@ -28,18 +28,13 @@ void SkyLight::release()
     }
 }
 
-float SkyLight::drawn(float part) const
-{
-    return darkest_ > 0 ? lightshadow::taken(part * source_.strength, source_.darkness) / darkest_ : 0.0f;
-}
-
 // A convex face of a shadow.
 void SkyLight::face(std::initializer_list<SDL_FPoint> corners, float far)
 {
     const int first = static_cast<int>(solid_.size());
     for (const SDL_FPoint& p : corners) {
         const bool last = static_cast<int>(solid_.size()) - first + 2 >= static_cast<int>(corners.size());
-        solid_.push_back({p, {0, 0, 0, last ? drawn(far) : 1.0f}, {0, 0}});
+        solid_.push_back({p, {0, 0, 0, last ? far : 1.0f}, {0, 0}});
     }
     for (int i = 2; i < static_cast<int>(corners.size()); ++i) {
         solidIndices_.insert(solidIndices_.end(), {first, first + i - 1, first + i});
@@ -59,7 +54,7 @@ void SkyLight::foot(const lightshadow::Caster& c, float top)
         for (const Part& b : kAcross) {
             const float side = b.at * c.radius;
             solid_.push_back({{c.x + source_.dirX * a.at - source_.dirY * side, c.y + source_.dirY * a.at + source_.dirX * side},
-                              {0, 0, 0, drawn(source_.feet * a.dark * b.dark)},
+                              {0, 0, 0, source_.feet * a.dark * b.dark},
                               {0, 0}});
         }
     }
@@ -76,7 +71,6 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
                       ShadowOutlines* outlines)
 {
     source_ = source;
-    darkest_ = lightshadow::taken(source.strength, source.darkness);
     walls_ = walls;
     lightshadow::index(wallCells_, walls);
     solid_.clear();
@@ -103,7 +97,7 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
                     continue;
                 }
                 const int first = static_cast<int>(masks_.size());
-                const auto dark = [&](float h) { return part * drawn(std::lerp(1.0f, source.tip, c.lies ? 0.0f : std::clamp(h / std::max(seen->top, 1.0f), 0.0f, 1.0f))); };
+                const auto dark = [&](float h) { return part * std::lerp(1.0f, source.tip, c.lies ? 0.0f : std::clamp(h / std::max(seen->top, 1.0f), 0.0f, 1.0f)); };
                 const auto at = [&](float u, float h) {
                     return c.lies ? SDL_FPoint{c.x + u + source.dirX * lightshadow::kLies, c.y - h + source.dirY * lightshadow::kLies}
                                   : SDL_FPoint{c.x - source.dirY * u + dx * h, c.y + source.dirX * u + dy * h};
@@ -179,8 +173,8 @@ SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Te
         SDL_RenderGeometry(renderer, atlas, onScreen_.data(), static_cast<int>(onScreen_.size()), maskIndices_.data(), static_cast<int>(maskIndices_.size()));
         SDL_SetTextureBlendMode(atlas, atlasWas);
     }
-    if (darkest_ < 1) {
-        SDL_SetRenderDrawColorFloat(renderer, 1, 1, 1, 1 - darkest_);
+    if (source_.strength < 1) {
+        SDL_SetRenderDrawColorFloat(renderer, 1, 1, 1, 1 - source_.strength);
         SDL_RenderFillRect(renderer, nullptr);
     }
     SDL_SetRenderDrawBlendMode(renderer, was);

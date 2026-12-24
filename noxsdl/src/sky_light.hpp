@@ -37,8 +37,7 @@ public:
         float tip = 1;                ///< how much of a shadow is left at its far end
         float highest = kHighest;     ///< the highest a wedge's thing counts as
         float feet = 0;               ///< how dark the shade is that an outline's thing has under it, 0-1 (foot())
-        float strength = 1;           ///< how much of it a shadow takes, at the default darkness
-        int darkness = lightshadow::kDefaultDarkness; ///< Options' (lightshadow::taken)
+        float strength = 1;           ///< how much of it a shadow takes, at the default darkness (lightshadow::kDefaultDarkness)
     };
     /// The painted shadows' way, one long, and how far they go for each unit of height.
     static constexpr float kPaintedX = -0.97f, kPaintedY = -0.243f, kPainted = 1.3f;
@@ -55,15 +54,12 @@ public:
     float share(float x, float y, float low, float high) const;
 
 private:
-    /// How opaque a shadow of `part` of the whole strength is drawn, under what `darkest_` then leaves of it.
-    float drawn(float part) const;
     /// The shade under a thing whose outline is thin at the feet: from under it a little way along its shadow, soft all round.
     void foot(const lightshadow::Caster& c, float top);
     /// `far`: how much of the shadow its last two corners have.
     void face(std::initializer_list<SDL_FPoint> corners, float far = 1);
 
     Source source_;
-    float darkest_ = 1; ///< how much the darkest shadow takes
     std::span<const lightshadow::Segment> walls_;
     lightshadow::Cells wallCells_;
     std::vector<SDL_Vertex> solid_, masks_; ///< world units till they're drawn; the masks' texture coordinates the atlas's
