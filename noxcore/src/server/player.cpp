@@ -143,8 +143,11 @@ bool setPlayerState(World& world, ServerObject& unit, std::uint8_t state, std::u
         if (sound != 0 && p.state != state) {
             playSound(world, sound, unit);
         }
-        // (Dying or dead clear two exe player fields, and a recoil sets the second to the frame: nothing
-        // here reads them.)
+        // (Dying or dead clear a second exe player field, and a recoil sets it to the frame: nothing
+        // here reads it.)
+        if (state == 3 || state == 4) {
+            p.shocked = 0;
+        }
     }
     if (p.state != state) {
         p.previousState = p.state;
@@ -222,6 +225,7 @@ void mapChangePlayer(Fight& fight, ServerObject& unit, bool keep)
     if (p.modWatch) {
         observeClear(fight, unit);
     }
+    p.shocked = 0;
     p.stateFrame = fight.frame;
 }
 
@@ -1758,6 +1762,9 @@ void updatePlayer(ServerObject& unit, std::uint32_t frame, const PlayerAnimation
         }
     } else {
         --p.hurtLookWait;
+    }
+    if (p.shocked != 0) { // (updatePlayer)
+        --p.shocked;
     }
     // (updatePlayer) Its stamina comes back.
     if (!(unit.flags & ObjFlag::Dead) && p.stamina < 100) {

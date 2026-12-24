@@ -1110,8 +1110,10 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
         if (dmg == 0) {
             dmg = 1;
         }
-        // (A player's shock twitch: not yet.) An NPC's field523 = 2.
-        if (!t.player && (t.classes & oc::Monster) && (t.subclasses & 0x10u) && t.monster) {
+        // It twitches in the updates of the next two frames (the host's records).
+        if (t.player) {
+            t.player->shocked = 2;
+        } else if ((t.classes & oc::Monster) && (t.subclasses & 0x10u) && t.monster) {
             t.monster->field523 = 2;
         }
     }

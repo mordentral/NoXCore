@@ -258,6 +258,7 @@ struct PlayerControl {
     std::u16string name;
     std::string serial;
     std::uint8_t hurtLookWait = 0;    ///< frames till the next look (7 after a cry)
+    std::uint16_t shocked = 0;        ///< frames left it may be shown twitching (2 at each hurt by electricity)
     bool running = false;         ///< this frame's choice (Plr_UpdateState's)
     std::uint32_t strength = 0;   ///< (a network game's: its class's best)
     std::uint8_t level = 10;      ///< Player->Level: a solo game's stats grow with it (1-10)
