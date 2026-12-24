@@ -76,6 +76,9 @@ void Updater::beforeStart(const fs::path& exeDir, const std::vector<fs::path>& p
         if (const fs::path masks = shadowMasksOf(pack); up::applyStagedPack(masks)) {
             SDL_Log("update: its shadow masks put in place: %s", nox::pathUtf8(masks).c_str());
         }
+        if (const std::uint64_t bytes = up::cleanPackDownload(pack) + up::cleanPackDownload(shadowMasksOf(pack))) {
+            SDL_Log("update: an unfinished HD images download removed (%s bytes): %s", std::to_string(bytes).c_str(), nox::pathUtf8(pack).c_str());
+        }
     }
     if (!exeDir.empty() && !up::cleanWorkFolder(exeDir)) {
         SDL_Log("update: %s couldn't all be removed (tried again at the next start)", nox::pathUtf8(exeDir / up::kWorkFolder).c_str());

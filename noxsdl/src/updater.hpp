@@ -39,7 +39,8 @@ public:
     static constexpr std::uint64_t kGateMs = 4000;
 
     /// At start, before anything opens the HD pack: a pack staged by an update put in place (each of
-    /// `packs`), and the last update's leftovers removed from `exeDir`.
+    /// `packs`), what a download of one cut off left beside it removed, and the last update's
+    /// leftovers removed from `exeDir`.
     static void beforeStart(const std::filesystem::path& exeDir, const std::vector<std::filesystem::path>& packs);
     /// The check started, for the package in `exeDir` (its updateloc.txt), the HD pack `hdPack` in
     /// use (empty: none, no HD offer); null without an updateloc.txt that reads.

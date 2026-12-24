@@ -740,6 +740,31 @@ bool applyStagedPack(const fs::path& pack)
     return true;
 }
 
+std::uint64_t cleanPackDownload(const fs::path& pack)
+{
+    const auto beside = [](fs::path p, const char* ending) {
+        p += ending;
+        return p;
+    };
+    const fs::path staged = stagedPack(pack);
+    std::vector<fs::path> files{beside(pack, ".zip"), beside(pack, ".zip.part"), beside(staged, ".part")};
+    std::error_code ec;
+    if (!fs::exists(beside(staged, ".ok"), ec)) {
+        files.push_back(staged);
+    }
+    std::uint64_t bytes = 0;
+    for (const fs::path& f : files) {
+        if (!fs::is_regular_file(f, ec)) {
+            continue;
+        }
+        const std::uintmax_t size = fs::file_size(f, ec);
+        if (const bool sized = !ec; fs::remove(f, ec) && sized) {
+            bytes += size;
+        }
+    }
+    return bytes;
+}
+
 std::optional<Version> packVersion(const fs::path& pack)
 {
     std::error_code ec;

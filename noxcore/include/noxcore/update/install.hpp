@@ -68,6 +68,11 @@ std::filesystem::path stagedPack(const std::filesystem::path& pack);
 /// At start, before `pack` is opened: a staged pack put in its place (the old one removed). True
 /// when one was.
 bool applyStagedPack(const std::filesystem::path& pack);
+/// At start, after applyStagedPack: what a pack's download left when the program ended in the middle
+/// of it (its zip, whole or part, its part unpacked, or a staged pack never marked whole) removed. A
+/// staged pack marked whole stays, and so do files another running copy is still writing on Windows
+/// (held open). The bytes removed.
+std::uint64_t cleanPackDownload(const std::filesystem::path& pack);
 /// The release `pack` is (its file's date; none when there's no file): an HD release is newer when
 /// its version's date is after it.
 std::optional<Version> packVersion(const std::filesystem::path& pack);
