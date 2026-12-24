@@ -2,40 +2,36 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-23-3
+build = 2026-12-24
 
 [en]
 title = NoX Core 1.0.2
-- Dynamic shadows, made by smacks: walls and doors stop the light, and people, creatures and objects cast shadows that move with it
-- You turn them on in Options, on the Lighting page. Sunlight, bounced light, mist and more can be added one by one
-- Items that time out on the ground fade away again
-- Online: you stay logged in to XWIS while you play, and others can see which game you are in
-- Map editor: an outline shows where the map ends, and opening or closing a mod no longer crashes it
-- The intro movies show in full screen
+- Torches, candles and other animated objects no longer wobble
+- The HD image pack is updated: steadier flags, candles, lanterns, treasure and orbs
+- Hosts can start matches and manage teams from the console, thanks to Devouring-One
+- Objects no longer blink when a map swaps them, like the flames in the Gauntlet
+- Also new in 1.0.2: dynamic shadows by smacks. Turn them on in Options, on the Lighting page
 
 [ru]
 title = NoX Core 1.0.2
-- Динамические тени, автор — smacks: стены и двери останавливают свет, а люди, существа и предметы отбрасывают тени, которые движутся вместе с ним
-- Включаются они в настройках, на странице «Освещение». Солнечный и отражённый свет, туман и другое можно добавить по отдельности
-- Предметы, пролежавшие на земле свой срок, снова плавно исчезают
-- Игра по сети: во время игры вы остаётесь в сети XWIS, и другие видят, в какой вы игре
-- Редактор карт: рамка показывает, где кончается карта, а открытие и закрытие мода больше не приводит к вылету
-- Вступительные ролики показываются и в полноэкранном режиме
+- Факелы, свечи и другие анимированные предметы больше не дрожат
+- Обновлён пакет HD-изображений: флаги, свечи, фонари, сокровища и сферы больше не мерцают
+- Хозяин игры может запускать матчи и управлять командами из консоли — спасибо Devouring-One
+- Предметы больше не мигают, когда карта заменяет один другим, как пламя в Испытании
+- Ещё новое в 1.0.2: динамические тени, автор — smacks. Включаются в настройках, на странице «Освещение»
 
 [ko]
 title = NoX Core 1.0.2
-- 동적 그림자(제작: smacks): 벽과 문이 빛을 막고, 사람과 생물, 물건의 그림자가 빛을 따라 움직입니다
-- 옵션의 조명 페이지에서 켤 수 있습니다. 햇빛, 반사광, 안개 등도 하나씩 더할 수 있습니다
-- 바닥에 놓인 채 시간이 다 된 아이템이 다시 서서히 사라집니다
-- 온라인: 게임 중에도 XWIS 로그인이 유지되고, 어느 게임에 있는지 다른 사람에게 보입니다
-- 맵 에디터: 맵이 끝나는 곳에 테두리가 보이고, 모드를 열거나 닫을 때 더 이상 튕기지 않습니다
-- 인트로 영상이 전체 화면에서도 나옵니다
+- 횃불, 촛불 등 움직이는 물체가 더 이상 흔들리지 않습니다
+- HD 이미지 팩이 업데이트되었습니다: 깃발, 촛불, 랜턴, 보물, 구슬이 더 안정적으로 보입니다
+- 호스트가 콘솔에서 경기를 시작하고 팀을 관리할 수 있습니다. Devouring-One 님께 감사드립니다
+- 맵이 물체를 바꿀 때 더 이상 깜박이지 않습니다(예: 건틀릿의 불꽃)
+- 1.0.2의 새 기능: 동적 그림자(제작: smacks). 옵션의 조명 페이지에서 켤 수 있습니다
 
 [zh]
 title = NoX Core 1.0.2
-- 动态阴影，由 smacks 制作：墙壁和门会挡住光，人物、生物和物品的影子会随光移动
-- 在选项的“光照”页中开启。阳光、反射光、薄雾等效果可以逐个添加
-- 地上到时间的物品会重新慢慢淡出
-- 联机：游戏时会保持 XWIS 登录，其他人能看到你在哪个游戏里
-- 地图编辑器：边框标出地图的尽头，打开或关闭模组时不再崩溃
-- 全屏模式下也能看到开场动画
+- 火把、蜡烛和其他会动的物体不再晃动
+- 高清图像包已更新：旗帜、蜡烛、提灯、财宝和宝珠更加稳定
+- 主机可以在控制台中开始比赛和管理队伍，感谢 Devouring-One
+- 地图替换物体时不再闪烁，例如试炼中的火焰
+- 1.0.2 的其他新内容：动态阴影，由 smacks 制作，在选项的“光照”页中开启
