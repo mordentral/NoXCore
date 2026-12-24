@@ -168,6 +168,12 @@ public:
     /// (CliNet_OnPacket's MSG_FX_MANA_BOMB_CANCEL, updDrawManabombCharge, which read it each
     /// time). Looked up again only when the file or the flags change (call it each frame).
     void setGameData(const nox::things::GameData* data, std::uint32_t gameFlags);
+    /// The newest active beam from this caster with a visible target.
+    struct BeamTarget {
+        std::uint16_t netCode = 0;
+        SDL_FPoint at{};
+    };
+    std::optional<BeamTarget> beamTargetOf(std::uint16_t caster) const;
     std::size_t size() const
     {
         return sparks_.size() + animations_.size() + particles_.size() + rays_.size() + orbs_.size() +
@@ -579,6 +585,13 @@ private:
     std::uint32_t puffSeed_ = 1;
     std::vector<Spawner> spawners_;
     std::vector<Ray> rays_;
+    /// Track duration messages independently of drawing (Plasma has no ray).
+    struct Channel {
+        std::uint8_t kind = 0;
+        std::uint16_t from = 0;
+        std::uint16_t to = 0;
+    };
+    std::vector<Channel> channels_;
     std::vector<BeamLight> beamLights_;
     std::uint32_t beamLightsMade_ = 0;
     double beamLightsAt_ = 0; ///< time_ when they were last moved

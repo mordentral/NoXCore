@@ -47,6 +47,10 @@ struct PlayState {
     std::uint64_t castUntilMs = 0;
     std::optional<WorldPoint> castAt;
     std::optional<std::uint16_t> castTarget;
+    /// Estimated release of a creature cast. Consumed once, or superseded by a live beam.
+    std::uint64_t faceFromMs = 0;
+    /// Preserve the last stationary turn through idle target changes, without tracking a former target.
+    std::optional<std::uint8_t> castFacing;
 
     /// What A takes now: a drawable or a useable map object, with the hand it gets.
     struct Interact {
@@ -75,6 +79,8 @@ struct PlayState {
         castUntilMs = 0;
         castAt.reset();
         castTarget.reset();
+        faceFromMs = 0;
+        castFacing.reset();
         interact.reset();
         hasPointer = false;
     }

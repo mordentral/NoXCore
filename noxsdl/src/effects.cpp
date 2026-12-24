@@ -106,6 +106,7 @@ void Effects::clear()
     puffs_.clear();
     spawners_.clear();
     rays_.clear();
+    channels_.clear();
     beamLights_.clear();
     manaCharges_.clear();
     manaBursts_.clear();
