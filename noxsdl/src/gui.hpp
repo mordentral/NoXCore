@@ -378,6 +378,7 @@ public:
     /// An image by name (thing.bin's named images; animations play), at its own offset; (noxcpp) a
     /// name none of them has, the hosted mod's picture of that name (Resources::modImage).
     void image(const std::string& name, int x, int y);
+    void imageAlpha(const std::string& name, int x, int y, Uint8 alpha);
     /// (noxcpp) The same darkened, `dim` set (a greyed control's: Window::dimDisabled); else as image.
     void image(const std::string& name, int x, int y, bool dim);
     /// (noxsdl's) The same `widen` units wider: its left and right thirds as drawn, its middle third
@@ -435,7 +436,8 @@ void drawFrame(Painter& p, int x, int y, int width, int height);
 struct Slide {
     Window* window = nullptr;
     SDL_Point from{}, to{};
-    int speedIn = 0, speedOut = 0; ///< game units a frame, along y (and x)
+    SDL_Point origin{}; ///< where the current leg began, including a reversal
+    std::optional<std::uint64_t> startMs;
     SDL_Point speedInXY{}, speedOutXY{};
     bool out = false;
     bool done = false;
@@ -518,7 +520,7 @@ public:
         return painter(nullptr, width, height).toLayout(x, y);
     }
 
-    /// Steps the slides (30 a second).
+    /// Position the slides at the current render time.
     void update(std::uint64_t nowMs);
     void draw(SDL_Renderer* renderer, int width, int height);
     /// (noxcpp) One top-level window alone (and the pad's focus): the start-up's message box on black.
@@ -557,7 +559,6 @@ private:
     Navigator nav_;
     std::function<bool(int)> tabs_;
     bool padNav_ = true;
-    std::uint64_t lastStepMs_ = 0;
     Placement placement_;
     Painter painter(SDL_Renderer* renderer, int width, int height) const;
 };

@@ -375,7 +375,7 @@ struct App {
     /// The menus' pointer sparks (mainloop), stepped 30 times a second; a press since
     /// the last step counts even if it's let go already.
     std::unique_ptr<ScreenParticles> shellSparks;
-    std::uint64_t shellSparkMs = 0;
+    std::uint64_t shellSparkTick = 0;
     bool shellPressed = false;
     std::unique_ptr<QuitMenu> quitMenu;                 ///< in game, on Escape
     std::unique_ptr<ServerOptions> serverOptions;       ///< the host's Server Settings (Gameplay Controls)

@@ -494,7 +494,7 @@ private:
     std::filesystem::path windowDir_;
     void drawBackground(gui::Window& w, gui::Painter& p);
     MenuEyes eyes_; ///< the eyes behind the menu, stepped 30 times a second
-    std::uint64_t eyesStepMs_ = 0;
+    std::optional<std::uint64_t> eyesTick_;
     std::filesystem::path gameDir_;
     std::filesystem::path saveDir_;
     std::filesystem::path saveRoot_;
