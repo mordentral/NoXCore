@@ -233,13 +233,16 @@ void Effects::rainSprites(std::vector<MapView::SceneSprite>& out)
         };
         out.push_back(std::move(s));
     }
+    const float t = pausedDraw_.blend(stepBlend());
     for (RainOrb& o : rainOrbs_) {
         // A glow with a streak up to where it was a frame ago, and a white dot.
         const SDL_Color glowColor = o.blue ? SDL_Color{0, 0, 255, 255} : SDL_Color{200, 200, 200, 255};
-        const SDL_FPoint p{static_cast<float>(o.x), static_cast<float>(o.y - o.z)};
-        const SDL_FPoint was{p.x, static_cast<float>(o.y - o.prevZ)};
+        const float dz = static_cast<float>(o.z - o.prevZ);
+        const float z = static_cast<float>(o.prevZ) + dz * t;
+        const SDL_FPoint p{static_cast<float>(o.x), static_cast<float>(o.y) - z};
+        const SDL_FPoint was{p.x, p.y + dz};
         MapView::SceneSprite s{static_cast<float>(o.y), p.x, p.y, nullptr, p.x, static_cast<float>(o.y)};
-        tag(s, o.fade, art_.get(rainOrbArts_[o.blue ? 1 : 0], o.blue ? "RainOrbBlue" : "RainOrbWhite"), static_cast<float>(o.z));
+        tag(s, o.fade, art_.get(rainOrbArts_[o.blue ? 1 : 0], o.blue ? "RainOrbBlue" : "RainOrbWhite"), z);
         s.draw = [this, p, was, glowColor, size = o.size](SDL_Renderer* renderer, const Camera& camera) {
             fxdraw::glow(renderer, camera, glowTexture(renderer), p.x, p.y, glowColor, static_cast<float>(size + 4),
                          5 << 5);
