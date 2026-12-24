@@ -1689,8 +1689,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         }
     };
     const auto group = scene::groups(std::span<const Item>(items), [](const Item& i) { return i.sortY; });
-    for (std::size_t i = decalsInFloor ? group.decalsEnd : group.hangingsEnd; i < group.floorEnd; ++i) {
-        drawItem(items[i]);
+    for (std::size_t i = group.hangingsEnd; i < group.floorEnd; ++i) {
+        if (!decalsInFloor || i >= group.decalsEnd || decalStands(items[i], sprites)) {
+            drawItem(items[i]);
+        }
     }
     for (const nox::map::Wall* w : backWalls) {
         drawWall(*w);
@@ -1728,6 +1730,12 @@ void MapView::prepareSceneObject(const Object& o, SpriteCache& sprites) const
     }
 }
 
+bool MapView::decalStands(const SceneItem& item, SpriteCache& sprites) const
+{
+    const TypeArt* const art = !withoutShadows_ ? nullptr : item.object ? item.object->art : item.extra ? item.extra->litAs.art : nullptr;
+    return art && castsSlightly(*art, sprites);
+}
+
 void MapView::drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const
 {
     const auto group = scene::groups(std::span<const SceneItem>(sceneItems_), [](const SceneItem& i) { return i.sortY; });
@@ -1740,7 +1748,9 @@ void MapView::drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, Spri
     }
     SceneLight unlit(*this, sprites, nullptr, camera.x, camera.y);
     for (std::size_t i = group.hangingsEnd; i < group.decalsEnd; ++i) {
-        drawSceneThing(renderer, camera, sprites, sceneItems_[i], unlit, true);
+        if (!decalStands(sceneItems_[i], sprites)) {
+            drawSceneThing(renderer, camera, sprites, sceneItems_[i], unlit, true);
+        }
     }
 }
 

@@ -37,8 +37,8 @@ public:
         float tip = 1;                ///< how much of a shadow is left at its far end
         float highest = kHighest;     ///< the highest a wedge's thing counts as
         float feet = 0;               ///< how dark the shade is that an outline's thing has under it, 0-1 (foot())
-        float strength = 1;           ///< how much of it a shadow takes, at kNormalDarkness
-        int darkness = lightshadow::kNormalDarkness; ///< Options' (lightshadow::taken)
+        float strength = 1;           ///< how much of it a shadow takes, at the default darkness
+        int darkness = lightshadow::kDefaultDarkness; ///< Options' (lightshadow::taken)
     };
     /// The painted shadows' way, one long, and how far they go for each unit of height.
     static constexpr float kPaintedX = -0.97f, kPaintedY = -0.243f, kPainted = 1.3f;

@@ -857,9 +857,12 @@ private:
     mutable std::vector<const nox::map::Wall*> frontWalls_;
     /// sortScene made the lists for the next drawScene (which clears it).
     mutable bool sceneSorted_ = false;
-    /// drawFloor drew the sorted scene's floor decals into the floor (drawScene leaves them out).
+    /// drawFloor drew the sorted scene's floor decals into the floor (drawScene leaves out all but decalStands' ones).
     mutable bool decalsInFloor_ = false;
-    /// The sorted scene's floor decals drawn on `camera` (drawFloor's target's), unlit: the floor's
+    /// Whether a floor decal throws a shadow of its own (a plant, dynamic shadows on): lit with the floor it would be in
+    /// it, so drawScene draws it, lit as what stands is.
+    bool decalStands(const SceneItem& item, SpriteCache& sprites) const;
+    /// The sorted scene's other floor decals drawn on `camera` (drawFloor's target's), unlit: the floor's
     /// light goes over them after.
     void drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const;
     class SceneLight; ///< the light on what the scene draws, and where each is looked at for it (map_view.cpp)

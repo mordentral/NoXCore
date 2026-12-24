@@ -17,13 +17,13 @@ constexpr float kDirX = SkyLight::kPaintedX;
 constexpr float kDirY = SkyLight::kPaintedY;
 constexpr float kDay = SkyLight::kPainted;
 constexpr float kCrown = 0.2f; // how wide a tree's crown is to each side, for each unit of height
-// Times the map's light, in the sun; and how much of that the shade takes at kNormalDarkness.
+// Times the map's light, in the sun; and how much of that the shade takes at the default darkness.
 constexpr std::array<float, 3> kSunny{1.2f, 1.15f, 1.03f};
-constexpr std::array<float, 3> kShady{0.8f, 0.795f, 0.72f};
+constexpr std::array<float, 3> kShady{0.725f, 0.722f, 0.65f};
 constexpr std::array<float, 3> kMoonlit{1.12f, 1.14f, 1.16f};
-constexpr std::array<float, 3> kNight{0.6f, 0.59f, 0.56f};
+constexpr std::array<float, 3> kNight{0.554f, 0.544f, 0.509f};
 constexpr std::array<float, 3> kMoon{0.05f, 0.062f, 0.078f}; // and this on top, once there's any light at all
-constexpr float kNoMoon = 0.95f; // how much of that the shade takes, as kShady
+constexpr float kNoMoon = 0.86f; // how much of that the shade takes, as kShady
 constexpr float kClouds = 0.55f; // how much of it one keeps off
 constexpr float kDriftX = 0.7f;  // world units a game frame
 constexpr float kDriftY = 0.25f;
