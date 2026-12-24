@@ -492,7 +492,9 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
     tf.step = std::exchange(s.pendingStep, 0);
     static const int kAction = InputBindings::control("Action");
     const bool attacking = app.input && app.input->held(kAction);
-    if (lean || r.aim || r.flick || tf.step != 0 || attacking) {
+    // The player's own word on where to look, over a cast's.
+    const bool steered = lean || r.aim || r.flick || tf.step != 0 || attacking;
+    if (steered) {
         s.castFacing.reset();
     }
     const auto before = s.target;
@@ -535,7 +537,10 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
             turnSprite = s.castTarget;
         }
     }
-    if (!chanting && turnTo && !lean) {
+    if (steered) {
+        turnTo.reset();
+    }
+    if (!chanting && turnTo) {
         castAim = turnTo; // (standing, the cursor kept on it: a Lightning looks there first for its next)
         castSprite = turnSprite;
     }
