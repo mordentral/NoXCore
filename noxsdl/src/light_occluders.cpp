@@ -90,6 +90,12 @@ bool shadowOfCaster(const TypeArt& art, ThingArt& types, SpriteCache& sprites)
     return *art.castersShadow;
 }
 
+bool onlyCastersShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites)
+{
+    // (The masks have a shadow to take out only of those with something left after it.)
+    return shadowOfCaster(art, types, sprites) && !(art.still && sprites.hasPaintedShadow(sprites.indexOf(*art.still)));
+}
+
 const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const TypeArt& art)
 {
     const auto [it, fresh] = shapes_.try_emplace(&art);

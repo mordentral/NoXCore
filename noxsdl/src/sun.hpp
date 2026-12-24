@@ -1,8 +1,8 @@
 // Dynamic shadows' sun and moon (light_looks.hpp): under the open sky (outdoors.hpp) a part of the map's own light, which
 // is the same everywhere, comes from one way instead. Trees, walls and creatures throw long shadows that way
-// (sky_light.hpp), what the light falls on is a little brighter and warmer than the map's light alone, the shade a little
+// (sky_light.hpp), what the light falls on is a little brighter and warmer than the map's light alone, the shade a good deal
 // darker and cooler, and the shade of clouds drifts over. A bright map has the sun, a dark one a faint blue moon; one that's
-// black stays black. All in all a place is about as bright as it was.
+// black stays black.
 //
 // (This is the map's own light being shaded, which nothing else here does.)
 //

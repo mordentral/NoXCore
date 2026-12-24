@@ -905,7 +905,8 @@ void MapView::sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<
 
 bool MapView::goesWithoutShadow(const Object& o, SpriteCache& sprites) const
 {
-    return withoutShadows_ && o.look == 0 && castsShadow(*o.art, sprites) && !lies(*o.art, 0, o.xStatus);
+    return withoutShadows_ && o.look == 0 && (castsShadow(*o.art, sprites) || shadowOfCaster(*o.art, *art_, sprites)) &&
+           !lies(*o.art, 0, o.xStatus);
 }
 
 std::int32_t MapView::pictureOf(const Object& o, const nox::things::ImageRef& ref, SpriteCache& sprites) const
@@ -1444,7 +1445,7 @@ void MapView::sortScene(const Camera& camera, SpriteCache& sprites, std::span<co
         if (hiddenWhileOff(*o.art, o.enabled)) {
             continue; // (an unlit candle, a sign turned off; VISIBLE_ENABLE gears are drawn standing still)
         }
-        if (withoutShadows_ && shadowOfCaster(*o.art, *art_, sprites)) {
+        if (withoutShadows_ && onlyCastersShadow(*o.art, *art_, sprites)) {
             continue; // (its caster has one of its own)
         }
         if (!objectNear(o.x, o.y) || (liveCodes && liveCodes->contains(o.extent))) {

@@ -440,7 +440,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     // shadow painted into it.
     const bool dynamicShadows = dynamicShadowsOn(app);
     const auto withoutShadow = [&](const TypeArt& a, const nox::client::Drawable& d) {
-        return dynamicShadows && !(d.buffs & kEnchantInvisible) && castsShadow(a, *app.sprites) && !lies(a, d.animState, d.xStatus);
+        return dynamicShadows && !(d.buffs & kEnchantInvisible) &&
+               (castsShadow(a, *app.sprites) || shadowOfCaster(a, *app.art, *app.sprites)) && !lies(a, d.animState, d.xStatus);
     };
     const auto picture = [&](const nox::things::ImageRef& image, const TypeArt& a, const nox::client::Drawable& d, bool tinted) {
         const std::int32_t index = app.sprites->indexOf(image);
@@ -461,7 +462,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         if (!a || hiddenWhileOff(*a, d.enabled, client.world().game().gameFlags) || a->editorOnly) {
             continue;
         }
-        if (dynamicShadows && shadowOfCaster(*a, *app.art, *app.sprites)) {
+        if (dynamicShadows && onlyCastersShadow(*a, *app.art, *app.sprites)) {
             continue; // (its caster has one of its own)
         }
         // A player or creature the server hasn't updated for over 5 frames isn't drawn:

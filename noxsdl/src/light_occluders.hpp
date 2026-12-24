@@ -10,7 +10,7 @@
 // What casts one is drawn without the shadow painted into its picture (SpriteCache::withoutShadow), and
 // has a faint dark patch on the floor under it, the size of its extent, or it would seem to float where
 // only the map's ambient light falls. A few things' painted shadows are objects of their own, which
-// aren't drawn then (shadowOfCaster). A creature, a tree or a pole throws its outline (shadow_outlines.hpp).
+// aren't drawn then (shadowOfCaster), or only what else is in their picture. A creature, a tree or a pole throws its outline (shadow_outlines.hpp).
 #pragma once
 
 #include "light_shadow.hpp"
@@ -36,9 +36,12 @@ class ThingArt;
 
 /// Whether things of this type cast a shadow in the lights (the doors aside, whose leaf is a wall).
 bool castsShadow(const TypeArt& art, SpriteCache& sprites);
-/// Whether this type is nothing but the shadow of one that casts its own (StreetLamp1Shadow, which
-/// maps lay beside a StreetLamp1): not drawn with dynamic shadows.
+/// Whether this type is the shadow of one that casts its own (StreetLamp1Shadow, which maps lay
+/// beside a StreetLamp1): with dynamic shadows its picture goes without the shadow painted into it too.
 bool shadowOfCaster(const TypeArt& art, ThingArt& types, SpriteCache& sprites);
+/// One whose picture is nothing else, so that it isn't drawn at all. (A standing stone's has the grass
+/// round the stone's foot as well: DruidRockShadow1.)
+bool onlyCastersShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites);
 
 class LightOccluders {
 public:

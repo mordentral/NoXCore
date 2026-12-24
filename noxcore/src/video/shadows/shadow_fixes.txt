@@ -635,3 +635,29 @@ use WoundedWarrior IDLE
 # A dying player gone to dust: the black figure in it is the effect, and casts nothing. (A redrawn one is as dark
 # as new art's shadows.)
 skip NewPlayer DUST/NAKED
+
+# The standing stones' shadows are things of their own, with the grass round the stone's foot in the same picture: that stays.
+cut 132124 0 0 60 83
+cut 132124 0 83 60 12 dark 24
+cut 132125 0 0 42 85
+cut 132125 32 85 10 4
+cut 132125 0 85 42 9 dark 24
+cut 132126 0 0 43 90
+cut 132126 0 90 43 2 dark 24
+cut 132127 0 0 34 50
+cut 132127 0 49 6 8
+cut 132127 0 49 30 11 dark 16
+cut 132128 0 0 27 37
+cut 132128 0 37 10 5
+cut 132128 0 37 27 6 dark 16
+cut 132129 0 0 40 64
+cut 132129 0 64 37 7 dark 16
+cut 132130 0 0 41 57
+cut 132130 0 57 41 5 dark 24
+cut 132131 0 0 34 67
+cut 132131 0 67 31 3 dark 24
+cut 132132 0 0 20 52
+cut 132132 0 52 20 2 dark 24
+cut 132134 0 0 32 44
+cut 132134 0 44 17 9
+cut 132134 0 44 32 10 dark 16

@@ -151,7 +151,7 @@ SpriteCache::MapImages MapView::preloadList(const nox::map::MapFile& map, ThingA
         auto& to = (a->classes & oc::Door) ? doors : (a->classes & oc::Monster) ? monsters : objects;
         const std::size_t from = to.size();
         drawImages(*a, [&](const nox::things::ImageRef& ref) { add(to, ref, false, tinted); });
-        if (withoutShadows && castsShadow(*a, sprites)) {
+        if (withoutShadows && (castsShadow(*a, sprites) || shadowOfCaster(*a, art, sprites))) {
             for (std::size_t i = from; i < to.size(); ++i) {
                 to[i].casts = true;
             }
