@@ -478,7 +478,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             }
         }
         // One-shot animations run from when the state began, which we see as a state change.
-        AnimTrack track{d.animState, time};
+        AnimTrack track{.state = d.animState, .start = time};
         if (const auto it = app.animTracks.find(netCode); it != app.animTracks.end()) {
             const AnimTrack& was = it->second;
             track.facing = was.facing;
