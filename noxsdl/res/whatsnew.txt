@@ -6,36 +6,36 @@ build = 2026-12-24-2
 
 [en]
 title = NoX Core 1.0.3
+- Dynamic shadows: items and plants cast real shadows, and a new slider sets how dark shadows are
 - The score board counts down the match timer, even if you join late
 - Chakrams and shurikens leave trails, and black powder and the Staff of Oblivion's beam show up
 - Creatures look around on their own, and players twitch when shocked
 - The stats page shows what Haste, Slow and speed boots do to your speed
-- Smoother menus, pointer sparks and level-up rain on fast monitors, thanks to retrogameworld
-- Controller: you turn to face what you cast at, thanks to retrogameworld
+- Smoother menus on fast monitors, and with a controller you turn to face what you cast at, thanks to retrogameworld
 
 [ru]
 title = NoX Core 1.0.3
+- Динамические тени: предметы и растения отбрасывают настоящие тени, а новый ползунок задаёт их темноту
 - Таблица счёта показывает, сколько осталось до конца матча, даже если вы зашли позже
 - За чакрамами и сюрикенами тянется след, видны чёрный порох и луч Посоха Забвения
 - Существа сами оглядываются по сторонам, а игроки дёргаются от удара током
 - На странице характеристик видно, как на скорость влияют Ускорение, Замедление и сапоги скорости
-- Меню, искры курсора и дождь при новом уровне стали плавнее на быстрых мониторах — спасибо retrogameworld
-- Геймпад: персонаж поворачивается к цели заклинания — спасибо retrogameworld
+- Меню плавнее на быстрых мониторах, а с геймпадом персонаж поворачивается к цели заклинания — спасибо retrogameworld
 
 [ko]
 title = NoX Core 1.0.3
+- 동적 그림자: 아이템과 식물에도 실제 그림자가 생기고, 새 슬라이더로 그림자의 진하기를 조절할 수 있습니다
 - 점수판에 남은 경기 시간이 표시됩니다. 늦게 참가해도 보입니다
 - 차크람과 수리검에 잔상이 생기고, 흑색 화약과 망각의 지팡이 광선이 보입니다
 - 생물들이 스스로 주위를 둘러보고, 플레이어는 감전되면 움찔합니다
 - 능력치 화면에서 가속, 감속, 속도 장화가 속도에 주는 영향을 볼 수 있습니다
-- 고주사율 모니터에서 메뉴, 포인터 불꽃, 레벨 업 효과가 더 부드럽습니다. retrogameworld 님께 감사드립니다
-- 컨트롤러: 주문을 쓸 때 대상을 바라봅니다. retrogameworld 님께 감사드립니다
+- 고주사율 모니터에서 메뉴가 더 부드럽고, 컨트롤러로 주문을 쓸 때 대상을 바라봅니다. retrogameworld 님께 감사드립니다
 
 [zh]
 title = NoX Core 1.0.3
+- 动态阴影：物品和植物会投下真实的阴影，新增滑块可调节阴影的深浅
 - 记分板会显示比赛剩余时间，中途加入也能看到
 - 飞环和手里剑会留下拖影，黑火药和湮灭法杖的光束也能看到了
 - 生物会自己四处张望，玩家触电时会抽搐
 - 属性页会显示加速术、减速术和速度靴对速度的影响
-- 在高刷新率显示器上，菜单、指针火花和升级光雨更流畅，感谢 retrogameworld
-- 手柄：施法时角色会转向目标，感谢 retrogameworld
+- 在高刷新率显示器上菜单更流畅，使用手柄施法时角色会转向目标，感谢 retrogameworld
