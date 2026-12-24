@@ -8,14 +8,16 @@
 // Cancel), checks its size and SHA-256, unpacks the files the package's list names (never the
 // player's: update.hpp's protectedPath) to a staging folder, swaps them in (the old ones moved aside,
 // every move undone if one fails) and starts the new program; or Skip. Then, with the HD images pack
-// installed, a newer pack is offered the same way (its size said): downloaded beside the pack in
+// installed, a newer pack is offered the same way (its size said), and after it the HD animations' pack
+// (latest.txt's "hdanim", as "hd" is the images'), each on its own: downloaded beside the pack in
 // use and put in its place at the next start (Restart Now, or Later), and with it the shadow masks made
-// for it (video_shadows.nxs: noxcore/video/shadow_pack.hpp), where its release has them.
+// for it (video_hd_shadows.nxs: noxcore/video/shadow_pack.hpp), where its release has them.
 #pragma once
 
 #include "noxcore/update/install.hpp"
 #include "noxcore/update/update.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -35,6 +37,12 @@ struct App;
 
 class Updater {
 public:
+    /// The packs updated apart from the program, each only where the player has it: the HD images'
+    /// and the HD animations'. In the order they're offered.
+    enum class Pack : std::uint8_t { Images, Animations };
+    static constexpr std::size_t kPacks = 2;
+    using PackFiles = std::array<std::filesystem::path, kPacks>; ///< by Pack; empty: none
+
     /// How long the menus wait for the check at most, from its start.
     static constexpr std::uint64_t kGateMs = 4000;
 
@@ -42,9 +50,9 @@ public:
     /// `packs`), what a download of one cut off left beside it removed, and the last update's
     /// leftovers removed from `exeDir`.
     static void beforeStart(const std::filesystem::path& exeDir, const std::vector<std::filesystem::path>& packs);
-    /// The check started, for the package in `exeDir` (its updateloc.txt), the HD pack `hdPack` in
-    /// use (empty: none, no HD offer); null without an updateloc.txt that reads.
-    static std::unique_ptr<Updater> start(const std::filesystem::path& exeDir, const std::filesystem::path& hdPack, std::uint64_t nowMs);
+    /// The check started, for the package in `exeDir` (its updateloc.txt) and the packs there are
+    /// (none of a kind: no offer of it); null without an updateloc.txt that reads.
+    static std::unique_ptr<Updater> start(const std::filesystem::path& exeDir, const PackFiles& packs, std::uint64_t nowMs);
     ~Updater();
     Updater(const Updater&) = delete;
     Updater& operator=(const Updater&) = delete;
@@ -53,14 +61,14 @@ public:
     std::uint64_t startedMs() const { return startedMs_; }
     /// latest.txt read, or given up on.
     bool checked() const { return checked_.load(); }
-    /// After checked: a newer program, a newer HD pack (null: none).
+    /// After checked: a newer program, a newer pack (null: none).
     const nox::update::Release* programOffer() const;
-    const nox::update::Release* hdOffer() const;
+    const nox::update::Release* packOffer(Pack pack) const;
 
     enum class Stage : int { Idle, Downloading, Checking, Unpacking, Installing, Done, Failed };
-    /// The program's update, or the HD pack's, begun on a thread (one at a time).
+    /// The program's update, or a pack's, begun on a thread (one at a time).
     void beginProgram();
-    void beginHd();
+    void beginPack(Pack pack);
     void cancel() { cancel_ = true; }
     Stage stage() const { return static_cast<Stage>(stage_.load()); }
     const nox::update::Progress& progress() const { return progress_; }
@@ -75,12 +83,12 @@ private:
     Updater() = default;
     void check();
     void runProgram();
-    void runHd();
+    void runPack(Pack pack);
     void fail(std::string why);
     void join();
 
     std::filesystem::path exeDir_;
-    std::filesystem::path hdPack_;
+    PackFiles packs_;
     nox::update::Location location_;
     std::uint64_t startedMs_ = 0;
     std::atomic<bool> checked_{false};
@@ -114,7 +122,7 @@ struct UpdateGateState {
     Step step = Step::None;
     std::function<void()> then;
     std::uint64_t waitSinceMs = 0; ///< when the gate began waiting (its notice comes a moment after)
-    bool hd = false;   ///< the work is the HD pack's
+    std::optional<Updater::Pack> pack; ///< the pack the work is of, else the program's
     std::string name;  ///< the release's name
     std::uint64_t shownKey = ~0ull; ///< the progress the box's text shows (its stage and tenths of a megabyte)
 };

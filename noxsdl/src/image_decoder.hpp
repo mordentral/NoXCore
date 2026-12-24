@@ -148,9 +148,8 @@ struct DecodeLimits {
 
 class ImageDecoder {
 public:
-    /// Starts `threads` workers on the pack at `pack`, its index already read (each opens its own reader on it).
-    ImageDecoder(std::filesystem::path pack, std::shared_ptr<const nox::video::ImagePackIndex> index, int threads,
-                 DecodeLimits limits = {});
+    /// Starts `threads` workers on the pack, or packs, of `index` (each opens its own reader on it).
+    ImageDecoder(std::shared_ptr<const nox::video::ImagePackIndex> index, int threads, DecodeLimits limits = {});
     ~ImageDecoder();
     ImageDecoder(const ImageDecoder&) = delete;
     ImageDecoder& operator=(const ImageDecoder&) = delete;
@@ -218,7 +217,6 @@ private:
     bool takeReady(DecodeResult& out, bool allowAtlas);
     void run();
 
-    std::filesystem::path path_;
     std::shared_ptr<const nox::video::ImagePackIndex> index_;
     const DecodeLimits limits_;
     mutable std::mutex mutex_;

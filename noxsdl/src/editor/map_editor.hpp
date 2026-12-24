@@ -29,6 +29,7 @@
 #include "map_view.hpp"
 
 #include "noxcore/mapedit/document.hpp"
+#include "noxcore/video/image_pack.hpp"
 #include "noxcore/video/video_bag.hpp"
 #include "noxcore/mapedit/drag_preview.hpp"
 #include "noxcore/mapedit/locks.hpp"
@@ -98,7 +99,7 @@ public:
         SpriteCache* sprites = nullptr;
         const nox::things::GameData* gameData = nullptr; ///< gamedata.bin (new objects' ammunition)
         std::filesystem::path gameDir;   ///< the game's folder (video.bag, monster.bin: thumbnails, new creatures)
-        std::filesystem::path imagePack; ///< the HD pack the game draws from (empty: video.bag): the thumbnails'
+        std::shared_ptr<const nox::video::ImagePackIndex> imagePack; ///< the HD pack or packs the game draws from (null: video.bag): the thumbnails'
         std::filesystem::path userDir;   ///< favourites, prefabs, categories and the thumbnail cache (empty: prefDir; read-only in a test's run)
         std::filesystem::path mapsDir;  ///< where maps are listed, opened from and saved (the game's maps\)
         std::filesystem::path prefDir;  ///< the user's editor settings folder

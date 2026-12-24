@@ -20,6 +20,7 @@
 
 #include "noxcore/things/modifier.hpp"
 #include "noxcore/things/thing_db.hpp"
+#include "noxcore/video/image_pack.hpp"
 #include "noxcore/video/video_bag.hpp"
 
 #include <SDL3/SDL.h>
@@ -45,13 +46,13 @@ public:
     static constexpr int kPage = 1024;
     static constexpr std::uint32_t kCacheVersion = 2; // (2: each picture keyed by its look's hash too)
 
-    /// `imagePack`: the HD pack to draw from (empty: video.bag). `cacheDir`: where the disk cache
+    /// `imagePack`: the HD pack or packs to draw from (null: video.bag). `cacheDir`: where the disk cache
     /// is read from and written to (empty: none written). `looks`: by thing index, the colours the
     /// game draws a new one of the type in (see above; `modifiers` must be given with them).
     /// `modImages` (noxcpp, client level 18): a mod's own pictures (numbered from
     /// things::kModImageBase), for its new types; null: none.
-    ThingThumbnails(const nox::things::ThingDb& things, std::filesystem::path gameDir, std::filesystem::path imagePack,
-                    std::filesystem::path cacheDir, const nox::things::ModifierDb* modifiers = nullptr,
+    ThingThumbnails(const nox::things::ThingDb& things, std::filesystem::path gameDir,
+                    std::shared_ptr<const nox::video::ImagePackIndex> imagePack, std::filesystem::path cacheDir, const nox::things::ModifierDb* modifiers = nullptr,
                     std::map<std::size_t, RecordLook> looks = {}, std::shared_ptr<nox::video::VideoBag> modImages = nullptr);
     ~ThingThumbnails();
     ThingThumbnails(const ThingThumbnails&) = delete;
@@ -91,7 +92,7 @@ private:
     const nox::things::ThingDb& things_;
     std::shared_ptr<nox::video::VideoBag> modImages_;
     std::filesystem::path gameDir_;
-    std::filesystem::path imagePack_;
+    std::shared_ptr<const nox::video::ImagePackIndex> imagePack_;
     std::filesystem::path cacheDir_;
     const nox::things::ModifierDb* modifiers_ = nullptr;
     std::map<std::size_t, RecordLook> looks_; ///< (read-only once made: the worker reads it too)

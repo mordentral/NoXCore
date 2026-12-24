@@ -60,7 +60,7 @@ constexpr std::int32_t kAdvancedTemplate = 2040; // Render GUI: the checkbox nox
 constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kSmoothEffects = 2903, kHdSpellFx = 2904,
                        kHdImages = 2905, kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
                        kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962, kColourBlind = 2963,
-                       kSubtitles = 2964, kAutoAmbient = 2985;
+                       kSubtitles = 2964, kAutoAmbient = 2985, kHdAnimations = 2965;
 /// Those switches in the order they're stacked: their label (not a string-table id) and the
 /// Extras field each turns on and off.
 using Extras = OptionsWindow::Extras;
@@ -69,12 +69,13 @@ struct Switch {
     nox::l10n::Key label;
     bool Extras::*field;
 };
-constexpr std::array<Switch, 15> kSwitches{{
+constexpr std::array<Switch, 16> kSwitches{{
     {kFrameRate, NOX_TRK("options.switch.frame_rate", "Frame Rate"), &Extras::frameRate},
     {kBloom, NOX_TRK("options.switch.bloom", "Bloom"), &Extras::bloom},
     {kSmoothEffects, NOX_TRK("options.switch.smooth_fx", "Smooth Spell FX"), &Extras::smoothEffects},
     {kHdSpellFx, NOX_TRK("options.switch.hd_spell_fx", "HD FX"), &Extras::hdSpellFx},
     {kHdImages, NOX_TRK("options.switch.hd_images", "Use HD Images"), &Extras::hdImages},
+    {kHdAnimations, NOX_TRK("options.switch.hd_animations", "Use HD Animations"), &Extras::hdAnimations},
     {kKillFeed, NOX_TRK("options.switch.kill_feed", "Kill Feed"), &Extras::killFeed},
     {kMouseAccel, NOX_TRK("options.switch.mouse_accel", "Win Mouse Accel"), &Extras::mouseAccel},
     {kVsync, NOX_TRK("options.switch.vsync", "VSync"), &Extras::vsync},
@@ -143,11 +144,11 @@ constexpr std::array<LookSwitch, 5> kLooks{{
 
 /// The page a row of the panel is on: the rarely changed switches on the second (More). HD Spell FX
 /// and Original Style Fonts are there too: the first page is full (a row more and the Smoothing and
-/// Display lists open past the panel's foot). (noxcpp) The accessibility options close the More
+/// Display lists open past the panel's foot), and Bloom closes the Lighting page. (noxcpp) The accessibility options close the More
 /// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
-    if (id == kLightLabel || id == kLightBox || id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
+    if (id == kLightLabel || id == kLightBox || id == kBloom || id == kAutoAmbient || id == kAmbientLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
         return 2;
     }
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
@@ -344,6 +345,9 @@ std::string_view extraTooltip(std::int32_t id)
     case kHdImages:
         return NOX_TR("options.tip.hd_images",
                       "Images from the HD image pack (video_hd.nxp) where it has them.\n- Greyed without a pack.");
+    case kHdAnimations:
+        return NOX_TR("options.tip.hd_animations",
+                      "Characters from the HD animation pack (video_hd_animations.nxp),\nwith or without the HD images.\n- Greyed without the pack.");
     case kKillFeed:
         return NOX_TR("options.tip.kill_feed",
                       "Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.");
@@ -914,7 +918,9 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             advancedDef.children.push_back(std::move(d));
         };
         for (const Switch& s : kSwitches) {
-            addSwitch(s.id);
+            if (s.id != kBloom) { // (after the looks, below)
+                addSwitch(s.id);
+            }
         }
         // The tabs: copies of the Server Settings' Game tab (the game's tab art, narrower: drawNarrowTab),
         // along the panel's top.
@@ -995,6 +1001,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         for (const LookSwitch& l : kLooks) {
             addSwitch(l.id);
         }
+        addSwitch(kBloom);
         // Lighting, Smoothing and Display: the game has no combo box, so a label, a button showing the
         // choice and the choices as buttons under it while it's open, in the panel's colours.
         // (The choices go first in the panel: its first child is on top, drawn last, so an open
@@ -1185,6 +1192,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     }
     setSizeTexts();
     setExtraEnabled(kHdImages, extras_.hdAvailable); // greyed without an image pack
+    setExtraEnabled(kHdAnimations, extras_.animationsAvailable);
     setExtraEnabled(kUpdateCheck, extras_.updateLocation); // (noxcpp) greyed without updateloc.txt
     for (const auto id : {kBloom, kLightBox, kSmoothEffects, kHdSpellFx, kWeatherBox}) {
         if (!extras_.gpu) {

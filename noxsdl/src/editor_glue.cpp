@@ -86,7 +86,7 @@ void openEditor(App& app, const std::string& map)
     c.sprites = app.sprites.get();
     c.gameData = &app.gameData;
     c.gameDir = app.gameDir;
-    c.imagePack = app.sprites && app.sprites->usingPack() ? app.imagePack : fs::path();
+    c.imagePack = app.sprites ? app.sprites->packIndex() : nullptr;
     // (noxcpp, client level 18) An open mod project's own game data, the program's while it's open
     // (game_data_swap.hpp, as a game of the mod reads it): its types and pictures in the browser.
     c.modData = [&app](const fs::path& dataDir) -> std::string {

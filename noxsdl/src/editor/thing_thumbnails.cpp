@@ -27,10 +27,10 @@ namespace noxsdl::editor {
 /// The worker's images: the HD pack's when one is given and has the image, else video.bag's.
 class ThumbSource {
 public:
-    ThumbSource(const fs::path& gameDir, const fs::path& pack)
+    ThumbSource(const fs::path& gameDir, const std::shared_ptr<const nox::video::ImagePackIndex>& pack)
         : bag_(gameDir / "video.bag", gameDir / "video.idx")
     {
-        if (!pack.empty()) {
+        if (pack) {
             try {
                 pack_.emplace(pack);
             } catch (const std::exception& ex) {
@@ -86,7 +86,8 @@ public:
         }
     }
 
-    ThumbSource(const nox::things::ThingDb& things, const fs::path& gameDir, const fs::path& pack, std::shared_ptr<nox::video::VideoBag> modImages)
+    ThumbSource(const nox::things::ThingDb& things, const fs::path& gameDir,
+                const std::shared_ptr<const nox::video::ImagePackIndex>& pack, std::shared_ptr<nox::video::VideoBag> modImages)
         : ThumbSource(gameDir, pack)
     {
         art_.emplace(things);
@@ -308,7 +309,8 @@ ThingThumbnails::Pixels ThingThumbnails::draw(const nox::things::ThingDb& things
     return fit(*img);
 }
 
-ThingThumbnails::ThingThumbnails(const nox::things::ThingDb& things, fs::path gameDir, fs::path imagePack, fs::path cacheDir,
+ThingThumbnails::ThingThumbnails(const nox::things::ThingDb& things, fs::path gameDir,
+                                 std::shared_ptr<const nox::video::ImagePackIndex> imagePack, fs::path cacheDir,
                                  const nox::things::ModifierDb* modifiers, std::map<std::size_t, RecordLook> looks,
                                  std::shared_ptr<nox::video::VideoBag> modImages)
     : things_(things)
@@ -352,7 +354,9 @@ std::uint64_t ThingThumbnails::cacheKey() const
     h = fnv(h, v, sizeof v);
     h = fileStamp(h, gameDir_ / "thing.bin");
     h = fileStamp(h, gameDir_ / "video.idx");
-    if (!imagePack_.empty()) h = fileStamp(h, imagePack_);
+    if (imagePack_) {
+        for (const auto& file : imagePack_->files) h = fileStamp(h, file.path);
+    }
     if (modImages_) {
         // (noxcpp: a mod project's own game data, its types and pictures: keyed by the types as
         // read and the pictures' index.)

@@ -71,13 +71,13 @@ void Updater::beforeStart(const fs::path& exeDir, const std::vector<fs::path>& p
             continue;
         }
         if (up::applyStagedPack(pack)) {
-            SDL_Log("update: the new HD images pack put in place: %s", nox::pathUtf8(pack).c_str());
+            SDL_Log("update: the new pack put in place: %s", nox::pathUtf8(pack).c_str());
         }
         if (const fs::path masks = shadowMasksOf(pack); up::applyStagedPack(masks)) {
             SDL_Log("update: its shadow masks put in place: %s", nox::pathUtf8(masks).c_str());
         }
         if (const std::uint64_t bytes = up::cleanPackDownload(pack) + up::cleanPackDownload(shadowMasksOf(pack))) {
-            SDL_Log("update: an unfinished HD images download removed (%s bytes): %s", std::to_string(bytes).c_str(), nox::pathUtf8(pack).c_str());
+            SDL_Log("update: an unfinished pack download removed (%s bytes): %s", std::to_string(bytes).c_str(), nox::pathUtf8(pack).c_str());
         }
     }
     if (!exeDir.empty() && !up::cleanWorkFolder(exeDir)) {
@@ -85,7 +85,7 @@ void Updater::beforeStart(const fs::path& exeDir, const std::vector<fs::path>& p
     }
 }
 
-std::unique_ptr<Updater> Updater::start(const fs::path& exeDir, const fs::path& hdPack, std::uint64_t nowMs)
+std::unique_ptr<Updater> Updater::start(const fs::path& exeDir, const PackFiles& packs, std::uint64_t nowMs)
 {
     const std::optional<std::string> text = readText(exeDir / up::kLocationFile, 16 * 1024);
     if (!text) {
@@ -103,7 +103,7 @@ std::unique_ptr<Updater> Updater::start(const fs::path& exeDir, const fs::path& 
     }
     std::unique_ptr<Updater> u(new Updater);
     u->exeDir_ = exeDir;
-    u->hdPack_ = hdPack;
+    u->packs_ = packs;
     u->location_ = *loc;
     u->startedMs_ = nowMs;
 #ifdef _WIN32
@@ -186,20 +186,21 @@ const up::Release* Updater::programOffer() const
     return r && r->version > location_.version ? r : nullptr;
 }
 
-const up::Release* Updater::hdOffer() const
+const up::Release* Updater::packOffer(Pack pack) const
 {
-    if (!checked() || hdPack_.empty()) {
+    const fs::path& file = packs_[static_cast<std::size_t>(pack)];
+    if (!checked() || file.empty()) {
         return nullptr;
     }
     std::error_code ec;
-    fs::path ready = up::stagedPack(hdPack_);
+    fs::path ready = up::stagedPack(file);
     ready += ".ok";
     if (fs::exists(ready, ec)) {
         return nullptr; // (one downloaded already, waiting for the next start)
     }
     std::lock_guard lock(mutex_);
-    const up::Release* r = up::findRelease(releases_, "hd");
-    const std::optional<up::Version> have = up::packVersion(hdPack_);
+    const up::Release* r = up::findRelease(releases_, pack == Pack::Images ? "hd" : "hdanim");
+    const std::optional<up::Version> have = up::packVersion(file);
     return r && have && r->version > *have ? r : nullptr;
 }
 
@@ -227,12 +228,12 @@ void Updater::beginProgram()
     thread_ = std::thread([this] { runProgram(); });
 }
 
-void Updater::beginHd()
+void Updater::beginPack(Pack pack)
 {
     join();
     cancel_ = false;
     stage_ = static_cast<int>(Stage::Downloading);
-    thread_ = std::thread([this] { runHd(); });
+    thread_ = std::thread([this, pack] { runPack(pack); });
 }
 
 void Updater::runProgram()
@@ -307,15 +308,16 @@ void Updater::runProgram()
     stage_ = static_cast<int>(Stage::Done);
 }
 
-void Updater::runHd()
+void Updater::runPack(Pack pack)
 {
-    const up::Release* offer = hdOffer();
+    const up::Release* offer = packOffer(pack);
     if (!offer) {
-        fail("no newer HD images");
+        fail("no newer pack");
         return;
     }
     const up::Release release = *offer;
-    const fs::path dir = hdPack_.parent_path();
+    const fs::path& file = packs_[static_cast<std::size_t>(pack)];
+    const fs::path dir = file.parent_path();
     std::error_code ec;
     const fs::space_info space = fs::space(dir, ec);
     const std::uint64_t need = release.size * 2 + 64ull * 1024 * 1024;
@@ -323,7 +325,7 @@ void Updater::runHd()
         fail(nox::l10n::format(NOX_TR("update.no_space", "not enough free disk space ({size} MB needed)"), {{"size", megabytes(need)}}));
         return;
     }
-    fs::path zip = hdPack_;
+    fs::path zip = file;
     zip += ".zip";
     up::http::Options o;
     o.connectTimeoutMs = 10000;
@@ -336,16 +338,16 @@ void Updater::runHd()
         return;
     }
     stage_ = static_cast<int>(Stage::Unpacking);
-    const fs::path staged = up::stagedPack(hdPack_);
+    const fs::path staged = up::stagedPack(file);
     fs::path part = staged;
     part += ".part";
-    const bool unpacked = up::extractEntry(zip, nox::pathUtf8(hdPack_.filename()), part, &cancel_, &progress_, why);
+    const bool unpacked = up::extractEntry(zip, nox::pathUtf8(file.filename()), part, &cancel_, &progress_, why);
     // The shadow masks made for it, where the release has them (without them its pictures go by the originals' masks).
-    const fs::path masks = up::stagedPack(shadowMasksOf(hdPack_));
+    const fs::path masks = up::stagedPack(shadowMasksOf(file));
     fs::path masksPart = masks;
     masksPart += ".part";
     std::string whyNoMasks;
-    const bool hasMasks = unpacked && up::extractEntry(zip, nox::pathUtf8(shadowMasksOf(hdPack_).filename()), masksPart, &cancel_, nullptr, whyNoMasks);
+    const bool hasMasks = unpacked && up::extractEntry(zip, nox::pathUtf8(shadowMasksOf(file).filename()), masksPart, &cancel_, nullptr, whyNoMasks);
     fs::remove(zip, ec);
     if (!unpacked || cancel_) {
         fs::remove(part, ec);
@@ -442,13 +444,13 @@ std::string stageText(const Updater& u, const std::string& name)
     }
 }
 
-void offerHd(App& app);
+void offerPack(App& app, Updater::Pack pack);
 
-void working(App& app, bool hd, const std::string& name)
+void working(App& app, std::optional<Updater::Pack> pack, const std::string& name)
 {
     UpdateGateState& g = app.updateGateState;
     g.step = UpdateGateState::Step::Working;
-    g.hd = hd;
+    g.pack = pack;
     g.name = name;
     g.shownKey = ~0ull;
     app.menus->updaterDialog(NOX_TR("update.title", "Update"), stageText(*app.updater, name), 2, {}, [&app] {
@@ -470,29 +472,46 @@ void offerProgram(App& app, const nox::update::Release& r)
     app.menus->updaterDialog(NOX_TR("update.title_available", "Update Available"), text, 8 | 0x10,
                              [&app, name] {
                                  app.updater->beginProgram();
-                                 working(app, false, name);
+                                 working(app, std::nullopt, name);
                              },
-                             [&app] { offerHd(app); }, NOX_TR("update.now", "Update Now"), NOX_TR("update.skip", "Skip"));
+                             [&app] { offerPack(app, Updater::Pack::Images); }, NOX_TR("update.now", "Update Now"), NOX_TR("update.skip", "Skip"));
 }
 
-void offerHd(App& app)
+/// The offer after this pack's: the next pack's, or the gate is over.
+void afterPack(App& app, Updater::Pack pack)
 {
-    const nox::update::Release* r = app.updater->hdOffer();
-    if (!r) {
+    if (const std::size_t next = static_cast<std::size_t>(pack) + 1; next < Updater::kPacks) {
+        offerPack(app, static_cast<Updater::Pack>(next));
+    } else {
         proceed(app);
+    }
+}
+
+std::string packTitle(Updater::Pack pack)
+{
+    return pack == Updater::Pack::Images ? NOX_TR("update.title_hd", "HD Images") : NOX_TR("update.title_animations", "HD Animations");
+}
+
+void offerPack(App& app, Updater::Pack pack)
+{
+    const nox::update::Release* r = app.updater->packOffer(pack);
+    if (!r) {
+        afterPack(app, pack);
         return;
     }
     app.updateGateState.step = UpdateGateState::Step::Asking;
     const std::string text = nox::l10n::format(
-        NOX_TR("update.hd", "New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start."),
+        pack == Updater::Pack::Images
+            ? NOX_TR("update.hd", "New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.")
+            : NOX_TR("update.animations", "New HD animations are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start."),
         {{"new", up::versionText(r->version)}, {"size", std::to_string((r->size + 512 * 1024) / (1024 * 1024))}});
     const std::string name = r->name;
-    app.menus->updaterDialog(NOX_TR("update.title_hd", "HD Images"), text, 8 | 0x10,
-                             [&app, name] {
-                                 app.updater->beginHd();
-                                 working(app, true, name);
+    app.menus->updaterDialog(packTitle(pack), text, 8 | 0x10,
+                             [&app, name, pack] {
+                                 app.updater->beginPack(pack);
+                                 working(app, pack, name);
                              },
-                             [&app] { proceed(app); }, NOX_TR("update.download", "Download"), NOX_TR("update.skip", "Skip"));
+                             [&app, pack] { afterPack(app, pack); }, NOX_TR("update.download", "Download"), NOX_TR("update.skip", "Skip"));
 }
 
 void restartNow(App& app)
@@ -564,7 +583,7 @@ void updateFrame(App& app)
             if (const nox::update::Release* r = u->programOffer()) {
                 offerProgram(app, *r);
             } else {
-                offerHd(app);
+                offerPack(app, Updater::Pack::Images);
             }
         } else if (SDL_GetTicks() - u->startedMs() >= Updater::kGateMs) {
             SDL_Log("update check: no answer in %llu ms: skipped", static_cast<unsigned long long>(Updater::kGateMs));
@@ -575,24 +594,29 @@ void updateFrame(App& app)
         const Updater::Stage stage = u->stage();
         if (stage == Updater::Stage::Done) {
             g.step = UpdateGateState::Step::Asking;
-            if (!g.hd) {
+            if (!g.pack) {
                 app.menus->updaterDialog(NOX_TR("update.title", "Update"), NOX_TR("update.restarting", "Updated. NoX Core starts again..."), 0, {}, {});
                 restartNow(app);
             } else {
-                app.menus->updaterDialog(NOX_TR("update.title_hd", "HD Images"),
-                                         NOX_TR("update.hd_ready", "The new HD images are ready. They're used from the next start.\n\nStart again now?"),
-                                         8 | 0x10, [&app] { restartNow(app); }, [&app] { proceed(app); },
+                app.menus->updaterDialog(
+                    packTitle(*g.pack),
+                    *g.pack == Updater::Pack::Images
+                        ? NOX_TR("update.hd_ready", "The new HD images are ready. They're used from the next start.\n\nStart again now?")
+                        : NOX_TR("update.animations_ready", "The new HD animations are ready. They're used from the next start.\n\nStart again now?"),
+                                         8 | 0x10, [&app] { restartNow(app); }, [&app, pack = *g.pack] { afterPack(app, pack); },
                                          NOX_TR("update.restart", "Restart Now"), NOX_TR("update.later", "Later"));
             }
         } else if (stage == Updater::Stage::Failed) {
             g.step = UpdateGateState::Step::Asking;
-            const bool hd = g.hd;
+            const std::optional<Updater::Pack> pack = g.pack;
             const std::string text =
-                hd ? nox::l10n::format(NOX_TR("update.hd_failed", "The HD images didn't download: {why}\n\nThe ones you have are kept."),
-                                       {{"why", u->error()}})
-                   : nox::l10n::format(NOX_TR("update.failed", "The update didn't go through: {why}\n\nNoX Core is as it was."),
+                pack ? nox::l10n::format(*pack == Updater::Pack::Images
+                                             ? NOX_TR("update.hd_failed", "The HD images didn't download: {why}\n\nThe ones you have are kept.")
+                                             : NOX_TR("update.animations_failed", "The HD animations didn't download: {why}\n\nThe ones you have are kept."),
+                                         {{"why", u->error()}})
+                     : nox::l10n::format(NOX_TR("update.failed", "The update didn't go through: {why}\n\nNoX Core is as it was."),
                                        {{"why", u->error()}});
-            app.menus->updaterDialog(NOX_TR("update.title", "Update"), text, 1, [&app, hd] { hd ? proceed(app) : offerHd(app); },
+            app.menus->updaterDialog(NOX_TR("update.title", "Update"), text, 1, [&app, pack] { pack ? afterPack(app, *pack) : offerPack(app, Updater::Pack::Images); },
                                      [&app] { proceed(app); });
         } else {
             // (the text made again only when it reads differently: each tenth of a megabyte)
@@ -607,7 +631,7 @@ void updateFrame(App& app)
     case UpdateGateState::Step::Stopping:
         if (u->stage() == Updater::Stage::Done || u->stage() == Updater::Stage::Failed) {
             app.menus->closeUpdaterDialog();
-            if (u->stage() == Updater::Stage::Done && !g.hd) {
+            if (u->stage() == Updater::Stage::Done && !g.pack) {
                 restartNow(app); // (the swap had begun: it went through)
             } else {
                 proceed(app);

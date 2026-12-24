@@ -585,7 +585,7 @@ DecodeJob SpriteCache::complete(DecodeJob job)
 {
     if (job.index >= kWithoutShadow) {
         if (const auto* own = hdShadowMask(job.index)) {
-            job.without = std::make_shared<const nox::video::ShadowMask>(hdShadowMasks_->mask(*own));
+            job.without = std::make_shared<const nox::video::ShadowMask>(masksOf(*hdEntry(job.index))->masks->mask(*own));
             job.withoutIsOwn = true;
         } else if (const auto* mask = shadowMask(job.index)) {
             job.without = std::make_shared<const nox::video::ShadowMask>(shadowMasks_->mask(*mask));
@@ -637,17 +637,33 @@ const nox::video::ShadowPack::Entry* SpriteCache::shadowMask(std::int32_t index)
     return same->second ? mask : nullptr;
 }
 
-void SpriteCache::setHdShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures)
+void SpriteCache::setHdShadowMasks(const std::filesystem::path& pack, std::unique_ptr<nox::video::ShadowPack> masks,
+                                   bool checkPictures)
 {
-    hdShadowMasks_ = std::move(masks);
-    checkHdPictures_ = checkPictures;
+    if (masks) {
+        hdShadowMasks_.insert_or_assign(pack, HdMasks{std::move(masks), checkPictures});
+    } else {
+        hdShadowMasks_.erase(pack);
+    }
+    matchMasks();
+}
+
+void SpriteCache::matchMasks()
+{
+    fileMasks_.clear();
+    if (pack_) {
+        for (const auto& file : pack_->index()->files) {
+            const auto it = hdShadowMasks_.find(file.path);
+            fileMasks_.push_back(it != hdShadowMasks_.end() ? &it->second : nullptr);
+        }
+    }
 }
 
 const nox::video::ShadowPack::Entry* SpriteCache::hdShadowMask(std::int32_t index) const
 {
-    index = originalImage(index);
-    const auto* hd = hdShadowMasks_ ? hdEntry(index) : nullptr;
-    const auto* mask = hd ? hdShadowMasks_->find(static_cast<std::uint32_t>(index)) : nullptr;
+    const auto* hd = hdEntry(index);
+    const auto* own = hd ? masksOf(*hd) : nullptr;
+    const auto* mask = own ? own->masks->find(hd->slot) : nullptr; // (they go by the pack's own numbers)
     return mask && mask->guard == hd->crc && mask->width == hd->pixelWidth && mask->height == hd->pixelHeight ? mask : nullptr;
 }
 
@@ -657,7 +673,8 @@ bool SpriteCache::hasPaintedShadow(std::int32_t imageIndex)
         return true;
     }
     // (An HD picture that its own pack's masks have none for has none, whatever the original has.)
-    if (hdShadowMasks_ && !checkHdPictures_ && hdEntry(imageIndex)) {
+    const auto* hd = hdEntry(imageIndex);
+    if (const auto* own = hd ? masksOf(*hd) : nullptr; own && !own->checkPictures) {
         return false;
     }
     return shadowMask(imageIndex) != nullptr;
@@ -665,7 +682,12 @@ bool SpriteCache::hasPaintedShadow(std::int32_t imageIndex)
 
 bool SpriteCache::canGoBetween(std::uint32_t slot, std::int32_t from, std::int32_t to)
 {
-    return slot == nox::video::kNoImage || (hdShadowMasks_ && !checkHdPictures_) || hdShadowMask(static_cast<std::int32_t>(slot)) ||
+    if (slot == nox::video::kNoImage) {
+        return true;
+    }
+    const auto* hd = hdEntry(static_cast<std::int32_t>(slot));
+    const auto* own = hd ? masksOf(*hd) : nullptr;
+    return (own && !own->checkPictures) || hdShadowMask(static_cast<std::int32_t>(slot)) ||
            !(hasPaintedShadow(from) || hasPaintedShadow(to));
 }
 
@@ -1388,13 +1410,18 @@ bool SpriteCache::hdTilePending(std::int32_t imageIndex)
     return true;
 }
 
-void SpriteCache::setPack(std::unique_ptr<nox::video::ImagePackReader> pack, const std::filesystem::path& path,
-                          bool checkSources)
+bool SpriteCache::usingPack(const std::filesystem::path& file) const
+{
+    return pack_ && std::ranges::find(pack_->index()->files, file, &nox::video::ImagePackIndex::File::path) != pack_->index()->files.end();
+}
+
+void SpriteCache::setPack(std::unique_ptr<nox::video::ImagePackReader> pack, bool workers, bool checkSources)
 {
     decoder_.reset(); // (the workers stopped before anything they'd finish for goes)
     clear();
     atlas_.reset();
     pack_ = std::move(pack);
+    matchMasks();
     packNamed_.clear();
     keptOriginal_.clear();
     sourcesDiffering_ = 0;
@@ -1430,9 +1457,9 @@ void SpriteCache::setPack(std::unique_ptr<nox::video::ImagePackReader> pack, con
             SDL_Log("image pack: BC7 images %s", atlas_ ? "uploaded as BC7 to shared pages" : "decoded to RGBA (no BC7 on this renderer)");
         }
     }
-    if (pack_ && !path.empty()) {
+    if (pack_ && workers) {
         const int threads = ImageDecoder::defaultThreads();
-        decoder_ = std::make_unique<ImageDecoder>(path, pack_->index(), threads);
+        decoder_ = std::make_unique<ImageDecoder>(pack_->index(), threads);
         SDL_Log("image pack: HD images decoded on %d worker thread%s%s", threads, threads == 1 ? "" : "s",
                 placeholders_ ? " (the originals drawn till they're in: --hd-placeholders)" : "");
     }
@@ -1452,12 +1479,12 @@ const Sprite* SpriteCache::packNamed(const std::string& name)
     return it->second ? get(*it->second) : nullptr;
 }
 
-std::unique_ptr<nox::video::ImagePackReader> SpriteCache::openPack(const std::filesystem::path& pack,
-                                                                   const std::filesystem::path& videoIdx, bool* checkSources)
+namespace {
+
+/// One pack of openPacks', checked; nullptr: it can't be used (logged).
+std::unique_ptr<nox::video::ImagePackReader> openPack(const std::filesystem::path& pack, const std::filesystem::path& videoIdx,
+                                                      bool& checkSources)
 {
-    if (checkSources) {
-        *checkSources = false;
-    }
     try {
         auto reader = std::make_unique<nox::video::ImagePackReader>(pack);
         // Its slots are video.idx's images: a pack made from another version's would put the
@@ -1466,12 +1493,12 @@ std::unique_ptr<nox::video::ImagePackReader> SpriteCache::openPack(const std::fi
             const auto idx = nox::readFileBytes(videoIdx);
             const std::uint32_t crc = nox::video::packCrc(idx);
             if (crc != reader->sourceIdxCrc()) {
-                if (!reader->sourceKeys() || !checkSources) {
+                if (!reader->sourceKeys()) {
                     SDL_Log("image pack %s: made from another video.idx (CRC %08X, the game's is %08X); not used",
                             nox::pathUtf8(pack).c_str(), reader->sourceIdxCrc(), crc);
                     return nullptr;
                 }
-                *checkSources = true;
+                checkSources = true;
             }
         }
         std::uint32_t upscaled = 0;
@@ -1487,6 +1514,32 @@ std::unique_ptr<nox::video::ImagePackReader> SpriteCache::openPack(const std::fi
         SDL_Log("image pack %s: %s", nox::pathUtf8(pack).c_str(), ex.what());
         return nullptr;
     }
+}
+
+} // namespace
+
+std::unique_ptr<nox::video::ImagePackReader> SpriteCache::openPacks(std::span<const std::filesystem::path> packs,
+                                                                    const std::filesystem::path& videoIdx, bool& checkSources)
+{
+    checkSources = false;
+    std::unique_ptr<nox::video::ImagePackReader> out;
+    for (const std::filesystem::path& path : packs) {
+        auto pack = openPack(path, videoIdx, checkSources);
+        if (!pack) {
+            continue;
+        }
+        if (!out) {
+            out = std::move(pack);
+            continue;
+        }
+        try {
+            const std::array both{out->index(), pack->index()};
+            out = std::make_unique<nox::video::ImagePackReader>(nox::video::layerPacks(both));
+        } catch (const std::exception& ex) {
+            SDL_Log("image pack %s: not laid over the others: %s", nox::pathUtf8(path).c_str(), ex.what());
+        }
+    }
+    return out;
 }
 
 std::optional<nox::video::PackImage> SpriteCache::packImage(std::int32_t index, bool blocks)

@@ -101,6 +101,8 @@ public:
         int smoothing = 2;
         bool hdImages = false;     ///< images from the HD image pack (.nxp) instead of video.bag
         bool hdAvailable = false;  ///< whether there's a pack to use (the switch is greyed without)
+        bool hdAnimations = false; ///< the HD animations' pack over that (or over video.bag)
+        bool animationsAvailable = false; ///< and whether there's one
         /// Original Style Fonts (the More page): the game's text in the Nox-style fonts (their HD
         /// forms with Use HD Images), off in Caudex Bold (text.hpp's GameFonts). On by default.
         bool originalFonts = true;

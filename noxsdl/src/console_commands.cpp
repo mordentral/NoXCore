@@ -616,9 +616,19 @@ std::vector<Console::Command> consoleCommands(App& app)
                  con.print("no image pack (video_hd.nxp beside noxcore.exe or in the game folder, or --image-pack)", Grey);
                  return;
              }
-             const bool on = onOff(a, app.sprites && app.sprites->usingPack());
+             const bool on = onOff(a, app.sprites && app.sprites->usingPack(app.imagePack));
              extras([on](OptionsWindow::Extras& e) { e.hdImages = on; });
-             con.print(std::string("hdimages ") + (app.sprites && app.sprites->usingPack() ? "on" : "off"), Yellow);
+             con.print(std::string("hdimages ") + (app.sprites && app.sprites->usingPack(app.imagePack) ? "on" : "off"), Yellow);
+         }},
+        {"hdanimations", Console::kNoxsdl, "[on|off]: characters from the HD animation pack (Options' Use HD Animations, --hd-animations)",
+         [&app, &con, onOff, extras](const Args& a) {
+             if (app.animationPack.empty()) {
+                 con.print("no animation pack (video_hd_animations.nxp beside noxcore.exe or in the game folder, or --animation-pack)", Grey);
+                 return;
+             }
+             const bool on = onOff(a, app.sprites && app.sprites->usingPack(app.animationPack));
+             extras([on](OptionsWindow::Extras& e) { e.hdAnimations = on; });
+             con.print(std::string("hdanimations ") + (app.sprites && app.sprites->usingPack(app.animationPack) ? "on" : "off"), Yellow);
          }},
         {"originalfonts", Console::kNoxsdl, "[on|off]: the game's text in the Nox-style fonts, off in Caudex (Options' Original Style Fonts, --original-fonts)",
          [&app, &con, onOff, extras](const Args& a) {

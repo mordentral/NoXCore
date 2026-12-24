@@ -865,27 +865,34 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             // --stock-effects, --grid-light, --no-bloom and --no-fps turn them off for this run.
             // (noxcpp) An HD pack an update staged put in place before the pack is opened, and the
             // last update's replaced files removed (updater.hpp).
-            const bool packGiven = !app->imagePack.empty();
+            const bool packGiven = !app->imagePack.empty(), animationsGiven = !app->animationPack.empty();
             {
                 const fs::path exeDir = exeFolder();
-                Updater::beforeStart(exeDir, {exeDir.empty() ? fs::path() : exeDir / "video_hd.nxp", gameDir / "video_hd.nxp"});
-            }
-            if (app->imagePack.empty()) {
-                // The HD image pack (video_hd.nxp): beside noxcore.exe, else in the game folder.
-                const fs::path exeDir = exeFolder();
-                for (const fs::path& p : {exeDir.empty() ? fs::path() : exeDir / "video_hd.nxp", gameDir / "video_hd.nxp"}) {
-                    if (!p.empty() && fs::exists(p)) {
-                        app->imagePack = p;
-                        break;
+                // The HD image pack and the HD animations': beside noxcore.exe, else in the game folder.
+                const auto places = [&](const char* name) {
+                    return std::vector<fs::path>{exeDir.empty() ? fs::path() : exeDir / name, gameDir / name};
+                };
+                const std::pair<fs::path*, std::vector<fs::path>> packs[] = {{&app->imagePack, places("video_hd.nxp")},
+                                                                             {&app->animationPack, places("video_hd_animations.nxp")}};
+                Updater::beforeStart(exeDir, packs[0].second);
+                Updater::beforeStart(exeDir, packs[1].second);
+                for (const auto& [pack, files] : packs) {
+                    const auto there = std::ranges::find_if(files, [](const fs::path& p) { return !p.empty() && fs::exists(p); });
+                    if (pack->empty() && there != files.end()) {
+                        *pack = *there;
                     }
                 }
             }
             SDL_Log("image pack: %s", app->imagePack.empty() ? "none (Use HD Images is greyed)"
                                                               : nox::pathUtf8(app->imagePack).c_str());
+            if (!app->animationPack.empty()) {
+                SDL_Log("animation pack: %s", nox::pathUtf8(app->animationPack).c_str());
+            }
             noteWhatsNewSettings(*app, backend::settingsDirectory(gameDir)); // ((noxcpp) a new install's: whats_new.hpp)
             OptionsWindow::Extras extras = loadExtras(backend::settingsDirectory(gameDir));
             app->whatsNew.seen = extras.whatsNewSeen;
             extras.hdImages = (extras.hdImages || opts.hdImages) && !app->imagePack.empty();
+            extras.hdAnimations = (extras.hdAnimations || opts.hdAnimations) && !app->animationPack.empty();
             if (opts.originalFonts) {
                 extras.originalFonts = *opts.originalFonts;
             }
@@ -957,7 +964,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             std::error_code ec;
             app->updatePackaged = !exeDir.empty() && fs::is_regular_file(exeDir / nox::update::kLocationFile, ec);
             if (app->updatePackaged && extras.updateCheck && !app->noUpdateCheck) {
-                app->updater = Updater::start(exeDir, packGiven ? fs::path() : app->imagePack, SDL_GetTicks());
+                app->updater = Updater::start(exeDir, {packGiven ? fs::path() : app->imagePack, animationsGiven ? fs::path() : app->animationPack},
+                                              SDL_GetTicks());
             }
         }
         app->art = std::make_unique<ThingArt>(app->things);

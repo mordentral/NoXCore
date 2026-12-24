@@ -727,6 +727,9 @@ struct App {
     /// The HD image pack Options' Use HD Images draws from (empty: none found): --image-pack, else
     /// video_hd.nxp beside noxcore.exe, else in the game folder.
     std::filesystem::path imagePack;
+    /// The same for the HD animations, a pack of their own laid over it (Use HD Animations):
+    /// --animation-pack, else video_hd_animations.nxp in the same places.
+    std::filesystem::path animationPack;
     ShadowSetup shadowSetup; ///< the masks dynamic shadows take the painted shadows out by
     std::uint64_t fpsSince = 0; ///< SDL_GetTicks() when the current count started
     int fpsFrames = 0;
@@ -1018,7 +1021,7 @@ void handMouseTo(App& app, MouseOwner owner);
 void setOtherUnits(App& app);
 void preloadMap(App& app, const std::string& name);
 void preloadSession(App& app);
-void remakePictures(App& app, bool hdImages);
+void remakePictures(App& app, bool hdImages, bool hdAnimations);
 void applyExtras(App& app, const OptionsWindow::Extras& e);
 void applyFonts(App& app);
 void applyTextCodepage(App& app);
@@ -1259,9 +1262,9 @@ bool padModeAsking(const App& app);
 void setInputMode(App& app, bool pad);
 
 // shadow_setup.cpp
-/// Dynamic shadows are wanted, with the HD images or not: whether they can be on now, with the masks there
-/// are. False: there are none, and the player is asked whether to make them.
-bool shadowMasksReady(App& app, bool hdImages);
+/// Dynamic shadows are wanted, with the HD images and animations or not: whether they can be on now, with the
+/// masks there are. False: there are none, and the player is asked whether to make them.
+bool shadowMasksReady(App& app, bool hdImages, bool hdAnimations);
 /// They aren't: nothing to ask.
 void shadowMasksNotWanted(App& app);
 /// Each frame (menus and game), before anything of it is made (new masks drop every picture there is): the

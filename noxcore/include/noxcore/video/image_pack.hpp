@@ -241,6 +241,10 @@ struct PackEntry {
     std::uint16_t flags = 0;
     std::uint8_t levels = 0; ///< kCodecBc7: mip levels stored
     std::uint32_t sourceKey = 0; ///< the video.idx entry it was made from (bagSourceKey), 0 unknown
+    /// Which of the index's files has it (ImagePackIndex::files), and its slot there: its own number,
+    /// but for the extra slots of packs laid over another (layerPacks). Not in the 64 bytes.
+    std::uint8_t file = 0;
+    std::uint32_t slot = 0;
     /// The box of the video.bag image the slot replaces, where it isn't the entry's own (the
     /// file comment's source box; not in the 64 bytes); unset: the entry's own box is the original's.
     std::optional<PackBox> sourceBox;
@@ -270,8 +274,12 @@ EncodedImage encodePackImage(const PackImage& image, int level = 19, bool gradie
 /// What a pack says of its images: the index, the names, the source boxes and the in-betweens, read
 /// once and never changed after, so any number of readers on any threads share one (ImagePackReader).
 struct ImagePackIndex {
-    std::array<std::uint8_t, 64> header{}; ///< as in the file (what tells another reader it's the same one)
-    std::uint64_t fileSize = 0; ///< (what the entries' offsets and sizes are checked against)
+    struct File {
+        std::filesystem::path path;
+        std::array<std::uint8_t, 64> header{}; ///< as in the file (what tells another reader it's the same one)
+        std::uint64_t size = 0; ///< (what its entries' offsets and sizes are checked against)
+    };
+    std::vector<File> files; ///< one; more from layerPacks, the undermost first
     std::uint32_t sourceImages = 0;
     std::uint32_t sourceIdxCrc = 0;
     std::uint32_t flags = 0;
@@ -287,6 +295,16 @@ private:
     mutable std::unordered_map<std::string, std::uint32_t, util::ImageNameHash, util::ImageNameEqual> byName_; ///< (find's)
 };
 
+/// The most packs laid over one another.
+inline constexpr std::size_t kMaxPackLayers = 16;
+
+/// Packs laid over one another, the undermost first, read as if they were one: each video.idx image is the
+/// uppermost pack's that has it, and what the packs have past video.idx's (named images, in-betweens' frames)
+/// follows, numbered anew. Between two images only a pack's in-betweens that nothing over it replaces an end
+/// of; a name two packs give is the upper one's. Nothing but the indexes is made: the images are read from
+/// each pack's own file. Throws FormatError when they aren't of the same number of video.idx's images.
+std::shared_ptr<const ImagePackIndex> layerPacks(std::span<const std::shared_ptr<const ImagePackIndex>> packs);
+
 /// Reads a pack. Opening reads the header, index and names; each image is one read and one
 /// decompression. Not thread-safe (one file handle): give each thread its own, on the first one's
 /// index (index()), so there's one copy of it.
@@ -294,11 +312,11 @@ class ImagePackReader {
 public:
     /// Throws FormatError / std::system_error.
     explicit ImagePackReader(const std::filesystem::path& path);
-    /// Another reader of the same file, its index not read again. Throws FormatError when `path`
-    /// isn't the file `index` was read from (its header or size differs), and as above.
-    ImagePackReader(const std::filesystem::path& path, std::shared_ptr<const ImagePackIndex> index);
+    /// Another reader of the index's file, or files (layerPacks), the index not read again. Throws
+    /// FormatError when one isn't what it was read from any more (its header or size differs), and as above.
+    explicit ImagePackReader(std::shared_ptr<const ImagePackIndex> index);
 
-    /// Its index, for more readers of the same file.
+    /// Its index, for more readers of the same.
     std::shared_ptr<const ImagePackIndex> index() const { return index_; }
 
     std::uint32_t size() const { return static_cast<std::uint32_t>(index_->entries.size()); }
@@ -328,7 +346,7 @@ public:
     long find(std::string_view name) const { return index_->find(name); }
 
 private:
-    std::ifstream file_;
+    std::vector<std::ifstream> files_; ///< the index's, in its order
     std::shared_ptr<const ImagePackIndex> index_; ///< (never null)
 };
 

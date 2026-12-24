@@ -1,9 +1,10 @@
 // The shadow masks dynamic shadows draw the pictures by (noxcore/video/shadow_pack.hpp), found, or made here from the
-// player's own files. There are two files:
+// player's own files. There are these files:
 //   video_shadows.nxs      the game's own pictures', which comes with the game. Looked for beside noxcore.exe, in the
 //                          game folder and in the user's settings folder. It fits when it was made from the game's
 //                          video.idx, by rules no older than this program's.
-//   video_hd_shadows.nxs   the HD image pack's, which comes with that pack: beside it, or in the settings folder.
+//   video_hd_shadows.nxs   the HD image pack's, which comes with that pack: beside it, or in the settings folder
+//                          (the HD animations' pack has its own likewise: video_hd_animations_shadows.nxs).
 //                          It fits when it was made from that very pack. With none, the HD pictures go by their
 //                          originals' masks.
 // So nothing is made or asked, but, with dynamic shadows on:
@@ -27,8 +28,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -123,9 +126,9 @@ struct ShadowSetup {
     // Those in use:
     bool any = false;       ///< there are some of the game's own pictures
     bool fits = false;      ///< and they fit
-    bool hdStale = false;   ///< the HD pack's don't: it was changed since
+    std::set<std::filesystem::path> hdStale; ///< the HD packs whose own don't: they were changed since
     std::optional<std::uint32_t> videoIdx;  ///< the game's video.idx's CRC-32, once read
-    std::optional<std::uint32_t> imagePack; ///< the HD image pack's id, once read (0: there's none)
+    std::map<std::filesystem::path, std::uint32_t> packIds; ///< the HD packs' ids, once read (0: it doesn't read)
     std::unique_ptr<ShadowJob> job;
     std::unique_ptr<ShadowBox> box;
 };
