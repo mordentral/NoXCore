@@ -2359,10 +2359,10 @@ The engine's logic is the exe's; these are where the output differs.
   the missiles' list till the next sweep, its owner field as it was: the next frame's searches find
   it as the exe's do (several callbacks have no 0x20 test). What still differs meanwhile: a
   walk of every object (ours' objects) doesn't meet it; its owner's lists and its slaves are let go
-  of at the first sweep, not the second; the clients are told it's gone the frame it's deleted,
-  not the next.
+  of at the first sweep, not the second. (The clients are told it's gone as it's freed, the frame
+  after, as the exe's are: issue #100.)
 - **Revert:** keep the swept ones in the objects till the next sweep, each walk of them taught to
-  skip 0x20 where the exe's does; let go of the owner and tell the clients at the second sweep.
+  skip 0x20 where the exe's does; let go of the owner at the second sweep.
 
 ### VD-30: The ray walk ends when a band repeats
 

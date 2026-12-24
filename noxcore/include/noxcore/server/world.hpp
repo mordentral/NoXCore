@@ -2891,8 +2891,8 @@ public:
         ObjectKey to = 0;
     };
     std::vector<Broadcast>& broadcasts() noexcept { return broadcasts_; }
-    /// An object that left the world this frame (picked up, deleted): the clients that know it
-    /// are told (SrvNet_ReportDestroyObject).
+    /// An object that left the world (picked up this frame, or deleted the frame before: told as
+    /// it's freed, sweepDeleted): the clients that know it are told (SrvNet_ReportDestroyObject).
     struct Removed {
         std::uint32_t extent = 0;
         bool fades = false; ///< its time ran out (kXStatusFades): told into shadows, so it fades

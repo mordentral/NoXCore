@@ -3636,10 +3636,16 @@ void World::sweepDeleted(std::minstd_rand* dropRng, const std::vector<std::uint3
         marked0 = nullptr;
     }
     // The last sweep's are freed now (at this tick's end: DeletedAt an earlier frame):
+    // the clients that know them told (in the update that first sends what was made
+    // beside the deletion, so one thing put in another's place leaves no frame without either),
     // off the grid and the missiles' list (servFinalizeDelObject), their extents
     // given back.
     for (Dying& d : dying_) {
-        grid_.release(d.node.mapped());
+        ServerObject& o = d.node.mapped();
+        if (o.holder == 0) {
+            removed_.push_back({o.extent, (o.xStatus & ServerObject::kXStatusFades) != 0});
+        }
+        grid_.release(o);
     }
     dying_.clear();
     for (const std::uint32_t e : std::exchange(lingeringExtents_, {})) {
@@ -3804,9 +3810,6 @@ void World::sweepDeleted(std::minstd_rand* dropRng, const std::vector<std::uint3
                 --gi->second.generator->active;
             }
             it->second.spawnedBy = 0;
-        }
-        if (it->second.holder == 0) {
-            removed_.push_back({it->first, (it->second.xStatus & ServerObject::kXStatusFades) != 0});
         }
         if (ServerObject* h = it->second.holder ? byExtent(it->second.holder) : nullptr) {
             std::erase(h->inventory, it->first);
