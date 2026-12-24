@@ -272,6 +272,50 @@ std::uint64_t castHoldMs(const App& app, std::uint32_t spell)
     return 400 + (def ? def->phonemes.size() : 0) * 100;
 }
 
+/// A spell's chant till it goes out: a phoneme every three frames, and a little
+/// for the server's word.
+std::uint64_t chantMs(const App& app, std::uint32_t spell)
+{
+    const auto* def = spell != 0 ? app.things.findSpell(spell) : nullptr;
+    return 50 + (def ? def->phonemes.size() : 0) * 100;
+}
+
+/// How far the nearest enemy is looked for when none is in the aim's cone: the
+/// server's own search for a hostile spell's target (searchTarget, 600).
+constexpr float kCastSeek = 600;
+
+/// A spell cast on a foe: Swap Location (0x73), or a hostile one at a creature's
+/// flags (4 / 0x80), or Lightning, Chain Lightning and Plasma, which the server sends to a
+/// creature it finds itself.
+bool seeksCreature(const App& app, pad::SpellAim kind, std::uint32_t spell)
+{
+    if (spell == 0 || kind == pad::SpellAim::Self) {
+        return false;
+    }
+    if (spell == 0x73) {
+        return true;
+    }
+    if (!(nox::client::spellFlags(app.things, spell) & 0x20u)) {
+        return false; // (not hostile: a heal, a charm's friend... aimed as before)
+    }
+    return kind == pad::SpellAim::Creature || spell == 0x18 || spell == 0x2B || spell == 0x3B;
+}
+
+/// The enemy in sight nearest to `from`, within `reach`.
+const pad::AimCandidate* nearestEnemy(const App& app, WorldPoint from, float reach)
+{
+    const pad::AimCandidate* best = nullptr;
+    float bestD = reach;
+    for (const auto& c : app.padPlay.enemies) {
+        const float d = pad::distance(from, c.at);
+        if (d <= bestD) {
+            bestD = d;
+            best = &c;
+        }
+    }
+    return best;
+}
+
 /// The cursor put on a cast's aim and sent at once, ahead of the cast; held there through its chant.
 void aimCast(App& app, pad::SpellAim kind, std::uint32_t spell)
 {
@@ -302,20 +346,33 @@ void aimCast(App& app, pad::SpellAim kind, std::uint32_t spell)
         }
         return;
     }
-    const auto target = kind == pad::SpellAim::Self ? std::nullopt : s.targetAt;
+    auto target = kind == pad::SpellAim::Self ? std::nullopt : s.targetAt;
+    std::optional<std::uint16_t> sprite = target ? s.target : std::nullopt;
+    if (!target && app.padConfig.settings.aimAssist != pad::AimAssist::Off && seeksCreature(app, kind, spell)) {
+        // No enemy in the aim's cone (running away from them): the nearest in
+        // sight, as the server's own search finds one for it, so the player turns to it.
+        if (const auto* n = nearestEnemy(app, from, kCastSeek)) {
+            target = n->at;
+            sprite = n->id;
+        }
+    }
     const auto point = pad::castPoint(kind, target, from, s.dir);
     if (!point) {
         return;
     }
-    const std::optional<std::uint16_t> sprite = target ? s.target : std::nullopt;
     client.setCursor(static_cast<int>(point->x), static_cast<int>(point->y));
     client.setCursorSprite(sprite);
-    client.face(facingTo(from, *point));
+    if (!sprite) {
+        s.castFacing.reset();
+        client.face(facingTo(from, *point)); // (at a point: the way it goes)
+    }
     client.flushCursor();
     setPointer(app, *point);
     s.castAt = point;
     s.castTarget = sprite;
-    s.castUntilMs = SDL_GetTicks() + castHoldMs(app, spell);
+    const std::uint64_t now = SDL_GetTicks();
+    s.castUntilMs = now + castHoldMs(app, spell);
+    s.faceFromMs = sprite ? now + chantMs(app, spell) : 0;
     if (app.scriptPad) {
         SDL_Log("pad: cast %u aimed at %.0f, %.0f (target %d)", spell, point->x, point->y, sprite ? static_cast<int>(*sprite) : -1);
     }
@@ -433,6 +490,11 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
     tf.seconds = frame.seconds;
     tf.flick = r.flick;
     tf.step = std::exchange(s.pendingStep, 0);
+    static const int kAction = InputBindings::control("Action");
+    const bool attacking = app.input && app.input->held(kAction);
+    if (lean || r.aim || r.flick || tf.step != 0 || attacking) {
+        s.castFacing.reset();
+    }
     const auto before = s.target;
     s.target = s.targeter.update(tf);
     const pad::AimCandidate* target = enemyById(app, s.target);
@@ -445,7 +507,9 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
     // A cast's aim through its chant (following its creature).
     std::optional<WorldPoint> castAim;
     std::optional<std::uint16_t> castSprite;
-    if (SDL_GetTicks() < s.castUntilMs && s.castAt) {
+    const std::uint64_t tick = SDL_GetTicks();
+    const bool chanting = tick < s.castUntilMs && s.castAt;
+    if (chanting) {
         if (const auto* c = enemyById(app, s.castTarget)) {
             castAim = c->at;
             castSprite = s.castTarget;
@@ -456,8 +520,29 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
         s.castAt.reset();
         s.castTarget.reset();
     }
+    // A live beam is authoritative even when it jumps to a different target.
+    // Otherwise turn once at release. Never resume tracking the initial target after a beam ends.
+    std::optional<WorldPoint> turnTo;
+    std::optional<std::uint16_t> turnSprite;
+    if (const auto beam = app.effects ? app.effects->beamTargetOf(client.netCode()) : std::nullopt) {
+        turnTo = WorldPoint{beam->at.x, beam->at.y};
+        turnSprite = beam->netCode;
+        s.faceFromMs = 0;
+    } else if (s.faceFromMs && tick >= s.faceFromMs) {
+        s.faceFromMs = 0;
+        if (const auto* c = enemyById(app, s.castTarget)) {
+            turnTo = c->at;
+            turnSprite = s.castTarget;
+        }
+    }
+    if (!chanting && turnTo && !lean) {
+        castAim = turnTo; // (standing, the cursor kept on it: a Lightning looks there first for its next)
+        castSprite = turnSprite;
+    }
     const WorldPoint aim = castAim ? *castAim : s.targetAt ? *s.targetAt : ahead(from, dir, pad::kWalkReach);
     const std::optional<std::uint16_t> sprite = castAim ? castSprite : s.targetAt ? s.target : std::nullopt;
+    // Keep steering normally through the chant, even if its cursor is behind us.
+    const WorldPoint faceAt = chanting && castSprite ? s.targetAt.value_or(ahead(from, dir, pad::kWalkReach)) : aim;
     s.aimAt = aim;
     const auto hadInteract = interactKey(s.interact);
     pickInteract(app, from, dir);
@@ -474,10 +559,12 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
         WorldPoint p = ahead(from, *lean, pad::stickReach(tilt, settings.runThreshold));
         std::uint8_t way = facingTo(from, p);
         std::optional<std::uint16_t> pSprite;
-        static const int kAction = InputBindings::control("Action");
-        const bool attacking = app.input && app.input->held(kAction);
         bool goingFor = false;
-        if (castAim) {
+        if (castAim && castSprite && chanting && tick < s.faceFromMs) {
+            // (only a chant's creature holds the cursor while moving, for the
+            // server to take it, and only till it goes out; else the stick's cursor point, as the
+            // server runs or walks by the cursor's distance: a cursor left near slowed the run
+            // to a walk, or brought it to a stop)
             p = *castAim;
             pSprite = castSprite;
             goingFor = true;
@@ -515,8 +602,14 @@ PadSteer padPlaySteer(App& app, float fromX, float fromY)
         return PadSteer::Moves;
     }
     s.walkAgainUntilMs = 0;
-    // At rest: facing the aim point (the target, or the way last aimed), the cursor point on it.
-    client.face(facingTo(from, aim));
+    // Remember a direction, not the target's position. Idle aim assist can select a
+    // different creature on the very next frame, even with both sticks released.
+    if (turnTo && pad::distance(from, *turnTo) > 0.0001f) {
+        s.dir = pad::wayTo(from, *turnTo);
+        app.padAim = s.dir;
+        s.castFacing = facingTo(from, *turnTo);
+    }
+    client.face(s.castFacing.value_or(facingTo(from, faceAt)));
     client.setCursor(static_cast<int>(aim.x), static_cast<int>(aim.y));
     client.setCursorSprite(sprite);
     return PadSteer::Holds;
@@ -531,6 +624,8 @@ PadSteer padPlaySteer3D(App& app, float fromX, float fromY)
     // near is gathered still, for A's pick in front when the crosshair is on nothing it takes.
     s.from = {fromX, fromY};
     s.dir = viewForward(app);
+    s.castFacing.reset();
+    s.faceFromMs = 0;
     s.targeter.clear();
     s.right.clear();
     s.target.reset();

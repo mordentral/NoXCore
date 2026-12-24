@@ -178,6 +178,25 @@ std::optional<SDL_FPoint> Effects::endPoint(const RayEnd& end) const
     return SDL_FPoint{p->x + end.x, p->y + end.y};
 }
 
+std::optional<Effects::BeamTarget> Effects::beamTargetOf(std::uint16_t caster) const
+{
+    if (caster == 0) {
+        return std::nullopt;
+    }
+    for (auto it = channels_.rbegin(); it != channels_.rend(); ++it) {
+        // (kind 6, Greater Heal: its ends the other way round, the one healed first)
+        const std::uint16_t from = it->kind == 6 ? it->to : it->from;
+        const std::uint16_t to = it->kind == 6 ? it->from : it->to;
+        if (from != caster || to == 0 || to == caster) {
+            continue;
+        }
+        if (const auto p = drawablePoint(to)) {
+            return BeamTarget{to, *p};
+        }
+    }
+    return std::nullopt;
+}
+
 // A message ray between two points, each snapped to a drawable within kSnapDistance; drawn until
 // `until`.
 void Effects::addPointRay(Ray::Kind kind, int x1, int y1, int x2, int y2, std::uint32_t until)
@@ -401,6 +420,17 @@ bool Effects::rayFx(const nox::client::FxEvent& fx, std::uint32_t frame)
         return true;
     case Op::FxDurationSpell:
         if (const auto* m = std::get_if<msg::FxDurationSpell>(&e)) {
+            // Match each channel start (1-7) with its corresponding stop (8-14).
+            if (m->kind >= 8) {
+                const auto c = std::find_if(channels_.begin(), channels_.end(), [&](const Channel& ch) {
+                    return ch.kind + 7 == m->kind && ch.from == m->netCode1 && ch.to == m->netCode2;
+                });
+                if (c != channels_.end()) {
+                    channels_.erase(c);
+                }
+            } else if (m->kind >= 1) {
+                channels_.push_back({m->kind, m->netCode1, m->netCode2});
+            }
             if (m->kind >= 8) {
                 // Kinds 8-14 remove the ray between the same two drawables (Cli_RemoveDurationRay).
                 const auto it = std::find_if(rays_.begin(), rays_.end(), [&](const Ray& r) {
