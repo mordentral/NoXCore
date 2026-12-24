@@ -2034,12 +2034,15 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
         const float h = static_cast<float>(app.camera.viewHeight);
         const float ox = std::floor((w - 640 * scale) / 2);
         const float oy = std::floor((h - 480 * scale) / 2);
-        const std::uint64_t now = SDL_GetTicks();
-        if (app.shellSparkMs == 0 || now - app.shellSparkMs > 1000) {
-            app.shellSparkMs = now;
+        // Emission and physics share a 30 Hz clock. Draw the
+        // fractional movement too, preserving the burst count and trail length.
+        const std::uint64_t phase = SDL_GetTicks() * 30;
+        const std::uint64_t tick = phase / 1000;
+        if (!app.shellSparkTick || tick < app.shellSparkTick || tick - app.shellSparkTick > 30) {
+            app.shellSparkTick = tick;
         }
         // Stepped 30 times a second; a press since the last step counts (shellPressed).
-        for (; now - app.shellSparkMs >= 33; app.shellSparkMs += 1000 / 30) {
+        for (; app.shellSparkTick < tick; ++app.shellSparkTick) {
             const SDL_FPoint m = mousePos(app);
             SDL_MouseButtonFlags buttons = SDL_GetMouseState(nullptr, nullptr);
             const bool down = app.shellPressed || (buttons & SDL_BUTTON_LMASK) != 0;
@@ -2048,8 +2051,8 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
                                static_cast<int>(std::floor((m.y - oy) / scale))};
             app.shellSparks->shellPointer(at, down, [&app] { uiSound(app, 0x39C); }); // ShellMouseBoom
         }
-        app.shellSparks->draw(app.renderer, static_cast<std::uint32_t>(now * 30 / 1000), scale, ox, oy, 640,
-                               480, app.renderGlow);
+        app.shellSparks->draw(app.renderer, static_cast<std::uint32_t>(tick), scale, ox, oy, 640,
+                               480, app.renderGlow, static_cast<float>(phase % 1000) / 1000.0f);
     }
     if (app.options && app.options->isOpen()) {
         app.tooltip = app.options->tooltip(); // noxsdl's switches say what they do

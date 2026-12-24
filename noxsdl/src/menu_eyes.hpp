@@ -19,6 +19,7 @@ public:
         int blink = 0;          ///< frames left of a blink: the eyes shut
         int wait = 0;           ///< frames before the next blink may come
 
+        bool wasShown = !away && blink == 0; ///< visibility on the previous 30 Hz step
         bool shown() const { return !away && blink == 0; }
     };
 

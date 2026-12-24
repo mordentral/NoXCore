@@ -11,6 +11,7 @@ int MenuEyes::rand(int lo, int hi)
 void MenuEyes::step()
 {
     for (auto& e : eyes_) {
+        e.wasShown = e.shown();
         if (e.wait != 0) {
             --e.wait;
         }
