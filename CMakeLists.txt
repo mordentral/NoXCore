@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # The version players see (the splash screen, the console's version command, the programs' file
 # properties). Raise it together with the titles in noxsdl/res/whatsnew.txt.
-project(noxcpp VERSION 1.0.2 LANGUAGES C CXX)
+project(noxcpp VERSION 1.0.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

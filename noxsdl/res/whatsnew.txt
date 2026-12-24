@@ -2,36 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-24
+build = 2026-12-24-2
 
 [en]
-title = NoX Core 1.0.2
-- Torches, candles and other animated objects no longer wobble
-- The HD image pack is updated: steadier flags, candles, lanterns, treasure and orbs
-- Hosts can start matches and manage teams from the console, thanks to Devouring-One
-- Objects no longer blink when a map swaps them, like the flames in the Gauntlet
-- Also new in 1.0.2: dynamic shadows by smacks. Turn them on in Options, on the Lighting page
+title = NoX Core 1.0.3
+- The score board counts down the match timer, even if you join late
+- Chakrams and shurikens leave trails, and black powder and the Staff of Oblivion's beam show up
+- Creatures look around on their own, and players twitch when shocked
+- The stats page shows what Haste, Slow and speed boots do to your speed
+- Smoother menus, pointer sparks and level-up rain on fast monitors, thanks to retrogameworld
+- Controller: you turn to face what you cast at, thanks to retrogameworld
 
 [ru]
-title = NoX Core 1.0.2
-- Факелы, свечи и другие анимированные предметы больше не дрожат
-- Обновлён пакет HD-изображений: флаги, свечи, фонари, сокровища и сферы больше не мерцают
-- Хозяин игры может запускать матчи и управлять командами из консоли — спасибо Devouring-One
-- Предметы больше не мигают, когда карта заменяет один другим, как пламя в Испытании
-- Ещё новое в 1.0.2: динамические тени, автор — smacks. Включаются в настройках, на странице «Освещение»
+title = NoX Core 1.0.3
+- Таблица счёта показывает, сколько осталось до конца матча, даже если вы зашли позже
+- За чакрамами и сюрикенами тянется след, видны чёрный порох и луч Посоха Забвения
+- Существа сами оглядываются по сторонам, а игроки дёргаются от удара током
+- На странице характеристик видно, как на скорость влияют Ускорение, Замедление и сапоги скорости
+- Меню, искры курсора и дождь при новом уровне стали плавнее на быстрых мониторах — спасибо retrogameworld
+- Геймпад: персонаж поворачивается к цели заклинания — спасибо retrogameworld
 
 [ko]
-title = NoX Core 1.0.2
-- 횃불, 촛불 등 움직이는 물체가 더 이상 흔들리지 않습니다
-- HD 이미지 팩이 업데이트되었습니다: 깃발, 촛불, 랜턴, 보물, 구슬이 더 안정적으로 보입니다
-- 호스트가 콘솔에서 경기를 시작하고 팀을 관리할 수 있습니다. Devouring-One 님께 감사드립니다
-- 맵이 물체를 바꿀 때 더 이상 깜박이지 않습니다(예: 건틀릿의 불꽃)
-- 1.0.2의 새 기능: 동적 그림자(제작: smacks). 옵션의 조명 페이지에서 켤 수 있습니다
+title = NoX Core 1.0.3
+- 점수판에 남은 경기 시간이 표시됩니다. 늦게 참가해도 보입니다
+- 차크람과 수리검에 잔상이 생기고, 흑색 화약과 망각의 지팡이 광선이 보입니다
+- 생물들이 스스로 주위를 둘러보고, 플레이어는 감전되면 움찔합니다
+- 능력치 화면에서 가속, 감속, 속도 장화가 속도에 주는 영향을 볼 수 있습니다
+- 고주사율 모니터에서 메뉴, 포인터 불꽃, 레벨 업 효과가 더 부드럽습니다. retrogameworld 님께 감사드립니다
+- 컨트롤러: 주문을 쓸 때 대상을 바라봅니다. retrogameworld 님께 감사드립니다
 
 [zh]
-title = NoX Core 1.0.2
-- 火把、蜡烛和其他会动的物体不再晃动
-- 高清图像包已更新：旗帜、蜡烛、提灯、财宝和宝珠更加稳定
-- 主机可以在控制台中开始比赛和管理队伍，感谢 Devouring-One
-- 地图替换物体时不再闪烁，例如试炼中的火焰
-- 1.0.2 的其他新内容：动态阴影，由 smacks 制作，在选项的“光照”页中开启
+title = NoX Core 1.0.3
+- 记分板会显示比赛剩余时间，中途加入也能看到
+- 飞环和手里剑会留下拖影，黑火药和湮灭法杖的光束也能看到了
+- 生物会自己四处张望，玩家触电时会抽搐
+- 属性页会显示加速术、减速术和速度靴对速度的影响
+- 在高刷新率显示器上，菜单、指针火花和升级光雨更流畅，感谢 retrogameworld
+- 手柄：施法时角色会转向目标，感谢 retrogameworld
