@@ -45,12 +45,8 @@ constexpr float kEased = 0.7f;
 // height a light counts as having (one on the floor would throw everything's shadow out of sight).
 constexpr float kShadowRadius = 40;
 constexpr float kLeastHeight = 12;
-// How much of the map's ambient light comes from one way and has shadows, what's left of one at its far end, and the
-// highest a wedge's thing counts as in it. (The first at the default darkness.)
-constexpr float kShade = 0.718f;
-constexpr float kShadeTip = 0.53f;
-constexpr float kShadeFeet = 1.0f; // (and how dark it is under people's and creatures' feet: SkyLight::foot)
-constexpr float kShadeHighest = 60;
+// How much of the map's ambient light what stands on the floor keeps off it, at the default darkness.
+constexpr float kShade = 0.6f;
 // With more outlines in a light than its row has room for, the furthest of them fade out over so many units.
 constexpr float kCrowdFades = 30;
 constexpr float kRadians = 2 * SDL_PI_F / 65536; // of a cone's 16-bit angles
@@ -106,6 +102,7 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
     // client's grid build) to two past its far edge, so every sample in view has its four points.
     // (Where it starts moves no all-round light's points; a cone's filler clips at the grid's top
     // and left as the game's does.)
+    view_ = {camera.left(), camera.top(), camera.right(), camera.bottom()};
     originI_ = lightcone::gridOriginIndex(camera.left());
     originJ_ = lightcone::gridOriginIndex(camera.top());
     width_ = latticeFloor(camera.right()) + 2 - originI_ + 1;
@@ -738,7 +735,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     }
     ambientShaded_ = darkness_ > 0 && !shaded.empty() && std::ranges::max(ambient_) > 0;
     if (ambientShaded_) {
-        ambientShade_.gather({{}, SkyLight::kPaintedX, SkyLight::kPaintedY, SkyLight::kPainted, kShadeTip, kShadeHighest, kShadeFeet, kShade}, {}, shaded, outlines);
+        ambientShade_.gatherFeet(shaded, kShade, view_);
     }
     if (shadowRows_ <= 1) {
         shadowsBuilt_ = shadowRows_ == 1; // (No light has a row, but they add up as in the frames where one has.)
@@ -1029,7 +1026,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
     }
     drawnSummed_ = summed;
     SDL_Texture* skyLit = summed && skySource_ ? sky_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
-    SDL_Texture* shadeLit = summed && ambientShaded_ ? ambientShade_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
+    SDL_Texture* shadeLit = summed && ambientShaded_ ? ambientShade_.draw(renderer, camera, nullptr, skyBlur_) : nullptr;
     // Each light's quad adds its colour into the target (or takes it away for an anti-light); alpha is left alone,
     // but for the float target's: how bright it is with the things' shadows, which the colour is without.
     // (The float target doesn't clamp at 0 either: nothing over an anti-light, whichever is more.)

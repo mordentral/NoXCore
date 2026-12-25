@@ -184,7 +184,7 @@ bool LightOccluders::add(const Shape& shape, float x, float y, float z, std::uin
     if (!(shape.top + z > 0) && !(shape.endless && z >= 0)) {
         return false;
     }
-    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies});
+    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies, z});
     return true;
 }
 
@@ -239,7 +239,7 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
                 casters_.back().outline = app.dynamic.outlines.placed(o.art, view.pictureOf(o, *app.sprites));
             }
             if (!shape.slight && inView(o.x, o.y, shape.radius) && view.seen(o, sight)) {
-                contacts_.push_back({casters_.size() - 1, 0});
+                contacts_.push_back(casters_.size() - 1);
             }
         }
     });
@@ -277,7 +277,7 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
         }
         if (!shape.slight && inView(at.x, at.y, shape.radius) &&
             (creature || !sight || sight->drawableSeen(*a, SightMap::liveKey(netCode), at.x, at.y, at.z, d.special.value_or(0), d.drawn))) {
-            contacts_.push_back({casters_.size() - 1, at.z});
+            contacts_.push_back(casters_.size() - 1);
         }
     }
 }
@@ -286,9 +286,9 @@ std::vector<const lightshadow::Caster*> LightOccluders::standing() const
 {
     constexpr float kOn = 6; // (units off it at most)
     std::vector<const lightshadow::Caster*> out;
-    for (const Contact& c : contacts_) {
-        if (std::abs(c.lift) < kOn) {
-            out.push_back(&casters_[c.caster]);
+    for (const std::size_t i : contacts_) {
+        if (std::abs(casters_[i].lift) < kOn) {
+            out.push_back(&casters_[i]);
         }
     }
     return out;

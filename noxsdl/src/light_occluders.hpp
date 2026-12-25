@@ -10,9 +10,9 @@
 // else: an item, a crop, a bush, a crate as it breaks, a bed, an open chest, a rat. But for the items that's whatever has
 // a shadow painted into its picture; the rest is flat: rugs, bridges, plates, scorch marks.
 //
-// What casts one is drawn without the shadow painted into its picture (SpriteCache::withoutShadow); the map's
-// ambient light has it throw a faint one the same way instead (LightMap's ambient shade), or it would seem to float
-// where no lamp shines. A few things' painted shadows are objects of their own, which
+// What casts one is drawn without the shadow painted into its picture (SpriteCache::withoutShadow); it keeps some
+// of the map's ambient light off the floor right round its foot instead (LightMap's ambient shade), or it would seem to
+// float where no lamp shines. A few things' painted shadows are objects of their own, which
 // aren't drawn then (shadowOfCaster), or only what else is in their picture. A creature, a tree or a pole throws its outline (shadow_outlines.hpp).
 #pragma once
 
@@ -80,12 +80,7 @@ private:
     std::vector<lightshadow::Segment> windows_; ///< the walls with one, when the sun shines
     std::vector<lightshadow::Segment> high_;    ///< highWalls'
     std::vector<lightshadow::Caster> casters_;
-    /// Those of casters_ in view and seen, and how high over the floor each is.
-    struct Contact {
-        std::size_t caster = 0;
-        float lift = 0;
-    };
-    std::vector<Contact> contacts_;
+    std::vector<std::size_t> contacts_; ///< those of casters_ in view and seen
     std::vector<std::uint32_t> found_;
 };
 

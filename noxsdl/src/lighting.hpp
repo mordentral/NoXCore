@@ -192,16 +192,13 @@ public:
     /// Which of the last build()'s lights get shadows this frame, and the world rectangle they reach
     /// (left, top, right, bottom): what could be in their way is in it. Nullopt: none, or shadows off.
     std::optional<std::array<float, 4>> pickShadowed();
-    static constexpr float kShadeX = -SkyLight::kPaintedX * SkyLight::kPainted * SkyLight::kHighest;
-    static constexpr float kShadeY = -SkyLight::kPaintedY * SkyLight::kPainted * SkyLight::kHighest;
     /// Those lights' rows, with these in their way: once a frame, before anything's drawn with them
     /// (the table is one texture, and SDL runs an upload ahead of the draws it still holds back).
     /// Without this call after a build() (the 3D view, the map editor), nothing is shadowed.
     /// `outlines` gives those of the casters that have one (null: they're all circles and boxes), and then
     /// has the masks to draw into outlineAtlas(). `sunWalls`: what's in the sun's way instead of `walls`.
-    /// Part of the ambient light comes from one way as well, and each thing throws a faint shadow in it, the way the
-    /// painted ones fall; where there's a sun, that does. Those reach the view from kShadeX and kShadeY past its right
-    /// and bottom edges.
+    /// The ambient light comes from all round: each thing keeps some of it off the floor right round its foot, but where
+    /// there's a sun, whose shadows start there.
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                       ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
     /// The outlines' mask atlas (ShadowOutlines::kWidth x kHeight), a render target; null with shadows off.
@@ -379,8 +376,9 @@ private:
     int darkness_ = lightshadow::kDefaultDarkness; ///< setDarkness's
     std::optional<SkyLight::Source> skySource_;
     SkyLight sky_;
-    SkyLight ambientShade_; ///< the shadows in the part of the ambient light that comes from one way
+    SkyLight ambientShade_; ///< the shade in the ambient light at the things' feet
     bool ambientShaded_ = false; ///< there are some this frame
+    std::array<float, 4> view_{}; ///< build()'s camera's: left, top, right, bottom
     std::vector<lightshadow::Caster> indoors_; ///< buildShadows': the casters the sun isn't over
     SDL_GPURenderState* skyBlur_ = nullptr;
     bool drawnSummed_ = false; ///< drawPerPixel last drew into sum_, not target_

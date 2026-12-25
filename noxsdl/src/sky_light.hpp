@@ -7,8 +7,8 @@
 // barrel's a wedge that ends, a tree's or a person's its outline (shadow_outlines.hpp) laid down. They're
 // drawn black on white into a texture over the view, and the light is added by it.
 //
-// The sun is one too (sun.hpp), and so is part of the map's ambient light (LightMap::buildShadows): both throw their
-// shadows the way those painted into the pictures fall, kPainted.
+// The sun is one too (sun.hpp). The map's ambient light comes from all round and throws none: what stands in it has soft
+// shade right round its foot (gatherFeet).
 #pragma once
 
 #include "camera.hpp"
@@ -34,13 +34,7 @@ public:
         std::array<float, 3> color{}; ///< what it adds to the light where it falls, 0-1
         float dirX = 0, dirY = 1;     ///< the way it throws shadows, one long
         float stretch = 1.5f;         ///< how long: units for each unit of height
-        float tip = 1;                ///< how much of a shadow is left at its far end
-        float highest = kHighest;     ///< the highest a wedge's thing counts as
-        float feet = 0;               ///< how dark the shade is that an outline's thing has under it, 0-1 (foot())
-        float strength = 1;           ///< how much of it a shadow takes, at the default darkness (lightshadow::kDefaultDarkness)
     };
-    /// The painted shadows' way, one long, and how far they go for each unit of height.
-    static constexpr float kPaintedX = -0.97f, kPaintedY = -0.243f, kPainted = 1.3f;
 
     ~SkyLight() { release(); }
     void release();
@@ -48,16 +42,17 @@ public:
     /// This frame's things in its way (the spans kept till the next call), before ShadowOutlines::draw.
     void gather(const Source& source, std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                 ShadowOutlines* outlines);
+    /// In place of gather, for light from all round: the shade at the things' feet, `dark` (0-1) under them. `view`: the
+    /// world's rectangle on the screen (left, top, right, bottom).
+    void gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view);
     /// The shadows over the view: white where it shines. Null: no memory for it. `atlas`: the outlines' masks.
     SDL_Texture* draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur);
     /// How much of it gets to something at (x, y), from `low` to `high` over the floor: the walls' shadows alone.
     float share(float x, float y, float low, float high) const;
 
 private:
-    /// The shade under a thing whose outline is thin at the feet: from under it a little way along its shadow, soft all round.
-    void foot(const lightshadow::Caster& c, float top);
-    /// `far`: how much of the shadow its last two corners have.
-    void face(std::initializer_list<SDL_FPoint> corners, float far = 1);
+    void clear();
+    void face(std::initializer_list<SDL_FPoint> corners);
 
     Source source_;
     std::span<const lightshadow::Segment> walls_;

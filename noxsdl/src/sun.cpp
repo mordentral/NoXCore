@@ -12,10 +12,10 @@ namespace noxsdl {
 
 namespace {
 
-// The way it throws shadows, one long, and how far for each unit of height.
-constexpr float kDirX = SkyLight::kPaintedX;
-constexpr float kDirY = SkyLight::kPaintedY;
-constexpr float kDay = SkyLight::kPainted;
+// The way it throws shadows, one long, and how far for each unit of height: as the painted ones fall.
+constexpr float kDirX = -0.97f;
+constexpr float kDirY = -0.243f;
+constexpr float kDay = 1.3f;
 constexpr float kCrown = 0.2f; // how wide a tree's crown is to each side, for each unit of height
 // Times the map's light, in the sun; and how much of that the shade takes at the default darkness.
 constexpr std::array<float, 3> kSunny{1.2f, 1.15f, 1.03f};

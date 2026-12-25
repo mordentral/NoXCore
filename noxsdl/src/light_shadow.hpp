@@ -86,6 +86,7 @@ struct Caster {
     std::int32_t outline = -1;      ///< its outline's number (ShadowOutlines), if it throws one
     bool slight = false; ///< a crop, an item: its outline is on the floor alone, and it throws nothing without one
     bool lies = false;   ///< it lies on the floor: its outline is its own shape there, moved a little (kLies)
+    float lift = 0;      ///< how far off the floor it is (less than 0: down a lift's shaft)
 };
 
 struct Light {

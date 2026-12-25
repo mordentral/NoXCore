@@ -140,8 +140,6 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     if (lit) {
         area = {std::min(area[0], (*lit)[0]), std::min(area[1], (*lit)[1]), std::max(area[2], (*lit)[2]), std::max(area[3], (*lit)[3])};
     }
-    area[2] = std::max(area[2], camera.right() + LightMap::kShadeX);
-    area[3] = std::max(area[3], camera.bottom() + LightMap::kShadeY);
     const auto fromOutside = [&](float units) {
         area = {std::min(area[0], camera.left() - units), std::min(area[1], camera.top() - units), std::max(area[2], camera.right() + units),
                 std::max(area[3], camera.bottom() + units)};
