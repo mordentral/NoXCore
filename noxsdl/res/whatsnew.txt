@@ -2,11 +2,11 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-24-4
+build = 2026-12-24-5
 
 [en]
 title = NoX Core 1.0.3
-- Dynamic shadows: items and plants cast real shadows, and a new slider sets how dark shadows are
+- Dynamic shadows: items, plants and open chests cast real shadows, and a new slider sets how dark shadows are
 - The score board counts down the match timer, even if you join late
 - Chakrams and shurikens leave trails, and black powder and the Staff of Oblivion's beam show up
 - Creatures look around on their own, and players twitch when shocked
@@ -15,7 +15,7 @@ title = NoX Core 1.0.3
 
 [ru]
 title = NoX Core 1.0.3
-- Динамические тени: предметы и растения отбрасывают настоящие тени, а новый ползунок задаёт их темноту
+- Динамические тени: предметы, растения и открытые сундуки отбрасывают настоящие тени, а новый ползунок задаёт их темноту
 - Таблица счёта показывает, сколько осталось до конца матча, даже если вы зашли позже
 - За чакрамами и сюрикенами тянется след, видны чёрный порох и луч Посоха Забвения
 - Существа сами оглядываются по сторонам, а игроки дёргаются от удара током
@@ -24,7 +24,7 @@ title = NoX Core 1.0.3
 
 [ko]
 title = NoX Core 1.0.3
-- 동적 그림자: 아이템과 식물에도 실제 그림자가 생기고, 새 슬라이더로 그림자의 진하기를 조절할 수 있습니다
+- 동적 그림자: 아이템, 식물, 열린 상자에도 실제 그림자가 생기고, 새 슬라이더로 그림자의 진하기를 조절할 수 있습니다
 - 점수판에 남은 경기 시간이 표시됩니다. 늦게 참가해도 보입니다
 - 차크람과 수리검에 잔상이 생기고, 흑색 화약과 망각의 지팡이 광선이 보입니다
 - 생물들이 스스로 주위를 둘러보고, 플레이어는 감전되면 움찔합니다
@@ -33,7 +33,7 @@ title = NoX Core 1.0.3
 
 [zh]
 title = NoX Core 1.0.3
-- 动态阴影：物品和植物会投下真实的阴影，新增滑块可调节阴影的深浅
+- 动态阴影：物品、植物和打开的箱子会投下真实的阴影，新增滑块可调节阴影的深浅
 - 记分板会显示比赛剩余时间，中途加入也能看到
 - 飞环和手里剑会留下拖影，黑火药和湮灭法杖的光束也能看到了
 - 生物会自己四处张望，玩家触电时会抽搐
