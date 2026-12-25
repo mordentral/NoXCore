@@ -2263,8 +2263,8 @@ public:
         std::uint32_t visit = 0;
         std::uint32_t stamp = 0;
         std::uint16_t flags = 0;
-        /// Water at one of its edges' middles (the path finder's dryTile, by the floor, which
-        /// stands from the map's load): 0 not looked at yet, 1 none, 2 water.
+        /// Lava (floor 6) at an edge midpoint, cached by dryTile for this map.
+        /// Despite the field name, 0 means unchecked, 1 clear, 2 lava.
         std::uint8_t water = 0;
     };
     std::vector<PathTile> pathTiles;

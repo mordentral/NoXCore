@@ -37,7 +37,7 @@ const std::array<std::pair<float, float>, 9> kSamples = {{
     {kInset, std::bit_cast<float>(0x41A59999u)}, {kHalf, std::bit_cast<float>(0x41A59999u)},
     {std::bit_cast<float>(0x41A59999u), std::bit_cast<float>(0x41A59999u)},
 }};
-/// A tile's 4 edge middles, for water.
+/// A tile's 4 edge midpoints, checked for lava.
 constexpr std::array<std::pair<float, float>, 4> kEdges = {{{kHalf, 0.0f}, {kTile, kHalf}, {0.0f, kHalf}, {kHalf, kTile}}};
 
 bool inGrid(int x, int y) { return 0 <= x && x < kSize && 0 <= y && y < kSize; }
@@ -282,8 +282,8 @@ bool movingObstacle(World& w, const ServerObject& o, int x, int y)
 /// Free of obstacles (pathfind_preCheckWalls2).
 bool clearTile(World& w, const ServerObject& o, int x, int y) { return !fixedObstacle(w, o, x, y) && !movingObstacle(w, o, x, y); }
 
-/// Not water (a walker that doesn't swim (subclass 0x400) keeps off a tile with
-/// water at an edge's middle).
+/// Non-flying creatures without fire immunity (subclass 0x400) avoid tiles
+/// with lava (floor 6) at an edge's midpoint.
 bool dryTile(World& w, const ServerObject& o, int x, int y)
 {
     if (flying(o) || fireproof(o)) {

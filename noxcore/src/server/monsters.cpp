@@ -2552,8 +2552,8 @@ void Monsters::moveTo(ServerObject& o)
 
 void Monsters::randomWalk(ServerObject& o)
 {
-    // mobActionRandomWalk: up to 20 of 256 either way of its facing (a quarter
-    // turn more when water's 30 ahead, but to a swimmer), at its speed.
+    // mobActionRandomWalk: up to 20 of 256 either way of its facing. If lava is
+    // 30 units ahead, add a quarter turn unless the creature is fireproof.
     int d = nox::util::uniform_int_distribution<int>(-20, 20)(fight.rng) + static_cast<std::int16_t>(o.direction);
     d = wrap256(d);
     if (!(o.subclasses & 0x400u)) {
@@ -2986,7 +2986,7 @@ ServerObject* incomingMissile(World& world, ServerObject& o)
 bool Monsters::dodge(ServerObject& o)
 {
     // monsterCheckDodgeables: up to 5 tries at a spot 2-3 times its radius (at
-    // most 15) to one side, in sight, clear of bodies and not water: its attacks dropped, it
+    // most 15) to one side, in sight, clear of bodies and off lava: its attacks dropped, it
     // steps there (for at most a second).
     World& world = fight.world;
     const auto [fx, fy] = directionVector(o.direction);
