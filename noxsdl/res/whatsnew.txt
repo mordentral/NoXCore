@@ -2,7 +2,7 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-24-5
+build = 2026-12-24-6
 
 [en]
 title = NoX Core 1.0.3
