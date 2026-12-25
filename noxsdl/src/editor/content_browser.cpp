@@ -101,8 +101,8 @@ bool cell(const char* id, SDL_Texture* tex, ImVec2 uv0, ImVec2 uv1, float texW, 
     const bool clicked = ImGui::InvisibleButton("##cell", ImVec2(size, size + labelH + 2));
     const bool hovered = ImGui::IsItemHovered();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImU32 frame = selected ? ImGui::GetColorU32(ImGuiCol_HeaderActive) : hovered ? ImGui::GetColorU32(ImGuiCol_HeaderHovered)
-                                                                                        : ImGui::GetColorU32(ImGuiCol_FrameBg);
+    // (Grey, picked or not: a colour behind it makes a small picture hard to see.)
+    const ImU32 frame = ImGui::GetColorU32(hovered ? ImGuiCol_FrameBgActive : ImGuiCol_FrameBg);
     dl->AddRectFilled(at, ImVec2(at.x + size, at.y + size), frame, 4);
     if (tex && texW > 0 && texH > 0) {
         const float k = std::min((size - 4) / texW, (size - 4) / texH);
