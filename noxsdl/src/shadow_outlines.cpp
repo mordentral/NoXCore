@@ -241,6 +241,18 @@ std::optional<ShadowOutlines::Seen> ShadowOutlines::seenAlong(std::int32_t outli
     return seen;
 }
 
+float ShadowOutlines::Seen::toBase()
+{
+    constexpr float kUnder = 2; // (the edge of its foot nearer the eye)
+    const float down = std::max(below - kUnder, 0.0f);
+    for (SDL_FPoint& at : feet) {
+        at.y += down;
+    }
+    below -= down;
+    top += down;
+    return down;
+}
+
 void ShadowOutlines::draw(SDL_Renderer* renderer, SDL_Texture* atlas)
 {
     if (masks_.empty() || !atlas) {

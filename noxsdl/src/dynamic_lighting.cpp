@@ -169,7 +169,7 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     contacts.lightX = sight ? static_cast<float>(sight->region().eyeX()) : camera.x;
     contacts.lightY = sight ? static_cast<float>(sight->region().eyeY()) : camera.y;
     contacts.draw = [&app](SDL_Renderer* renderer, const Camera& at) {
-        app.dynamic.contactShade->draw(renderer, at, app.dynamic.occluders.walls(), app.dynamic.occluders.standing(), app.light.sun());
+        app.dynamic.contactShade->draw(renderer, at, app.dynamic.occluders.walls(), app.dynamic.occluders.standing(), app.light);
     };
     extra.push_back(std::move(contacts));
 }

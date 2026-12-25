@@ -728,11 +728,14 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         sun_->gather(sunWalls.empty() ? walls : sunWalls, casters, outlines);
     }
     ambientShaded_ = darkness_ > 0 && !casters.empty() && std::ranges::max(ambient_) > 0;
-    if (ambientShaded_) {
-        ambientShade_.gatherFeet(casters, kShade, view_, sun_);
-    }
+    const auto shadeFeet = [&] { // (with the lights' rows built)
+        if (ambientShaded_) {
+            ambientShade_.gatherFeet(casters, kShade, view_, *this, outlines);
+        }
+    };
     if (shadowRows_ <= 1) {
         shadowsBuilt_ = shadowRows_ == 1; // (No light has a row, but they add up as in the frames where one has.)
+        shadeFeet();
         return;
     }
     shadowBuilder_.setPieces(walls, casters);
@@ -759,6 +762,13 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     }
     tails_.assign(shadowRows_ * kTail, 0);
     cuts_.clear();
+    glowing_.clear();
+    for (const Resolved& l : resolved_) {
+        if (l.item && l.owner != 0) {
+            glowing_.push_back(l.owner);
+        }
+    }
+    std::ranges::sort(glowing_);
     const auto brightestOf = [](const Resolved& l) { return static_cast<float>(std::ranges::max(l.color)) / 255; };
     // `thrown` in the world, into the row of `l`.
     const auto packOutline = [](const Resolved& l, const lightshadow::Thrown& thrown, lightshadow::OutlineTexels outline, std::uint16_t*& out) {
@@ -820,15 +830,15 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
                 if (distance >= over || thrown == most) {
                     return false;
                 }
-                const auto seen = outlines->seenAlong(c.outline, c.x - l.x, c.y - l.y);
+                auto seen = outlines->seenAlong(c.outline, c.x - l.x, c.y - l.y);
                 if (!seen) {
                     return true;
                 }
-                lightshadow::Thrown t = lightshadow::throwOutline(light, c.x, c.y, c.top);
+                lightshadow::Thrown t = lightshadow::throwOutline(light, c.x, c.y + (c.based ? seen->toBase() : 0.0f), c.top);
                 t.x += l.x;
                 t.y += l.y;
-                if (c.lies) {
-                    t = {l.x, l.y, t.dirX, t.dirY, std::max(distance, 1.0f), -lightshadow::kLies, 0};
+                if (c.lies > 0) {
+                    t = {l.x, l.y, t.dirX, t.dirY, std::max(distance, 1.0f), -c.lies, 0};
                 }
                 // (Less of it with the light right beside the thing, where it would turn all the way round at once,
                 // and there's none with the light inside it.)
@@ -840,7 +850,8 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
                 ++thrown;
                 firm += !c.slight;
                 // (A beam's many would take all the room there is; right behind a cone's light it lights nothing.)
-                if (!c.slight && !l.glow && !l.chained && (!l.coned || l.soft.at(c.x - l.x, c.y - l.y) > 0)) {
+                // (Of what's walked through or picked up, only what glows itself.)
+                if ((!c.slight || std::ranges::binary_search(glowing_, c.key)) && !l.glow && !l.chained && (!l.coned || l.soft.at(c.x - l.x, c.y - l.y) > 0)) {
                     float reached = 0;
                     for (const float across : {-0.7f, 0.0f, 0.7f}) {
                         reached += lightshadow::wallShare(row, (c.x - l.x - t.dirY * across * c.radius) / l.whole, (c.y - l.y + t.dirX * across * c.radius) / l.whole) / 3;
@@ -887,7 +898,9 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         });
         const std::span<Cut> here(cuts_.begin(), others.begin());
         const std::size_t most = std::min<std::size_t>(here.size(), lightshadow::kCuts);
-        std::ranges::partial_sort(here, here.begin() + static_cast<std::ptrdiff_t>(most), std::greater{}, &Cut::strength);
+        // (An item's glow: its own shadows before the others'.)
+        std::ranges::partial_sort(here, here.begin() + static_cast<std::ptrdiff_t>(most), std::greater{},
+                                  [&](const Cut& c) { return c.strength + (l.item && c.owner == l.owner ? 1.0f : 0.0f); });
         std::uint16_t* cut = tailOf(l) + lightshadow::kLightTexels * 4;
         std::uint16_t* out = tailOf(l) + kFirst + l.outlines * kTexels;
         for (const Cut& c : here.first(most)) {
@@ -909,6 +922,55 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         lightshadow::pack(texels, std::span<std::uint16_t, lightshadow::kLightTexels * 4>(tailOf(l), lightshadow::kLightTexels * 4));
     }
     shadowsBuilt_ = uploadRows();
+    shadeFeet();
+}
+
+LightMap::FootShade LightMap::footShade(const lightshadow::Caster& c) const
+{
+    // The deepest shadow a light throws of it takes so much of the light at its foot: under the first none of the round
+    // shade goes, over the second all.
+    constexpr float kFrom = 0.1f;
+    constexpr float kTo = 0.45f;
+    FootShade shade{sun_ ? 1 - sun_->open(c.x, c.y) : 1.0f, 0};
+    const bool sunny = c.slight && shade.round < 1;
+    bool inside = false;
+    const auto near = bucketAt(c.x, c.y, inside);
+    if ((!(shade.round > 0) && !sunny) || !shadowsBuilt_ || !inside) {
+        return shade;
+    }
+    const auto bright = [](const Rgb& of) { return (0.3f * static_cast<float>(of[0]) + 0.59f * static_cast<float>(of[1]) + 0.11f * static_cast<float>(of[2])) / 255; };
+    float thrown = 0, deepest = 0, glows = 0, items = 0;
+    for (const std::uint32_t n : near) {
+        const Resolved& l = resolved_[n];
+        const float dx = c.x - l.x;
+        const float dy = c.y - l.y;
+        const float d2 = dx * dx + dy * dy;
+        const float part = l.coned ? l.soft.at(dx, dy) : d2 > l.radius * l.radius ? 0.0f : 1.0f;
+        if (!(part > 0) || l.anti) {
+            continue;
+        }
+        const float amount = bright(l.color) * amountAt(l, d2, true) * part;
+        if (l.glow) {
+            (l.item ? items : glows) += amount;
+        } else if (l.row != 0 && !l.shadowless && !(l.owner != 0 && l.owner == c.key) && d2 > c.radius * c.radius) {
+            // (Its own light, or one that stands on it, throws none of it.)
+            const float got = amount * lightshadow::wallShare(rowOf(l), dx / l.whole, dy / l.whole);
+            thrown += got;
+            deepest = std::max(deepest, got);
+        }
+    }
+    const float ambient = bright(ambient_);
+    if (deepest > 0) {
+        const float along = std::clamp((deepest / (thrown + ambient) - kFrom) / (kTo - kFrom), 0.0f, 1.0f);
+        shade.round *= 1 - along * along * (3 - 2 * along);
+    }
+    if (sunny) {
+        shade.sun = sun_->overGlow(c.x, c.y, ambient, glows + items);
+    } else if (!c.slight && items > 0) {
+        // (The shade is drawn over the items' glows too: in the dark a creature's own would show up as it came near one.)
+        shade.round *= (ambient + glows) / (ambient + glows + items);
+    }
+    return shade;
 }
 
 void LightMap::addQuad(const Resolved& l, const Camera& camera, float row) const
@@ -1020,7 +1082,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
     }
     drawnSummed_ = summed;
     SDL_Texture* skyLit = summed && skySource_ ? sky_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
-    SDL_Texture* shadeLit = summed && ambientShaded_ ? ambientShade_.draw(renderer, camera, nullptr, skyBlur_) : nullptr;
+    SDL_Texture* shadeLit = summed && ambientShaded_ ? ambientShade_.draw(renderer, camera, outlineAtlas_, skyBlur_) : nullptr;
     // Each light's quad adds its colour into the target (or takes it away for an anti-light); alpha is left alone,
     // but for the float target's: how bright it is with the things' shadows, which the colour is without.
     // (The float target doesn't clamp at 0 either: nothing over an anti-light, whichever is more.)
@@ -1045,13 +1107,12 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         SDL_SetTextureBlendMode(texture, mode);
         SDL_RenderGeometry(renderer, texture, v, 4, kQuad, 6);
     };
-    // The ambient light's shadows. The faint glows of creatures are brightest right at their feet, where theirs start:
-    // they're darkened with it. (Not with an anti-light about, which takes from the lights before it. Nor an item's: in the
-    // dark one's own shadow would show up as one came near, as if the item threw it.)
+    // The ambient light's shadows. The faint glows of creatures and items are brightest right at their feet, where theirs
+    // start: they're darkened with it. (Not with an anti-light about, which takes from the lights before it.)
     const bool glowsFirst = shadeLit && std::ranges::none_of(resolved_, &Resolved::anti);
     if (glowsFirst) {
         for (const Resolved& l : resolved_) {
-            if (l.whole > 0 && l.glow && !l.item) {
+            if (l.whole > 0 && l.glow) {
                 addQuad(l, camera, static_cast<float>(l.row));
             }
         }
@@ -1061,7 +1122,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         overView(shadeLit, alphaMultiplied(), 1, 1, 1);
     }
     for (const Resolved& l : resolved_) {
-        if (l.whole <= 0 || (glowsFirst && l.glow && !l.item)) {
+        if (l.whole <= 0 || (glowsFirst && l.glow)) {
             continue;
         }
         // (An anti-light takes from what's there so far: those before it first.)

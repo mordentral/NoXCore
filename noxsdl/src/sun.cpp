@@ -179,6 +179,26 @@ float Sun::open(float x, float y) const
     return std::lerp(std::lerp(cell(ix, iy), cell(ix + 1, iy), fx), std::lerp(cell(ix, iy + 1), cell(ix + 1, iy + 1), fx), fy);
 }
 
+SkyLight::Source Sun::way() { return {{}, kDirX, kDirY, kDay}; }
+
+float Sun::overGlow(float x, float y, float ambient, float glow) const
+{
+    const float open = gathered_ ? this->open(x, y) : 0;
+    const float own = ambient + glow;
+    if (!(open > 0) || !(glow > 0) || !(own > 0)) {
+        return 0;
+    }
+    const auto bright = [](const std::array<float, 3>& of) { return 0.3f * of[0] + 0.59f * of[1] + 0.11f * of[2]; };
+    const float less = bright(less_) * open;
+    const float gets = sky_.share(x, y, 0, 0) * (1 - clouds_ * cloud(x - drift_[0], y - drift_[1]));
+    const float lit = bright(light_) * open * gets - less; // (what it adds there, and in the shadow -less)
+    if (!(ambient + lit > 0)) {
+        return 0;
+    }
+    const float dark = std::max(ambient - less, 0.0f) / (ambient + lit); // (the shadow's without the glow)
+    return std::clamp(1 - (less + dark * (own + lit)) / own, 0.0f, 1.0f);
+}
+
 std::array<float, 4> Sun::at(float x, float y, float low, float high) const
 {
     const float open = gathered_ ? this->open(x, y) : 0;

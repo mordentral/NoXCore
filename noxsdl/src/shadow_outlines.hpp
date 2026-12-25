@@ -71,6 +71,9 @@ public:
         float blend = 0;                  ///< how much of the second
         float strength = 1;               ///< live()'s
         float left = 0, right = 0, below = 0, top = 0; ///< how far from there they go
+
+        /// The feet moved down to its lower edge, but for the last bit (Caster::based). How far that is.
+        float toBase();
     };
     /// Looked at along (dx, dy) (world units, y down). Nullopt: there's nothing of it, or no room left.
     std::optional<Seen> seenAlong(std::int32_t outline, float dx, float dy);

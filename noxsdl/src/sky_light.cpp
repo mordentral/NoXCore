@@ -1,6 +1,7 @@
 // A light from the sky and its shadows (sky_light.hpp).
 #include "sky_light.hpp"
 
+#include "lighting.hpp"
 #include "render_target.hpp"
 #include "shadow_outlines.hpp"
 #include "sun.hpp"
@@ -63,7 +64,38 @@ void SkyLight::face(std::initializer_list<SDL_FPoint> corners)
     }
 }
 
-void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const Sun* sun)
+bool SkyLight::outline(const lightshadow::Caster& c, const Source& source, float strength, ShadowOutlines* outlines)
+{
+    auto seen = outlines && c.outline >= 0 ? outlines->seenAlong(c.outline, source.dirX, source.dirY) : std::nullopt;
+    if (!seen) {
+        return false;
+    }
+    // Its picture laid down from its feet: across it as it is, up it along the light's way. (Or as it lies.)
+    const float dx = source.dirX * source.stretch;
+    const float dy = source.dirY * source.stretch;
+    const float footY = c.y + (c.based ? seen->toBase() : 0.0f);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const float part = strength * seen->strength * (i == 0 ? 1 - seen->blend : seen->blend);
+        if (!(part > 0.01f)) {
+            continue;
+        }
+        const int first = static_cast<int>(masks_.size());
+        const auto at = [&](float u, float h) {
+            return c.lies > 0 ? SDL_FPoint{c.x + u + source.dirX * c.lies, c.y - h + source.dirY * c.lies}
+                          : SDL_FPoint{c.x - source.dirY * u + dx * h, footY + source.dirX * u + dy * h};
+        };
+        for (const auto& [u, h] : {std::pair{-seen->left, seen->top}, {seen->right, seen->top}, {seen->right, -seen->below}, {-seen->left, -seen->below}}) {
+            masks_.push_back({at(u, h),
+                              {0, 0, 0, part},
+                              {(seen->feet[i].x + u) / ShadowOutlines::kWidth, (seen->feet[i].y - h) / ShadowOutlines::kHeight}});
+        }
+        maskIndices_.insert(maskIndices_.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+    }
+    return true;
+}
+
+void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const LightMap& light,
+                          ShadowOutlines* outlines)
 {
     // Rings round each thing's foot, less and less dark: how far out from its edge, and how much of `dark`.
     struct Ring {
@@ -78,12 +110,22 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
         if (!(c.radius > 0) || c.x + reach < view[0] || c.y + reach < view[1] || c.x - reach > view[2] || c.y - reach > view[3]) {
             continue;
         }
-        const float under = dark * (1 - std::abs(c.lift) / kHigh) * (sun ? 1 - sun->open(c.x, c.y) : 1.0f);
+        const LightMap::FootShade shade = light.footShade(c);
+        if (shade.sun > 0) {
+            outline(c, Sun::way(), shade.sun, outlines);
+        }
+        const float under = dark * (1 - std::abs(c.lift) / kHigh) * shade.round;
         if (!(under > 0)) {
             continue;
         }
+        float footY = c.y;
+        if (c.based && outlines) {
+            if (auto seen = outlines->seenAlong(c.outline, 0, 1)) {
+                footY += seen->toBase();
+            }
+        }
         const int first = static_cast<int>(solid_.size());
-        const auto put = [&](float x, float y, float part) { solid_.push_back({{c.x + x, c.y + y}, {0, 0, 0, under * part}, {0, 0}}); };
+        const auto put = [&](float x, float y, float part) { solid_.push_back({{c.x + x, footY + y}, {0, 0, 0, under * part}, {0, 0}}); };
         put(0, 0, 1);
         const int around = c.box ? 4 : kRound;
         for (const Ring& ring : kRings) {
@@ -140,25 +182,7 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
         if (!(top > 0) || !(c.radius > 0)) {
             continue;
         }
-        if (const auto seen = outlines && c.outline >= 0 ? outlines->seenAlong(c.outline, source.dirX, source.dirY) : std::nullopt) {
-            // Its picture laid down from its feet: across it as it is, up it along the light's way. (Or as it lies.)
-            for (std::size_t i = 0; i < 2; ++i) {
-                const float part = seen->strength * (i == 0 ? 1 - seen->blend : seen->blend);
-                if (!(part > 0.01f)) {
-                    continue;
-                }
-                const int first = static_cast<int>(masks_.size());
-                const auto at = [&](float u, float h) {
-                    return c.lies ? SDL_FPoint{c.x + u + source.dirX * lightshadow::kLies, c.y - h + source.dirY * lightshadow::kLies}
-                                  : SDL_FPoint{c.x - source.dirY * u + dx * h, c.y + source.dirX * u + dy * h};
-                };
-                for (const auto& [u, h] : {std::pair{-seen->left, seen->top}, {seen->right, seen->top}, {seen->right, -seen->below}, {-seen->left, -seen->below}}) {
-                    masks_.push_back({at(u, h),
-                                      {0, 0, 0, part},
-                                      {(seen->feet[i].x + u) / ShadowOutlines::kWidth, (seen->feet[i].y - h) / ShadowOutlines::kHeight}});
-                }
-                maskIndices_.insert(maskIndices_.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
-            }
+        if (outline(c, source, 1, outlines)) {
             continue;
         }
         if (c.slight) {

@@ -65,7 +65,8 @@ private:
         float top = 0;    ///< Caster::top, standing on the floor
         bool endless = false;
         bool slight = false; ///< Caster::slight, and Caster::lies
-        bool lies = false;
+        float lies = 0;
+        bool based = false; ///< Caster::based
         std::array<float, 8> corners{};
     };
     /// `fallen`: a dead creature's (lies()).

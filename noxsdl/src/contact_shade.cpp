@@ -1,8 +1,8 @@
 #include "contact_shade.hpp"
 
 #include "gpu_shaders.hpp"
+#include "lighting.hpp"
 #include "render_target.hpp"
-#include "sun.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -48,7 +48,7 @@ void ContactShade::add(const Camera& camera, float x, float y, float dx, float d
 }
 
 void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<const lightshadow::Segment> walls,
-                        std::span<const lightshadow::Caster* const> things, const Sun* sun)
+                        std::span<const lightshadow::Caster* const> things, const LightMap& light)
 {
     vertices_.clear();
     indices_.clear();
@@ -59,7 +59,7 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
         }
     }
     for (const lightshadow::Caster* c : things) {
-        const float dark = kThingDark * (sun ? 1 - sun->open(c->x, c->y) : 1.0f);
+        const float dark = kThingDark * light.footShade(*c).round;
         if (!(dark > 0)) {
             continue;
         }

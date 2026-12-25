@@ -148,8 +148,9 @@ const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const
         s.kind = Shape::Kind::Round;
         s.radius = art.extentRadius;
         s.slight = true;
-        s.lies = fallen || liesFlat(art);
-        s.top = s.lies ? kFlat : std::max(standingHeight(art, &sprites), kFlat);
+        s.lies = !fallen && !liesFlat(art) ? 0.0f : art.classes & (oc::Weapon | oc::Wand) ? lightshadow::kThinLies : lightshadow::kLies;
+        s.based = !(s.lies > 0) && (art.classes & oc::Pickup);
+        s.top = s.lies > 0 ? kFlat : std::max(standingHeight(art, &sprites), kFlat);
         return s;
     }
     s.top = standingHeight(art, &sprites);
@@ -184,7 +185,7 @@ bool LightOccluders::add(const Shape& shape, float x, float y, float z, std::uin
     if (!(shape.top + z > 0) && !(shape.endless && z >= 0)) {
         return false;
     }
-    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies, z});
+    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies, z, shape.based});
     return true;
 }
 
@@ -272,7 +273,7 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
             constexpr float kComesIn = 40;
             const float in = std::min({at.x - app.camera.left(), app.camera.right() - at.x, at.y - app.camera.top(), app.camera.bottom() - at.y});
             const bool all = !creature || netCode == client.netCode();
-            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, all ? 1.0f : std::clamp(in / kComesIn, 0.0f, 1.0f), shape.lies);
+            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, all ? 1.0f : std::clamp(in / kComesIn, 0.0f, 1.0f), shape.lies > 0);
             casters_.back().top = shape.top * app.dynamic.outlines.scale(casters_.back().outline) + at.z;
         }
         if (!shape.slight && inView(at.x, at.y, shape.radius) &&

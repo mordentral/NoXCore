@@ -298,7 +298,8 @@ Options switch unless noted.
   plants, rubble, what's breaking) throw their outlines on the floor too, and what lies flat its own shape beside
   it; rugs, floor pieces and what hangs on a wall throw none. The map's own light comes from all round: in it
   what casts a shadow has only a soft shade on the floor right round its foot, and
-  none where the sun or moon shines on it. How dark the shadows are is Options'
+  none where the sun or moon shines on it or a lamp throws its shadow. The glow that shows what can be
+  picked up throws no shadows and fills none. How dark the shadows are is Options'
   Shadows, 0-100% (20% by default). What casts a
   shadow is drawn without the one painted into its picture, by finished masks (shadow_pack.hpp):
   the game's own pictures' come with the game and an HD image pack's with that pack, and are made again

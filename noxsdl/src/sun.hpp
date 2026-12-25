@@ -48,6 +48,12 @@ public:
     /// For the relief, after add(): how much light it is there (0), and that times its way across (1) or down (2).
     void addWay(SDL_Renderer* renderer, const Camera& camera, int which);
 
+    /// The shadow of something small at (x, y) that glows in it itself: how much of that light, `glow`, and the map's,
+    /// `ambient` (0-1), there is to be taken there, for the shadow to be as dark as without the glow.
+    float overGlow(float x, float y, float ambient, float glow) const;
+    /// The way and how far it throws them.
+    static SkyLight::Source way();
+
     /// How much of the sky is over a place, 0-1.
     float open(float x, float y) const;
 

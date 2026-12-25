@@ -141,7 +141,12 @@ float outlined(int row, int thrown, int cuts, float2 q)
             const float2 place = (s - way / over) * over * size.x + way * size.y;
             const float4 sides = u_table.Load(int3(at + 2, row, 0));
             [branch] if (place.x > -sides.x - 1.0 && place.x < sides.y + 1.0 && place.y > -size.w - 1.0 && place.y < size.z + 1.0) {
-                cover = max(cover, maskAt(u_table.Load(int3(at + 3, row, 0)).xy + place, 0.8) * sides.z);
+                float mask = maskAt(u_table.Load(int3(at + 3, row, 0)).xy + place, 0.8) * sides.z;
+                [branch] if (n >= thrown && mask > cover) {
+                    const float4 cut = u_table.Load(int3(kCut + n - thrown, row, 0));
+                    mask *= darkness((int)cut.w, (q - cut.xy) * cut.z);
+                }
+                cover = max(cover, mask);
             }
         } else if (along > 0.5) {
             const float high = size.y * (1.0 - 1.0 / along);

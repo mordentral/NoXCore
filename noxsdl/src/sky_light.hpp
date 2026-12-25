@@ -25,7 +25,7 @@ namespace noxsdl {
 
 class ShadowOutlines;
 
-class Sun;
+class LightMap;
 
 class SkyLight {
 public:
@@ -45,8 +45,9 @@ public:
     void gather(const Source& source, std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                 ShadowOutlines* outlines);
     /// In place of gather, for light from all round: the shade at the things' feet, `dark` (0-1) under them. `view`: the
-    /// world's rectangle on the screen (left, top, right, bottom). Where `sun` (if any) shines there's none.
-    void gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const Sun* sun);
+    /// world's rectangle on the screen (left, top, right, bottom). `light`: whose footShade each has of it.
+    void gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const LightMap& light,
+                    ShadowOutlines* outlines);
     /// The shadows over the view: white where it shines. Null: no memory for it. `atlas`: the outlines' masks.
     SDL_Texture* draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur);
     /// How much of it gets to something at (x, y), from `low` to `high` over the floor: the walls' shadows alone.
@@ -55,6 +56,8 @@ public:
 private:
     void clear();
     void face(std::initializer_list<SDL_FPoint> corners);
+    /// The outline of a thing as `source` throws it, so much of it. False: there's none.
+    bool outline(const lightshadow::Caster& c, const Source& source, float strength, ShadowOutlines* outlines);
 
     Source source_;
     std::span<const lightshadow::Segment> walls_;

@@ -95,7 +95,7 @@ struct LightSource {
     /// (and `carried`) What the game gives players, monsters and what can be picked up to show them in the dark: no lamp,
     /// so it leaves out the other outlines that lights throw near it too.
     bool glow = false;
-    /// (and `glow`) What can be picked up has it to be found by: it shows no shadow of the ambient light's up in the dark.
+    /// (and `glow`) What can be picked up has it to be found by: it fills no shadow of the thing's own, and shows up none of others'.
     bool item = false;
     /// Things throw no shadows in it (a monster's or an item's glow, a missile's trail).
     bool shadowless = false;
@@ -186,7 +186,7 @@ public:
     void setBounce(BounceLight* bounce) { bounce_ = bounce; }
     /// And before buildShadows: the frame's sun or moon (sun.hpp); null: none.
     void setSun(Sun* sun) { sun_ = sun; }
-    const Sun* sun() const { return sun_; }
+    bool sun() const { return sun_ != nullptr; }
     /// Its ways for the relief, over the view (Sun::addWay).
     void drawSunWay(SDL_Renderer* renderer, const Camera& camera, int which) const;
     /// Which of the last build()'s lights get shadows this frame, and the world rectangle they reach
@@ -201,6 +201,12 @@ public:
     /// there's a sun, whose shadows start there.
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                       ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
+    /// What a thing takes of the ambient light and the glows at its foot, 0-1 each, after buildShadows.
+    struct FootShade {
+        float round = 1; ///< the soft shade round it: all where no light throws its shadow, none in the sun or right by a lamp
+        float sun = 0;   ///< an item's: as much in the shape of its shadow in the sun, which its own glow would fill
+    };
+    FootShade footShade(const lightshadow::Caster& c) const;
     /// The outlines' mask atlas (ShadowOutlines::kWidth x kHeight), a render target; null with shadows off.
     SDL_Texture* outlineAtlas() const { return outlineAtlas_; }
     /// Whether this frame's lights are shadowed: sample then looks at what's in their way.
@@ -368,6 +374,7 @@ private:
         float strength = 0; ///< how much darker it makes the floor at the feet
     };
     std::vector<Cut> cuts_;
+    std::vector<std::uint32_t> glowing_; ///< buildShadows': the owners of the items' glows, in order
     void setLook();
     float hot_ = 0;
     BounceLight* bounce_ = nullptr;
