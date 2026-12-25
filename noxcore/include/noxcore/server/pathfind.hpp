@@ -12,8 +12,8 @@
 //     a door with an owner half the time. The diagonal steps' corner rules.
 //   - The search (pathFind): breadth first from the mover's tile (stepped off a
 //     wall it's in), the 8 neighbours each node from a random one round, every tile once;
-//     diagonals only past the corner walls and fixed obstacles; no wall, no water (but to a
-//     flyer or a swimmer), no obstacle (a mover inside one first gets out); the target's tile
+//     diagonals only past the corner walls and fixed obstacles; no wall, no lava (unless
+//     flying or fireproof), no obstacle (a mover inside one first gets out); the target's tile
 //     taken when it can be reached straight from the node; holes, transporters and elevators
 //     lead on to where they go. At most 1024 nodes. It ends at the target (status 0), or with
 //     the nodes used up (1) or nowhere left to go (2): then to the node nearest the target.
