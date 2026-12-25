@@ -200,10 +200,12 @@ public:
     /// Its text now (a download's progress).
     void updaterText(const std::string& text);
     void closeUpdaterDialog() { closeDialog(); }
-    /// (noxcpp) What's New (whats_new.hpp) over the main menu: the message box made as tall as `text`
-    /// (left-aligned), OK, and `linkText`'s button running `onLink`; either closes it, and so do
-    /// Enter and Escape (the pad's B). The pad starts on OK. (whats_new_window.cpp)
-    void whatsNewDialog(const std::string& title, const std::string& text, const std::string& linkText, std::function<void()> onLink);
+    /// (noxcpp) What's New (whats_new.hpp) and the warning about old files (patch_warning.hpp) over the
+    /// main menu: the message box made wider and as tall as `text` (left-aligned), OK running `onOk`,
+    /// and `linkText`'s button running `onLink`; either closes it, and so do Enter and Escape (the pad's
+    /// B), as OK. The pad starts on OK. (whats_new_window.cpp)
+    void wideDialog(const std::string& title, const std::string& text, const std::string& linkText, std::function<void()> onLink,
+                    std::function<void()> onOk = {});
     /// noxcpp's: lobby::kClientTooOldNotice in that notice (client_level_gate.hpp), for a game that
     /// wants a newer NoX Core.
     void tooOldNotice();

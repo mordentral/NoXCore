@@ -5956,6 +5956,11 @@ thanks = 谢谢！
 title = 快捷聊天
 wait = 等一下！
 
+[patch_warning]
+hide = 不再显示
+text = 你的 Nox 文件缺少最后一个官方补丁 1.2b 的部分内容。\n\n游戏大部分可以运行，但有些内容可能缺失或出错，而且探险模式需要该补丁。\n\n请安装官方 1.2b 补丁，或使用 GOG 或 Origin 版本。
+title = 旧版 Nox 文件
+
 [replay]
 chat_hidden = 聊天已隐藏
 chat_shown = 聊天已显示

@@ -18,6 +18,8 @@ original game is included.
 
 > You need your own copy of Nox (GOG, Origin or the original CD). NoX Core contains none of the
 > game's art, sound, music, maps or text; it reads them from your installed game when it runs.
+> An install from the CDs needs the official 1.2b patch: without it some things are missing, and
+> Quest doesn't work properly. The GOG and Origin versions have it already.
 
 ## Highlights
 

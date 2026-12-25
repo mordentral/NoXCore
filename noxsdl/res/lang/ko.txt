@@ -5956,6 +5956,11 @@ thanks = 고마워!
 title = 빠른 채팅
 wait = 기다려!
 
+[patch_warning]
+hide = 다시 표시 안 함
+text = Nox 파일에 마지막 공식 패치 1.2b의 일부가 없습니다.\n\n게임은 대부분 작동하지만 일부가 없거나 잘못될 수 있으며, 퀘스트에는 패치가 필요합니다.\n\n공식 1.2b 패치를 설치하거나 GOG 또는 Origin 버전을 사용하세요.
+title = 오래된 Nox 파일
+
 [replay]
 chat_hidden = 채팅 숨김
 chat_shown = 채팅 표시

@@ -207,6 +207,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             e.language = nox::util::lowered(v);
         } else if (name == whatsnew::kSetting) {
             e.whatsNewSeen = nox::util::trim(std::string_view(line).substr(eq + 1)); // ((noxcpp) whats_new.hpp)
+        } else if (name == patchwarning::kSetting) {
+            e.patchWarningHidden = std::atoi(line.c_str() + eq + 1) == 0;
         } else if (const auto off = std::ranges::find(soundparts::kKept, name); off != soundparts::kKept.end()) {
             e.volumesOff[static_cast<std::size_t>(off - soundparts::kKept.begin())] = std::clamp(std::atoi(line.c_str() + eq + 1), 0, 0x4000);
         } else if (name == "HanSizeBump") {
@@ -330,6 +332,9 @@ void saveExtras(App& app, const OptionsWindow::Extras& e)
     if (!e.whatsNewSeen.empty()) {
         out << whatsnew::kSetting << " = " << e.whatsNewSeen << "\n"; // ((noxcpp) whats_new.hpp; only when set)
     }
+    if (e.patchWarningHidden) {
+        out << patchwarning::kSetting << " = 0\n"; // (only when hidden)
+    }
     for (std::size_t i = 0; i < app.volumesOff.size(); ++i) {
         if (app.volumesOff[i] != 0) {
             out << soundparts::kKept[i] << " = " << app.volumesOff[i] << "\n"; // (only while the part is off)
@@ -400,6 +405,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.updateCheck = app.updateCheck;
     e.updateLocation = app.updatePackaged;
     e.whatsNewSeen = app.whatsNew.seen;
+    e.patchWarningHidden = app.patchWarning.hidden;
     e.recordGames = app.recordGames;
     e.setAccessibility(a11y::current());
     e.pendingView = static_cast<int>(app.pendingView);

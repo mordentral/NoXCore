@@ -100,6 +100,7 @@
 #include "updater.hpp"
 #include "view3d.hpp"
 #include "whats_new.hpp"
+#include "patch_warning.hpp"
 #include "weather.hpp"
 
 #include "noxcore/client/character_notes.hpp"
@@ -423,6 +424,7 @@ struct App {
     bool noUpdateCheck = false; ///< --no-update-check
     /// (noxcpp) What's New over the main menu after an update (whats_new.hpp), and its noxcore.cfg line.
     whatsnew::State whatsNew;
+    patchwarning::State patchWarning; ///< (noxcpp) the game's files older than the 1.2b patch (patch_warning.hpp)
     nox::client::PlayerProfile profile;     ///< for joining from the browser
     std::filesystem::path mapCache;
     std::unique_ptr<LiveSession> live;

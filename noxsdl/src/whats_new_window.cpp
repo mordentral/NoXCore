@@ -42,17 +42,22 @@ std::string readSmallText(const fs::path& file, std::size_t most)
 void remember(App& app, const std::string& build)
 {
     app.whatsNew.seen = build;
-    const fs::path file = backend::settingsDirectory(app.gameDir) / "noxcore.cfg";
-    const std::string text = whatsnew::withSetting(readSmallText(file, 1024 * 1024), whatsnew::kSetting, build);
-    if (!nox::tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()))) {
-        SDL_Log("what's new: couldn't write %s = %s to noxcore.cfg", whatsnew::kSetting, build.c_str());
-    }
+    writeSettingLine(app, whatsnew::kSetting, build);
 }
 
 // dlg.wnd (the menus' message box)
 constexpr std::int32_t kDlgOk = 4001, kDlgCancel = 4002, kDlgText = 4004, kDlgTitle = 4005, kDlgNo = 4006, kDlgYes = 4007;
 
 } // namespace
+
+void writeSettingLine(const App& app, const char* name, const std::string& value)
+{
+    const fs::path file = backend::settingsDirectory(app.gameDir) / "noxcore.cfg";
+    const std::string text = whatsnew::withSetting(readSmallText(file, 1024 * 1024), name, value);
+    if (!nox::tryReplaceFileBytes(file, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()))) {
+        SDL_Log("couldn't write %s = %s to noxcore.cfg", name, value.c_str());
+    }
+}
 
 void readWhatsNewFlags(App& app, int argc, char* argv[])
 {
@@ -78,6 +83,8 @@ void armWhatsNew(App& app, bool playerStart)
 {
     whatsnew::State& s = app.whatsNew;
     s.pending = false;
+    // The warning about old game files (patch_warning.hpp) comes on the same starts.
+    app.patchWarning.pending = !app.patchWarning.missing.empty() && (s.forced || (playerStart && !app.patchWarning.hidden));
     if (!s.forced && (s.off || !playerStart)) {
         return; // (a test's or the command line's start: nothing shown, nothing noted)
     }
@@ -124,16 +131,17 @@ void showWhatsNew(App& app)
         remember(app, s.build); // (noted as it's shown: never again for this build)
     }
     SDL_Log("what's new: shown%s%s", s.build.empty() ? "" : " for build ", s.build.c_str());
-    app.menus->whatsNewDialog(s.title, s.text, NOX_TR("whatsnew.patch_notes", "Patch Notes"), [] {
+    app.menus->wideDialog(s.title, s.text, NOX_TR("whatsnew.patch_notes", "Patch Notes"), [] {
         if (!SDL_OpenURL(whatsnew::kPatchNotesUrl)) {
             SDL_Log("what's new: couldn't open %s: %s", whatsnew::kPatchNotesUrl, SDL_GetError());
         }
     });
 }
 
-void Menus::whatsNewDialog(const std::string& title, const std::string& text, const std::string& linkText, std::function<void()> onLink)
+void Menus::wideDialog(const std::string& title, const std::string& text, const std::string& linkText, std::function<void()> onLink,
+                       std::function<void()> onOk)
 {
-    dialog(title, text, 1 | 0x10, {}, std::move(onLink), {}, linkText);
+    dialog(title, text, 1 | 0x10, onOk, std::move(onLink), {}, linkText);
     // The box made wider than dlg.wnd's and as tall as the points (up to the screen's height), its
     // text from the left, OK left of the middle and the link's button right of it.
     constexpr int kW = 420, kTextW = kW - 28, kTextY = 28, kButtonsH = 36, kMostH = 470;
@@ -180,14 +188,21 @@ void Menus::whatsNewDialog(const std::string& title, const std::string& text, co
     gui::centreOnScreen(*dialog_);
     gui_.setNavDefault(ok); // (the pad starts on OK, not on the link)
     // Escape (the pad's B) and Enter: OK's, the box closed.
-    dialogEscape_ = [this] { closeDialog(); };
-    dialogKeys_ = [this](const SDL_KeyboardEvent& key) {
+    const auto close = [this, onOk = std::move(onOk)] {
+        const auto then = onOk; // (closing drops this)
+        closeDialog();
+        if (then) {
+            then();
+        }
+    };
+    dialogEscape_ = close;
+    dialogKeys_ = [this, close](const SDL_KeyboardEvent& key) {
         if (key.key != SDLK_RETURN && key.key != SDLK_KP_ENTER) {
             return false;
         }
         if (!key.repeat) {
             gui_.resources().sound(0x399);
-            deferred_.push_back([this] { closeDialog(); });
+            deferred_.push_back(close);
         }
         return true;
     };

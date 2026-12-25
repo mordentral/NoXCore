@@ -69,6 +69,7 @@ struct GameData {
     std::vector<std::array<std::int32_t, 4>> picks;
     std::uint32_t serial = 0; ///< this index's number (GameDataKey's), new each reindex
     std::size_t indexed = 0; ///< the entries the index holds
+    bool beforePatch = false; ///< the file is older than the 1.2b patch (addPatchNumbers)
     /// The one rebuild of every index and cache of this table (byName, picks, and a new serial,
     /// so every GameDataKey finds its name again). parseGameData calls it; ANYTHING that changes
     /// `entries` after load must call it again: the `indexed` count only notices entries added
@@ -99,7 +100,19 @@ float gameNumber(const GameData* data, std::string_view name, std::uint32_t game
 float gameNumber(const GameData* data, const GameDataKey& key, std::uint32_t gameFlags, std::size_t index = 0);
 
 GameData parseGameData(std::string_view text);
-/// Reads and decrypts gamedata.bin. Throws on a missing file.
+/// (noxcpp) The numbers of the 1.2b patch an older gamedata.bin (the original CDs') lacks and a game
+/// can't do without, as the patched file has them: a quiver's arrows (0 of them without, and a
+/// division by it in its price). Any other number a file lacks reads 0, as in the original.
+struct PatchNumber {
+    std::string_view name;
+    float value;
+};
+inline constexpr PatchNumber kPatchNumbers[] = {{"DefaultAmmoAmount", 20.0f}, {"DefaultAmmoAmountQuest", 100.0f}};
+/// Gives `data` those of kPatchNumbers it has no line for at all (one for the other kind of game only,
+/// or a 0, is the file's own choice), and notes in `beforePatch` whether it lacked any.
+void addPatchNumbers(GameData& data);
+/// Reads and decrypts gamedata.bin, with what a file older than the 1.2b patch lacks
+/// (addPatchNumbers). Throws on a missing file.
 GameData loadGameData(const std::filesystem::path& path);
 /// The same from the file's bytes (encrypted); `contentPacks` off: the installed content packs not
 /// applied (a mod's own copy, read as it ships on every side: data_files.hpp).

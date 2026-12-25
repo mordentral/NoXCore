@@ -3,6 +3,7 @@
 #include "quest_windows.hpp"
 
 #include "noxcore/client/text_fields.hpp"
+#include "noxcore/io/file.hpp"
 
 #include <algorithm>
 #include <string>
@@ -28,8 +29,13 @@ std::string format(std::string_view f, std::initializer_list<std::string_view> a
 QuestWindows::QuestWindows(gui::Resources res, const std::filesystem::path& windowDir, Hooks hooks)
     : gui_(std::move(res)), hooks_(std::move(hooks))
 {
-    // loaded, hidden and disabled.
-    gameOver_ = gui_.load(windowDir / "GGOver.wnd", [this](gui::Window&, int message, gui::Window& from) {
+    // Loaded, hidden and disabled. (noxcpp) The 1.2b patch brought both files: without them (an
+    // unpatched install) the game goes on without the windows.
+    const auto load = [&](const char* name, gui::Proc proc) {
+        const auto file = nox::resolveNoCase(windowDir / name);
+        return std::filesystem::exists(file) ? gui_.load(file, std::move(proc)) : nullptr;
+    };
+    gameOver_ = load("GGOver.wnd", [this](gui::Window&, int message, gui::Window& from) {
         if (message != gui::Clicked) {
             return false;
         }
@@ -51,7 +57,7 @@ QuestWindows::QuestWindows(gui::Resources res, const std::filesystem::path& wind
         }
         return true;
     });
-    keys_ = gui_.load(windowDir / "SKey.wnd", [this](gui::Window&, int message, gui::Window& from) {
+    keys_ = load("SKey.wnd", [this](gui::Window&, int message, gui::Window& from) {
         if (message != gui::Clicked) {
             return false;
         }

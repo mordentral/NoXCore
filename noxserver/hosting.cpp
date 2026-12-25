@@ -538,6 +538,9 @@ int serve(Settings settings, const Hooks& hooks)
     if (tables.monsters) {
         std::ranges::for_each(tables.monsters->problems, printLine);
     }
+    if (tables.gameData->beforePatch) {
+        std::printf("warning: these Nox files are older than the 1.2b patch; some things will be missing, and Quest needs it\n");
+    }
     const things::ThingDb& things = *tables.things;
     const auto strings = loadStrings(gameDir, settings.programDir);
     o.multiplier = std::max(1, settings.rate / server::kFrameRate);

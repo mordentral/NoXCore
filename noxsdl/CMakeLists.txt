@@ -163,6 +163,7 @@ add_executable(noxsdl WIN32
     src/save_list.cpp
     src/menus_replays.cpp
     src/updater.cpp
+    src/patch_warning.cpp
     src/whats_new.cpp
     src/whats_new_window.cpp
     src/mode_list.cpp

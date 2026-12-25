@@ -6004,6 +6004,11 @@ thanks = Thanks!
 title = Quick chat
 wait = Wait!
 
+[patch_warning]
+hide = Don't Show Again
+text = Your Nox files are missing parts of the last official patch, 1.2b.\n\nMost of the game will work, but some things can be missing or wrong, and Quest needs the patch.\n\nInstall the official 1.2b patch, or use the GOG or Origin version.
+title = Old Nox Files
+
 [replay]
 chat_hidden = Chat hidden
 chat_shown = Chat shown

@@ -1,5 +1,6 @@
-// gamedata.bin reader and look-ups (format in game_data.hpp). The numbers come only from the
-// install's file: every program that runs a game loads it at start-up, as it loads thing.bin.
+// gamedata.bin reader and look-ups (format in game_data.hpp). The numbers come from the install's
+// file, but for the few an unpatched one lacks (addPatchNumbers): every program that runs a game
+// loads it at start-up, as it loads thing.bin.
 #include "noxcore/things/game_data.hpp"
 #include "noxcore/util/x87.hpp"
 
@@ -308,6 +309,19 @@ GameData parseGameData(std::string_view text)
     return out;
 }
 
+void addPatchNumbers(GameData& data)
+{
+    for (const PatchNumber& n : kPatchNumbers) {
+        if (!data.byName.contains(n.name)) {
+            data.beforePatch = true;
+            data.entries.push_back({.name = std::string(n.name), .values = {n.value}});
+        }
+    }
+    if (data.indexed != data.entries.size()) {
+        data.reindex();
+    }
+}
+
 GameData loadGameData(const std::filesystem::path& path)
 {
     return gameDataFromFile(readFileBytes(path), true);
@@ -319,7 +333,9 @@ GameData gameDataFromFile(std::vector<std::uint8_t> data, bool contentPacks)
     if (contentPacks) {
         content::applyContentPacks(content::TableFormat::GameData, data); // (the installed content packs' changes, once, as it loads; none installed: nothing)
     }
-    return parseGameData(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
+    GameData out = parseGameData(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
+    addPatchNumbers(out);
+    return out;
 }
 
 } // namespace nox::things

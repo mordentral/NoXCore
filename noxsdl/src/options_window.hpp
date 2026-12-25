@@ -149,6 +149,9 @@ public:
         /// Not shown here: (noxcpp) the build What's New was last shown for (noxcore.cfg's
         /// WhatsNewSeen; whats_new.hpp). Kept as it was when saved.
         std::string whatsNewSeen;
+        /// Not shown here: the warning about old game files is off (noxcore.cfg's PatchWarning = 0;
+        /// patch_warning.hpp).
+        bool patchWarningHidden = false;
         /// Not shown here: as read at start, the volumes of the parts switched off (App::volumesOff,
         /// which is what's saved: sound_parts.hpp).
         std::array<int, 3> volumesOff{};

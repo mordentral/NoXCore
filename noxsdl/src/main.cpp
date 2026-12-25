@@ -324,7 +324,8 @@ void startMainMenu(App& app)
         app.audio->music(25);
     }
     app.menus->showMainMenu();
-    showWhatsNew(app); // ((noxcpp) after an update, once: whats_new.hpp)
+    // ((noxcpp) the warning about old game files, then, after an update, What's New once)
+    showPatchWarning(app, [&app] { showWhatsNew(app); });
 }
 
 /// game_showLegal (its music, 0xE "title"), then the main menu.
@@ -842,6 +843,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         // The game's numbers (class stats, spell counts, trap costs...): needed as thing.bin is, so
         // a missing one fails the loading the same way.
         app->gameData = nox::things::loadGameData(gameDir / "gamedata.bin");
+        checkPatched(*app);
         app->bag = std::make_unique<nox::video::VideoBag>(gameDir / "video.bag", gameDir / "video.idx");
         app->sprites = std::make_unique<SpriteCache>(app->renderer, *app->bag);
         app->sprites->setPlaceholders(app->hdPlaceholders);
@@ -891,6 +893,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             noteWhatsNewSettings(*app, backend::settingsDirectory(gameDir)); // ((noxcpp) a new install's: whats_new.hpp)
             OptionsWindow::Extras extras = loadExtras(backend::settingsDirectory(gameDir));
             app->whatsNew.seen = extras.whatsNewSeen;
+            app->patchWarning.hidden = extras.patchWarningHidden;
             extras.hdImages = (extras.hdImages || opts.hdImages) && !app->imagePack.empty();
             extras.hdAnimations = (extras.hdAnimations || opts.hdAnimations) && !app->animationPack.empty();
             if (opts.originalFonts) {

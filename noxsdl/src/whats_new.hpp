@@ -91,6 +91,9 @@ namespace noxsdl {
 
 struct App;
 
+/// `name`'s line in noxcore.cfg set to `value` at once, its other lines as they are.
+void writeSettingLine(const App& app, const char* name, const std::string& value);
+
 /// The command line's --no-whats-new (never shown this run, the build not noted) and, in a build
 /// with the test commands, --whats-new (tests: shown over the main menu whatever the build, nothing
 /// noted).
