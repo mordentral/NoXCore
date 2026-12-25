@@ -3,6 +3,7 @@
 
 #include "render_target.hpp"
 #include "shadow_outlines.hpp"
+#include "sun.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -62,7 +63,7 @@ void SkyLight::face(std::initializer_list<SDL_FPoint> corners)
     }
 }
 
-void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view)
+void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const Sun* sun)
 {
     // Rings round each thing's foot, less and less dark: how far out from its edge, and how much of `dark`.
     struct Ring {
@@ -73,9 +74,12 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
     constexpr float kLeast = 0.4f; // of the way from a thing's middle to its edge: no ring is further in
     clear();
     for (const lightshadow::Caster& c : casters) {
-        const float under = dark * (1 - std::abs(c.lift) / kHigh);
         const float reach = c.radius + kRings.back().out * 1.5f; // (a box's corner is further out than its sides)
-        if (!(under > 0) || !(c.radius > 0) || c.x + reach < view[0] || c.y + reach < view[1] || c.x - reach > view[2] || c.y - reach > view[3]) {
+        if (!(c.radius > 0) || c.x + reach < view[0] || c.y + reach < view[1] || c.x - reach > view[2] || c.y - reach > view[3]) {
+            continue;
+        }
+        const float under = dark * (1 - std::abs(c.lift) / kHigh) * (sun ? 1 - sun->open(c.x, c.y) : 1.0f);
+        if (!(under > 0)) {
             continue;
         }
         const int first = static_cast<int>(solid_.size());

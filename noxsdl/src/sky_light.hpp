@@ -25,6 +25,8 @@ namespace noxsdl {
 
 class ShadowOutlines;
 
+class Sun;
+
 class SkyLight {
 public:
     /// The highest a thing counts as, so how far outside the view one's shadow may come from.
@@ -43,8 +45,8 @@ public:
     void gather(const Source& source, std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                 ShadowOutlines* outlines);
     /// In place of gather, for light from all round: the shade at the things' feet, `dark` (0-1) under them. `view`: the
-    /// world's rectangle on the screen (left, top, right, bottom).
-    void gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view);
+    /// world's rectangle on the screen (left, top, right, bottom). Where `sun` (if any) shines there's none.
+    void gatherFeet(std::span<const lightshadow::Caster> casters, float dark, const std::array<float, 4>& view, const Sun* sun);
     /// The shadows over the view: white where it shines. Null: no memory for it. `atlas`: the outlines' masks.
     SDL_Texture* draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur);
     /// How much of it gets to something at (x, y), from `low` to `high` over the floor: the walls' shadows alone.

@@ -186,7 +186,7 @@ public:
     void setBounce(BounceLight* bounce) { bounce_ = bounce; }
     /// And before buildShadows: the frame's sun or moon (sun.hpp); null: none.
     void setSun(Sun* sun) { sun_ = sun; }
-    bool sun() const { return sun_ != nullptr; }
+    const Sun* sun() const { return sun_; }
     /// Its ways for the relief, over the view (Sun::addWay).
     void drawSunWay(SDL_Renderer* renderer, const Camera& camera, int which) const;
     /// Which of the last build()'s lights get shadows this frame, and the world rectangle they reach
@@ -379,7 +379,6 @@ private:
     SkyLight ambientShade_; ///< the shade in the ambient light at the things' feet
     bool ambientShaded_ = false; ///< there are some this frame
     std::array<float, 4> view_{}; ///< build()'s camera's: left, top, right, bottom
-    std::vector<lightshadow::Caster> indoors_; ///< buildShadows': the casters the sun isn't over
     SDL_GPURenderState* skyBlur_ = nullptr;
     bool drawnSummed_ = false; ///< drawPerPixel last drew into sum_, not target_
 };

@@ -2,6 +2,7 @@
 
 #include "gpu_shaders.hpp"
 #include "render_target.hpp"
+#include "sun.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -47,7 +48,7 @@ void ContactShade::add(const Camera& camera, float x, float y, float dx, float d
 }
 
 void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<const lightshadow::Segment> walls,
-                        std::span<const lightshadow::Caster* const> things)
+                        std::span<const lightshadow::Caster* const> things, const Sun* sun)
 {
     vertices_.clear();
     indices_.clear();
@@ -58,6 +59,10 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
         }
     }
     for (const lightshadow::Caster* c : things) {
+        const float dark = kThingDark * (sun ? 1 - sun->open(c->x, c->y) : 1.0f);
+        if (!(dark > 0)) {
+            continue;
+        }
         // The bigger a thing is, the further it goes.
         const float reach = std::clamp(c->radius * 0.7f, 5.0f, 14.0f);
         if (c->box) {
@@ -65,10 +70,10 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
             const float ux = (k[2] - k[0]) / 2, uy = (k[3] - k[1]) / 2, vx = (k[4] - k[2]) / 2, vy = (k[5] - k[3]) / 2;
             const float u = std::hypot(ux, uy), v = std::hypot(vx, vy);
             if (u > 0) {
-                add(camera, c->x, c->y, ux / u, uy / u, u, v, 0, reach, kThingDark);
+                add(camera, c->x, c->y, ux / u, uy / u, u, v, 0, reach, dark);
             }
         } else {
-            add(camera, c->x, c->y, 1, 0, 0, 0, c->radius, reach, kThingDark);
+            add(camera, c->x, c->y, 1, 0, 0, 0, c->radius, reach, dark);
         }
     }
     if (indices_.empty() || !state_) {

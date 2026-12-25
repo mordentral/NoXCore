@@ -727,15 +727,9 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     if (sun_) {
         sun_->gather(sunWalls.empty() ? walls : sunWalls, casters, outlines);
     }
-    std::span<const lightshadow::Caster> shaded = casters;
-    if (sun_) {
-        indoors_.clear();
-        std::ranges::copy_if(casters, std::back_inserter(indoors_), [&](const lightshadow::Caster& c) { return sun_->open(c.x, c.y) < 0.5f; });
-        shaded = indoors_;
-    }
-    ambientShaded_ = darkness_ > 0 && !shaded.empty() && std::ranges::max(ambient_) > 0;
+    ambientShaded_ = darkness_ > 0 && !casters.empty() && std::ranges::max(ambient_) > 0;
     if (ambientShaded_) {
-        ambientShade_.gatherFeet(shaded, kShade, view_);
+        ambientShade_.gatherFeet(casters, kShade, view_, sun_);
     }
     if (shadowRows_ <= 1) {
         shadowsBuilt_ = shadowRows_ == 1; // (No light has a row, but they add up as in the frames where one has.)
