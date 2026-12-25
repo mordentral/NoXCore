@@ -360,6 +360,7 @@ public:
         const TypeArt* art = nullptr;
         float sortKey = 0;
         bool enabled = true;
+        bool drawn = true; ///< false: its record hides it (neverSeen)
     };
     std::optional<StaticLook> staticLook(std::uint32_t extent) const
     {
@@ -368,7 +369,7 @@ public:
             return std::nullopt;
         }
         const Object& o = objects_[it->second];
-        return StaticLook{o.x, o.y, o.typeId, o.art, sortKey(*o.art, o.y, o.plate.has_value()), o.enabled};
+        return StaticLook{o.x, o.y, o.typeId, o.art, sortKey(*o.art, o.y, o.plate.has_value()), o.enabled, it->second < drawnObjects_};
     }
     /// Where one of the map's own objects is, by extent (a ray's end on an obelisk: net code bit
     /// 15, Cli_GetStaticDrawableByNetCode).
@@ -765,6 +766,7 @@ private:
     std::set<std::uint16_t> windows_;
     DoorWalls doorWalls_; ///< (loadObjects)
     std::vector<Object> objects_;
+    std::size_t drawnObjects_ = 0; ///< how many of objects_ are ever drawn: the rest, at its end, never are (neverSeen)
     std::map<std::uint32_t, std::size_t> objectIndex_; ///< objects_ by extent
     std::vector<Door> doors_; ///< the doors among objects_, as they stand (listDoors)
     /// doors_ made again from objects_ (at load, and when setDoorAngles turns one).
@@ -793,7 +795,7 @@ private:
     std::vector<std::size_t> useableObjects_;
     std::unordered_map<std::uint32_t, std::size_t> lightByExtent_;
     std::unordered_map<std::uint32_t, std::vector<std::size_t>> soundsByExtent_;
-    /// objects_, shadowObjects_, lights_ and sounds_ by where they stand (point_grid.hpp; their
+    /// objects_ (those ever drawn), shadowObjects_, lights_ and sounds_ by where they stand (point_grid.hpp; their
     /// places never change after the load): the per-frame draws, the sight's blockers, the
     /// frame's lights and the sounds heard visit only those near.
     PointGrid objectGrid_;

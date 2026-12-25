@@ -183,6 +183,18 @@ inline std::uint32_t objectFlags(const nox::map::ObjectHeader& header)
     return header.details ? header.details->flags : kObjectEnabled;
 }
 
+/// A map object whose own record has the SHADOW flag though its type hasn't is never drawn (map
+/// makers hide a pit or a wall of rock that way): the sight takes a drawable with the flag as seen
+/// only when it's reached as a sight blocker, and only the types with the flag, and doors but
+/// gates, are listed as those.
+inline constexpr std::uint32_t kObjectShadow = 0x10000;
+inline bool neverSeen(const TypeArt& art, std::uint32_t flags)
+{
+    const bool blocks = art.shadow || ((art.classes & nox::things::ObjectClass::Door) != 0 &&
+                                       (art.subclasses & nox::things::ObjectSubclass::DoorGate) == 0);
+    return (flags & kObjectShadow) != 0 && !blocks;
+}
+
 /// What a live drawable is doing, for picking its image.
 struct Pose {
     std::uint8_t direction = 7; ///< the client's AnimDir: 3 x 3 grid index (4, the centre, is unused)

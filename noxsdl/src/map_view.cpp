@@ -254,6 +254,7 @@ void MapView::loadObjects(const nox::map::MapFile& map)
     // The static drawables (the ones the client loads itself) by extent, where a light can aim
     // (Cli_GetStaticDrawableByNetCode: class & (CLIENT_PERSIST | IMMOBILE)).
     std::map<std::uint32_t, std::array<float, 2>> statics;
+    std::vector<Object> unseen; // (neverSeen)
     // Each top-level object: an ambient sound if its type has an AUDIOLOOP, a light if it is CLASS LIGHT,
     // then its picture if it is drawn at all.
     for (const auto& root : tops) {
@@ -422,6 +423,16 @@ void MapView::loadObjects(const nox::map::MapFile& map)
                 object.doorAngle = 0;
             }
         }
+        if (objectSet == ObjectSet::ClientLoaded && neverSeen(*a, flags)) {
+            unseen.push_back(std::move(object));
+            continue;
+        }
+        objectIndex_[object.extent] = objects_.size();
+        objects_.push_back(std::move(object));
+    }
+    // Those never drawn last: still found by extent (a ray's end), on no list that draws or picks.
+    drawnObjects_ = objects_.size();
+    for (auto& object : unseen) {
         objectIndex_[object.extent] = objects_.size();
         objects_.push_back(std::move(object));
     }
@@ -456,7 +467,7 @@ void MapView::indexObjects()
         if (o.art->shadow) {
             shadowObjects_.push_back(i);
         }
-        if ((o.art->classes & oc::Immobile) && (o.art->subclasses & kUseable)) {
+        if (i < drawnObjects_ && (o.art->classes & oc::Immobile) && (o.art->subclasses & kUseable)) {
             useableObjects_.push_back(i);
         }
     }
@@ -470,7 +481,7 @@ void MapView::indexObjects()
         soundsByExtent_[sounds_[i].extent].push_back(i);
     }
     // Where they stand (objects never move: setStatics and setDoorAngles change their state).
-    objectGrid_.build(objects_.size(), [&](std::size_t i) { return std::pair{objects_[i].x, objects_[i].y}; });
+    objectGrid_.build(drawnObjects_, [&](std::size_t i) { return std::pair{objects_[i].x, objects_[i].y}; });
     objectWidest_ = 32;
     for (const Object& o : objects_) {
         objectWidest_ = std::max(objectWidest_, o.art->extentBox ? std::abs(o.art->extentWidth) + std::abs(o.art->extentHeight) : o.art->extentRadius);

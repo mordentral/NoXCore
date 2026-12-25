@@ -1139,7 +1139,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             }
             const auto& st = state->second;
             const auto o = app.view->staticLook(extent);
-            if (!o || !o->art || hiddenWhileOff(*o->art, o->enabled)) {
+            if (!o || !o->art || !o->drawn || hiddenWhileOff(*o->art, o->enabled)) {
                 continue;
             }
             const auto nc = static_cast<std::uint16_t>(extent | 0x8000u);

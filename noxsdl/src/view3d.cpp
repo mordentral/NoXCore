@@ -2250,7 +2250,7 @@ void View3D::addPlacements(const Frame& f)
         placed_.clear();
         for (const auto& p : models_->placements()) {
             const bool all = std::ranges::all_of(p.pieces, [&](const ModelPack::Placement::Piece& piece) {
-                return std::ranges::any_of(f.view.objects_, [&](const MapView::Object& o) {
+                return std::ranges::any_of(std::span(f.view.objects_).first(f.view.drawnObjects_), [&](const MapView::Object& o) {
                     return o.art && std::abs(o.x - piece.x) < 1 && std::abs(o.y - piece.y) < 1 && o.art->name == piece.name;
                 });
             });
