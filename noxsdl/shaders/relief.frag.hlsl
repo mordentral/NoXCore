@@ -44,6 +44,9 @@ static const float kEased = 0.7;   // (as fx_light_shadow's)
 static const float kLeast = 0.45;  // the darkest and the brightest a pixel gets, of what it was
 static const float kMost = 1.7;
 static const float kColour = 0.75; // how much of the light's own colour a slope shows
+static const float kRounded = 0.72; // how much of what's rounded faces the way the whole does, on average
+static const float kOurSide = 0.7; // how much brighter what stands is for a light on the side of it we see
+                                   // (none darker for one behind it: it'd be hard to see)
 static const float kGiven = 0.5;   // how much light things and walls get off the floor, and how much of its colour
 static const float kGivenColour = 0.5;
 
@@ -141,7 +144,7 @@ float4 main(PSInput input) : SV_Target0
         slope += out_ * (kind == 1 ? 9.0 : 4.0) / float(kTaps);
     }
     const float3 n = normalize(float3(slope, 1.0));
-    // The same in the world (x across, y towards us, z up), less how the thing as a whole faces.
+    // The same in the world (x across, y towards us, z up), less how the thing as a whole does.
     float3 faces;
     float3 turned;
     float strength;
@@ -159,7 +162,9 @@ float4 main(PSInput input) : SV_Target0
         turned = n;
         strength = kind == 3 ? u_strength.z : u_strength.w;
     }
-    float3 more = turned - faces;
+    // (Of what's rounded, how it does on average: less than its front does all over, or a thing lit from our side would be
+    // darker for it and one lit from behind brighter.)
+    const float3 more = turned - faces * (kind <= 2 ? kRounded : 1.0);
     // The light where it stands.
     const float2 world = u_view.xy + input.v_position.xy / u_ambient.w;
     const float high = kind == 1 || wall ? max(input.v_color.b, 0.0) : 0.0;
@@ -182,7 +187,7 @@ float4 main(PSInput input) : SV_Target0
     // (Up there it comes less from above, and past the flames' height from below.)
     const float steep = light.a / max(dot(light.rgb, kBright), 1e-4);
     const float3 lz = light.rgb * steep * max(1.0 - high / kFlame, -0.6);
-    const float3 gain = lx * more.x + ly * more.y + lz * more.z;
+    const float3 gain = lx * more.x + ly * more.y + lz * more.z + (kind == 1 ? kOurSide * max(ly, 0.0) : 0.0);
     // (The map's own light comes from all round, a little more of it from above.)
     const float3 own = u_ambient.rgb * more.z * 0.25;
     float3 factor = 1.0 + strength * (gain + own) / max(u_ambient.rgb + light.rgb, 0.03);
