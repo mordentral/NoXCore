@@ -731,6 +731,7 @@ struct App {
     /// The same for the HD animations, a pack of their own laid over it (Use HD Animations):
     /// --animation-pack, else video_hd_animations.nxp in the same places.
     std::filesystem::path animationPack;
+    bool hdPlayerArt = false; ///< it's in use (remakePictures): PlayerLook::hdArt
     ShadowSetup shadowSetup; ///< the masks dynamic shadows take the painted shadows out by
     std::uint64_t fpsSince = 0; ///< SDL_GetTicks() when the current count started
     int fpsFrames = 0;

@@ -720,6 +720,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 }
                 PlayerLook look{npc->armorEquip, npc->weaponEquip, d.buffs};
                 look.drawableState = drawableState;
+                look.hdArt = app.hdPlayerArt;
                 layers = playerLayers(body->draw, npcPose, look);
                 if (dynamicShadows) {
                     app.dynamic.outlines.look(netCode, {a, &body->draw, npcPose, look, drawScale});
@@ -788,6 +789,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
 
         if (a->draw.kind == nox::things::DrawKind::Player) {
             PlayerLook look{d.armorEquip, d.weaponEquip, d.buffs};
+            look.hdArt = app.hdPlayerArt;
             const nox::client::PlayerEntry* player = nullptr;
             std::optional<NamePlate> plateHere;
             const auto frame = static_cast<std::uint32_t>(time);

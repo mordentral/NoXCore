@@ -612,12 +612,14 @@ void remakePictures(App& app, bool hdImages, bool hdAnimations)
     }
     if (packs.empty()) {
         app.sprites->setPack(nullptr);
+        app.hdPlayerArt = false;
         SDL_Log("images: video.bag");
         return;
     }
     bool checkSources = false; // (another video.idx's pack with source keys: setPack checks each slot)
     if (auto pack = SpriteCache::openPacks(packs, app.gameDir / "video.idx", checkSources)) {
         app.sprites->setPack(std::move(pack), !app.hdDecodeSync, checkSources);
+        app.hdPlayerArt = app.sprites->usingPack(app.animationPack);
         preloadSession(app);
         preloadMap(app, app.viewMap);
     }

@@ -82,6 +82,9 @@ struct PlayerLook {
     /// drawn in its item's own colours (its definition's, no modifiers). 0: none.
     std::uint32_t lentWeapon = 0;
     bool talking = false; ///< a chat bubble is up over them: standing, they're drawn in TALK
+    /// (noxcpp) The layers are the HD animations' (App::hdPlayerArt), whose bow has the body in front of it
+    /// cut out: facing left it's drawn over the clothes, which would hide the half across them.
+    bool hdArt = false;
 };
 
 /// The layers to draw, back to front, for a player in `pose`.

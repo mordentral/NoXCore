@@ -2665,3 +2665,14 @@ The engine's logic is the exe's; these are where the output differs.
   still take the password from the original client.
 - **Why:** it can be abused.
 - **Revert:** send the password in the command's handler; the server's side is done.
+
+### VD-95: The HD animations' bow is drawn over the clothes facing left
+
+- **Stock:** facing up-left, left and down-left (AnimDirs 0, 3 and 6) the weapons are drawn under the
+  clothes, whatever they are. A bow is held on the side toward the eye there, so the shirt and the
+  trousers cut it in two while the head and the hands don't.
+- **Ours (`playerLayers`, `PlayerLook::hdArt`):** with HD animations in use the bow goes over the
+  clothes at those three. Its pictures have what is really in front of it cut out already. The
+  original's pictures, and every other weapon, are drawn in the stock order.
+- **Why:** the bow stays whole.
+- **Revert:** leave out `bowOver` in `playerLayers`.
