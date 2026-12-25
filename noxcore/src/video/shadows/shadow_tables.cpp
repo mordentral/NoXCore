@@ -110,9 +110,11 @@ std::vector<std::string> Tables::strays() const
             out.push_back(name.first + " " + name.second);
         }
     }
-    for (const auto& name : wholes) {
-        if (!rows.contains(name)) {
-            out.push_back(name.first + " " + name.second);
+    for (const auto* names : {&wholes, &outlined}) {
+        for (const auto& name : *names) {
+            if (!rows.contains(name)) {
+                out.push_back(name.first + " " + name.second);
+            }
         }
     }
     for (const auto& [name, boxes] : everyFrame) {
@@ -174,12 +176,12 @@ Tables readTables(std::string_view keys, std::string_view fixes)
             (image ? t.touches[std::stoi(thing)] : t.everyFrame[{thing, animation}]).push_back(touch);
             return;
         }
-        if (what == "whole") {
+        if (what == "whole" || what == "outlined") {
             if (!(in >> thing >> animation)) {
-                throw std::runtime_error("whole takes a thing and an animation");
+                throw std::runtime_error(what + " takes a thing and an animation");
             }
             expectEnd(in);
-            t.wholes.emplace(thing, animation);
+            (what == "whole" ? t.wholes : t.outlined).emplace(thing, animation);
             return;
         }
         if (std::int32_t first = 0, last = 0; what == "skip" && std::isdigit(nextIn(in)) != 0) {

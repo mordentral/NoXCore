@@ -636,6 +636,9 @@ use WoundedWarrior IDLE
 # as new art's shadows.)
 skip NewPlayer DUST/NAKED
 
+# The shocked player's bones have a black body round them.
+outlined NewPlayer ELECTRIC_ZAP/NAKED
+
 # The standing stones' shadows are things of their own, with the grass round the stone's foot in the same picture: that stays.
 cut 132124 0 0 60 83
 cut 132124 0 83 60 12 dark 24

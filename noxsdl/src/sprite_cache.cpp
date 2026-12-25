@@ -703,12 +703,28 @@ std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
     if (!hd || !decoder_ || decodesLater(imageIndex)) {
         return without; // (made as it's asked for, as any other image)
     }
-    // An HD one is from the workers alone: here and now it would hold the frame up. One that couldn't
-    // be made stays the image it is.
+    // An HD one here and now, as any other: with its shadow meanwhile it would flash black the first
+    // time it's drawn. One that couldn't be made stays the image it is.
     const bool material = tinted && materialState_ && (hd->planes & nox::video::kPlaneMaterial);
+    const auto [it, fresh] = (material ? materials_ : sprites_).try_emplace(without);
+    if (fresh) {
+        const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, without);
+        withoutAskedMs_.erase(job.key());
+        it->second = makeNow(job);
+        touch(it->second);
+    }
+    return it->second.sprite ? without : imageIndex;
+}
+
+bool SpriteCache::askWithoutShadow(std::int32_t imageIndex, bool material)
+{
+    const std::int32_t without = imageIndex + kWithoutShadow;
     const auto& made = material ? materials_ : sprites_;
+    if (!decoder_) {
+        return true;
+    }
     if (const auto it = made.find(without); it != made.end()) {
-        return it->second.sprite ? without : imageIndex;
+        return it->second.sprite.has_value();
     }
     const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, without);
     const std::uint64_t now = SDL_GetTicks();
@@ -717,7 +733,7 @@ std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
         asked->second = now;
         decoder_->request(complete(job), now);
     }
-    return imageIndex;
+    return false;
 }
 
 const Sprite* SpriteCache::original(std::int32_t imageIndex, bool tinted)
@@ -889,7 +905,7 @@ void SpriteCache::install(DecodeResult&& r)
     const bool session = sessionWanted_.contains(key);
     const bool pin = pinWanted_.contains(key) || session; // (made if it's wanted, as the map's are)
     const bool between = betweenAskedMs_.erase(key) != 0; // (an in-between: nothing stands in for it)
-    const bool wanted = withoutAskedMs_.erase(key) > 0 || between || pin; // (and as withoutShadow's are)
+    const bool wanted = withoutAskedMs_.erase(key) > 0 || between || pin; // (and as askWithoutShadow's are)
     if (preloadOutstanding_.erase(key)) {
         preloadDecodeMs_ += r.decodeMs;
         decoder_->cancelPreload(key); // (it may have come as asked for, its preload job still queued)
@@ -974,7 +990,7 @@ void SpriteCache::install(DecodeResult&& r)
         if (between) {
             betweenFailed_.insert(static_cast<std::uint32_t>(index));
         }
-        // (Where the original can't stand in, withoutShadow keeps to it by the empty entry.)
+        // (Where the original can't stand in, askWithoutShadow keeps to it by the empty entry.)
         if (fresh && (index < kWithoutShadow || decodesLater(index))) {
             if (r.job.kind == DecodeKind::Plain) {
                 sprites_.erase(index);
@@ -1964,12 +1980,12 @@ InBetween SpriteCache::inBetween(std::int32_t from, std::int32_t to, float phase
 const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* materials, bool withoutShadow)
 {
     const auto index = static_cast<std::int32_t>(slot);
-    if (withoutShadow && hasPaintedShadow(index)) {
-        const std::int32_t without = this->withoutShadow(index, materials != nullptr); // (itself: not in yet)
-        return without == index ? nullptr : materials ? tinted(without, *materials) : get(without);
-    }
     const auto* e = hdEntry(index);
     const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
+    if (e && withoutShadow && hasPaintedShadow(index)) {
+        const std::int32_t without = index + kWithoutShadow;
+        return !askWithoutShadow(index, material && materialState_) ? nullptr : materials ? tinted(without, *materials) : get(without);
+    }
     if (!e || betweenFailed_.contains(slot) || (material && !materialState_)) {
         return nullptr;
     }
@@ -1987,12 +2003,12 @@ void SpriteCache::askInBetween(std::uint32_t slot, const Materials* materials, b
         return;
     }
     const auto index = static_cast<std::int32_t>(slot);
-    if (withoutShadow && hasPaintedShadow(index)) {
-        this->withoutShadow(index, materials != nullptr);
-        return;
-    }
     const auto* e = hdEntry(index);
     const bool material = e && materials && (e->planes & nox::video::kPlaneMaterial);
+    if (e && withoutShadow && hasPaintedShadow(index)) {
+        askWithoutShadow(index, material && materialState_);
+        return;
+    }
     if (!e || betweenFailed_.contains(slot) || (material && !materialState_) ||
         (material ? materials_ : sprites_).contains(index)) {
         return;

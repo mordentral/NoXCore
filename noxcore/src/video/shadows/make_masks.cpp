@@ -35,6 +35,7 @@ struct Animation {
     Tables::Way otherWay;                        ///< with way.like: the other thing's
     const std::vector<Touch>* touches = nullptr; ///< its own, as boxes in `first`
     std::int32_t first = -1;                     ///< its first image
+    bool outlined = false; ///< (shadow_tables.hpp's)
     bool newArt = false; ///< the HD pack has it redrawn, not enlarged: some frame there has a crop of its own
 };
 
@@ -287,8 +288,8 @@ bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& h
 
 /// The shadow of new art (a redrawn animation's, or an in-between), in its own pixels: all that's of its one flat colour,
 /// which the art's makers keep out of the figure itself, as they do anything darker. A few pixels alone inside the figure
-/// aren't it, though: that's BC7's doing.
-Bits newShadow(const video::PackImage& hd, const Colour& key)
+/// aren't it, though: that's BC7's doing. `outlined`: the figure has black of its own (shadow_tables.hpp).
+Bits newShadow(const video::PackImage& hd, const Colour& key, bool outlined)
 {
     constexpr int kNearly = 3, kFew = 6;
     Bits out(hd.pixelWidth, hd.pixelHeight);
@@ -364,6 +365,25 @@ Bits newShadow(const video::PackImage& hd, const Colour& key)
         for (const auto& [x, y] : {std::pair{px - 1, py}, std::pair{px + 1, py}, std::pair{px, py - 1}, std::pair{px, py + 1}}) {
             if (out.inside(x, y) && hd.rgba[index(x, y) * 4 + 3] > 0 && hd.rgba[index(x, y) * 4 + 3] < 128 && brightest(index(x, y)) <= key[0] + 16) {
                 out.set(x, y);
+            }
+        }
+    }
+    // Black of the figure's own, which BC7 leaves no different from the shadow's: what's this close to a bright pixel.
+    if (outlined) {
+        constexpr int kClose = 4;
+        const Bits all = out;
+        for (int py = 0; py < out.h; ++py) {
+            for (int px = 0; px < out.w; ++px) {
+                if (hd.rgba[index(px, py) * 4 + 3] < 128 || brightest(index(px, py)) <= key[0] + 16) {
+                    continue;
+                }
+                for (int y = std::max(py - kClose, 0); y <= std::min(py + kClose, out.h - 1); ++y) {
+                    for (int x = std::max(px - kClose, 0); x <= std::min(px + kClose, out.w - 1); ++x) {
+                        if ((x - px) * (x - px) + (y - py) * (y - py) <= kClose * kClose && all.get(x, y)) {
+                            out.set(x, y, false);
+                        }
+                    }
+                }
             }
         }
     }
@@ -600,7 +620,7 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
                         const auto touches = tables.everyFrame.find({entry.name, path});
                         of = &animations.emplace_back(Animation{&entry.name, path, *way, otherWay.value_or(Tables::Way{}),
                                                                 touches != tables.everyFrame.end() ? &touches->second : nullptr,
-                                                                frameOf(&sequence, 0, 0)});
+                                                                frameOf(&sequence, 0, 0), tables.outlined.contains({entry.name, path})});
                     }
                     for (std::size_t t = 0; t < sequence.tracks.size(); ++t) {
                         for (std::size_t f = 0; f < sequence.tracks[t].frames.size(); ++f) {
@@ -734,7 +754,7 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
                 }
                 redrawn = mask.w == 0 || newArt || !sameAs(seenAs.image, mask, hd);
                 if (redrawn && hd.key == kNewShadow && (newArt || hd.hd->original || mask.w == 0)) {
-                    traced = newShadow(*hd.hd, hd.key);
+                    traced = newShadow(*hd.hd, hd.key, job.of && job.of->outlined);
                 } else if (redrawn) {
                     mask = find(job, hd, source, hdBodies, false);
                 }

@@ -178,9 +178,8 @@ public:
     const Sprite* mono(std::int32_t imageIndex, SDL_Color colour);
 
     /// The image to draw in place of `imageIndex` with dynamic shadows on: the same picture without the
-    /// shadow painted into it, or the image itself when it has no mask (setShadowMasks). An HD one is
-    /// made by the workers, and is the image itself till it's in. `tinted`: it's drawn with material
-    /// colours (tinted()).
+    /// shadow painted into it, or the image itself when it has no mask (setShadowMasks). `tinted`: it's
+    /// drawn with material colours (tinted()).
     std::int32_t withoutShadow(std::int32_t imageIndex, bool tinted);
     /// Whether the image, the one that's drawn, has a shadow painted into it that withoutShadow can take out.
     bool hasPaintedShadow(std::int32_t imageIndex);
@@ -508,6 +507,9 @@ private:
     DecodeJob complete(DecodeJob job);
     /// The job asked for again, at most every kReaskMs per entry (keeps it from going stale).
     void ask(Entry& entry, const DecodeJob& job);
+    /// The HD image without its painted shadow asked of the workers, for an in-between (the key frame is drawn
+    /// till it's in): whether it's in, or there are no workers and it's made as it's asked for.
+    bool askWithoutShadow(std::int32_t imageIndex, bool material);
     /// An HD sprite's texture and mips from a decode (`entry.bytes` counted), or its place on the
     /// BC7 pages of `pool` for BC7 levels; no sprite if it can't be made.
     Entry makeHdEntry(const DecodeResult& result, GpuAtlas::Pool pool = GpuAtlas::Pool::Demand);
@@ -556,7 +558,7 @@ private:
     std::map<std::filesystem::path, HdMasks> hdShadowMasks_; ///< by pack (setHdShadowMasks)
     std::vector<const HdMasks*> fileMasks_;                 ///< by pack_'s files: their masks, or null
     std::unordered_map<std::int32_t, bool> samePicture_;    ///< whether it's the picture its mask is for
-    std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< withoutShadow's on their way, when last asked for
+    std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< askWithoutShadow's on their way, when last asked for
     std::map<std::string, std::int32_t> namedIndex_;
     std::map<std::string, std::optional<std::int32_t>> packNamed_; ///< packNamed()'s slots by name
     SDL_GPURenderState* materialState_ = nullptr;

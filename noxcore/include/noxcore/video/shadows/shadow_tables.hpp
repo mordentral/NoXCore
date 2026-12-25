@@ -13,6 +13,8 @@
 //   speckled THING ANIMATION         use it, but the thing's own cloth or stone has the colour all through it
 //   whole THING ANIMATION            besides the line that uses it: every patch of its colour is the shadow's, not
 //                                    only what falls to the left (a chair, a rack: seen through below)
+//   outlined THING ANIMATION         in new art: the figure has black round it, or of its own, as dark as the shadow;
+//                                    what's close to the rest of the figure stays
 //   skip FIRST LAST                  leave these images alone, whatever they're of
 //   like THING OTHER                 the shadows of OTHER's same frames: a recolour whose own body has the
 //                                    shadow's colour
@@ -53,6 +55,7 @@ struct Tables {
     std::map<std::pair<std::string, std::string>, Row> rows;
     std::map<std::int32_t, std::vector<Touch>> touches; ///< by image
     std::set<std::pair<std::string, std::string>> wholes;     ///< by thing and animation
+    std::set<std::pair<std::string, std::string>> outlined;   ///< by thing and animation
     std::vector<std::pair<std::int32_t, std::int32_t>> alone; ///< first and last of runs of images left alone
     std::map<std::pair<std::string, std::string>, std::vector<Touch>> everyFrame; ///< by thing and animation
 
