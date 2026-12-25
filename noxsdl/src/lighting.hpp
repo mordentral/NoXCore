@@ -95,6 +95,8 @@ struct LightSource {
     /// (and `carried`) What the game gives players, monsters and what can be picked up to show them in the dark: no lamp,
     /// so it leaves out the other outlines that lights throw near it too.
     bool glow = false;
+    /// (and `glow`) What can be picked up has it to be found by: it shows no shadow of the ambient light's up in the dark.
+    bool item = false;
     /// Things throw no shadows in it (a monster's or an item's glow, a missile's trail).
     bool shadowless = false;
     /// One of many in a row (a beam's, a trail's): with dynamic shadows it carries no further than the game's.
@@ -263,7 +265,7 @@ private:
         float height = 0; ///< LightSource's, likewise its owner and whether it's live
         std::uint32_t owner = 0;
         bool live = false;
-        bool carried = false, glow = false, shadowless = false, chained = false;
+        bool carried = false, glow = false, item = false, shadowless = false, chained = false;
         float further = 1;     ///< LightSource's
         float lift = 0;        ///< how much brighter it is where it's weakest, with a row
         float fade = 0;        ///< and how fast it fades on its way in haze, for each unit

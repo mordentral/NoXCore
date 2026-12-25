@@ -8,6 +8,7 @@
 #include "editor/property_panel.hpp"
 #include "sprite_cache.hpp"
 #include "thing_art.hpp"
+#include "wall_slot.hpp"
 
 #include "noxcore/io/file.hpp"
 #include "noxcore/map/xfer.hpp"
@@ -27,6 +28,7 @@
 #include <numbers>
 #include <span>
 #include <sstream>
+#include <utility>
 
 namespace fs = std::filesystem;
 namespace me = nox::mapedit;
@@ -47,6 +49,8 @@ std::uint8_t animDir(const std::array<std::int32_t, 2>& d)
 {
     return static_cast<std::uint8_t>((std::clamp(d[1], -1, 1) + 1) * 3 + (std::clamp(d[0], -1, 1) + 1));
 }
+
+constexpr const char* kPrefabThumb = "prefab."; ///< the prefabs' pictures among the editor's thumbnails, by number
 
 } // namespace
 
@@ -345,37 +349,7 @@ std::vector<MapView::SceneSprite> ObjectTools::ghosts()
         const auto& o = objects[k];
         const TypeArt* a = ed_.ctx_.art->get(o.type);
         if (!a) continue;
-        std::optional<nox::things::ImageRef> img;
-        const auto take = [&](const nox::things::ImageRef* ref) {
-            if (ref) img = *ref;
-        };
-        std::uint8_t dir = 7; // (AnimDir: south)
-        if (const auto* d = std::get_if<xf::Door>(&o.data)) {
-            take(mapObjectImage(*a, 0, static_cast<std::uint8_t>(d->currentDirection & 31), std::nullopt, true, 0, 0, time));
-        } else if (const auto* m = std::get_if<xf::Monster>(&o.data); m && a->drawFn != DrawFn::NPC) {
-            // A creature (a maiden too: MaidenDraw is MonsterDraw in her colours) facing its way.
-            Pose pose;
-            pose.direction = dir = animDir(m->direction);
-            pose.time = time;
-            take(pickImage(*a, pose));
-            if (!img && a->still) img = a->still;
-        } else if (a->still) {
-            take(mapObjectImage(*a, 0, std::nullopt, std::nullopt, true, 0, 0, time));
-        }
-        if (const auto* n = std::get_if<xf::Npc>(&o.data)) dir = animDir(n->direction);
-        // In the colours the game will draw it in: the record's own (a prefab's, a copy's), else the
-        // type's fresh one's (player_art.hpp's recordLook).
-        std::vector<LookLayer> layers;
-        if (ed_.ctx_.modifiers) {
-            layers = lookLayers(*a, lookOf(o, k < carried.size() ? carried[k] : kNone), img, *ed_.ctx_.art, *ed_.ctx_.modifiers, dir, time);
-        } else if (img) {
-            layers.push_back({*img, std::nullopt});
-        }
-        if (layers.empty()) {
-            // Nothing the scene would draw (an NPC without NewPlayer's art): its menu icon.
-            const auto* def = ed_.things_.findThing(o.type);
-            if (def && def->menuIcon && def->menuIcon->index >= 0) layers.push_back({*def->menuIcon, std::nullopt});
-        }
+        const auto layers = layersOf(o, *a, k < carried.size() ? carried[k] : kNone, time);
         for (const auto& layer : layers) {
             const Sprite* s = layer.colours ? ed_.ctx_.sprites->tinted(layer.image, *layer.colours) : ed_.ctx_.sprites->get(layer.image);
             if (!s) continue;
@@ -398,6 +372,42 @@ std::vector<MapView::SceneSprite> ObjectTools::ghosts()
         }
     }
     return out;
+}
+
+std::vector<LookLayer> ObjectTools::layersOf(const me::DocObject& o, const TypeArt& art, const std::vector<const me::DocObject*>& items, double time) const
+{
+    std::optional<nox::things::ImageRef> img;
+    const auto take = [&](const nox::things::ImageRef* ref) {
+        if (ref) img = *ref;
+    };
+    std::uint8_t dir = 7; // (AnimDir: south)
+    if (const auto* d = std::get_if<xf::Door>(&o.data)) {
+        take(mapObjectImage(art, 0, static_cast<std::uint8_t>(d->currentDirection & 31), std::nullopt, true, 0, 0, time));
+    } else if (const auto* m = std::get_if<xf::Monster>(&o.data); m && art.drawFn != DrawFn::NPC) {
+        // A creature (a maiden too: MaidenDraw is MonsterDraw in her colours) facing its way.
+        Pose pose;
+        pose.direction = dir = animDir(m->direction);
+        pose.time = time;
+        take(pickImage(art, pose));
+        if (!img && art.still) img = art.still;
+    } else if (art.still) {
+        take(mapObjectImage(art, 0, std::nullopt, std::nullopt, true, 0, 0, time));
+    }
+    if (const auto* n = std::get_if<xf::Npc>(&o.data)) dir = animDir(n->direction);
+    // In the colours the game will draw it in: the record's own (a prefab's, a copy's), else the
+    // type's fresh one's (player_art.hpp's recordLook).
+    std::vector<LookLayer> layers;
+    if (ed_.ctx_.modifiers) {
+        layers = lookLayers(art, lookOf(o, items), img, *ed_.ctx_.art, *ed_.ctx_.modifiers, dir, time);
+    } else if (img) {
+        layers.push_back({*img, std::nullopt});
+    }
+    if (layers.empty()) {
+        // Nothing the scene would draw (an NPC without NewPlayer's art): its menu icon.
+        const auto* def = ed_.things_.findThing(o.type);
+        if (def && def->menuIcon && def->menuIcon->index >= 0) layers.push_back({*def->menuIcon, std::nullopt});
+    }
+    return layers;
 }
 
 RecordLook ObjectTools::lookOf(const me::DocObject& o, const std::vector<const me::DocObject*>& items) const
@@ -605,9 +615,72 @@ void ObjectTools::summary(me::ObjId id)
 
 // --- Prefabs -------------------------------------------------------------------------------------------
 
+bool ObjectTools::prefabPicture(std::size_t prefab, SDL_Texture*& texture)
+{
+    if (std::exchange(picturesStale_, false)) ed_.forgetThumbs(kPrefabThumb);
+    constexpr int kSide = 128;
+    const std::string key = kPrefabThumb + std::to_string(prefab);
+    if (!ed_.thumbs_.contains(key) && SDL_GetTicksNS() >= picturesUntil_) return false;
+    texture = ed_.thumb(key, [&](int& w, int& h) -> std::vector<std::uint8_t> {
+        const me::Clip& clip = prefabs_[prefab].clip;
+        using Placed = editor::ThingThumbnails::Placed;
+        std::vector<Placed> floor;
+        std::vector<std::pair<float, Placed>> standing; // (by what the scene sorts them by)
+        const auto image = [&](const nox::things::ImageRef& ref) {
+            const auto* d = ed_.ctx_.sprites->decoded(ed_.ctx_.sprites->indexOf(ref));
+            return d && d->rgba.size() == static_cast<std::size_t>(d->width) * d->height * 4 ? d : nullptr;
+        };
+        for (const auto& [at, tile] : clip.tiles) {
+            const auto& floors = ed_.things_.floors;
+            if (tile.image >= floors.size() || tile.variant < 0 || static_cast<std::size_t>(tile.variant) >= floors[tile.image].images.size()) continue;
+            if (const auto* d = image(floors[tile.image].images[static_cast<std::size_t>(tile.variant)])) {
+                const auto c = me::tileCentre(at);
+                floor.push_back({d, std::nullopt, c.x - static_cast<float>(d->width) / 2, c.y - static_cast<float>(d->height) / 2});
+            }
+        }
+        for (const auto& [at, state] : clip.walls) {
+            const auto& wall = state.wall;
+            const std::size_t dir = (wall.direction & 0x7Fu) + (state.window && (wall.direction & 0x7Fu) <= 1 ? 11u : 0u);
+            if (wall.material >= ed_.things_.walls.size()) continue;
+            const auto& dirs = ed_.things_.walls[wall.material].directions;
+            if (dir >= dirs.size() || wall.variant >= dirs[dir].size()) continue;
+            const auto& slots = dirs[dir][wall.variant];
+            const auto& piece = slots[wallSlot(slots, false, state.destructible)];
+            if (const auto* d = image(piece.image)) {
+                // (as MapView::drawScene places it)
+                const auto c = me::wallCentre(at);
+                standing.push_back({c.y, {d, std::nullopt, c.x - 61.5f + static_cast<float>(piece.x + d->offsetX), c.y - 83.5f + static_cast<float>(d->offsetY - piece.y)}});
+            }
+        }
+        for (const auto& e : clip.objects) {
+            const me::DocObject& o = e.object;
+            const TypeArt* a = o.parent == 0 ? ed_.ctx_.art->get(o.type) : nullptr;
+            if (!a) continue;
+            std::vector<const me::DocObject*> items;
+            for (const auto& item : clip.objects) {
+                if (item.object.parent == e.id) items.push_back(&item.object);
+            }
+            for (const auto& layer : layersOf(o, *a, items, 0)) {
+                const auto* d = image(layer.image);
+                if (!d) continue;
+                const Placed p{d, layer.colours, o.header.x - static_cast<float>(a->halfWidth) + static_cast<float>(d->offsetX),
+                               o.header.y - static_cast<float>(a->halfHeight) - static_cast<float>(a->z) + static_cast<float>(d->offsetY)};
+                if (a->below) floor.push_back(p);
+                else standing.push_back({o.header.y, p});
+            }
+        }
+        std::ranges::stable_sort(standing, {}, &std::pair<float, Placed>::first);
+        for (const auto& [y, p] : standing) floor.push_back(p);
+        w = h = kSide;
+        return editor::ThingThumbnails::compose(floor, kSide).rgba;
+    });
+    return true;
+}
+
 void ObjectTools::reloadPrefabs()
 {
     prefabs_ = me::loadPrefabs(readDir_ / "prefabs", ed_.things_);
+    picturesStale_ = true;
     if (prefab_ >= static_cast<int>(prefabs_.size())) prefab_ = -1;
 }
 

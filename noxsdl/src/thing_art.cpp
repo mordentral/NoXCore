@@ -525,8 +525,8 @@ const std::optional<TypeArt>& ThingArt::entry(std::string_view name)
                 }
                 a.afterImages = a.airborne && (a.classes & nox::things::ObjectClass::Weapon) && (a.subclasses & 0xC0u); // CHAKRAM, SHURIKEN
                 a.visibleEnable = (a.classes & nox::things::ObjectClass::VisibleEnable) != 0;
-                // (Candles and lanterns are what's turned on and off of the things with a weight; the torches aren't.)
-                a.foundByGlow = (a.classes & nox::things::ObjectClass::Pickup) && !a.visibleEnable && !a.name.starts_with("Torch");
+                // (Candles and lanterns are what's turned on and off of the things with a weight; the burning torch isn't, the others don't burn.)
+                a.foundByGlow = (a.classes & nox::things::ObjectClass::Pickup) && !a.visibleEnable && a.name != "TorchInventory";
                 a.floorDecal = scene::floorDecal(a.below, a.editorOnly, a.drawName, a.classes, allowOverlap, noCollide, ownerVisible);
                 a.fades = nox::client::drawFades(a.drawName);
                 // (By its kind: a type a mod or content pack made like one of these looks as it.)

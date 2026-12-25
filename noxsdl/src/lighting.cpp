@@ -167,6 +167,7 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
         resolved.live = light.live;
         resolved.carried = light.carried;
         resolved.glow = light.glow;
+        resolved.item = light.item;
         resolved.shadowless = light.shadowless;
         resolved.chained = light.chained;
         resolved.further = light.further;
@@ -1053,12 +1054,13 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         SDL_SetTextureBlendMode(texture, mode);
         SDL_RenderGeometry(renderer, texture, v, 4, kQuad, 6);
     };
-    // The ambient light's shadows. The faint glows of creatures and items are brightest right at their feet, where
-    // theirs start: they're darkened with it. (Not with an anti-light about, which takes from the lights before it.)
+    // The ambient light's shadows. The faint glows of creatures are brightest right at their feet, where theirs start:
+    // they're darkened with it. (Not with an anti-light about, which takes from the lights before it. Nor an item's: in the
+    // dark one's own shadow would show up as one came near, as if the item threw it.)
     const bool glowsFirst = shadeLit && std::ranges::none_of(resolved_, &Resolved::anti);
     if (glowsFirst) {
         for (const Resolved& l : resolved_) {
-            if (l.whole > 0 && l.glow) {
+            if (l.whole > 0 && l.glow && !l.item) {
                 addQuad(l, camera, static_cast<float>(l.row));
             }
         }
@@ -1068,7 +1070,7 @@ void LightMap::drawPerPixel(SDL_Renderer* renderer, const Camera& camera)
         overView(shadeLit, alphaMultiplied(), 1, 1, 1);
     }
     for (const Resolved& l : resolved_) {
-        if (l.whole <= 0 || (glowsFirst && l.glow)) {
+        if (l.whole <= 0 || (glowsFirst && l.glow && !l.item)) {
             continue;
         }
         // (An anti-light takes from what's there so far: those before it first.)

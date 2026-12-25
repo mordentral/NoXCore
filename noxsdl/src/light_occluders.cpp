@@ -53,25 +53,6 @@ bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netC
     return own || !sight || sight->drawableSeenOnScreen(a, SightMap::liveKey(netCode), at.x, at.y, at.z, d.special.value_or(0), d.drawn);
 }
 
-} // namespace
-
-bool castsSlightly(const TypeArt& art, SpriteCache& sprites)
-{
-    if (art.slightFor == sprites.masksSerial()) {
-        return art.slight;
-    }
-    art.slightFor = sprites.masksSerial();
-    art.slight = false;
-    const bool item = (art.classes & (oc::Pickup | oc::Flag)) != 0;
-    if (!art.still || art.hanging || art.airborne || art.editorOnly || art.extentBox || !(art.extentRadius > 0) || (art.solid && !item) ||
-        (art.classes & (oc::Missile | oc::Fire | oc::Monster | oc::Player | oc::Door | oc::Exit)) || art.name.find("Shadow") != std::string::npos) {
-        return false;
-    }
-    return art.slight = item || sprites.hasPaintedShadow(sprites.indexOf(*art.still));
-}
-
-namespace {
-
 /// Whether one of those lies flat. (By their names what the data doesn't tell from what stands.)
 bool liesFlat(const TypeArt& art)
 {
@@ -103,6 +84,26 @@ bool solidCasts(const TypeArt& art, SpriteCache& sprites)
 }
 
 } // namespace
+
+bool castsSlightly(const TypeArt& art, SpriteCache& sprites)
+{
+    if (art.slightFor == sprites.masksSerial()) {
+        return art.slight;
+    }
+    art.slightFor = sprites.masksSerial();
+    art.slight = false;
+    const bool item = (art.classes & (oc::Pickup | oc::Flag)) != 0;
+    if (!art.still || art.hanging || art.airborne || art.editorOnly || !(art.extentRadius > 0) ||
+        (art.classes & (oc::Missile | oc::Fire | oc::Player | oc::Door | oc::Exit)) || art.name.find("Shadow") != std::string::npos) {
+        return false;
+    }
+    // (Not the ground itself, piers and lifts; nor a fish, under water.)
+    if (!item && ((art.extentBox && (art.below || (art.classes & oc::Elevator))) || ((art.classes & oc::Monster) && (art.subclasses & kNoTarget)) ||
+                  art.ghost || solidCasts(art, sprites))) {
+        return false;
+    }
+    return art.slight = item || sprites.hasPaintedShadow(sprites.indexOf(*art.still));
+}
 
 bool castsShadow(const TypeArt& art, SpriteCache& sprites) { return solidCasts(art, sprites) || castsSlightly(art, sprites); }
 

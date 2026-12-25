@@ -176,6 +176,39 @@ Tables readTables(std::string_view keys, std::string_view fixes)
             (image ? t.touches[std::stoi(thing)] : t.everyFrame[{thing, animation}]).push_back(touch);
             return;
         }
+        if (what == "trim" || what == "foot") {
+            std::int32_t image = -1;
+            if (!(in >> image) || image < 0) {
+                throw std::runtime_error(what + " takes an image");
+            }
+            Shape& shape = t.shapes[image];
+            if (what == "foot") {
+                Foot foot;
+                if (!(in >> foot.depth >> foot.dark) || foot.depth <= 0 || foot.dark < 0 || foot.dark > 255 || shape.foot) {
+                    throw std::runtime_error("foot takes an image, a depth and a number from 0 to 255, once an image");
+                }
+                shape.foot = foot;
+                expectEnd(in);
+                return;
+            }
+            Trim cut;
+            std::string side;
+            in >> side;
+            cut.side = side == "right" ? Trim::Side::Right : side == "top" ? Trim::Side::Top : Trim::Side::Left;
+            char colon = 0;
+            for (float at = 0, stays = 0; nextIn(in) > 0;) {
+                if (!(in >> at >> colon >> stays) || colon != ':' || (!cut.line.empty() && at <= cut.line.back().first)) {
+                    cut.line.clear();
+                    break;
+                }
+                cut.line.emplace_back(at, stays);
+            }
+            if ((side != "left" && side != "right" && side != "top") || cut.line.size() < 2) {
+                throw std::runtime_error("trim takes an image, left, right or top, and two or more AT:STAYS, each AT over the last");
+            }
+            shape.trims.push_back(std::move(cut));
+            return;
+        }
         if (what == "whole" || what == "outlined") {
             if (!(in >> thing >> animation)) {
                 throw std::runtime_error(what + " takes a thing and an animation");

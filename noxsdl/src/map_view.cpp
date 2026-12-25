@@ -619,7 +619,7 @@ void MapView::addMapLight(const TypeArt& art, const nox::map::ObjectXfer& xfer, 
     light.live = false;
     light.fire = (art.classes & nox::things::ObjectClass::Fire) != 0;
     light.mana = givesMana(art);
-    light.carried = light.glow = light.shadowless = art.foundByGlow; // (as in frameLights)
+    light.carried = light.glow = light.item = light.shadowless = art.foundByGlow; // (as in frameLights)
     MapLight entry{header.extent, {}, clientLoaded};
     // A light shines only while its drawable is enabled (cliLight16), as the map
     // has it until the server says otherwise.

@@ -445,23 +445,13 @@ void ObjectTools::itemGrid()
         help(NOX_TRC("editor.browser.prefab.reload_help", "Prefabs live in the user folder's prefabs\\ (one .nxprefab file each)."));
         if (prefabs_.empty())
             ImGui::TextDisabled("%s", NOX_TRC("editor.browser.prefab.none", "No prefabs yet: select things on the map, then Save Selection as Prefab."));
+        constexpr std::uint64_t kPictures = 5'000'000; // (ns a frame)
+        picturesUntil_ = SDL_GetTicksNS() + kPictures;
         rows(static_cast<int>(prefabs_.size()), [&](int i) {
             const auto& p = prefabs_[static_cast<std::size_t>(i)];
-            // Its picture: its first object's thumbnail.
             SDL_Texture* t = nullptr;
-            ImVec2 uv0, uv1(1, 1);
-            float w = 0, h = 0;
-            for (const auto& e : p.clip.objects) {
-                if (const auto* ce = catalog_.find(e.object.type); ce && thumbs_) {
-                    const auto c = thumbs_->get(ce->thing);
-                    t = c.texture;
-                    uv0 = ImVec2(c.u0, c.v0);
-                    uv1 = ImVec2(c.u1, c.v1);
-                    w = h = editor::ThingThumbnails::kSize;
-                    break;
-                }
-            }
-            if (cell(("p" + std::to_string(i)).c_str(), t, uv0, uv1, w, h, p.name, prefab_ == i, size, !t)) {
+            const bool made = prefabPicture(static_cast<std::size_t>(i), t);
+            if (cell(("p" + std::to_string(i)).c_str(), t, ImVec2(0, 0), ImVec2(1, 1), 1, 1, p.name, prefab_ == i, size, !made)) {
                 prefab_ = i;
                 if (ed_.tool_ != MapEditor::Tool::Object) {
                     ed_.lastTool_ = ed_.tool_;

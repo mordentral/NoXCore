@@ -1598,7 +1598,7 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
             // A few swords and helms on the floor give more light than the torch over them: nobody there would have a
             // shadow. (One a script has set is a light like any other.)
             if (a->foundByGlow && !d.lightIntensity && !d.lightColor) {
-                light.carried = light.glow = light.shadowless = true;
+                light.carried = light.glow = light.item = light.shadowless = true;
             }
             light.fire = (a->classes & ObjectClass::Fire) != 0 && !d.lightIntensity && !d.lightColor;
             // (A missile by how high it's drawn, anything else by its top, as the map's.)

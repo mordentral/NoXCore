@@ -664,23 +664,9 @@ cut 132132 0 52 20 2 dark 24
 cut 132134 0 0 32 44
 cut 132134 0 44 17 9
 cut 132134 0 44 32 10 dark 16
-# And the stones themselves, whose sides those shadows used to hide: the tallest is cut off straight down its left
-# side, square at the foot, so it gets a round one; and blades of grass and specks as dark as the shadow go.
-cut 132115 0 105 1 8
-cut 132115 0 113 2 7
-cut 132115 0 120 3 6
-cut 132115 0 126 4 5
-cut 132115 0 131 5 4
-cut 132115 0 135 6 3
-cut 132115 0 138 8 3
-cut 132115 0 141 10 2
-cut 132115 0 143 12 2
-cut 132115 0 145 14 2
-cut 132115 0 147 16 2
-cut 132115 0 149 18 2
-cut 132115 0 151 20 2
-cut 132115 0 153 22 1
-cut 132115 0 154 24 1
+# And the stones themselves, whose sides those shadows used to hide. Blades of grass and specks as dark as the shadow go;
+# where a side or a top is cut off straight it gets a round one, and in the grass at the foot the ground between the
+# blades goes, so that no edge is left there.
 cut 132115 63 22 2 13
 cut 132116 0 119 8 17
 cut 132117 0 137 4 5
@@ -694,6 +680,28 @@ cut 132121 0 64 7 36
 cut 132122 0 93 6 17
 cut 132123 0 87 2 6
 cut 132133 0 83 4 6
+trim 132115 left 100:0 113:2 126:4 135:6.3 141:10 147:16 155:25
+trim 132115 right 16:60 30:62 44:62.6 60:61 76:59.4 92:60 108:62 122:62.6 134:61 144:56.5 150:51.5 157:41
+trim 132115 top 26:1.4 31:0.4 35:0 38:0.4 43:1.5
+foot 132115 9 95
+trim 132116 right 76:75 90:76.4 100:77 110:76 120:74 130:71 138:67 144:61 149:52
+trim 132116 top 30:1.4 35:0.3 38:0 41:0.3 46:1.5
+foot 132116 9 95
+trim 132117 right 100:78 112:80 122:80.4 130:79 137:75.5 143:70 150:59 157:34
+foot 132117 9 95
+trim 132118 right 74:87.5 83:89 91:88 98:85.5 104:81 111:72
+foot 132118 9 95
+trim 132119 top 35:1.6 40:0.5 45:0 49:0.5 54:1.7
+foot 132119 9 95
+trim 132120 top 50:1.4 54:0.4 58:0 61:0.4 65:1.5
+foot 132120 9 95
+trim 132121 left 66:10.5 76:7 86:7.4 94:8.8 101:11 108:14
+foot 132121 9 95
+trim 132122 top 30:6.5 36:3 40:1.6 45:0.5 50:0 55:0.7 59:2.2 63:4.6 67:8
+foot 132122 9 95
+foot 132123 9 95
+trim 132133 right 62:45 74:47 84:46.4 92:44.6 98:41 103:32
+foot 132133 9 95
 
 # What's picked up, and what's walked through: crops, plants, rubble, things breaking.
 colour BlackFlag animation 8 8 8          # (its cloth is black)

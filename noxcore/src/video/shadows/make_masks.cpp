@@ -262,8 +262,9 @@ void touchUp(Bits& mask, const video::DecodedImage& image, const std::vector<Tou
 
 /// Whether an HD picture is its original with more pixels, shadow and all, so that the original's mask holds for it:
 /// the same outline (but for soft edges and glows), and the same colours where the shadow is. (The original's is the surer one then: an upscaler's colours
-/// aren't exact, and the corrections made by eye are of the original's pixels.)
-bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& hd)
+/// aren't exact, and the corrections made by eye are of the original's pixels.) `byHand`: no shadow was found there, only
+/// corrections made, which may be of any colour: the outline alone.
+bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& hd, bool byHand)
 {
     const video::DecodedImage& small = hd.image;
     if (hd.hd->original || small.width != original.width || small.height != original.height) {
@@ -283,7 +284,7 @@ bool sameAs(const video::DecodedImage& original, const Bits& mask, const Seen& h
             }
         }
     }
-    return both * 100 >= either * 75 && dark * 100 >= shadow * 90;
+    return both * 100 >= either * 75 && (byHand || dark * 100 >= shadow * 90);
 }
 
 /// The shadow of new art (a redrawn animation's, or an in-between), in its own pixels: all that's of its one flat colour,
@@ -661,8 +662,15 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
             jobs[static_cast<std::size_t>(i)].image = -1;
         }
     }
-    // (An image that only has touches: nothing found, then those.)
+    // (An image that's only corrected by hand: nothing found, then that.)
+    std::set<std::int32_t> byHand;
     for (const auto& [image, touches] : tables.touches) {
+        byHand.insert(image);
+    }
+    for (const auto& [image, shape] : tables.shapes) {
+        byHand.insert(image);
+    }
+    for (const std::int32_t image : byHand) {
         if (image < 0 || static_cast<std::size_t>(image) >= jobs.size()) {
             made.warnings.push_back("there's no image " + std::to_string(image) + " to touch up");
         } else if (Job& job = jobs[static_cast<std::size_t>(image)]; job.image < 0) {
@@ -752,7 +760,7 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
                 if (!hd.hd) {
                     return;
                 }
-                redrawn = mask.w == 0 || newArt || !sameAs(seenAs.image, mask, hd);
+                redrawn = mask.w == 0 || newArt || !sameAs(seenAs.image, mask, hd, !job.of);
                 if (redrawn && hd.key == kNewShadow && (newArt || hd.hd->original || mask.w == 0)) {
                     traced = newShadow(*hd.hd, hd.key, job.of && job.of->outlined);
                 } else if (redrawn) {
@@ -768,6 +776,19 @@ Made makeMasks(const GameArt& game, const Tables& tables, int threads, bool line
             }
             if (traced.w == 0 && mask.any()) {
                 traced = seenAs.hd ? enlarged(mask, *seenAs.hd) : std::move(mask);
+            }
+            if (const auto it = tables.shapes.find(job.image); it != tables.shapes.end() && !redrawn) {
+                const Picture whole = seenAs.hd ? Picture{seenAs.hd->pixelWidth, seenAs.hd->pixelHeight, seenAs.hd->rgba, {}} : pictureOf(seenAs.image);
+                const float scale = static_cast<float>(whole.w) / static_cast<float>(seenAs.image.width);
+                if (traced.w == 0) {
+                    traced = Bits(whole.w, whole.h);
+                }
+                for (const Trim& cut : it->second.trims) {
+                    trim(traced, cut, scale);
+                }
+                if (it->second.foot) {
+                    thinFoot(traced, whole, *it->second.foot, scale);
+                }
             }
             if (traced.any()) {
                 masks[i] = packed(traced, job.image, guard);

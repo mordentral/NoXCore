@@ -131,6 +131,13 @@ private:
     std::string displayName(const nox::mapedit::ContentEntry& e) const;
     /// How the game will draw `o` (its colours, an NPC's worn things among `items`, its inventory).
     RecordLook lookOf(const nox::mapedit::DocObject& o, const std::vector<const nox::mapedit::DocObject*>& items) const;
+    /// The images it's drawn with, back to front, where and as it faces, at `time` (game frames).
+    std::vector<LookLayer> layersOf(const nox::mapedit::DocObject& o, const TypeArt& art, const std::vector<const nox::mapedit::DocObject*>& items,
+                                    double time) const;
+    /// A prefab's picture, all it holds as it lies there. False while it waits its turn: a frame makes a few.
+    bool prefabPicture(std::size_t prefab, SDL_Texture*& texture);
+    bool picturesStale_ = false;      ///< the prefabs changed: let go at the next draw (this frame's may show them yet)
+    std::uint64_t picturesUntil_ = 0; ///< this frame's time for them is up then (SDL_GetTicksNS)
 
     MapEditor& ed_;
     std::filesystem::path readDir_;  ///< where favourites, prefabs, categories and thumbnails are read from

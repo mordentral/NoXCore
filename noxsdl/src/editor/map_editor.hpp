@@ -381,6 +381,8 @@ private:
     void edgeRulesWindow();
     /// A thumbnail of an image (decoded original), made once; null if it has none.
     SDL_Texture* thumb(const std::string& key, const std::function<std::vector<std::uint8_t>(int& w, int& h)>& build);
+    /// Those whose key starts with `prefix` let go, to be made again.
+    void forgetThumbs(std::string_view prefix);
     SDL_Texture* floorThumb(int floor, int variant);
     // The simple view (map_editor_simple.cpp): the map as flat shapes, its objects over it.
     void drawSimpleMap(const std::vector<MapView::SceneSprite>& ghosts);

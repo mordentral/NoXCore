@@ -6,9 +6,9 @@
 // drawables alike; not what hangs on a wall, is thrown or on fire. A creature casts one only where the
 // player sees it, and never while it's invisible: a shadow must not give anyone away.
 //
-// What's picked up or walked through (castsSlightly) throws its outline on the floor and shades nothing else:
-// an item, a crop, a bush, a crate as it breaks. Of what's walked through that's whatever has a shadow painted into
-// its picture; the rest is flat: rugs, bridges, plates, scorch marks.
+// What's picked up, walked through or lower than that (castsSlightly) throws its outline on the floor and shades nothing
+// else: an item, a crop, a bush, a crate as it breaks, a bed, an open chest, a rat. But for the items that's whatever has
+// a shadow painted into its picture; the rest is flat: rugs, bridges, plates, scorch marks.
 //
 // What casts one is drawn without the shadow painted into its picture (SpriteCache::withoutShadow); the map's
 // ambient light has it throw a faint one the same way instead (LightMap's ambient shade), or it would seem to float
@@ -36,7 +36,7 @@ class ThingArt;
 
 /// Whether things of this type cast a shadow in the lights (the doors aside, whose leaf is a wall).
 bool castsShadow(const TypeArt& art, SpriteCache& sprites);
-/// Whether it's one of those that throw their outline on the floor alone: picked up, or walked through.
+/// Whether it's one of those that throw their outline on the floor alone: picked up, walked through or low.
 bool castsSlightly(const TypeArt& art, SpriteCache& sprites);
 /// Whether this type is the shadow of one that casts its own (StreetLamp1Shadow, which maps lay
 /// beside a StreetLamp1): with dynamic shadows its picture goes without the shadow painted into it too.

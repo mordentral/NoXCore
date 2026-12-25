@@ -171,15 +171,21 @@ void MapEditor::gameDataChanged()
     }
 }
 
+void MapEditor::forgetThumbs(std::string_view prefix)
+{
+    std::erase_if(thumbs_, [&](const auto& thumb) {
+        if (!thumb.first.starts_with(prefix)) return false;
+        if (thumb.second) {
+            editor::panelTextureForget(thumb.second);
+            SDL_DestroyTexture(thumb.second);
+        }
+        return true;
+    });
+}
+
 void MapEditor::forgetGameData()
 {
-    for (auto& [key, t] : thumbs_) {
-        if (t) {
-            editor::panelTextureForget(t);
-            SDL_DestroyTexture(t);
-        }
-    }
-    thumbs_.clear();
+    forgetThumbs("");
     floorColours_.clear();
     typeExtents_.clear();
     // The map as drawn, which points into the types' art: made again from the document before its next draw.

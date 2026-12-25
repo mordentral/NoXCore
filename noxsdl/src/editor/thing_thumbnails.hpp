@@ -21,6 +21,7 @@
 #include "noxcore/things/modifier.hpp"
 #include "noxcore/things/thing_db.hpp"
 #include "noxcore/video/image_pack.hpp"
+#include "noxcore/video/sprite.hpp"
 #include "noxcore/video/video_bag.hpp"
 
 #include <SDL3/SDL.h>
@@ -32,7 +33,9 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -79,6 +82,15 @@ public:
     /// colours to draw it in (null: as it is; `modifiers` given with it).
     static Pixels draw(const nox::things::ThingDb& things, std::size_t thing, ThumbSource& source, const RecordLook* look = nullptr,
                        const nox::things::ModifierDb* modifiers = nullptr);
+
+    /// One picture of several drawn as one, a prefab's say: its top left corner, world units, and its colours.
+    struct Placed {
+        const nox::video::DecodedImage* image = nullptr;
+        std::optional<SpriteCache::Materials> colours;
+        float x = 0, y = 0;
+    };
+    /// Them all, each over the ones before it, fitted into a `size` square as a type's own is.
+    static Pixels compose(std::span<const Placed> pieces, int size);
 
 private:
     void run();
