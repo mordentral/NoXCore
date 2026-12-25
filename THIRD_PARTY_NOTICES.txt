@@ -141,8 +141,9 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
-NoX Core builds SDL 3.4.16 with one patch (cmake/patches/
-sdl3_d3d12_descriptor_overflow.cmake: a D3D12 descriptor heap fix).
+NoX Core builds SDL 3.4.16 with two patches (cmake/patches/
+sdl3_d3d12_descriptor_overflow.cmake: a D3D12 descriptor heap fix;
+sdl3_gpu_vertex_buffers.cmake: the GPU renderer keeps a vertex buffer per size).
 
 SDL 3 also carries, compiled into it (each from SDL 3.4.16's own source):
 

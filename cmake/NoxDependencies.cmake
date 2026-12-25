@@ -134,8 +134,10 @@ if(NOX_BUILD_SDL)
         URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.16/SDL3-3.4.16.tar.gz
         URL_HASH SHA256=7322236CD12090C3EB40B9728BE4D49C76F66AD17D04369584D4ECAD5CF77C68
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-        # A D3D12 descriptor heap overflow on frames of ~2000 draws (see the script).
+        # A D3D12 descriptor heap overflow on frames of ~2000 draws, and the vertex buffers all made anew
+        # when a fuller scene first comes into view (see the scripts).
         PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_d3d12_descriptor_overflow.cmake
+              COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_gpu_vertex_buffers.cmake
     )
     FetchContent_MakeAvailable(SDL3)
 
