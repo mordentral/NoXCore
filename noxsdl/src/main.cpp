@@ -149,6 +149,8 @@ std::uint8_t facingToMouse(const App& app)
                 if (const auto* d = app.live->client().world().drawable(*app.hovered)) {
                     frontY = std::clamp(static_cast<int>(d->y), 0, 0xFFFF); // (as cursorToSend sends it)
                 }
+            } else if (app.hoveredUseable) {
+                frontY = static_cast<int>(app.hoveredUseable->y); // (a lever of the map: a drawable like any other to the hover)
             }
         }
     }
@@ -2549,10 +2551,11 @@ void sendGameInput(App& app)
     }
     if (steer == PadSteer::None && mouseAims) { // (the pad's cursor point is padSteer's)
         const SDL_FPoint m = mousePos(app);
-        client.setCursor(static_cast<int>(app.camera.left() + m.x / app.camera.zoom),
-                         static_cast<int>(app.camera.top() + m.y / app.camera.zoom));
         // The drawable the cursor's on (the frame's hover pick, clientOnCursorHover): its y goes as the
-        // cursor's, so an attack or spell aims where it stands (CliNet_QueuePlayerInput).
+        // cursor's, so an attack or spell aims where it stands (CliNet_QueuePlayerInput). A useable
+        // thing of the map (a lever, a switch) isn't in the client's world: its y is put here.
+        client.setCursor(static_cast<int>(app.camera.left() + m.x / app.camera.zoom),
+                         static_cast<int>(app.hoveredUseable ? app.hoveredUseable->y : app.camera.top() + m.y / app.camera.zoom));
         client.setCursorSprite(app.hovered);
     }
 }
