@@ -8,7 +8,9 @@
 // them while the line of sight (wallsOnly) still sees past them.
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <memory>
 #include <set>
 #include <utility>
 #include <vector>
@@ -23,6 +25,8 @@ struct ThingDb;
 
 namespace nox::client {
 
+/// Copies share their cells until one of them changes its own (a wall raised or broken): the bots on
+/// a map walk one grid. Copies that share are one thread's, or none of them changes.
 class NavGrid {
 public:
     static constexpr int kCellSize = 23;
@@ -42,7 +46,9 @@ public:
     /// left as it is.
     void addFloor(const map::MapFile& map);
 
-    bool empty() const noexcept { return blocked_.empty(); }
+    bool empty() const noexcept { return !cells_; }
+    /// Whether both walk the same cells still (neither changed its own).
+    bool sharesCells(const NavGrid& other) const noexcept { return cells_ && cells_ == other.cells_; }
     /// A wall or a solid object in the cell.
     bool blocked(int cx, int cy) const noexcept;
     /// A wall in the cell that blocks sight (a window's doesn't: WindowWalls; it still blocks
@@ -110,7 +116,11 @@ private:
     static constexpr std::uint8_t kWindow = 64; ///< the map's wall here is a window: seen through
     /// A wall stands in the cell (the map's unless gone, or a raised one).
     static bool wallBits(std::uint8_t b) noexcept { return ((b & kWall) && !(b & kGone)) || (b & kRaised); }
-    std::vector<std::uint8_t> blocked_; // kCells * kCells: kWall | kObstacle
+    using Cells = std::array<std::uint8_t, static_cast<std::size_t>(kCells) * kCells>;
+    /// The cells to write: ours alone, copied first if shared, made on the first use.
+    Cells& ownCells();
+    void setBit(int cx, int cy, std::uint8_t bit, bool value);
+    std::shared_ptr<Cells> cells_; ///< each cell's flags above, row after row; none: no map yet
     std::vector<Link> links_;
 };
 

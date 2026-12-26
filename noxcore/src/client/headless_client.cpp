@@ -283,12 +283,9 @@ struct HeadlessClient::DecodeState {
     std::map<std::uint16_t, SeqPending> seqPending;
     MapVoteState mapVote;
     bool multiclass = false, modeOwnsBook = false;
-    std::filesystem::path mapPath;
+    std::shared_ptr<const MapData> map;
     NavGrid nav;
-    std::vector<MapObject> mapObjects;
     std::uint32_t mapLoads = 0;
-    std::vector<std::pair<int, int>> breakableCells;
-    std::vector<std::pair<std::pair<int, int>, bool>> secretCells;
     std::uint32_t navWallsVersion = 0;
     std::uint16_t lastQuiver = 0, previousSecondary = 0, swappingOut = 0, pendingSecondary = 0;
     SwapLate swapLate;
@@ -342,12 +339,9 @@ std::shared_ptr<const HeadlessClient::DecodeState> HeadlessClient::saveDecodeSta
     s->mapVote = mapVote_;
     s->multiclass = multiclass_;
     s->modeOwnsBook = modeOwnsBook_;
-    s->mapPath = mapPath_;
+    s->map = map_;
     s->nav = nav_;
-    s->mapObjects = mapObjects_;
     s->mapLoads = mapLoads_;
-    s->breakableCells = breakableCells_;
-    s->secretCells = secretCells_;
     s->navWallsVersion = navWallsVersion_;
     s->lastQuiver = lastQuiver_;
     s->previousSecondary = previousSecondary_;
@@ -386,12 +380,9 @@ void HeadlessClient::restoreDecodeState(const DecodeState& s)
     mapVote_ = s.mapVote;
     multiclass_ = s.multiclass;
     modeOwnsBook_ = s.modeOwnsBook;
-    mapPath_ = s.mapPath;
+    map_ = s.map;
     nav_ = s.nav;
-    mapObjects_ = s.mapObjects;
     mapLoads_ = s.mapLoads;
-    breakableCells_ = s.breakableCells;
-    secretCells_ = s.secretCells;
     navWallsVersion_ = s.navWallsVersion;
     lastQuiver_ = s.lastQuiver;
     previousSecondary_ = s.previousSecondary;
@@ -1956,6 +1947,12 @@ void HeadlessClient::finishGameData()
     }
 }
 
+// A map's name as the server gives it, without its extension.
+static std::string mapStem(const std::string& name)
+{
+    return name.substr(0, name.rfind('.')); // (none: npos, the whole)
+}
+
 // USE_MAP: our copy of the map whose header CRC matches (the solo path, the maps folder, the
 // download cache), else the server is asked for it.
 void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
@@ -1963,10 +1960,7 @@ void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
     const auto useMap = decode<msg::UseMap>(m);
     mapName_ = readAscii(useMap.mapName);
     mapCrc_ = useMap.crc;
-    std::string stem = mapName_;
-    if (const auto dot = stem.rfind('.'); dot != std::string::npos) {
-        stem.resize(dot);
-    }
+    const std::string stem = mapStem(mapName_);
     // mapValidateMB compares the CRC stored in the map file's header. The host's
     // own client of a solo game reads the solo path while the server says so (SoloMap); others
     // look in the game's maps folder, then in our download cache. (Should the solo path not
@@ -1975,8 +1969,7 @@ void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
         if (const auto path = soloMap_.path()) {
             try {
                 if (const auto file = map::loadMapFile(*path); file.crc == useMap.crc) {
-                    mapPath_ = *path;
-                    mapReady(file);
+                    mapReady(file, *path);
                     return;
                 }
             } catch (const std::exception&) {
@@ -1995,12 +1988,18 @@ void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
         if (const auto path = hostMaps_(stem)) {
             try {
                 if (const auto file = map::loadMapFile(*path); file.crc == useMap.crc) {
-                    mapPath_ = *path;
-                    mapReady(file);
+                    mapReady(file, *path);
                     return;
                 }
             } catch (const std::exception&) {
             }
+        }
+    }
+    // Read already by another client of this game (a squad's bots): the same.
+    if (sharedMap_) {
+        if (auto map = sharedMap_->lock(); map && map->crc == useMap.crc && map->name == stem && map->things == things_ && map->gameDataHash == gameDataHash_) {
+            playMap(std::move(map));
+            return;
         }
     }
     std::string problem;
@@ -2015,8 +2014,7 @@ void HeadlessClient::onUseMap(std::span<const std::uint8_t> m)
             } else if (const auto file = map::loadMapFile(path); file.crc != useMap.crc) {
                 problem = "has a different CRC";
             } else {
-                mapPath_ = path;
-                mapReady(file);
+                mapReady(file, path);
                 return;
             }
         } catch (const std::exception& ex) {
@@ -2126,44 +2124,78 @@ std::vector<NavGrid::Link> HeadlessClient::ridesOf(const std::vector<MapObject>&
     return links;
 }
 
-void HeadlessClient::mapReady(const map::MapFile& file)
+const std::vector<HeadlessClient::MapObject>& HeadlessClient::mapObjects() const noexcept
 {
-    nav_ = NavGrid::fromMap(file);
+    static const std::vector<MapObject> none;
+    return map_ ? map_->objects : none;
+}
+
+const std::filesystem::path& HeadlessClient::mapPath() const noexcept
+{
+    static const std::filesystem::path none;
+    return map_ ? map_->path : none;
+}
+
+void HeadlessClient::mapReady(const map::MapFile& file, const std::filesystem::path& path)
+{
+    auto made = std::make_shared<MapData>();
+    MapData& d = *made;
+    d.name = mapStem(mapName_);
+    d.crc = file.crc;
+    d.path = path;
+    d.things = things_;
+    d.gameDataHash = gameDataHash_;
+    d.nav = NavGrid::fromMap(file);
     if (things_) {
         try {
-            nav_.addObstacles(file, *things_); // obelisks, columns, rocks: paths go round them
-            nav_.addFloor(file);                // and stay on the floor
+            d.nav.addObstacles(file, *things_); // obelisks, columns, rocks: paths go round them
+            d.nav.addFloor(file);                // and stay on the floor
         } catch (const std::exception& ex) {
-            event(ClientEvent::Kind::Log, std::string("map objects unreadable for paths: ") + ex.what());
+            d.problems.push_back(std::string("map objects unreadable for paths: ") + ex.what());
         }
-    }
-    // The objects the map places, and the rides among them for paths.
-    mapObjects_.clear();
-    if (things_) {
+        // The objects the map places, and the rides among them for paths.
         try {
-            mapObjects_ = mapObjectsOf(file, *things_);
+            d.objects = mapObjectsOf(file, *things_);
         } catch (const std::exception& ex) {
-            event(ClientEvent::Kind::Log, std::string("map objects unreadable: ") + ex.what());
+            d.problems.push_back(std::string("map objects unreadable: ") + ex.what());
         }
-        nav_.setLinks(ridesOf(mapObjects_, *things_));
+        d.nav.setLinks(ridesOf(d.objects, *things_));
     }
-    ++mapLoads_;
-    breakableCells_.clear();
-    secretCells_.clear();
     try {
         for (const auto& p : map::decodeSection<map::DestructableWalls>(file).walls) {
-            breakableCells_.emplace_back(p.x, p.y);
+            d.breakableCells.emplace_back(p.x, p.y);
         }
     } catch (const std::exception&) {
         // none
     }
     try {
         for (const auto& s : map::decodeSection<map::SecretWalls>(file).walls) {
-            secretCells_.push_back({{s.pos.x, s.pos.y}, (s.flags & 8) != 0}); // (8: starts open)
+            d.secretCells.push_back({{s.pos.x, s.pos.y}, (s.flags & 8) != 0}); // (8: starts open)
         }
     } catch (const std::exception&) {
         // none
     }
+    std::vector<std::pair<int, int>> open;
+    for (const auto& [cell, startsOpen] : d.secretCells) {
+        if (startsOpen) {
+            open.push_back(cell);
+        }
+    }
+    d.nav.setLiveWalls({}, open);
+    if (sharedMap_) {
+        *sharedMap_ = made;
+    }
+    playMap(std::move(made));
+}
+
+void HeadlessClient::playMap(std::shared_ptr<const MapData> map)
+{
+    map_ = std::move(map);
+    nav_ = map_->nav;
+    for (const std::string& problem : map_->problems) {
+        event(ClientEvent::Kind::Log, problem);
+    }
+    ++mapLoads_;
     navWallsVersion_ = world_.game().wallsVersion - 1; // (synced with the next message)
     syncLiveWalls();
     if (soloMap_.read) {
@@ -2187,15 +2219,16 @@ void HeadlessClient::syncLiveWalls()
     }
     std::vector<std::pair<int, int>> gone;
     for (const auto id : game.destroyedWalls) {
-        if (id < breakableCells_.size()) {
-            gone.push_back(breakableCells_[id]);
+        if (id < map_->breakableCells.size()) {
+            gone.push_back(map_->breakableCells[id]);
         }
     }
-    for (std::size_t id = 0; id < secretCells_.size(); ++id) {
+    const auto& secretCells = map_->secretCells;
+    for (std::size_t id = 0; id < secretCells.size(); ++id) {
         const auto key = static_cast<std::uint16_t>(id);
         // A secret wall is gone while open: opened by the server, or open on the map and not closed since.
-        if (game.openWalls.contains(key) || (secretCells_[id].second && !game.closedWalls.contains(key))) {
-            gone.push_back(secretCells_[id].first);
+        if (game.openWalls.contains(key) || (secretCells[id].second && !game.closedWalls.contains(key))) {
+            gone.push_back(secretCells[id].first);
         }
     }
     nav_.setLiveWalls(raised, gone);
@@ -2277,8 +2310,7 @@ void HeadlessClient::finishDownload()
         const auto saved = (dir / (download_.name + ".map")).u8string();
         event(ClientEvent::Kind::Log, "map saved to " + std::string(saved.begin(), saved.end()));
         download_.data.clear();
-        mapPath_ = dir / (download_.name + ".map");
-        mapReady(file);
+        mapReady(file, dir / (download_.name + ".map"));
     } catch (const std::exception& ex) {
         stage_ = Stage::Failed;
         event(ClientEvent::Kind::Disconnected, std::string("map download failed: ") + ex.what());

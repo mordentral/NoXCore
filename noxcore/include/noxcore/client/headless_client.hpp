@@ -502,7 +502,28 @@ public:
         std::uint8_t team = 0;               ///< the map's team for it (a CTF flag's), 0 none
         std::vector<std::uint8_t> xferExtra; ///< its type's own fields (ObjectXfer::extra)
     };
-    const std::vector<MapObject>& mapObjects() const noexcept { return mapObjects_; }
+    /// What a client makes of its map's file, once: never written after.
+    struct MapData {
+        std::string name; ///< without its ".map"
+        std::uint32_t crc = 0;
+        std::filesystem::path path;
+        const things::ThingDb* things = nullptr; ///< read with this (a mod's own data: gameDataHash)
+        std::uint32_t gameDataHash = 0;
+        NavGrid nav; ///< the walls as the map starts (a client's nav() has them as they stand)
+        std::vector<MapObject> objects;
+        /// The breakable walls (DestructableWalls, by MSG_DESTROY_WALL's index) and the secret walls
+        /// (SecretWalls: their cell, and whether they start open), for syncLiveWalls.
+        std::vector<std::pair<int, int>> breakableCells;
+        std::vector<std::pair<std::pair<int, int>, bool>> secretCells;
+        std::vector<std::string> problems; ///< what couldn't be read, for each client's log
+    };
+    /// The map the clients of one game are on: the first there reads it, the others take the same (as
+    /// long as one of them still has it). One thread's.
+    using SharedMap = std::weak_ptr<const MapData>;
+    void shareMap(std::shared_ptr<SharedMap> shared) { sharedMap_ = std::move(shared); }
+    /// The last map loaded's (null before one has).
+    const std::shared_ptr<const MapData>& mapData() const noexcept { return map_; }
+    const std::vector<MapObject>& mapObjects() const noexcept;
     /// A map's placed objects (top-level ObjectData records whose type thing.bin knows).
     static std::vector<MapObject> mapObjectsOf(const map::MapFile& file, const things::ThingDb& things);
     /// The rides among them for paths: teleporters to their destinations, elevators to their
@@ -511,7 +532,7 @@ public:
     /// Bumped each time a map is loaded (mapObjects() and nav() are then new).
     std::uint32_t mapLoads() const noexcept { return mapLoads_; }
     /// The file the last map loaded came from (empty before one has).
-    const std::filesystem::path& mapPath() const noexcept { return mapPath_; }
+    const std::filesystem::path& mapPath() const noexcept;
     /// The host's own client of a solo game (the exe's server and client one process):
     /// gameChangeMap reads the map from the solo path
     /// (mapFilenameGetSolo, a visited map's saved copy) while the server's "not
@@ -596,7 +617,9 @@ private:
     void onUseMap(std::span<const std::uint8_t> m);
     void onMapBlock(std::span<const std::uint8_t> m);
     void finishDownload();
-    void mapReady(const map::MapFile& file);
+    /// Our map's file read, from `path`: made into a MapData, then played on.
+    void mapReady(const map::MapFile& file, const std::filesystem::path& path);
+    void playMap(std::shared_ptr<const MapData> map);
     void onXfer(std::span<const std::uint8_t> m);
     void onText(std::span<const std::uint8_t> m);
     void onInform(std::span<const std::uint8_t> m);
@@ -645,7 +668,6 @@ private:
     const things::ThingDb* things_;
     std::filesystem::path mapsDir_;
     std::filesystem::path mapCache_;
-    std::filesystem::path mapPath_;
     SoloMap soloMap_;
     std::function<std::optional<std::filesystem::path>(std::string_view)> hostMaps_;
     // (noxcpp) A mod's game data set (setGameDataHandler).
@@ -723,13 +745,10 @@ private:
     void dropped(EndReason why, const char* text);
     ServerSilence silence_;
     bool watchSilence_ = true;
-    NavGrid nav_;
-    /// The map's breakable walls (DestructableWalls, by MSG_DESTROY_WALL's index) and secret
-    /// walls (SecretWalls: their cell, and whether they start open), for syncLiveWalls.
-    std::vector<std::pair<int, int>> breakableCells_;
-    std::vector<std::pair<std::pair<int, int>, bool>> secretCells_;
+    std::shared_ptr<const MapData> map_;
+    std::shared_ptr<SharedMap> sharedMap_; ///< null: every map read for us alone
+    NavGrid nav_;                          ///< map_'s, with the game's walls as they stand
     std::uint32_t navWallsVersion_ = 0; ///< the world's wallsVersion nav_ last took
-    std::vector<MapObject> mapObjects_;
     std::uint32_t mapLoads_ = 0;
     /// The world's walls now (the Wall spell's, broken ones, secret ones open) into nav_.
     void syncLiveWalls();

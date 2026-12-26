@@ -42,16 +42,14 @@ std::pair<int, int> centre(int cx, int cy)
 NavGrid NavGrid::fromMap(const map::MapFile& map)
 {
     NavGrid g;
-    g.blocked_.assign(static_cast<std::size_t>(kCells) * kCells, 0);
+    g.ownCells();
     for (const auto& w : map::decodeSection<map::WallMap>(map).walls) {
         g.setBlocked(w.x, w.y, true);
     }
     // Windows: walls still, but sight goes through.
     try {
         for (const auto& w : map::decodeSection<map::WindowWalls>(map).walls) {
-            if (w.x >= 0 && w.y >= 0 && w.x < kCells && w.y < kCells) {
-                g.blocked_[static_cast<std::size_t>(w.y) * kCells + static_cast<std::size_t>(w.x)] |= kWindow;
-            }
+            g.setWindow(w.x, w.y, true);
         }
     } catch (const std::exception&) {
         // (no window list: none)
@@ -61,78 +59,84 @@ NavGrid NavGrid::fromMap(const map::MapFile& map)
 
 bool NavGrid::blocked(int cx, int cy) const noexcept
 {
-    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || blocked_.empty()) {
+    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || !cells_) {
         return true;
     }
-    const std::uint8_t b = blocked_[static_cast<std::size_t>(cy) * kCells + cx];
+    const std::uint8_t b = (*cells_)[static_cast<std::size_t>(cy) * kCells + cx];
     return wallBits(b) || (b & (kObstacle | kVoid)) != 0;
 }
 
 bool NavGrid::wall(int cx, int cy) const noexcept
 {
-    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || blocked_.empty()) {
+    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || !cells_) {
         return true;
     }
-    const std::uint8_t b = blocked_[static_cast<std::size_t>(cy) * kCells + cx];
+    const std::uint8_t b = (*cells_)[static_cast<std::size_t>(cy) * kCells + cx];
     return wallBits(b) && !((b & kWindow) && !(b & kRaised)); // (a magic wall raised there blocks it)
 }
 
-void NavGrid::setLiveWalls(const std::vector<std::pair<int, int>>& raised, const std::vector<std::pair<int, int>>& gone)
+NavGrid::Cells& NavGrid::ownCells()
 {
-    if (blocked_.empty()) {
-        return;
+    if (!cells_) {
+        cells_ = std::make_shared<Cells>(); // (all 0)
+    } else if (cells_.use_count() > 1) {
+        cells_ = std::make_shared<Cells>(*cells_);
     }
-    // Drop the last call's marks first.
-    for (auto& c : blocked_) {
-        c = static_cast<std::uint8_t>(c & ~(kRaised | kGone));
-    }
-    const auto mark = [&](const std::pair<int, int>& cell, std::uint8_t bit) {
-        if (cell.first >= 0 && cell.second >= 0 && cell.first < kCells && cell.second < kCells) {
-            blocked_[static_cast<std::size_t>(cell.second) * kCells + cell.first] |= bit;
-        }
-    };
-    for (const auto& c : raised) {
-        mark(c, kRaised);
-    }
-    for (const auto& c : gone) {
-        mark(c, kGone);
-    }
+    return *cells_;
 }
 
-namespace {
-
 // Sets or clears one flag bit of a cell, making the grid on first use; cells off the grid are ignored.
-void setBit(std::vector<std::uint8_t>& cells, int cx, int cy, std::uint8_t bit, bool value)
+void NavGrid::setBit(int cx, int cy, std::uint8_t bit, bool value)
 {
-    if (cells.empty()) {
-        cells.assign(static_cast<std::size_t>(NavGrid::kCells) * NavGrid::kCells, 0);
-    }
-    if (cx >= 0 && cy >= 0 && cx < NavGrid::kCells && cy < NavGrid::kCells) {
-        auto& c = cells[static_cast<std::size_t>(cy) * NavGrid::kCells + cx];
+    Cells& cells = ownCells();
+    if (cx >= 0 && cy >= 0 && cx < kCells && cy < kCells) {
+        auto& c = cells[static_cast<std::size_t>(cy) * kCells + cx];
         c = static_cast<std::uint8_t>(value ? (c | bit) : (c & ~bit));
     }
 }
 
-} // namespace
+void NavGrid::setLiveWalls(const std::vector<std::pair<int, int>>& raised, const std::vector<std::pair<int, int>>& gone)
+{
+    if (!cells_) {
+        return;
+    }
+    auto now = std::make_shared<Cells>(*cells_);
+    // Drop the last call's marks first.
+    for (auto& c : *now) {
+        c = static_cast<std::uint8_t>(c & ~(kRaised | kGone));
+    }
+    const auto mark = [&](const std::vector<std::pair<int, int>>& cells, std::uint8_t bit) {
+        for (const auto& [cx, cy] : cells) {
+            if (cx >= 0 && cy >= 0 && cx < kCells && cy < kCells) {
+                (*now)[static_cast<std::size_t>(cy) * kCells + static_cast<std::size_t>(cx)] |= bit;
+            }
+        }
+    };
+    mark(raised, kRaised);
+    mark(gone, kGone);
+    if (*now != *cells_) { // (else they stay shared)
+        cells_ = std::move(now);
+    }
+}
 
 void NavGrid::setBlocked(int cx, int cy, bool value)
 {
-    setBit(blocked_, cx, cy, kWall, value);
+    setBit(cx, cy, kWall, value);
 }
 
 void NavGrid::setObstacle(int cx, int cy, bool value)
 {
-    setBit(blocked_, cx, cy, kObstacle, value);
+    setBit(cx, cy, kObstacle, value);
 }
 
 void NavGrid::setHazard(int cx, int cy, bool value)
 {
-    setBit(blocked_, cx, cy, kHazard, value);
+    setBit(cx, cy, kHazard, value);
 }
 
 void NavGrid::setWindow(int cx, int cy, bool value)
 {
-    setBit(blocked_, cx, cy, kWindow, value);
+    setBit(cx, cy, kWindow, value);
 }
 
 void NavGrid::addObstacles(const map::MapFile& map, const things::ThingDb& things)
@@ -227,17 +231,17 @@ void NavGrid::addObstacles(const map::MapFile& map, const things::ThingDb& thing
         }
         if (dangerous) {
             // Touching it is enough: its extent plus a player's radius.
-            mark(10, [&](int cx, int cy) { setBit(blocked_, cx, cy, kHazard, true); });
+            mark(10, [&](int cx, int cy) { setBit(cx, cy, kHazard, true); });
         }
     }
 }
 
 bool NavGrid::hazard(int cx, int cy) const noexcept
 {
-    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || blocked_.empty()) {
+    if (cx < 0 || cy < 0 || cx >= kCells || cy >= kCells || !cells_) {
         return false;
     }
-    return (blocked_[static_cast<std::size_t>(cy) * kCells + cx] & kHazard) != 0;
+    return ((*cells_)[static_cast<std::size_t>(cy) * kCells + cx] & kHazard) != 0;
 }
 
 void NavGrid::addFloor(const map::MapFile& map)
@@ -281,9 +285,9 @@ void NavGrid::addFloor(const map::MapFile& map)
         for (int cx = 0; cx < kCells; ++cx) {
             const std::size_t i = static_cast<std::size_t>(cy) * kCells + cx;
             if (!covered[i]) {
-                setBit(blocked_, cx, cy, kVoid, true);
+                setBit(cx, cy, kVoid, true);
             } else if (lava[i]) {
-                setBit(blocked_, cx, cy, kHazard, true);
+                setBit(cx, cy, kHazard, true);
             }
         }
     }
@@ -323,7 +327,7 @@ std::vector<std::pair<int, int>> NavGrid::findPath(std::pair<int, int> from, std
     if (complete) {
         *complete = true;
     }
-    if (blocked_.empty()) {
+    if (!cells_) {
         return {};
     }
     if (clearLine(from, to, false, true, avoid)) {

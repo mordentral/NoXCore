@@ -280,6 +280,8 @@ private:
     const things::ThingDb& things_;
     const ItemKinds& kinds_;
     std::mt19937 rng_;
+    /// The map our bots are on, read once for all of them (HeadlessClient::shareMap).
+    std::shared_ptr<client::HeadlessClient::SharedMap> map_ = std::make_shared<client::HeadlessClient::SharedMap>();
     std::vector<std::unique_ptr<Seat>> seats_;
     std::vector<std::string> log_;
     std::vector<ChatLine> chat_;

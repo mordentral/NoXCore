@@ -215,6 +215,7 @@ bool BotSquad::addSeat(std::uint8_t playerClass, std::uint32_t atMs)
         brain = std::make_unique<WarriorBrain>(skill, rng_());
     }
     seat->bot = std::make_unique<NetBot>(profile, things_, kinds_, options_.mapsDir, options_.mapCache, std::move(brain));
+    seat->bot->client().shareMap(map_);
     // The gone seat of that name, if any, makes way: one row per bot in the status. Of the other
     // gone ones (each a whole client, its world and two sockets) the newest kGoneKept stay, for
     // the status and to come back as themselves; the rest, the oldest, go: a squad up for days
