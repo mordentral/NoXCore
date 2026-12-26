@@ -1635,7 +1635,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     const auto& backWalls = backWalls_;
     const auto& frontWalls = frontWalls_;
 
-    // `prepare`: its image only made, nothing drawn (batchImages_). `pending`: a session's pending
+    // `prepare`: its image only made, nothing drawn (imagesComing). `pending`: a session's pending
     // wall (a decoration: no sight, never a front wall, not remembered as seen).
     const auto drawWall = [&](const nox::map::Wall& w, bool prepare = false, const PendingWall* pending = nullptr) {
         if (w.material >= things_.walls.size()) {
@@ -1724,11 +1724,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         }
     };
 
-    // (Not again while the view stands still and nothing new was made since: they're all made.)
-    const std::array<float, 4> view{camera.left(), camera.top(), camera.right(), camera.bottom()};
-    if (batchImages_ && (sprites.made() != preparedMade_ || view != preparedView_)) {
-        // Every image the draw below takes made first, so the new ones go up to the GPU together
-        // rather than an upload between draws each (the first look over a big map).
+    const bool prepare = imagesComing(camera, sprites);
+    sceneView_ = {camera.left(), camera.top(), camera.right(), camera.bottom()};
+    sceneMade_ = sprites.made();
+    if (prepare) {
         for (const nox::map::Wall* w : backWalls) {
             drawWall(*w, true);
         }
@@ -1776,10 +1775,13 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     for (const nox::map::Wall* w : frontWalls) {
         drawWall(*w);
     }
-    if (batchImages_) {
-        preparedMade_ = sprites.made();
-        preparedView_ = view;
-    }
+}
+
+bool MapView::imagesComing(const Camera& camera, const SpriteCache& sprites) const
+{
+    const std::array<float, 4> view{camera.left(), camera.top(), camera.right(), camera.bottom()};
+    return sprites.made() != sceneMade_ ||
+           !std::ranges::equal(view, sceneView_, [](float a, float b) { return std::abs(a - b) <= kCell; });
 }
 
 void MapView::prepareSceneObject(const Object& o, SpriteCache& sprites) const
@@ -1809,7 +1811,7 @@ bool MapView::decalStands(const SceneItem& item, SpriteCache& sprites) const
 void MapView::drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const
 {
     const auto group = scene::groups(std::span<const SceneItem>(sceneItems_), [](const SceneItem& i) { return i.sortY; });
-    if (batchImages_) {
+    if (imagesComing(camera, sprites)) {
         for (std::size_t i = group.hangingsEnd; i < group.decalsEnd; ++i) {
             if (sceneItems_[i].object) {
                 prepareSceneObject(*sceneItems_[i].object, sprites);
@@ -2501,8 +2503,8 @@ void MapView::drawTiles(SDL_Renderer* renderer, const Camera& camera, SpriteCach
     const bool pack = sprites.usingPack() && hd;
     const bool wait = pack && sprites.waitsForHd();
     const float ahead = wait ? kAhead : 0;
-    // batchImages_: the tiles drawn once their images are all made (drawDeferred), so the new ones
-    // go up together instead of an upload between draws each.
+    // The tiles are drawn once their images are all made (drawDeferred), so the new ones go up
+    // together instead of in an upload between draws each.
     auto& deferred = deferredTiles_;
     deferred.clear();
     const auto drawDeferred = [&] {
@@ -2543,12 +2545,7 @@ void MapView::drawTiles(SDL_Renderer* renderer, const Camera& camera, SpriteCach
         if (!s) {
             return;
         }
-        if (batchImages_) {
-            deferred.emplace_back(&t, s);
-            return;
-        }
-        const SDL_FRect dst = camera.toScreen(t.x, t.y, kTilePixels, kTilePixels);
-        noxsdl::drawSprite(renderer, *s, nullptr, dst);
+        deferred.emplace_back(&t, s);
     };
     sprites.clearAsked(); // (only what this frame asks for is waited for)
     auto& missed = missedTiles_;

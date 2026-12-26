@@ -194,11 +194,6 @@ public:
         std::uint8_t alpha = 255;
         bool source = false; ///< a light source; else an occluder
     };
-    /// The map editor's: each frame's images all made before the first of them is drawn (floor
-    /// and scene apart), so the new ones go up to the GPU a page's shelf at a time instead of in an
-    /// upload between draws each (thousands of them the first time a big map is seen whole).
-    /// Off (the game's): drawn as they're made.
-    void setBatchImages(bool on) { batchImages_ = on; }
     /// ObjectSet::Editor: whether the editor-only things (EDIT_VISIBLE: player starts, exits' markers)
     /// are drawn, with the picture the game's data has for them. The game never draws them.
     void setEditorMarkers(bool on) { editorMarkers_ = on; }
@@ -845,14 +840,11 @@ private:
     mutable PolygonAmbient ambient_;
     mutable SeenWalls seenWalls_; ///< walls reached by the sight or drawn on screen so far (by wallKey)
     bool collectBloom_ = false;
-    bool batchImages_ = false; ///< setBatchImages
     bool editorMarkers_ = true; ///< setEditorMarkers
     float sdFloorBelow_ = 0;   ///< setSdFloorBelow
     double floorMakeBudgetMs_ = 0; ///< setFloorMakeBudget
-    /// batchImages_: the images made and the view at the last drawScene's end (its next makes
-    /// them first only if either has changed).
-    mutable std::size_t preparedMade_ = ~std::size_t{0};
-    mutable std::array<float, 4> preparedView_{};
+    mutable std::size_t sceneMade_ = ~std::size_t{0}; ///< the images made when the last drawScene began (imagesComing)
+    mutable std::array<float, 4> sceneView_{};        ///< and its view
     bool questLocks_ = false;
     bool soloGame_ = false; ///< setSoloGame
     /// A quest door's lock images: silver SW and SE, then gold SW and SE (null: not in thing.bin).
@@ -897,7 +889,12 @@ private:
     /// (of none: unlit); `inFloor`, drawn into the floor's target (no bloom: it's under everything).
     void drawSceneThing(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, const SceneItem& item,
                         SceneLight& light, bool inFloor) const;
-    /// A map object's image made (batchImages_: made before any is drawn), nothing drawn.
+    /// Whether new images are likely in this frame: the view jumped, or the last frame or this one
+    /// made some (they come in runs: a room walked into, a teleport, the first look over a big map).
+    /// Then every image is made before the first is drawn, so the new ones go up to the GPU
+    /// together instead of in an upload between draws each; otherwise the scene isn't gone over twice.
+    bool imagesComing(const Camera& camera, const SpriteCache& sprites) const;
+    /// A map object's image made (imagesComing: made before any is drawn), nothing drawn.
     void prepareSceneObject(const Object& o, SpriteCache& sprites) const;
     // drawTiles' lists, likewise.
     mutable std::vector<std::pair<const Tile*, const Sprite*>> deferredTiles_;

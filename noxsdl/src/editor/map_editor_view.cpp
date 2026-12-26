@@ -185,8 +185,7 @@ void MapEditor::rebuildView()
     try {
         const nox::map::MapFile file = me::toMapFile(*src, things_);
         view_ = std::make_unique<MapView>(file, things_, *ctx_.art, *ctx_.modifiers, MapView::ObjectSet::Editor);
-        // Zoomed out over a big map: new images up together, the original floor tiles under half size.
-        view_->setBatchImages(true);
+        // Zoomed out over a big map: the original floor tiles under half size.
         view_->setSdFloorBelow(0.5f);
         view_->setFloorMakeBudget(8); // (a first look over a big map fills in over a few frames)
         viewWalls(); // (every wall shown: none hidden as an open secret wall)
