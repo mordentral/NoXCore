@@ -199,6 +199,23 @@ EdgeWeights edgeWeights(std::span<const std::uint8_t> mask, int side, int scale,
     return w;
 }
 
+std::shared_ptr<const EdgeWeights> EdgeWeightsCache::get(std::span<const std::uint8_t> mask, int side, int scale,
+                                                         std::span<const std::uint8_t> inside)
+{
+    std::shared_ptr<Entry> entry;
+    {
+        Key key{side, scale, {mask.begin(), mask.end()}, {inside.begin(), inside.end()}};
+        const std::lock_guard lock(mutex_);
+        std::shared_ptr<Entry>& kept = entries_[std::move(key)];
+        if (!kept) {
+            kept = std::make_shared<Entry>();
+        }
+        entry = kept;
+    }
+    std::call_once(entry->once, [&] { entry->weights = edgeWeights(mask, side, scale, inside); });
+    return {entry, &entry->weights};
+}
+
 void spreadColour(std::span<std::uint8_t> rgba, std::span<const std::uint8_t> known, int width, int height)
 {
     const auto pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);

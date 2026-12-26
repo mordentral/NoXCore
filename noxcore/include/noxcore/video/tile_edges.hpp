@@ -6,6 +6,9 @@
 // has colour to blend.
 
 #include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <span>
 #include <vector>
 
@@ -27,6 +30,30 @@ struct EdgeWeights {
 /// side, nonzero inside the tile; empty for all of it) keeps what lies outside the tile's diamond
 /// out of the blur, so the weights don't fall away at the tile's rim.
 EdgeWeights edgeWeights(std::span<const std::uint8_t> mask, int side, int scale, std::span<const std::uint8_t> inside = {});
+
+/// edgeWeights() kept: a map's tiles share a few dozen masks among hundreds of edges, and the
+/// weights are most of what an upscaled tile costs. For several threads at once: one makes a
+/// mask's weights, others asking for the same wait for it.
+class EdgeWeightsCache {
+public:
+    std::shared_ptr<const EdgeWeights> get(std::span<const std::uint8_t> mask, int side, int scale,
+                                           std::span<const std::uint8_t> inside = {});
+
+private:
+    struct Key {
+        int side = 0;
+        int scale = 0;
+        std::vector<std::uint8_t> mask;
+        std::vector<std::uint8_t> inside;
+        auto operator<=>(const Key&) const = default;
+    };
+    struct Entry {
+        std::once_flag once;
+        EdgeWeights weights;
+    };
+    std::mutex mutex_; ///< entries_ (not held while weights are made)
+    std::map<Key, std::shared_ptr<Entry>> entries_;
+};
 
 /// Every pixel of an RGBA image (width x height) not marked `known` (nonzero) given the colour of
 /// the nearest that is, alpha kept: a blend reaching past an edge's own pixels then mixes in its

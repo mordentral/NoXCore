@@ -2101,7 +2101,8 @@ const Sprite* MapView::hdTile(const Tile& tile, SpriteCache& sprites, bool* pend
             }
         }
         const bool baseWater = isWater(tile.floor);
-        return [n, scale, look, wet, baseWater, baseSource = std::move(baseSource), edges = std::move(edges)] {
+        return [n, scale, look, wet, baseWater, baseSource = std::move(baseSource), edges = std::move(edges),
+                weightsOf = edgeWeights_] {
             std::vector<std::uint8_t> out(static_cast<std::size_t>(n) * n * 4, 0);
             // HD water's (wet): the water's own colour left out (black, its alpha kept), and how
             // much of each pixel is the water, mixed by the same weights.
@@ -2148,7 +2149,8 @@ const Sprite* MapView::hdTile(const Tile& tile, SpriteCache& sprites, bool* pend
                     my = std::clamp(my, 0, kTilePixels - 1);
                     return mask.edgeMask[static_cast<std::size_t>(my) * kTilePixels + static_cast<std::size_t>(mx)];
                 };
-                const nox::video::EdgeWeights weights = nox::video::edgeWeights(mask.edgeMask, kTilePixels, scale, inside);
+                const auto kept = weightsOf->get(mask.edgeMask, kTilePixels, scale, inside);
+                const nox::video::EdgeWeights& weights = *kept;
                 // An edge not upscaled: its pixels spread past its own (mask 1) ones, so a soft border
                 // mixes in its colour (the pack's upscaled edges come spread already).
                 std::vector<std::uint8_t> spread;

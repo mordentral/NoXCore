@@ -47,6 +47,7 @@
 #include "noxcore/map/sections.hpp"
 #include "noxcore/things/modifier.hpp"
 #include "noxcore/things/thing_db.hpp"
+#include "noxcore/video/tile_edges.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -55,6 +56,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <random>
 #include <set>
@@ -900,6 +902,8 @@ private:
     mutable std::vector<std::pair<const Tile*, const Sprite*>> deferredTiles_;
     mutable std::vector<const Tile*> missedTiles_;
     mutable std::vector<const Tile*> soonTiles_;
+    /// The HD floor's edge masks as blend weights, made once a map (shared with the builds on the workers).
+    std::shared_ptr<nox::video::EdgeWeightsCache> edgeWeights_ = std::make_shared<nox::video::EdgeWeightsCache>();
     mutable std::vector<std::uint32_t> drawnMarkers_; ///< drawScene's obelisks drawn (drawnMarkers)
     /// How far the map's objects' images drawn so far reach from their positions, at most (world
     /// units): drawScene looks that far (and a margin) past the view for them.
