@@ -2726,15 +2726,15 @@ std::optional<MapView::Useable> MapView::useableAt(float cx, float cy, const Sig
     std::optional<Useable> best;
     for (const std::size_t index : useableObjects_) {
         const Object& o = objects_[index];
-        if (!o.enabled || o.dead) {
-            continue;
+        if (o.dead) {
+            continue; // (one that's off is found too: the arrow takes its colour over it)
         }
         if (!underCursor(*o.art, o.x, o.y, 0, cx, cy) || !objectSeen(index, sight)) {
             continue;
         }
         const float depth = hoverDepth(*o.art, o.y, 0);
         if (!best || depth > best->depth) {
-            best = Useable{o.extent, o.x, o.y, depth, o.art, o.xStatus};
+            best = Useable{o.extent, o.x, o.y, depth, o.art, o.xStatus, o.enabled};
         }
     }
     return best;

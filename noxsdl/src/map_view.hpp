@@ -535,6 +535,7 @@ public:
         float depth = 0;          ///< hoverDepth: bigger is further forward
         const TypeArt* art = nullptr;
         std::uint32_t xStatus = 0; ///< the map's, then the server's (MSG_REPORT_X_STATUS): 4 or 8 an opened chest
+        bool enabled = true;       ///< off (a button used up): under the mouse all the same, but no Use hand
     };
     /// With `sight`, only those its drawable sight test sees (as the hover tests each).
     std::optional<Useable> useableAt(float cx, float cy, const SightMap* sight = nullptr) const;
