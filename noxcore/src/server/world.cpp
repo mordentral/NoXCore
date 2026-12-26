@@ -1143,7 +1143,8 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
                         o.modifiers[i] = m ? m->id : 0xFF;
                     }
                     // (noxcpp: an Oblivion staff saved with no enchantment at all, by a build that made
-                    // them without: its own given back. The game's own files always name them.)
+                    // them without: its own given back. The game's own files always name them.
+                    // TODO: for the saves of those builds only; to be deleted from 2027-01-09 on.)
                     if (modifiers && std::ranges::all_of(o.modifiers, [](std::uint8_t m) { return m == 0xFF; })) {
                         enchantOblivionStaff(o, *modifiers);
                     }

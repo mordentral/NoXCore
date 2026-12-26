@@ -2684,4 +2684,5 @@ The engine's logic is the exe's; these are where the output differs.
 - **Ours (`readObject`, world.cpp):** either staff loaded with no enchantment at all is given its own.
   One with any enchantment keeps what it has.
 - **Why:** builds up to 1.0.3 made them without, and characters were saved that way.
-- **Revert:** leave out the `enchantOblivionStaff` call in `readObject`.
+- **Revert:** leave out the `enchantOblivionStaff` call in `readObject`. Meant to go by itself: only for a while,
+  until those characters have been loaded once (from 2027-01-09 on).
