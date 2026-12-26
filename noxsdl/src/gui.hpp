@@ -532,6 +532,8 @@ public:
     bool handleEvent(const SDL_Event& event, int width, int height);
     /// Whether a window is under (x, y) of a width x height output (an enabled one or not).
     bool overWindow(float x, float y, int width, int height);
+    /// The window a press at (x, y) would go to: enabled ones alone (hovered() finds the others too).
+    const Window* pressTarget(float x, float y, int width, int height);
 
     const Resources& resources() const { return res_; }
     /// The string table text for an id ("MainMenu.wnd:Solo"), or the id. A bare label is also

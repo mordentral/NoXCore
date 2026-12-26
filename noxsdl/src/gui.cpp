@@ -1158,6 +1158,12 @@ bool Gui::overWindow(float x, float y, int width, int height)
     return hitTop(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), false) != nullptr;
 }
 
+const Window* Gui::pressTarget(float x, float y, int width, int height)
+{
+    const SDL_FPoint at = layoutPoint(x, y, width, height);
+    return hitTop(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), true);
+}
+
 void Gui::dragSlider(Window& w, SDL_Point at)
 {
     // The value under the mouse, as the drawing places the thumb (10 pixels unless set) along the track; the

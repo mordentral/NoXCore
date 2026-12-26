@@ -1082,19 +1082,21 @@ bool ServerOptions::handleEvent(SDL_Window* sdlWindow, const SDL_Event& event, i
         // (noxcpp) The wheel over the map list, its slider or its arrows scrolls the list a line a
         // notch, as its arrows do; over a list of the Server tab's pages, that one. Anywhere else on
         // the window it does nothing (nor to the game behind).
-        if (const gui::Window* h = gui_.hovered();
-            h && event.wheel.y != 0 && (h->id == kMapList || h->id == kMapSlider || h->id == kMapUp || h->id == kMapDown)) {
-            if (const gui::Window* list = window_->find(kMapList); list && !list->hidden()) {
-                const int notches = static_cast<int>(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y);
-                scrollMaps(list->scroll - notches);
+        // (By the window a press would go to: the hover finds the disabled border laid over the page.)
+        if (const gui::Window* h = gui_.pressTarget(event.wheel.mouse_x, event.wheel.mouse_y, width, height);
+            h && event.wheel.y != 0) {
+            if (h->id == kMapList || h->id == kMapSlider || h->id == kMapUp || h->id == kMapDown) {
+                if (const gui::Window* list = window_->find(kMapList); list && !list->hidden()) {
+                    const int notches = static_cast<int>(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y);
+                    scrollMaps(list->scroll - notches);
+                    took = true;
+                    break;
+                }
+            }
+            if (wheelServerList(h->id, (event.wheel.y > 0) == (event.wheel.direction != SDL_MOUSEWHEEL_FLIPPED))) {
                 took = true;
                 break;
             }
-        }
-        if (gui_.hovered() && event.wheel.y != 0 &&
-            wheelServerList(gui_.hovered()->id, (event.wheel.y > 0) == (event.wheel.direction != SDL_MOUSEWHEEL_FLIPPED))) {
-            took = true;
-            break;
         }
         took = gui_.handleEvent(event, width, height);
         break;
