@@ -2,13 +2,13 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-26
+build = 2026-12-26-2
 
 [en]
 title = NoX Core 1.0.3
 - The Halberd of Horrendous has its powers back: shock from the Heart of Nox, then shock and vampirism with the Weirdling. Halberds in your saves get them too, and upgrades have their sound and effects
-- Shots and abilities hit the levers and switches you point at
-- Identify ends when you click away from your items. Thanks to Devouring-One for finding all three
+- Shots and abilities hit the levers and switches you point at, and identify ends when you click away from your items
+- Sentries in older saved games fire the right way too, and the menu's sparks come back after a game. Thanks to Devouring-One for finding all of these
 - Smoother play: no more stutter when you walk into a busy room, and far less when you teleport with HD images on
 - Nox from the original CDs: bows have arrows, the harpoon works and conjurers get their bombers, and you get a warning if the official patch is missing
 - Dynamic shadows: dropped gear, plants and open chests cast real shadows, light colors you from the right side, and a new slider sets how dark shadows are
@@ -16,8 +16,8 @@ title = NoX Core 1.0.3
 [ru]
 title = NoX Core 1.0.3
 - К Алебарде Хоррендуса вернулась её сила: шок от Сердца Нокса, а с Вирдлингом — шок и вампиризм. Алебарды в ваших сохранениях тоже её получат, а улучшения снова сопровождаются звуком и эффектами
-- Выстрелы и умения попадают в рычаги и переключатели, на которые вы наводите курсор
-- Опознание завершается щелчком в стороне от предметов. Спасибо Devouring-One, который нашёл все три ошибки
+- Выстрелы и умения попадают в рычаги и переключатели, на которые вы наводите курсор, а опознание завершается щелчком в стороне от предметов
+- Сторожевые лучи в старых сохранениях тоже бьют в нужную сторону, а искры в меню снова появляются после игры. Спасибо Devouring-One, который нашёл все эти ошибки
 - Игра стала плавнее: больше нет подтормаживаний при входе в людное помещение, а с HD-графикой они гораздо меньше и при телепортации
 - Nox с оригинальных дисков: к лукам прилагаются стрелы, гарпун работает, а у призывателей снова есть бомберы; если официальный патч не установлен, игра предупредит об этом
 - Динамические тени: брошенные вещи, растения и открытые сундуки отбрасывают настоящие тени, свет падает на персонажей с нужной стороны, а новый ползунок задаёт темноту теней
@@ -25,8 +25,8 @@ title = NoX Core 1.0.3
 [ko]
 title = NoX Core 1.0.3
 - 호렌더스의 미늘창이 힘을 되찾았습니다. 녹스의 심장을 달면 전격, 위어들링까지 달면 전격과 흡혈 효과가 있습니다. 저장된 게임의 미늘창에도 적용되며, 강화할 때 소리와 효과도 나옵니다
-- 발사체와 능력이 커서로 가리킨 레버와 스위치에 맞습니다
-- 아이템이 아닌 곳을 클릭하면 감정이 끝납니다. 세 가지 문제를 모두 찾아 주신 Devouring-One 님께 감사드립니다
+- 발사체와 능력이 커서로 가리킨 레버와 스위치에 맞고, 아이템이 아닌 곳을 클릭하면 감정이 끝납니다
+- 이전에 저장한 게임의 센트리도 올바른 방향으로 발사하고, 게임을 마친 뒤에도 메뉴의 불꽃이 다시 나옵니다. 이 문제들을 모두 찾아 주신 Devouring-One 님께 감사드립니다
 - 더 부드러운 플레이: 복잡한 방에 들어갈 때 더 이상 끊기지 않고, HD 이미지를 켠 상태로 순간이동할 때의 끊김도 크게 줄었습니다
 - 원본 CD의 Nox: 활에 화살이 함께 제공되고, 작살이 제대로 작동하며, 소환사가 폭탄병을 다시 쓸 수 있습니다. 공식 패치가 없으면 경고가 표시됩니다
 - 동적 그림자: 떨어진 장비, 식물, 열린 상자에도 실제 그림자가 생기고, 빛이 올바른 방향에서 캐릭터를 비추며, 새 슬라이더로 그림자의 진하기를 조절할 수 있습니다
@@ -34,8 +34,8 @@ title = NoX Core 1.0.3
 [zh]
 title = NoX Core 1.0.3
 - 霍伦德斯之戟恢复了力量：装上诺克斯之心后带有电击，再装上怪异之兽后带有电击和吸血。存档中的长戟也会恢复，升级时也会有声音和效果
-- 射击和技能会命中你所指的拉杆和开关
-- 点击物品以外的地方即可结束鉴定。感谢 Devouring-One 发现这三个问题
+- 射击和技能会命中你所指的拉杆和开关，点击物品以外的地方即可结束鉴定
+- 旧存档中的哨卫也会朝正确的方向射击，游戏结束后菜单的火花会重新出现。感谢 Devouring-One 发现这些问题
 - 运行更流畅：走进热闹的房间不再卡顿，开启高清图像时传送的卡顿也大幅减少
 - 原版光盘的 Nox：弓附带箭矢，鱼叉恢复正常，召唤师重新拥有自爆者；缺少官方补丁时会显示警告
 - 动态阴影：掉落的装备、植物和打开的箱子会投下真实的阴影，光线会从正确的方向照亮角色，新增滑块可调节阴影的深浅
