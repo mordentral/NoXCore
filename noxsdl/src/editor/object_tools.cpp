@@ -44,12 +44,16 @@ using nox::l10n::format;
 
 constexpr float kBoxHalf = 0.35355339f; // a BOX's corners: 1 / (2 sqrt 2) of its sides (turned 45 degrees)
 
+/// The icons' size at a zoom, and how far they reach from their middle at size 1.
+float iconScale(float zoom) { return std::clamp(zoom, 0.35f, 1.5f); }
+constexpr float kIconRadius = 12, kLightRadius = 8;
+
 /// An invisible thing's icon (ObjectTools::Icon) at `p`: a dark disc with a door, a speaker, a
 /// crystal, or a dashed ring; a light is three rings. Dim when it's turned off.
 void drawIcon(ImDrawList* dl, const ImVec2& p, ObjectTools::Icon icon, float s, bool on)
 {
     if (icon == ObjectTools::Icon::Light) { // the rings of a light with a colour of its own (drawOverlay), in white
-        for (const float r : {4.0f, 6.0f, 8.0f}) dl->AddCircle(p, r * std::max(0.6f, s), on ? IM_COL32(255, 255, 255, 200) : IM_COL32(255, 255, 255, 90), 0, 1.2f);
+        for (const float r : {4.0f, 6.0f, kLightRadius}) dl->AddCircle(p, r * std::max(0.6f, s), on ? IM_COL32(255, 255, 255, 200) : IM_COL32(255, 255, 255, 90), 0, 1.2f);
         return;
     }
     static constexpr ImU32 kColours[] = {0, IM_COL32(255, 170, 70, 255), IM_COL32(120, 190, 255, 255), IM_COL32(70, 230, 255, 255), 0, IM_COL32(200, 200, 210, 255)};
@@ -57,8 +61,8 @@ void drawIcon(ImDrawList* dl, const ImVec2& p, ObjectTools::Icon icon, float s, 
     const ImU32 col = (kColours[static_cast<std::size_t>(icon)] & 0x00FFFFFFu) | alpha;
     const auto P = [&](float x, float y) { return ImVec2(p.x + x * s, p.y + y * s); };
     const float line = std::max(1.0f, 1.5f * s);
-    dl->AddCircleFilled(p, 12 * s, on ? IM_COL32(18, 20, 26, 200) : IM_COL32(18, 20, 26, 110));
-    if (icon != ObjectTools::Icon::Other) dl->AddCircle(p, 12 * s, col, 0, line);
+    dl->AddCircleFilled(p, kIconRadius * s, on ? IM_COL32(18, 20, 26, 200) : IM_COL32(18, 20, 26, 110));
+    if (icon != ObjectTools::Icon::Other) dl->AddCircle(p, kIconRadius * s, col, 0, line);
     switch (icon) {
     case ObjectTools::Icon::Exit: { // a doorway and the way out of it
         const ImVec2 door[] = {P(0, -6), P(-6, -6), P(-6, 6), P(0, 6)};
@@ -500,6 +504,15 @@ ObjectTools::Icon ObjectTools::iconOf(const std::string& type)
     return it->second;
 }
 
+float ObjectTools::markRadius(const nox::mapedit::DocObject& o)
+{
+    const float z = ed_.camera_.zoom;
+    if (std::holds_alternative<xf::InvisibleLight>(o.data)) return kLightRadius * std::clamp(z, 0.6f, 2.0f);
+    const Icon icon = ed_.settings_.layers.unseen ? iconOf(o.type) : Icon::None;
+    if (icon == Icon::None) return 0;
+    return icon == Icon::Light ? kLightRadius * std::max(0.6f, iconScale(z)) : kIconRadius * iconScale(z);
+}
+
 void ObjectTools::drawOverlay(ImDrawList* dl, const ImVec2& origin)
 {
     const Camera& cam = ed_.camera_;
@@ -517,13 +530,13 @@ void ObjectTools::drawOverlay(ImDrawList* dl, const ImVec2& origin)
             if (L.unseen) {
                 if (const Icon icon = iconOf(o.type); icon != Icon::None) {
                     const bool on = !L.markDisabled || !o.header.details || (o.header.details->flags & me::ObjectFlag::Enabled);
-                    drawIcon(dl, p, icon, std::clamp(z, 0.35f, 1.5f), on);
+                    drawIcon(dl, p, icon, iconScale(z), on);
                 }
             }
             if (const auto* l = std::get_if<xf::InvisibleLight>(&o.data)) {
                 // An invisible light draws nothing: three rings mark it (the old editor's preview mark), in its colour.
                 const ImU32 col = IM_COL32(std::clamp(l->color[0], 60, 255), std::clamp(l->color[1], 60, 255), std::clamp(l->color[2], 60, 255), 200);
-                for (const float r : {4.0f, 6.0f, 8.0f}) dl->AddCircle(p, r * std::max(0.6f, std::min(z, 2.0f)), col, 0, 1.2f);
+                for (const float r : {4.0f, 6.0f, kLightRadius}) dl->AddCircle(p, r * std::max(0.6f, std::min(z, 2.0f)), col, 0, 1.2f);
             }
             if (L.triggers) {
                 if (const auto* t = std::get_if<xf::Trigger>(&o.data)) {

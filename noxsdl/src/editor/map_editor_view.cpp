@@ -811,8 +811,8 @@ void MapEditor::drawOverlays(ImDrawList* dl, const ImVec2& origin, const ImVec2&
                 dl->AddCircle(p, 7, col(150, 150, 150, 220), 0, 2);
                 dl->AddLine(ImVec2(p.x - 5, p.y + 5), ImVec2(p.x + 5, p.y - 5), col(150, 150, 150, 220), 2);
             }
-            if (z >= 0.5f) {
-                float ty = p.y + 6;
+            if (z >= 0.5f && (L.labelTypes || L.labelScriptNames || L.labelExtents)) {
+                float ty = p.y + std::max(6.0f, objects_->markRadius(o) + 2); // (below its icon, if it has one)
                 const auto label = [&](const std::string& text, ImU32 c) {
                     if (text.empty()) return;
                     const ImVec2 sz = ImGui::CalcTextSize(text.c_str());

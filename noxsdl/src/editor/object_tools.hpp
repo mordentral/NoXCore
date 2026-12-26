@@ -58,6 +58,9 @@ public:
     std::vector<MapView::SceneSprite> ghosts();
     /// The object layers and the tool's overlay, over the map panel (world -> screen by S).
     void drawOverlay(ImDrawList* dl, const ImVec2& origin);
+    /// How far drawOverlay's icon or light rings reach from the object's point, in pixels (0: it has
+    /// neither), for the labels to stay clear of them.
+    float markRadius(const nox::mapedit::DocObject& o);
     /// A read-only summary of the object's type fields (Properties).
     void summary(nox::mapedit::ObjId id);
     /// --editor-run's object steps; false if `step` isn't one.

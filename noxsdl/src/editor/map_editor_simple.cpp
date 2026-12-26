@@ -5,6 +5,7 @@
 #include "editor/map_editor.hpp"
 
 #include "camera.hpp"
+#include "editor/object_tools.hpp"
 #include "noxcore/map/wall_pieces.hpp"
 #include "noxcore/mapedit/paint.hpp"
 #include "noxcore/mapedit/walls.hpp"
@@ -197,7 +198,7 @@ void MapEditor::drawSimpleObjects(ImDrawList* dl, const ImVec2& origin, const Im
         dl->AddCircle(p, r, IM_COL32(90, 150, 255, 255), 0, 1.8f);
         if (names) {
             const ImVec2 text = ImGui::CalcTextSize(o.type.c_str());
-            const ImVec2 at(p.x - text.x / 2, p.y - r - text.y - 1);
+            const ImVec2 at(p.x - text.x / 2, p.y - std::max(r, objects_->markRadius(o)) - text.y - 1);
             dl->AddText(ImVec2(at.x + 1, at.y + 1), IM_COL32(0, 0, 0, 220), o.type.c_str());
             dl->AddText(at, IM_COL32(120, 230, 120, 255), o.type.c_str());
         }
