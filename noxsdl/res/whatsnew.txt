@@ -2,40 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-25-3
+build = 2026-12-25-4
 
 [en]
 title = NoX Core 1.0.3
+- Map editor: creatures face the right way and move, and exits, sounds, lights and other invisible things have icons, thanks to Devouring-One
+- The hosting window's tabs and mouse wheel work like in the original
+- Custom maps: marked objects blink with a star, and frightened obelisks go dark
 - No more stutter the first time you walk into a busy room with dynamic shadows on
 - Nox from the original CDs: bows come with arrows again, and you get a warning if the official patch is missing
 - Dynamic shadows: dropped gear, plants and open chests cast real shadows, light colors you from the right side, and a new slider sets how dark shadows are
-- The score board counts down the match timer, even if you join late
-- Chakrams and shurikens leave trails, and black powder and the Staff of Oblivion's beam show up
-- Smoother menus on fast monitors, and with a controller you turn to face what you cast at, thanks to retrogameworld
 
 [ru]
 title = NoX Core 1.0.3
+- Редактор карт: существа смотрят в нужную сторону и двигаются, а у выходов, звуков, источников света и других невидимых объектов есть значки — спасибо Devouring-One
+- Вкладки и колесо мыши в окне создания игры работают как в оригинале
+- Пользовательские карты: отмеченные объекты мерцают звёздочкой, а обелиски под действием страха темнеют
 - Игра больше не подтормаживает, когда вы впервые входите в людное помещение с включёнными динамическими тенями
 - Nox с оригинальных дисков: к лукам снова прилагаются стрелы, а если официальный патч не установлен, игра предупредит об этом
 - Динамические тени: брошенные вещи, растения и открытые сундуки отбрасывают настоящие тени, свет падает на персонажей с нужной стороны, а новый ползунок задаёт темноту теней
-- Таблица счёта показывает, сколько осталось до конца матча, даже если вы зашли позже
-- За чакрамами и сюрикенами тянется след, видны чёрный порох и луч Посоха Забвения
-- Меню плавнее на быстрых мониторах, а с геймпадом персонаж поворачивается к цели заклинания — спасибо retrogameworld
 
 [ko]
 title = NoX Core 1.0.3
+- 맵 편집기: 생물이 올바른 방향을 보고 움직이며, 출구, 소리, 조명 등 보이지 않는 것들에 아이콘이 표시됩니다. Devouring-One 님께 감사드립니다
+- 게임 만들기 창의 탭과 마우스 휠이 원작처럼 작동합니다
+- 사용자 맵: 표시된 물체에 별이 반짝이고, 공포에 걸린 오벨리스크가 어두워집니다
 - 동적 그림자를 켠 상태로 복잡한 방에 처음 들어갈 때 더 이상 끊기지 않습니다
 - 원본 CD의 Nox: 활에 다시 화살이 함께 제공되고, 공식 패치가 없으면 경고가 표시됩니다
 - 동적 그림자: 떨어진 장비, 식물, 열린 상자에도 실제 그림자가 생기고, 빛이 올바른 방향에서 캐릭터를 비추며, 새 슬라이더로 그림자의 진하기를 조절할 수 있습니다
-- 점수판에 남은 경기 시간이 표시됩니다. 늦게 참가해도 보입니다
-- 차크람과 수리검에 잔상이 생기고, 흑색 화약과 망각의 지팡이 광선이 보입니다
-- 고주사율 모니터에서 메뉴가 더 부드럽고, 컨트롤러로 주문을 쓸 때 대상을 바라봅니다. retrogameworld 님께 감사드립니다
 
 [zh]
 title = NoX Core 1.0.3
+- 地图编辑器：生物会朝向正确的方向并活动，出口、声音、光源等看不见的东西都有图标，感谢 Devouring-One
+- 创建游戏窗口的标签页和鼠标滚轮与原版一致
+- 自定义地图：带标记的物体会闪烁星光，受到恐惧影响的方尖碑会变暗
 - 开启动态阴影时，第一次走进热闹的房间不再卡顿
 - 原版光盘的 Nox：弓重新附带箭矢，缺少官方补丁时会显示警告
 - 动态阴影：掉落的装备、植物和打开的箱子会投下真实的阴影，光线会从正确的方向照亮角色，新增滑块可调节阴影的深浅
-- 记分板会显示比赛剩余时间，中途加入也能看到
-- 飞环和手里剑会留下拖影，黑火药和湮灭法杖的光束也能看到了
-- 在高刷新率显示器上菜单更流畅，使用手柄施法时角色会转向目标，感谢 retrogameworld
