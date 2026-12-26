@@ -49,6 +49,8 @@ public:
     void draw(SDL_Renderer* renderer, int width, int height);
     /// A click on a shown window is its; returns whether it took the event.
     bool handleEvent(const SDL_Event& event, int width, int height);
+    /// Whether (x, y) of a width x height output is over one shown.
+    bool contains(float x, float y, int width, int height) { return (gameOverShown() || keysShown()) && gui_.overWindow(x, y, width, height); }
 
     bool gameOverShown() const { return gameOver_ && !gameOver_->hidden(); }
     bool keysShown() const { return keys_ && !keys_->hidden(); }

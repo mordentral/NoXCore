@@ -244,6 +244,9 @@ public:
     void setAudio(Audio* audio) { audio_ = audio; }
     /// The .plr of the character last loaded or made (empty if none): its spell bars.
     const std::filesystem::path& characterFile() const { return characterFile_; }
+    /// Whether a character has been loaded or made since the start: from then on, back in the menus
+    /// too, the game's pointer throws no sparks and its clicks make no ShellMouseBoom.
+    bool characterChosen() const { return characterChosen_; }
     /// Whether the player chose Skip Login (since its last login): games are joined with no
     /// account name, and XWIS is listed through a throwaway login.
     bool skippedLogin() const { return skippedLogin_; }
@@ -501,6 +504,7 @@ private:
     std::filesystem::path saveDir_;
     std::filesystem::path saveRoot_;
     std::filesystem::path characterFile_;
+    bool characterChosen_ = false;
     bool solo_ = false;         ///< game flag 0x800 (the main menu's Solo; Multiplay clears it)
     std::string soloScreensMode_; ///< (noxcpp) the solo screens are Host Custom's for this mode (a campaign mode's)
     bool soloScreensLocal_ = false; ///< (noxcpp) ...or Game Modes' (a campaign's own row there): local

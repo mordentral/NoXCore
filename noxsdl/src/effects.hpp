@@ -139,6 +139,9 @@ public:
     /// before, with the same sort key, so they sort with it.
     void enchantSprites(const Anchor& a, std::uint16_t netCode, bool front, SpriteCache& sprites,
                         std::vector<MapView::SceneSprite>& out);
+    /// The blinking star over a drawable with kShinyStatus (client/state_draw.hpp), when it shows:
+    /// a scene item with its sprite's sort key.
+    void shinySpot(const Anchor& a, std::uint16_t netCode, SpriteCache& sprites, std::vector<MapView::SceneSprite>& out);
     /// The effects drawn over the scene: sparks (an additive glow, if `glow`, and a solid core),
     /// orbs, beams, tail links, the drawables' own effects, the particles; those the scene's sort
     /// (setSceneDraw) keeps. `sight`: the sentry rays' (their own pass).
@@ -584,7 +587,7 @@ private:
     std::array<ThingArt::Named, 9> reflectArts_; ///< the reflective shield's types, by AnimDir
     /// The bubbles' types (addBubble: BubbleKind), looked up once each.
     std::array<ThingArt::Named, 8> bubbleArts_;
-    /// A named image's animation the enchantments draw (ConfusedBirdies, SphericalShieldAnim):
+    /// A named image's animation the enchantments draw (ConfusedBirdies, SphericalShieldAnim, ShinySpot):
     /// the first image list entry of that name with frames, found once.
     struct NamedAnimation {
         const nox::things::Animation* animation = nullptr;
@@ -592,6 +595,7 @@ private:
     };
     NamedAnimation birdies_;
     NamedAnimation shieldAnim_;
+    NamedAnimation shinySpot_;
     const nox::things::Animation* namedAnimation(NamedAnimation& slot, std::string_view name);
     std::vector<Puff> puffs_;
     const LightMap* light_ = nullptr;

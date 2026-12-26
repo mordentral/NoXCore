@@ -40,3 +40,6 @@ noxsdl/src/app_settings.cpp: "Language"
 # a hosted game's XWIS log lines
 noxcore/src/lobby/xwis_host.cpp: "XWIS: the login ended"
 noxcore/src/lobby/xwis_host.cpp: "; the game logs in by itself"
+# the hosting window's tab pictures
+noxsdl/src/server_options.cpp: "UITabs3"
+noxsdl/src/server_options.cpp: "UITabs2"

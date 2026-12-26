@@ -259,6 +259,9 @@ public:
     bool enabled() const { return status & nox::gui::status::Enabled; }
     bool hidden() const { return status & nox::gui::status::Hidden; }
     void show(bool visible);
+    /// Taken out of its parent and put back as its newest child: drawn before the others (under
+    /// them), and the first the mouse finds.
+    void restack();
     /// Position on the 640 x 480 screen.
     SDL_Point screenPos() const;
     /// This window or the first one with that id below it (depth first), or nullptr.
@@ -527,6 +530,8 @@ public:
     void drawOnly(SDL_Renderer* renderer, int width, int height, Window& top);
     /// Mouse input; returns whether a window took it.
     bool handleEvent(const SDL_Event& event, int width, int height);
+    /// Whether a window is under (x, y) of a width x height output (an enabled one or not).
+    bool overWindow(float x, float y, int width, int height);
 
     const Resources& resources() const { return res_; }
     /// The string table text for an id ("MainMenu.wnd:Solo"), or the id. A bare label is also

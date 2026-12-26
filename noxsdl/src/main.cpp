@@ -2061,6 +2061,9 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
             SDL_MouseButtonFlags buttons = SDL_GetMouseState(nullptr, nullptr);
             const bool down = app.shellPressed || (buttons & SDL_BUTTON_LMASK) != 0;
             app.shellPressed = false;
+            if (app.menus && app.menus->characterChosen()) {
+                continue; // (none any more, nor ShellMouseBoom; those flying burn out)
+            }
             const SDL_Point at{static_cast<int>(std::floor((m.x - ox) / scale)),
                                static_cast<int>(std::floor((m.y - oy) / scale))};
             app.shellSparks->shellPointer(at, down, [&app] { uiSound(app, 0x39C); }); // ShellMouseBoom

@@ -404,6 +404,9 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     const auto enchantments = [&](const Anchor& anchor, std::uint16_t nc, const nox::client::Drawable& d, const TypeArt& a,
                                   bool front) {
         const std::size_t from = out.size();
+        if (front && (d.xStatus & nox::client::kShinyStatus)) {
+            app.effects->shinySpot(anchor, nc, *app.sprites, out); // (after its DRAW, before its enchantments')
+        }
         app.effects->enchantSprites(anchor, nc, front, *app.sprites, out);
         enchantFollow(from, nc, d, a, anchor.z);
     };
@@ -1131,6 +1134,18 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     // net code (extent | 0x8000). Not round an invisible one unless we see the invisible.
     Anchors staticAnchors;
     if (app.view) {
+        // First the blinking star over those marked with one.
+        for (const std::uint16_t extent : app.view->shinyStatics()) {
+            const auto o = app.view->staticLook(extent);
+            if (!o || !o->art || !o->drawn || hiddenWhileOff(*o->art, o->enabled) || o->art->floorDecal) {
+                continue;
+            }
+            const std::size_t from = out.size();
+            app.effects->shinySpot({.x = o->x, .y = o->y, .typeId = o->typeId}, extent, *app.sprites, out);
+            for (std::size_t i = from; i < out.size(); ++i) {
+                out[i].sortY = o->sortKey;
+            }
+        }
         const auto& states = client.world().game().statics;
         for (const std::uint16_t extent : app.view->enchantedStatics()) {
             const auto state = states.find(extent);

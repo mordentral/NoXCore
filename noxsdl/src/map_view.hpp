@@ -332,6 +332,8 @@ public:
     void setStatics(const std::map<std::uint16_t, nox::client::StaticObjectState>& statics, const nox::client::ChangeLog& changed);
     /// Those of them with an enchantment on, by extent: the few to draw one round.
     const std::set<std::uint16_t>& enchantedStatics() const { return enchantedStatics_; }
+    /// The extents of the map's objects marked with the blinking star (kShinyStatus).
+    const std::set<std::uint16_t>& shinyStatics() const { return shinyStatics_; }
     /// A quest (game flag 0x1000): DoorDraw draws a locked door's lock over it.
     void setQuestLocks(bool on) { questLocks_ = on; }
     /// A solo game (game flag 0x800): the invulnerable don't blink (statusLight).
@@ -788,6 +790,7 @@ private:
     };
     LogSeen staticsSeen_;
     std::set<std::uint16_t> enchantedStatics_;
+    std::set<std::uint16_t> shinyStatics_;
     LogSeen doorAnglesSeen_;
     /// Whether to apply all of a log's map (another log, or the objects made again), then noted as seen.
     static bool applyAll(LogSeen& seen, const nox::client::ChangeLog& log);

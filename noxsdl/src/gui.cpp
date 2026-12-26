@@ -583,6 +583,18 @@ bool Gui::navigate(NavInput input)
     return took;
 }
 
+void Window::restack()
+{
+    if (!parent) {
+        return;
+    }
+    auto& siblings = parent->children;
+    const auto it = std::ranges::find(siblings, this, &std::unique_ptr<Window>::get);
+    if (it != siblings.end()) {
+        std::rotate(it, it + 1, siblings.end());
+    }
+}
+
 void Gui::drawWindow(Window& w, Painter& p)
 {
     // itself, its border, then its children from the newest.
@@ -1140,6 +1152,12 @@ Window* Gui::hitTop(int x, int y, bool press)
     return hitScene(scene(), x, y, press);
 }
 
+bool Gui::overWindow(float x, float y, int width, int height)
+{
+    const SDL_FPoint at = layoutPoint(x, y, width, height);
+    return hitTop(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), false) != nullptr;
+}
+
 void Gui::dragSlider(Window& w, SDL_Point at)
 {
     // The value under the mouse, as the drawing places the thumb (10 pixels unless set) along the track; the
@@ -1208,6 +1226,9 @@ bool Gui::handleEvent(const SDL_Event& event, int width, int height)
         }
         return h != nullptr;
     }
+    case SDL_EVENT_MOUSE_WHEEL:
+        // The window under the mouse has it, whether it does anything with it or not.
+        return overWindow(event.wheel.mouse_x, event.wheel.mouse_y, width, height);
     case SDL_EVENT_TEXT_EDITING: {
         // (noxcpp) The input method's composition, drawn in the field until it's typed.
         if (!focus_ || !focus_->enabled() || focus_->type != WindowType::EntryField) {

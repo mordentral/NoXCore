@@ -23,6 +23,7 @@
 #include "effects_draw.hpp"
 #include "reflect_ripple.hpp"
 
+#include "noxcore/client/state_draw.hpp"
 #include "noxcore/util/random.hpp"
 
 #include <algorithm>
@@ -140,6 +141,23 @@ const nox::things::Animation* Effects::namedAnimation(NamedAnimation& slot, std:
         }
     }
     return slot.animation;
+}
+
+void Effects::shinySpot(const Anchor& a, std::uint16_t netCode, SpriteCache& sprites, std::vector<MapView::SceneSprite>& out)
+{
+    const nox::things::Animation* anim = namedAnimation(shinySpot_, "ShinySpot");
+    if (!anim) {
+        return;
+    }
+    const auto image = nox::client::shinySpotImage(netCode, static_cast<std::uint32_t>(std::max(time_, 0.0)), anim->frames.size());
+    const Sprite* s = image ? sprites.get(anim->frames[*image]) : nullptr;
+    if (!s) {
+        return;
+    }
+    // Its 128 x 128 canvas about the drawable's middle, at its height, unlit.
+    const TypeArt* art = art_.get(a.typeId);
+    out.push_back({a.y, a.x - 64, a.y - (art ? art->z : 0) - a.z - 64, s, a.x, a.y});
+    out.back().light = Rgb{255, 255, 255};
 }
 
 // Once a game frame: the bubbles and sparks enchantments spawn round each drawable (the

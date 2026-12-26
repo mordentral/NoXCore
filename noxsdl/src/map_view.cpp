@@ -15,6 +15,7 @@
 #include "player_art.hpp"
 #include "wall_slot.hpp"
 
+#include "noxcore/client/state_draw.hpp"
 #include "noxcore/map/map_objects.hpp"
 #include "noxcore/audio/sound_names.hpp"
 #include "noxcore/io/byte_reader.hpp"
@@ -456,6 +457,7 @@ void MapView::indexObjects()
     doorByCode_.clear();
     shadowObjects_.clear();
     useableObjects_.clear();
+    shinyStatics_.clear();
     staticsSeen_ = {};
     doorAnglesSeen_ = {};
     for (std::size_t i = 0; i < objects_.size(); ++i) {
@@ -469,6 +471,9 @@ void MapView::indexObjects()
         }
         if (i < drawnObjects_ && (o.art->classes & oc::Immobile) && (o.art->subclasses & kUseable)) {
             useableObjects_.push_back(i);
+        }
+        if (i < drawnObjects_ && (o.xStatus & nox::client::kShinyStatus)) {
+            shinyStatics_.insert(o.extent);
         }
     }
     std::ranges::sort(doorByCode_);
@@ -738,6 +743,11 @@ void MapView::setStatics(const std::map<std::uint16_t, nox::client::StaticObject
             if (s.xStatus && *s.xStatus != o->xStatus) {
                 o->xStatus = *s.xStatus;
                 o->xStatusSince = time_;
+                if (o->xStatus & nox::client::kShinyStatus) {
+                    shinyStatics_.insert(o->extent);
+                } else {
+                    shinyStatics_.erase(o->extent);
+                }
             }
         }
         if (s.enabled) {

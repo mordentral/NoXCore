@@ -221,4 +221,19 @@ constexpr std::optional<std::uint8_t> glyphAlpha(const GlyphView& v) noexcept
     return static_cast<std::uint8_t>(200 - squared * 200 / 22500);
 }
 
+/// xStatus: the game marks the object with a blinking star (drawShinySpot).
+inline constexpr std::uint32_t kShinyStatus = 0x40;
+
+/// drawShinySpot, over an object with kShinyStatus: which of the star's `frames` images shows in game
+/// frame `frame`, or nothing: each for two game frames, then none for the rest of eight times as
+/// many frames as it has images. Objects blink out of step, by their net codes.
+constexpr std::optional<std::size_t> shinySpotImage(std::uint32_t netCode, std::uint32_t frame, std::size_t frames) noexcept
+{
+    if (frames == 0) {
+        return std::nullopt;
+    }
+    const std::size_t image = (netCode + frame) % (frames * 8) >> 1;
+    return image < frames ? std::optional(image) : std::nullopt;
+}
+
 } // namespace nox::client

@@ -64,6 +64,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -188,6 +189,8 @@ public:
     /// While it's open: the mouse over it, Escape, and the keys while one of its fields is being
     /// typed in (text input on for it). Returns whether it took the event.
     bool handleEvent(SDL_Window* sdlWindow, const SDL_Event& event, int width, int height);
+    /// Whether (x, y) of a width x height output is over it, or over a window it opened.
+    bool contains(float x, float y, int width, int height) { return window_ && gui_.overWindow(x, y, width, height); }
 
 private:
     void open();
@@ -205,6 +208,9 @@ private:
     void setupBotsPage();
     enum class Tab { Game, Server, Bots };
     void showTab(Tab tab);
+    /// A row of tabs (left to right) as the chosen one leaves it: those left of it drawn with their
+    /// right end cut (UITabs3), those right of it with their left (UITabs2).
+    void tabPictures(std::span<const std::int32_t> row, std::int32_t chosen);
     // The Server tab (server_options_server.cpp).
     void addServerPages(nox::gui::WindowDef& def);
     void setupServerTab();
@@ -212,6 +218,8 @@ private:
     void showServerPage(int page); ///< 0 General, 1 Access, 2 Teams
     void fillGeneral();
     bool onServerMessage(gui::Window& from, int message);
+    /// The wheel over window `id`: a list of the pages, its slider or arrows goes a line up or down.
+    bool wheelServerList(std::int32_t id, bool up);
     void openAdvServ();
     void closeAdvServ();
     bool onAdvServ(gui::Window& from, int message);

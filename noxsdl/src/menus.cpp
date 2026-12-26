@@ -1074,6 +1074,7 @@ bool Menus::onSoloSelChar(gui::Window& from)
             start.map = campaignMapPath(gameDir_, soloCampaign(), slot.info.mapName); // (noxcpp: no saved copy: the mod's map)
         }
         characterFile_ = slot.plr;
+        characterChosen_ = true;
         showLoading(true);
         leave([this, start] { startSolo(start); });
         return true;
@@ -2282,6 +2283,7 @@ bool Menus::onSelChar(gui::Window& from)
         const nox::player::FileInfo info = read.infoRead ? read.info : record.info; // (the record kept without one)
         characterFile_ = record.path;
         const nox::client::PlayerProfile p = profileOf(info);
+        characterChosen_ = true;
         leave([this, p] { join(p); });
         return true;
     }
@@ -2564,6 +2566,7 @@ bool Menus::onSelColor(gui::Window& from)
         if (solo_) {
             startNewSolo();
         } else if (const auto made = saveNewCharacter()) {
+            characterChosen_ = true;
             leave([this, p = *made] { join(p); });
         }
     } else {
@@ -2632,6 +2635,7 @@ void Menus::startNewSolo()
     }
     SDL_Log("menus: saved %s", nox::pathUtf8(plr).c_str());
     characterFile_ = plr;
+    characterChosen_ = true;
     SoloStart start;
     start.info = nox::client::solo_saves::readPlr(plr).info; // (as the section writer left it)
     start.profile = profileOf(held);

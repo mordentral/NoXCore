@@ -17,7 +17,8 @@ namespace noxsdl {
 namespace {
 
 // servopts.wnd
-constexpr std::int32_t kServerTab = 10159, kSubAccess = 10161, kSubTeams = 10162, kSubGeneral = 10163;
+constexpr std::int32_t kServerTab = 10159, kSubAccess = 10161, kSubTeams = 10162, kSubGeneral = 10163,
+                       kPageFrame = 10196;
 // general.wnd (windowServerOptionsGeneralProc)
 constexpr std::int32_t kGeneralPage = 10300, kForceRespawn = 10301, kShowMotd = 10302, kMapCycle = 10304,
                        kItemRespawn = 10305, kCamperAlarm = 10306, kGenAdvanced = 10319, kGenTitle = 10303;
@@ -167,6 +168,9 @@ void ServerOptions::showServerTab(bool on)
             w->show(on);
         }
     }
+    if (gui::Window* frame = window_->find(kPageFrame)) {
+        frame->show(on);
+    }
     if (on) {
         gui::setChecked(window_->find(kSubGeneral), true);
         gui::setChecked(window_->find(kSubAccess), false);
@@ -194,6 +198,17 @@ void ServerOptions::showServerPage(int page)
         commitAccessFields();
     }
     serverPage_ = page;
+    // The pages' tabs put back in with the chosen one last, so it's under the pages' frame and the others over it.
+    constexpr std::array kRow{kSubGeneral, kSubAccess, kSubTeams};
+    const std::array order = page == 0 ? std::array{kSubTeams, kSubAccess, kSubGeneral}
+                           : page == 1 ? std::array{kSubGeneral, kSubTeams, kSubAccess}
+                                       : std::array{kSubGeneral, kSubAccess, kSubTeams};
+    for (const std::int32_t id : order) {
+        if (gui::Window* w = window_->find(id)) {
+            w->restack();
+        }
+    }
+    tabPictures(kRow, order.back());
     if (gui::Window* general = window_->find(kGeneralPage)) {
         general->show(page == 0);
     }
@@ -664,6 +679,17 @@ void ServerOptions::showPageForTest(int page)
         gui::setChecked(window_->find(kSubTeams), page == 3);
         showServerPage(page - 1);
     }
+}
+
+bool ServerOptions::wheelServerList(std::int32_t id, bool up)
+{
+    for (const Scroller& s : kScrollers) {
+        if (id == s.list || id == s.slider || id == s.up || id == s.down) {
+            gui::Window* arrow = window_->find(up ? s.up : s.down);
+            return arrow && onServerMessage(*arrow, gui::Clicked);
+        }
+    }
+    return false;
 }
 
 // The Server tab's controls (its General, Access and Teams pages, and the scroll bars of their
