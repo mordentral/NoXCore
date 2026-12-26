@@ -167,6 +167,10 @@ struct RecordLook {
 RecordLook recordLook(const TypeArt& art, const nox::map::xfer::Data& data, std::span<const RecordItem> inventory,
                       const nox::things::ThingDb& things, const nox::things::ModifierDb& modifiers);
 
+/// The way a creature's or NPC's record faces, as the AnimDir (the 3 x 3 grid index) its draw picks
+/// a facing by; none for anything else.
+std::optional<std::uint8_t> recordFacing(const nox::map::xfer::Data& data);
+
 /// One image of a look, with the colours it's drawn in (none: as it is).
 struct LookLayer {
     nox::things::ImageRef image;

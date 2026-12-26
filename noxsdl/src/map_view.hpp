@@ -28,6 +28,7 @@
 #include "camera.hpp"
 #include "hd_water.hpp"
 #include "lighting.hpp"
+#include "player_art.hpp"
 #include "point_grid.hpp"
 #include "water_base.hpp"
 #include "water_ripples.hpp"
@@ -72,11 +73,15 @@ public:
         All,          ///< everything the map places (the offline viewer)
         ClientLoaded, ///< what the vanilla client loads itself (CLIENT_PERSIST or IMMOBILE types)
         None,
-        /// The map editor's: everything, NPCs and maidens drawn from their records as the game
-        /// will draw them (their colours, an NPC's worn things: recordLook), and the items' colours
-        /// from every xfer that names modifiers.
+        /// The map editor's: everything, creatures facing the way their records say, NPCs and maidens
+        /// drawn from them as the game will draw them (their colours, an NPC's worn things:
+        /// recordLook), and the items' colours from every xfer that names modifiers.
         Editor,
     };
+
+    /// ObjectSet::Editor: stands the creatures near the view as they are at setTime's time, their
+    /// idle animations playing, or with `animate` false still at its start. Before sortScene.
+    void poseCreatures(const Camera& camera, bool animate);
 
     /// `modifiers` colours the map's weapons and armour by the modifiers their xfer names.
     MapView(const nox::map::MapFile& map, const nox::things::ThingDb& things, ThingArt& art,
@@ -194,6 +199,9 @@ public:
     /// upload between draws each (thousands of them the first time a big map is seen whole).
     /// Off (the game's): drawn as they're made.
     void setBatchImages(bool on) { batchImages_ = on; }
+    /// ObjectSet::Editor: whether the editor-only things (EDIT_VISIBLE: player starts, exits' markers)
+    /// are drawn, with the picture the game's data has for them. The game never draws them.
+    void setEditorMarkers(bool on) { editorMarkers_ = on; }
     /// The map editor's: below this zoom (screen pixels a world unit) drawFloor draws the original
     /// tiles even with the image pack, whose upscaled tiles' composites would each be shrunk to a
     /// few pixels (zoomed out over a big map, thousands of them, past the texture budget). 0: never.
@@ -645,8 +653,8 @@ private:
         std::uint32_t extent = 0; ///< map-unique number; the server's net code for it
         const TypeArt* art = nullptr;
         std::optional<SpriteCache::Materials> colours; ///< weapons and armour (and, ObjectSet::Editor, maidens)
-        /// ObjectSet::Editor's NPCs: NewPlayer's layers in its colours (lookLayers), drawn in its
-        /// image's place; empty for everything else.
+        /// ObjectSet::Editor's creatures: an NPC's NewPlayer layers in its colours, a creature's one
+        /// image (lookLayers; poseCreatures), drawn in its image's place; empty for everything else.
         std::vector<std::pair<nox::things::ImageRef, std::optional<SpriteCache::Materials>>> layers;
         std::optional<std::uint8_t> doorAngle;         ///< doors: 0-31 (DoorXfer, then MSG_DOOR_ANGLE)
         std::uint8_t lock = 0;                         ///< doors: DoorXfer's lock (1 silver key)
@@ -731,6 +739,18 @@ private:
     /// The map's objects, lights and ambient sounds from its object sections (the constructor's,
     /// setObjects').
     void loadObjects(const nox::map::MapFile& map);
+
+    /// ObjectSet::Editor's creatures: what poseCreatures stands them by.
+    struct Creature {
+        std::size_t object = 0;     ///< in objects_
+        std::uint8_t direction = 7; ///< AnimDir (recordFacing)
+        RecordLook look;
+        std::int64_t posedAt = 0;   ///< the game frame its layers are of (poseCreatures)
+    };
+    /// Its images standing (idle) at game frame `time`.
+    std::vector<std::pair<nox::things::ImageRef, std::optional<SpriteCache::Materials>>> standing(const TypeArt& art, const Creature& c,
+                                                                                                 double time) const;
+    std::vector<Creature> creatures_;
 
     const nox::things::ThingDb& things_;
     ThingArt* art_ = nullptr;
@@ -826,6 +846,7 @@ private:
     mutable SeenWalls seenWalls_; ///< walls reached by the sight or drawn on screen so far (by wallKey)
     bool collectBloom_ = false;
     bool batchImages_ = false; ///< setBatchImages
+    bool editorMarkers_ = true; ///< setEditorMarkers
     float sdFloorBelow_ = 0;   ///< setSdFloorBelow
     double floorMakeBudgetMs_ = 0; ///< setFloorMakeBudget
     /// batchImages_: the images made and the view at the last drawScene's end (its next makes

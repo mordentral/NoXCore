@@ -44,10 +44,54 @@ using nox::l10n::format;
 
 constexpr float kBoxHalf = 0.35355339f; // a BOX's corners: 1 / (2 sqrt 2) of its sides (turned 45 degrees)
 
-/// The creature's AnimDir (the 3 x 3 grid index the draw picks a facing by) for its grid step.
-std::uint8_t animDir(const std::array<std::int32_t, 2>& d)
+/// An invisible thing's icon (ObjectTools::Icon) at `p`: a dark disc with a door, a speaker, a
+/// crystal, or a dashed ring; a light is three rings. Dim when it's turned off.
+void drawIcon(ImDrawList* dl, const ImVec2& p, ObjectTools::Icon icon, float s, bool on)
 {
-    return static_cast<std::uint8_t>((std::clamp(d[1], -1, 1) + 1) * 3 + (std::clamp(d[0], -1, 1) + 1));
+    if (icon == ObjectTools::Icon::Light) { // the rings of a light with a colour of its own (drawOverlay), in white
+        for (const float r : {4.0f, 6.0f, 8.0f}) dl->AddCircle(p, r * std::max(0.6f, s), on ? IM_COL32(255, 255, 255, 200) : IM_COL32(255, 255, 255, 90), 0, 1.2f);
+        return;
+    }
+    static constexpr ImU32 kColours[] = {0, IM_COL32(255, 170, 70, 255), IM_COL32(120, 190, 255, 255), IM_COL32(70, 230, 255, 255), 0, IM_COL32(200, 200, 210, 255)};
+    const ImU32 alpha = on ? 0xFF000000u : 0x70000000u;
+    const ImU32 col = (kColours[static_cast<std::size_t>(icon)] & 0x00FFFFFFu) | alpha;
+    const auto P = [&](float x, float y) { return ImVec2(p.x + x * s, p.y + y * s); };
+    const float line = std::max(1.0f, 1.5f * s);
+    dl->AddCircleFilled(p, 12 * s, on ? IM_COL32(18, 20, 26, 200) : IM_COL32(18, 20, 26, 110));
+    if (icon != ObjectTools::Icon::Other) dl->AddCircle(p, 12 * s, col, 0, line);
+    switch (icon) {
+    case ObjectTools::Icon::Exit: { // a doorway and the way out of it
+        const ImVec2 door[] = {P(0, -6), P(-6, -6), P(-6, 6), P(0, 6)};
+        dl->AddPolyline(door, 4, col, 0, line);
+        dl->AddLine(P(-3, 0), P(7, 0), col, line);
+        dl->AddTriangleFilled(P(8, 0), P(4, -3.5f), P(4, 3.5f), col);
+        break;
+    }
+    case ObjectTools::Icon::Sound: { // a speaker
+        dl->AddRectFilled(P(-7, -2.5f), P(-4, 2.5f), col);
+        dl->AddTriangleFilled(P(-5.5f, 0), P(0, -6), P(0, 6), col);
+        for (const float r : {4.0f, 7.5f}) {
+            dl->PathArcTo(p, r * s, -0.8f, 0.8f);
+            dl->PathStroke(col, 0, line);
+        }
+        break;
+    }
+    case ObjectTools::Icon::Obelisk: { // a crystal
+        const ImVec2 stone[] = {P(0, -8), P(4, -2), P(0, 8), P(-4, -2)};
+        dl->AddConvexPolyFilled(stone, 4, (col & 0x00FFFFFFu) | (on ? 0x60000000u : 0x30000000u));
+        dl->AddPolyline(stone, 4, col, ImDrawFlags_Closed, line);
+        dl->AddLine(P(-4, -2), P(4, -2), col, line);
+        break;
+    }
+    default: // a dashed ring round a dot
+        for (int i = 0; i < 8; ++i) {
+            const float a = static_cast<float>(i) * std::numbers::pi_v<float> / 4;
+            dl->PathArcTo(p, 9 * s, a, a + 0.45f);
+            dl->PathStroke(col, 0, line);
+        }
+        dl->AddCircleFilled(p, 2.5f * s, col);
+        break;
+    }
 }
 
 constexpr const char* kPrefabThumb = "prefab."; ///< the prefabs' pictures among the editor's thumbnails, by number
@@ -83,6 +127,7 @@ void ObjectTools::reloadThings()
     rowsRevision_ = ~0ull;
     factory_ = std::make_unique<me::ObjectFactory>(ed_.things_, c.modifiers, monsters_ ? &*monsters_ : nullptr, c.gameData);
     catalog_ = me::ContentCatalog::build(ed_.things_);
+    icons_.clear();
     catalog_.setDisplayNames(ed_.things_, c.strings, c.modifiers); // (the game's names: search finds them too)
     if (!c.gameDir.empty()) {
         // The thumbnails of the types the game draws in colours (NPCs, maidens, weapons, armour,
@@ -380,20 +425,19 @@ std::vector<LookLayer> ObjectTools::layersOf(const me::DocObject& o, const TypeA
     const auto take = [&](const nox::things::ImageRef* ref) {
         if (ref) img = *ref;
     };
-    std::uint8_t dir = 7; // (AnimDir: south)
+    const std::uint8_t dir = recordFacing(o.data).value_or(7); // (AnimDir: south)
     if (const auto* d = std::get_if<xf::Door>(&o.data)) {
         take(mapObjectImage(art, 0, static_cast<std::uint8_t>(d->currentDirection & 31), std::nullopt, true, 0, 0, time));
-    } else if (const auto* m = std::get_if<xf::Monster>(&o.data); m && art.drawFn != DrawFn::NPC) {
+    } else if (std::holds_alternative<xf::Monster>(o.data) && art.drawFn != DrawFn::NPC) {
         // A creature (a maiden too: MaidenDraw is MonsterDraw in her colours) facing its way.
         Pose pose;
-        pose.direction = dir = animDir(m->direction);
+        pose.direction = dir;
         pose.time = time;
         take(pickImage(art, pose));
         if (!img && art.still) img = art.still;
     } else if (art.still) {
         take(mapObjectImage(art, 0, std::nullopt, std::nullopt, true, 0, 0, time));
     }
-    if (const auto* n = std::get_if<xf::Npc>(&o.data)) dir = animDir(n->direction);
     // In the colours the game will draw it in: the record's own (a prefab's, a copy's), else the
     // type's fresh one's (player_art.hpp's recordLook).
     std::vector<LookLayer> layers;
@@ -430,6 +474,32 @@ RecordLook ObjectTools::lookOf(const me::DocObject& o, const std::vector<const m
 
 // --- The object layers and the tool's overlay --------------------------------------------------------
 
+ObjectTools::Icon ObjectTools::iconOf(const std::string& type)
+{
+    const auto [it, fresh] = icons_.try_emplace(type, Icon::None);
+    if (!fresh) return it->second;
+    constexpr std::uint32_t kInvisibleObelisk = 0x10; // (SUBCLASS)
+    const auto* def = ed_.things_.findThing(type);
+    if (!def) return it->second;
+    const std::uint32_t classes = nox::things::thingClasses(*def);
+    const std::string_view xfer = def->lastAttribute("XFER").value_or("DefaultXfer");
+    const TypeArt* a = ed_.ctx_.art->get(type); // (null: a type that draws nothing, an exit's area)
+    const bool obelisk = xfer == "ObeliskXfer" && (nox::things::thingSubclasses(*def) & kInvisibleObelisk);
+    // Lights, triggers and plates have marks of their own; an NPC is its layers.
+    if ((a && a->drawFn == DrawFn::NPC) || xfer == "InvisibleLightXfer" || xfer == "TriggerXfer") return it->second;
+    if (a && a->still && !obelisk) {
+        // Has a picture; an ambient sound's is an empty one (0 x 0).
+        const Sprite* s = ed_.ctx_.sprites->get(*a->still);
+        if (s && s->width > 0 && s->height > 0) return it->second;
+    }
+    it->second = obelisk                                  ? Icon::Obelisk
+                 : (classes & nox::things::ObjectClass::Exit) ? Icon::Exit
+                 : (classes & nox::things::ObjectClass::Light) ? Icon::Light
+                 : def->lastAttribute("AUDIOLOOP")        ? Icon::Sound
+                                                          : Icon::Other;
+    return it->second;
+}
+
 void ObjectTools::drawOverlay(ImDrawList* dl, const ImVec2& origin)
 {
     const Camera& cam = ed_.camera_;
@@ -444,6 +514,12 @@ void ObjectTools::drawOverlay(ImDrawList* dl, const ImVec2& origin)
             const float x = o.header.x, y = o.header.y;
             if (o.parent != 0 || x < x0 || x > x1 || y < y0 || y > y1) continue;
             const ImVec2 p = S(x, y);
+            if (L.unseen) {
+                if (const Icon icon = iconOf(o.type); icon != Icon::None) {
+                    const bool on = !L.markDisabled || !o.header.details || (o.header.details->flags & me::ObjectFlag::Enabled);
+                    drawIcon(dl, p, icon, std::clamp(z, 0.35f, 1.5f), on);
+                }
+            }
             if (const auto* l = std::get_if<xf::InvisibleLight>(&o.data)) {
                 // An invisible light draws nothing: three rings mark it (the old editor's preview mark), in its colour.
                 const ImU32 col = IM_COL32(std::clamp(l->color[0], 60, 255), std::clamp(l->color[1], 60, 255), std::clamp(l->color[2], 60, 255), 200);

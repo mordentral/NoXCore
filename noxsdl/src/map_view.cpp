@@ -228,9 +228,48 @@ MapView::MapView(const nox::map::MapFile& map, const nox::things::ThingDb& thing
     }
 }
 
+std::vector<std::pair<nox::things::ImageRef, std::optional<SpriteCache::Materials>>> MapView::standing(const TypeArt& art, const Creature& c,
+                                                                                                      double time) const
+{
+    std::optional<nox::things::ImageRef> image; // (an NPC's are its layers alone)
+    if (art.drawFn != DrawFn::NPC) {
+        Pose pose;
+        pose.direction = c.direction;
+        pose.time = time;
+        if (const auto* ref = pickImage(art, pose)) {
+            image = *ref;
+        } else {
+            image = art.still;
+        }
+    }
+    std::vector<std::pair<nox::things::ImageRef, std::optional<SpriteCache::Materials>>> out;
+    for (auto& l : lookLayers(art, c.look, image, *art_, *modifiers_, c.direction, time)) {
+        out.emplace_back(l.image, std::move(l.colours));
+    }
+    return out;
+}
+
+void MapView::poseCreatures(const Camera& camera, bool animate)
+{
+    constexpr float kMargin = 300;
+    for (Creature& c : creatures_) {
+        Object& o = objects_[c.object];
+        if (o.x < camera.left() - kMargin || o.x > camera.right() + kMargin || o.y < camera.top() - kMargin || o.y > camera.bottom() + kMargin) {
+            continue;
+        }
+        // (Each from its own point in the loop, so a row of the same kind doesn't move as one.)
+        const std::int64_t frame = animate ? static_cast<std::int64_t>(time_) + o.extent % 61 : 0;
+        if (frame != c.posedAt) {
+            c.posedAt = frame;
+            o.layers = standing(*o.art, c, static_cast<double>(frame));
+        }
+    }
+}
+
 void MapView::setObjects(const nox::map::MapFile& map)
 {
     objects_.clear();
+    creatures_.clear();
     objectIndex_.clear();
     lights_.clear();
     sounds_.clear();
@@ -301,10 +340,12 @@ void MapView::loadObjects(const nox::map::MapFile& map)
         }
 
         const bool plate = a->drawFn == DrawFn::PressurePlate;
-        // The map editor's NPCs, maidens and items: drawn from the record as the game will draw them
-        // (its colours, an NPC's worn things, an item's modifiers: player_art.hpp's recordLook).
+        // The map editor's creatures and items: drawn from the record as the game will draw them
+        // (its facing and colours, an NPC's worn things, an item's modifiers: player_art.hpp's recordLook).
         std::optional<RecordLook> look;
-        if (objectSet == ObjectSet::Editor && (a->drawFn == DrawFn::NPC || a->drawFn == DrawFn::Maiden || a->itemColours != ItemColours::None)) {
+        std::optional<std::uint8_t> facing;
+        if (objectSet == ObjectSet::Editor && ((a->classes & nox::things::ObjectClass::Monster) || a->drawFn == DrawFn::NPC ||
+                                               a->drawFn == DrawFn::Maiden || a->itemColours != ItemColours::None)) {
             try {
                 const auto& x = xfers[root.record];
                 const auto data = nox::map::xfer::decode(a->xfer, x.xferVersion, x.extra, {a->classes, a->subclasses}, x.extraOffset());
@@ -334,17 +375,20 @@ void MapView::loadObjects(const nox::map::MapFile& map)
                     else if (const auto* am = std::get_if<xf::Ammo>(&d)) items[i].modifiers = &am->modifiers;
                 }
                 look = recordLook(*a, data, items, things, modifiers);
+                facing = recordFacing(data);
             } catch (const std::exception&) {
                 // (as it is)
             }
         }
-        std::vector<LookLayer> npcLayers;
-        if (look && look->kind == RecordLook::Kind::Npc) {
-            npcLayers = lookLayers(*a, *look, std::nullopt, art, modifiers); // (facing south, as the map's creatures stand)
+        std::optional<Creature> creature;
+        std::vector<std::pair<nox::things::ImageRef, std::optional<SpriteCache::Materials>>> creatureLayers;
+        if (look && (facing || look->kind == RecordLook::Kind::Npc)) {
+            creature = Creature{0, facing.value_or(7), *look};
+            creatureLayers = standing(*a, *creature, 0);
         }
         // Nothing to draw: no still picture (pressure plates and the editor's NPCs aside), or an
-        // editor-only thing.
-        if (objectSet == ObjectSet::None || (!a->still && !plate && npcLayers.empty()) || a->editorOnly) {
+        // editor-only thing outside the editor.
+        if (objectSet == ObjectSet::None || (!a->still && !plate && creatureLayers.empty()) || (a->editorOnly && objectSet != ObjectSet::Editor)) {
             continue;
         }
         if (objectSet == ObjectSet::ClientLoaded && !clientLoaded) {
@@ -388,9 +432,7 @@ void MapView::loadObjects(const nox::map::MapFile& map)
             object.plate = outline;
         }
         if (look) {
-            for (const auto& l : npcLayers) {
-                object.layers.emplace_back(l.image, l.colours);
-            }
+            object.layers = std::move(creatureLayers);
             if (look->kind != RecordLook::Kind::Npc && a->still) {
                 if (const auto one = lookLayers(*a, *look, *a->still, art, modifiers); !one.empty()) {
                     object.colours = one.front().colours;
@@ -427,6 +469,10 @@ void MapView::loadObjects(const nox::map::MapFile& map)
         if (objectSet == ObjectSet::ClientLoaded && neverSeen(*a, flags)) {
             unseen.push_back(std::move(object));
             continue;
+        }
+        if (creature) {
+            creature->object = objects_.size();
+            creatures_.push_back(std::move(*creature));
         }
         objectIndex_[object.extent] = objects_.size();
         objects_.push_back(std::move(object));
@@ -1465,6 +1511,9 @@ void MapView::sortScene(const Camera& camera, SpriteCache& sprites, std::span<co
         if (hiddenWhileOff(*o.art, o.enabled)) {
             continue; // (an unlit candle, a sign turned off; VISIBLE_ENABLE gears are drawn standing still)
         }
+        if (o.art->editorOnly && !editorMarkers_) {
+            continue;
+        }
         if (withoutShadows_ && onlyCastersShadow(*o.art, *art_, sprites)) {
             continue; // (its caster has one of its own)
         }
@@ -1817,7 +1866,7 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
         return;
     }
     if (!o.layers.empty()) {
-        // The editor's NPC: its layers back to front, each from the object's origin (NPCDraw).
+        // The editor's creature: its layers back to front, each from the object's origin (NPCDraw).
         const std::uint8_t alpha = item.alpha >= 0 ? static_cast<std::uint8_t>(item.alpha) : std::uint8_t{255};
         for (const auto& [ref, colours] : o.layers) {
             const std::int32_t image = pictureOf(o, ref, sprites);

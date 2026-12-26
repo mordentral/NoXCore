@@ -1671,6 +1671,9 @@ label = 路径点工具
 help = 用各多边形的环境光填充多边形（越暗的多边形越不透明）。
 label = 多边形环境光预览
 
+[editor.cmd.view.animate_creatures]
+label = 生物动画
+
 [editor.cmd.view.edges]
 label = 地板边缘
 
@@ -1755,6 +1758,9 @@ label = 特殊墙着色
 
 [editor.cmd.view.triggers]
 label = 触发器和压力板范围框
+
+[editor.cmd.view.unseen]
+label = 不可见物体
 
 [editor.cmd.view.walls]
 label = 墙
@@ -2213,6 +2219,8 @@ reset_all = 全部重置
 shortcut = 快捷键
 
 [editor.layers]
+animate_creatures = 生物动画
+animate_creatures_help = 生物和 NPC 会播放待机动画。关闭后静止不动。
 edges = 地板边缘
 edges_help = 叠加在图块上的边缘。
 extents3d = 3D 碰撞体
@@ -2266,6 +2274,8 @@ special_walls = 特殊墙着色
 special_walls_help = 在绘制的地图上，秘密墙显示为蓝色，可破坏墙为红色，窗户为青色。
 triggers = 触发器和压力板范围框
 triggers_help = 触发器和压力板的区域（按其尺寸，旋转 45 度），以各自的颜色显示。
+unseen = 不可见物体
+unseen_help = 玩家出生点、出口、声音等游戏从不绘制的东西，以图片或图标显示。
 view_help = 简易视图用平面图形代替美术画面：地板及其边缘用纯色，墙壁用沿其走向的线条（秘密墙蓝色、可破坏墙红色、窗户青色），物体用带名称的圆圈。
 view_normal = 视图：普通
 view_simple = 视图：简易

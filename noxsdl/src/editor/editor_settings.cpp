@@ -72,6 +72,8 @@ void EditorSettings::load(const std::filesystem::path& file)
         else if (k == "layer.labelScriptNames") layers.labelScriptNames = flag(v);
         else if (k == "layer.labelExtents") layers.labelExtents = flag(v);
         else if (k == "layer.facing") layers.facing = flag(v);
+        else if (k == "layer.animateCreatures") layers.animateCreatures = flag(v);
+        else if (k == "layer.unseen") layers.unseen = flag(v);
         else if (k == "layer.markDisabled") layers.markDisabled = flag(v);
         else if (k == "layer.schematic") layers.schematic = flag(v);
         else if (k == "layer.specialWalls") layers.specialWalls = flag(v);
@@ -143,7 +145,8 @@ void EditorSettings::save(const std::filesystem::path& file) const
         << "layer.grid=" << layers.grid << "\n"
         << "layer.extents=" << layers.extents << "\n" << "layer.labelTypes=" << b(layers.labelTypes) << "\n"
         << "layer.labelScriptNames=" << b(layers.labelScriptNames) << "\n" << "layer.labelExtents=" << b(layers.labelExtents) << "\n"
-        << "layer.facing=" << b(layers.facing) << "\n" << "layer.markDisabled=" << b(layers.markDisabled) << "\n"
+        << "layer.facing=" << b(layers.facing) << "\n" << "layer.animateCreatures=" << b(layers.animateCreatures) << "\n"
+        << "layer.unseen=" << b(layers.unseen) << "\n" << "layer.markDisabled=" << b(layers.markDisabled) << "\n"
         << "layer.schematic=" << b(layers.schematic) << "\n" << "layer.specialWalls=" << b(layers.specialWalls) << "\n"
         << "layer.triggers=" << b(layers.triggers) << "\n" << "layer.lightRings=" << b(layers.lightRings) << "\n"
         << "layer.links=" << b(layers.links) << "\n" << "layer.livePlayers=" << b(layers.livePlayers) << "\n" << "layer.liveCreatures=" << b(layers.liveCreatures) << "\n" << "layer.extents3d=" << b(layers.extents3d) << "\n"

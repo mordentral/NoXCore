@@ -1671,6 +1671,9 @@ label = 웨이포인트 도구
 help = 각 폴리곤을 주변광으로 채웁니다(어두운 폴리곤일수록 불투명).
 label = 폴리곤 주변광 미리보기
 
+[editor.cmd.view.animate_creatures]
+label = 생물 애니메이션
+
 [editor.cmd.view.edges]
 label = 바닥 경계
 
@@ -1755,6 +1758,9 @@ label = 특수 벽 색칠
 
 [editor.cmd.view.triggers]
 label = 트리거와 발판 상자
+
+[editor.cmd.view.unseen]
+label = 보이지 않는 오브젝트
 
 [editor.cmd.view.walls]
 label = 벽
@@ -2213,6 +2219,8 @@ reset_all = 모두 초기화
 shortcut = 단축키
 
 [editor.layers]
+animate_creatures = 생물 애니메이션
+animate_creatures_help = 생물과 NPC가 대기 애니메이션을 재생합니다. 끄면 가만히 서 있습니다.
 edges = 바닥 경계
 edges_help = 타일 위에 섞어 그린 경계.
 extents3d = 3D 충돌 범위
@@ -2266,6 +2274,8 @@ special_walls = 특수 벽 색칠
 special_walls_help = 그려진 맵 위에 비밀 벽은 파랑, 파괴 가능한 벽은 빨강, 창문은 청록으로 표시.
 triggers = 트리거와 발판 상자
 triggers_help = 트리거와 압력판의 영역(크기대로, 45도 회전)을 그 색상으로 표시.
+unseen = 보이지 않는 오브젝트
+unseen_help = 플레이어 시작 지점, 출구, 소리처럼 게임이 그리지 않는 것을 그림이나 아이콘으로 표시합니다.
 view_help = 간단히 보기는 그래픽 대신 단순한 도형으로 그립니다. 바닥과 바닥 경계는 단색으로, 벽은 놓인 방향의 선으로(비밀 벽 파랑, 파괴 가능한 벽 빨강, 창문 청록), 오브젝트는 이름이 붙은 원으로 표시합니다.
 view_normal = 보기: 일반
 view_simple = 보기: 간단히

@@ -285,6 +285,8 @@ void MapEditor::renderMap()
         if (settings_.layers.view == 1) {
             drawSimpleMap(ghosts);
         } else {
+            view_->poseCreatures(camera_, settings_.layers.animateCreatures);
+            view_->setEditorMarkers(settings_.layers.unseen);
             // The scene sorted first: the floor's decals go into the floor, lit with it.
             view_->sortScene(camera_, *ctx_.sprites, ghosts);
             view_->drawFloor(ctx_.renderer, camera_, *ctx_.sprites, light);

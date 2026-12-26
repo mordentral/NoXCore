@@ -1677,6 +1677,9 @@ label = Waypoint Tool
 help = Fills each polygon with its ambient light (darker polygons more opaque).
 label = Polygons' Ambient Preview
 
+[editor.cmd.view.animate_creatures]
+label = Animate Creatures
+
 [editor.cmd.view.edges]
 label = Floor Edges
 
@@ -1761,6 +1764,9 @@ label = Tint Special Walls
 
 [editor.cmd.view.triggers]
 label = Trigger and Plate Boxes
+
+[editor.cmd.view.unseen]
+label = Invisible Things
 
 [editor.cmd.view.walls]
 label = Walls
@@ -2219,6 +2225,8 @@ reset_all = Reset All
 shortcut = Shortcut
 
 [editor.layers]
+animate_creatures = Animate creatures
+animate_creatures_help = Creatures and NPCs play their idle animations. Off, they stand still.
 edges = Floor edges
 edges_help = The edges blended over tiles.
 extents3d = 3D extents
@@ -2272,6 +2280,8 @@ special_walls = Tint special walls
 special_walls_help = Secret walls blue, breakable red, windows cyan, over the drawn map.
 triggers = Trigger and plate boxes
 triggers_help = Triggers' and pressure plates' areas (their size, turned 45 degrees), in their colours.
+unseen = Invisible things
+unseen_help = Player starts, exits, sounds and other things the game never draws, shown by a picture or an icon.
 view_help = Simple draws flat shapes instead of the art: floors and their edges in plain colours, walls as lines the way they run (secret blue, breakable red, window cyan), objects as named circles.
 view_normal = View: normal
 view_simple = View: simple

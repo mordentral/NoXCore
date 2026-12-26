@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct ImDrawList;
@@ -75,6 +76,9 @@ public:
     bool drawThumbnailAt(ImDrawList* dl, const std::string& type, const ImVec2& at, float size);
     bool showBrowser = true;
     bool showList = true;
+
+    /// What stands for a type the map view has no picture of (the Invisible things layer).
+    enum class Icon : std::uint8_t { None, Exit, Sound, Obelisk, Light, Other };
 
 private:
     /// One row of the Object List.
@@ -146,6 +150,8 @@ private:
     std::unique_ptr<nox::mapedit::ObjectFactory> factory_;
     std::unique_ptr<editor::ThingThumbnails> thumbs_;
     nox::mapedit::ContentCatalog catalog_;
+    Icon iconOf(const std::string& type);
+    std::unordered_map<std::string, Icon> icons_; ///< by type, as each is first seen
     std::vector<nox::mapedit::UserCategory> userCats_;
     std::vector<nox::mapedit::Prefab> prefabs_;
 

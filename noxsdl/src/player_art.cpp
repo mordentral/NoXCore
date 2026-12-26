@@ -477,6 +477,20 @@ RecordLook recordLook(const TypeArt& art, const nox::map::xfer::Data& data, std:
     return look;
 }
 
+std::optional<std::uint8_t> recordFacing(const nox::map::xfer::Data& data)
+{
+    const auto index = [](const std::array<std::int32_t, 2>& d) {
+        return static_cast<std::uint8_t>((std::clamp(d[1], -1, 1) + 1) * 3 + (std::clamp(d[0], -1, 1) + 1));
+    };
+    if (const auto* m = std::get_if<nox::map::xfer::Monster>(&data)) {
+        return index(m->direction);
+    }
+    if (const auto* n = std::get_if<nox::map::xfer::Npc>(&data)) {
+        return index(n->direction);
+    }
+    return std::nullopt;
+}
+
 std::vector<LookLayer> lookLayers(const TypeArt& art, const RecordLook& look, std::optional<nox::things::ImageRef> image,
                                   ThingArt& arts, const nox::things::ModifierDb& modifiers, std::uint8_t direction, double time)
 {

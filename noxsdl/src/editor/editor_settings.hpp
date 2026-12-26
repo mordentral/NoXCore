@@ -30,6 +30,8 @@ struct Layers {
     bool labelScriptNames = false;
     bool labelExtents = false;
     bool facing = false;
+    bool animateCreatures = true; ///< the map's creatures and NPCs play their idle animations
+    bool unseen = true; ///< things the game never draws: the picture its data has for them, else an icon
     bool markDisabled = true;
     bool schematic = false;
     bool specialWalls = true; ///< secret, breakable and window walls tinted

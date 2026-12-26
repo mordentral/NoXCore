@@ -1178,6 +1178,8 @@ void MapEditor::registerCommands()
     layerCmd("view.labelScriptNames", NOX_TRC("editor.cmd.view.label_script_names.label", "Labels: Script Names"), "", &editor::Layers::labelScriptNames, false);
     layerCmd("view.labelExtents", NOX_TRC("editor.cmd.view.label_extents.label", "Labels: Extents"), "", &editor::Layers::labelExtents, false);
     layerCmd("view.facing", NOX_TRC("editor.cmd.view.facing.label", "Facing Arrows"), "", &editor::Layers::facing, false);
+    layerCmd("view.animateCreatures", NOX_TRC("editor.cmd.view.animate_creatures.label", "Animate Creatures"), "", &editor::Layers::animateCreatures, false);
+    layerCmd("view.unseen", NOX_TRC("editor.cmd.view.unseen.label", "Invisible Things"), "", &editor::Layers::unseen, false);
     layerCmd("view.markDisabled", NOX_TRC("editor.cmd.view.mark_disabled.label", "Mark Disabled Objects"), "", &editor::Layers::markDisabled, false);
     add("view.simple", NOX_TRC("editor.cmd.view.simple.label", "Simple View"), "View", "Ctrl+Shift+F", NOX_TRC("editor.cmd.view.simple.help", "Switches between the map's art and flat shapes."),
         [this] { settings_.layers.view = settings_.layers.view ? 0 : 1; }, {}, [this] { return settings_.layers.view == 1; });

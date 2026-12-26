@@ -547,6 +547,10 @@ void MapEditor::layersPanel()
     help(NOX_TR("editor.layers.extents_help", "Objects' collision shapes (thing.bin EXTENT)."));
     ImGui::Checkbox(NOX_TRI("editor.layers.facing", "Facing arrows"), &L.facing);
     help(NOX_TR("editor.layers.facing_help", "Creatures' and NPCs' facing, doors' hanging and sentries' beams."));
+    ImGui::Checkbox(NOX_TRI("editor.layers.animate_creatures", "Animate creatures"), &L.animateCreatures);
+    help(NOX_TR("editor.layers.animate_creatures_help", "Creatures and NPCs play their idle animations. Off, they stand still."));
+    ImGui::Checkbox(NOX_TRI("editor.layers.unseen", "Invisible things"), &L.unseen);
+    help(NOX_TR("editor.layers.unseen_help", "Player starts, exits, sounds and other things the game never draws, shown by a picture or an icon."));
     ImGui::Checkbox(NOX_TRI("editor.layers.mark_disabled", "Mark disabled objects"), &L.markDisabled);
     ImGui::Checkbox(NOX_TRI("editor.layers.schematic", "Schematic"), &L.schematic);
     help(NOX_TR("editor.layers.schematic_help", "Flat colours over the map: walls by kind (secret blue, breakable red, window cyan), objects as dots."));
