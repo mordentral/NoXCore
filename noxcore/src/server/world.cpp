@@ -1254,12 +1254,13 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
         });
     }
     if (o.updateFn == "SentryGlobeUpdate") {
-        // SentryXfer: its start and turn, (version 0x3D on) its way now.
+        // SentryXfer: its start and turn, (version 0x3D on) its way now. An older record has none:
+        // the load points it at its start (issue #118).
         o.sentry.emplace();
         withXfer<map::xfer::Sentry>(xfer, o, "SentryXfer", [&](const map::xfer::Sentry& s) {
             o.sentry->start = s.basePosition;
             o.sentry->speed = s.rotateSpeed;
-            o.sentry->angle = s.currentPosition;
+            o.sentry->angle = xfer.xferVersion > 0x3C ? s.currentPosition : s.basePosition;
         });
     }
     if (o.classes & things::ObjectClass::Transporter) {
