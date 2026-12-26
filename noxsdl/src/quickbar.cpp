@@ -1306,6 +1306,9 @@ bool leftMouse(App& app, bool down, float x, float y)
         // The scroll bar's knob or track, pressed, is let go there the same way.
         return true;
     }
+    if (app.inventory && app.inventory->identifyMouse(down, x, y, w, h, app.tradeScreens && app.tradeScreens->overStock(x, y, w, h))) {
+        return true;
+    }
     if (app.armed) {
         // The target cursor's click (quickBarWnd, bookWndFn): let go on a slot or the book it's put
         // down; anywhere else the spell (or aimed ability) goes there.

@@ -193,6 +193,10 @@ public:
     bool onSecondaryBox(float x, float y, int w, int h) const;
     /// Leaves identify mode (the right button, or the magnifier again).
     void stopIdentify();
+    /// Identify mode holds the mouse (the inventory window's capture): the left button where the
+    /// cursor is IdentifyNo leaves the mode as it's let go, and does nothing else there. Whether
+    /// it took the button.
+    bool identifyMouse(bool down, float x, float y, int w, int h, bool overStock);
     /// Identify mode shows an item of the shop's stock, or none (how identifying works).
     void identifyStock(std::optional<nox::client::TradeItem> item);
     /// The cursor identify mode wants at output point (x, y): Identify over the tray, the magnifier

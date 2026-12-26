@@ -1833,9 +1833,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         // (The scoreboard doesn't take the mouse: its draw shows the quest list and the full board
         // modal, but with nothing on them to click, that only left players unable to move or fight
         // while the board was up.)
-        if (event->button.button == SDL_BUTTON_RIGHT && down && app->inventory && app->inventory->identifying() &&
-            app->inventory->contains(event->button.x, event->button.y, cam.viewWidth, cam.viewHeight)) {
-            app->inventory->stopIdentify(); // the right button leaves identify mode (the inventory window's case 9)
+        if (event->button.button == SDL_BUTTON_RIGHT && down && app->inventory && app->inventory->identifying() && app->inventory->isOpen()) {
+            app->inventory->stopIdentify(); // the right button leaves identify mode wherever it's pressed (the inventory window's case 9)
             break;
         }
         if (event->button.button == SDL_BUTTON_RIGHT && down && app->inventory &&

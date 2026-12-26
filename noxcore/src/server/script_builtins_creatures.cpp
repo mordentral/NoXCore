@@ -4,6 +4,7 @@
 // The exe's slips are kept, each marked as an original bug.
 #include "noxcore/server/script_host.hpp"
 
+#include "noxcore/server/books.hpp"
 #include "noxcore/server/combat.hpp"
 #include "noxcore/server/enchant.hpp"
 #include "noxcore/server/host_client.hpp"
@@ -16,6 +17,7 @@
 #include "noxcore/server/script_names.hpp"
 #include "noxcore/server/sight.hpp"
 #include "noxcore/server/solo.hpp"
+#include "noxcore/server/sound.hpp"
 #include "noxcore/server/spells.hpp"
 #include "noxcore/server/teleport.hpp"
 #include "noxcore/server/trade.hpp"
@@ -1076,6 +1078,10 @@ int ScriptHost::creatureItems(std::uint32_t id, script::Vm& vm)
         // (playerRespawnItem(host, staff, 0, 1, 1), then Plr_TryEquip when it wore one;
         // the last 1: worn as given, told to every client)
         ServerObject* staff = it.give(*host, kStaffs[static_cast<std::size_t>(kind)], {0xFF, 0xFF, 0xFF, 0xFF}, true);
+        if (staff) { // (it goes through its PICKUP, OblivionPickup: the pickup's sound, its line, the level-up moment's OblivionUp)
+            weaponPickupSound(world_, *host, *staff);
+            oblivionPickedUp(it, *host, *staff);
+        }
         if (staff && worn) {
             it.tryEquip(*host, *staff);
         }

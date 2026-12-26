@@ -2676,3 +2676,12 @@ The engine's logic is the exe's; these are where the output differs.
   original's pictures, and every other weapon, are drawn in the stock order.
 - **Why:** the bow stays whole.
 - **Revert:** leave out `bowOver` in `playerLayers`.
+
+### VD-96: An Oblivion staff saved without its enchantments gets them back
+
+- **Stock:** the Heart of Oblivion and the Oblivion Wierdling are enchanted as they are made, and a save
+  or map names an item's enchantments, so a staff loads with exactly what was saved.
+- **Ours (`readObject`, world.cpp):** either staff loaded with no enchantment at all is given its own.
+  One with any enchantment keeps what it has.
+- **Why:** builds up to 1.0.3 made them without, and characters were saved that way.
+- **Revert:** leave out the `enchantOblivionStaff` call in `readObject`.

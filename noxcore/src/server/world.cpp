@@ -234,6 +234,23 @@ NameId kindOf(const Name& typeName)
     return kind == typeName.view() ? typeName.id() : Name(kind).id();
 }
 
+/// The enchantments WeaponCreate gives the Oblivion staffs by name: the Heart's shock, the
+/// Wierdling's vampirism and shock (the Halberd and the Orb have none).
+void enchantOblivionStaff(ServerObject& o, const things::ModifierDb& modifiers)
+{
+    const auto put = [&](std::size_t slot, std::string_view name) {
+        if (const things::ModifierDef* m = modifiers.findModifier(name)) {
+            o.modifiers[slot] = m->id;
+        }
+    };
+    if (o.typeName == "OblivionHeart") {
+        put(2, "Lightning4");
+    } else if (o.typeName == "OblivionWierdling") {
+        put(2, "Vampirism2");
+        put(3, "Lightning3");
+    }
+}
+
 /// The gamedata numbers describeTypeFresh reads (World::number): a change to one of them makes the
 /// types' prototypes again (World::setNumber); any other leaves them as they are.
 constexpr std::string_view kDescribeNumbers[] = {"QuestDurabilityMultiplier", "DefaultAmmoAmount", "DefaultAmmoAmountQuest",
@@ -463,6 +480,10 @@ NOX_NOINLINE const things::ThingDef* describeTypeFresh(ServerObject& o, const th
             }
             o.charges = static_cast<std::uint8_t>(static_cast<float>(o.charges) * m);
             o.maxCharges = static_cast<std::uint8_t>(static_cast<float>(o.maxCharges) * m);
+        }
+        // (WeaponCreate) Two of the four Oblivion staffs are made enchanted.
+        if (w.modifierDb && create.starts_with("WeaponCreate")) {
+            enchantOblivionStaff(o, *w.modifierDb);
         }
         if (const auto c = t->lastAttribute("CREATE"); c && c->starts_with("ObeliskCreate")) {
             o.value = 50; // (createFnObelisk: full, its mana 0-50)
@@ -1120,6 +1141,11 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
                     for (std::size_t i = 0; i < 4; ++i) {
                         const things::ModifierDef* m = modifiers && !(*names)[i].empty() ? modifiers->findModifier((*names)[i]) : nullptr;
                         o.modifiers[i] = m ? m->id : 0xFF;
+                    }
+                    // (noxcpp: an Oblivion staff saved with no enchantment at all, by a build that made
+                    // them without: its own given back. The game's own files always name them.)
+                    if (modifiers && std::ranges::all_of(o.modifiers, [](std::uint8_t m) { return m == 0xFF; })) {
+                        enchantOblivionStaff(o, *modifiers);
                     }
                 }
             } catch (const std::exception&) {

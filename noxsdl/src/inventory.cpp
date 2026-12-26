@@ -2155,6 +2155,17 @@ void Inventory::stopIdentify()
     identifiedStock_.reset();
 }
 
+bool Inventory::identifyMouse(bool down, float x, float y, int w, int h, bool overStock)
+{
+    if (identifyCursor(x, y, w, h, overStock) != 7) {
+        return false;
+    }
+    if (!down) {
+        stopIdentify();
+    }
+    return true;
+}
+
 void Inventory::identifyStock(std::optional<nox::client::TradeItem> item)
 {
     identified_.reset();
