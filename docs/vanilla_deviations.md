@@ -2686,3 +2686,12 @@ The engine's logic is the exe's; these are where the output differs.
 - **Why:** builds up to 1.0.3 made them without, and characters were saved that way.
 - **Revert:** leave out the `enchantOblivionStaff` call in `readObject`. Meant to go by itself: only for a while,
   until those characters have been loaded once (from 2027-01-09 on).
+
+### VD-97: A sentry that doesn't turn points at its start as a saved game loads
+
+- **Stock:** a save has a sentry's angle for now, and it loads with exactly that.
+- **Ours (`readObject`, world.cpp):** in a saved game's copy, one whose turn speed is 0 is pointed at its start.
+  A turning one, and a map's own, keep the angle the file has.
+- **Why:** builds before 2026-12-25-5 aimed such sentries due east, and games were saved that way.
+- **Revert:** leave out the `switchToSolo` check in `readObject`. Meant to go by itself: only for a while,
+  until those saves have been loaded once (from 2027-01-09 on).

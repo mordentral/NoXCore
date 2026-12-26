@@ -244,8 +244,9 @@ public:
     void setAudio(Audio* audio) { audio_ = audio; }
     /// The .plr of the character last loaded or made (empty if none): its spell bars.
     const std::filesystem::path& characterFile() const { return characterFile_; }
-    /// Whether a character has been loaded or made since the start: from then on, back in the menus
-    /// too, the game's pointer throws no sparks and its clicks make no ShellMouseBoom.
+    /// Whether a character has been loaded or made since the menus came up (at the start, or back
+    /// from a game): from then until they come up again the pointer throws no sparks and its clicks
+    /// make no ShellMouseBoom.
     bool characterChosen() const { return characterChosen_; }
     /// Whether the player chose Skip Login (since its last login): games are joined with no
     /// account name, and XWIS is listed through a throwaway login.

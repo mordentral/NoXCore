@@ -1288,6 +1288,12 @@ static ServerObject readObject(const map::ObjectXfer& xfer, std::string_view typ
             o.sentry->start = s.basePosition;
             o.sentry->speed = s.rotateSpeed;
             o.sentry->angle = xfer.xferVersion > 0x3C ? s.currentPosition : s.basePosition;
+            // (noxcpp: a saved game's copy, made by a build that aimed such a sentry due east: one that
+            // doesn't turn can only point at its start.
+            // TODO: for the saves of those builds only; to be deleted from 2027-01-09 on.)
+            if (w.switchToSolo && s.rotateSpeed == 0) {
+                o.sentry->angle = s.basePosition;
+            }
         });
     }
     if (o.classes & things::ObjectClass::Transporter) {

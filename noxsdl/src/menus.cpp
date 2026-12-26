@@ -226,6 +226,7 @@ void Menus::showMainMenu()
 {
     nowMs_ = SDL_GetTicks(); // (the clock stood still through a game)
     startUpBlack_ = false;   // ((noxcpp) the start-up's black over by now: the legal screen's end)
+    characterChosen_ = false; // (the menus made anew: the pointer's sparks again)
     reset();
     showLoading(false);
     logOffWol(); // (Westwood Online left)
@@ -238,6 +239,7 @@ void Menus::showGameBrowser()
     // Back from a game the list is fetched again, from now: the menus' clock stood still through
     // the game, and a refresh from then had timed out before it began.
     nowMs_ = SDL_GetTicks();
+    characterChosen_ = false; // (as showMainMenu's)
     reset();
     stack_ = {State::MainMenu, State::Online};
     if (wolMode_ && wolLogin_ && !skippedLogin_) {
