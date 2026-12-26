@@ -311,10 +311,12 @@ GameData parseGameData(std::string_view text)
 
 void addPatchNumbers(GameData& data)
 {
-    for (const PatchNumber& n : kPatchNumbers) {
-        if (!data.byName.contains(n.name)) {
-            data.beforePatch = true;
-            data.entries.push_back({.name = std::string(n.name), .values = {n.value}});
+    data.beforePatch = !data.byName.contains(kPatchNumbers[0].name) || !data.byName.contains(kPatchNumbers[1].name);
+    if (data.beforePatch) {
+        for (const PatchNumber& n : kPatchNumbers) {
+            if (!data.byName.contains(n.name)) {
+                data.entries.push_back({.name = std::string(n.name), .values = {n.value}});
+            }
         }
     }
     if (data.indexed != data.entries.size()) {

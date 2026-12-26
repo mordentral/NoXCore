@@ -100,16 +100,62 @@ float gameNumber(const GameData* data, std::string_view name, std::uint32_t game
 float gameNumber(const GameData* data, const GameDataKey& key, std::uint32_t gameFlags, std::size_t index = 0);
 
 GameData parseGameData(std::string_view text);
-/// (noxcpp) The numbers of the 1.2b patch an older gamedata.bin (the original CDs') lacks and a game
-/// can't do without, as the patched file has them: a quiver's arrows (0 of them without, and a
-/// division by it in its price). Any other number a file lacks reads 0, as in the original.
+/// (noxcpp) The numbers the 1.2b patch added, as the patched file has them: what a file older than
+/// it (the original CDs') lacks reads 0, and with that a bow has no arrows (and its price a division
+/// by 0), a harpoon snaps as it is thrown, a conjurer gets no bomber and a generator makes nothing.
+/// (HecubahQuestSkill, the patch's too, changes nothing.)
 struct PatchNumber {
     std::string_view name;
     float value;
 };
-inline constexpr PatchNumber kPatchNumbers[] = {{"DefaultAmmoAmount", 20.0f}, {"DefaultAmmoAmountQuest", 100.0f}};
+/// The first two tell an older file (addPatchNumbers).
+inline constexpr PatchNumber kPatchNumbers[] = {
+    {"DefaultAmmoAmount", 20.0f},
+    {"DefaultAmmoAmountQuest", 100.0f},
+    // Every game's.
+    {"MaxBomberCount", 2.0f},
+    {"MaxHarpoonFlightDistance", 300.0f},
+    {"MaxHarpoonExistence", 150.0f},
+    {"GeneratorMaxActiveCreaturesHigh", 8.0f},
+    {"GeneratorMaxActiveCreaturesNormal", 5.0f},
+    {"GeneratorMaxActiveCreaturesLow", 2.0f},
+    {"GeneratorMaxActiveCreaturesSingular", 1.0f},
+    {"SpawnRateHighValue", 60.0f},
+    {"SpawnRateNormalValue", 120.0f},
+    {"SpawnRateLowValue", 240.0f},
+    {"SpawnRateVeryLowValue", 480.0f},
+    {"SpawnRateVeryVeryLowValue", 960.0f},
+    // Quest's. (The three hardcore ones are read by every generator.)
+    {"QuestHardcoreStage", 20.0f},
+    {"QuestHardcoreSpawnRateIncrease", 3.0f},
+    {"QuestHardcoreSpawnCap", 0.05f},
+    {"MaxOnscreenMonsterCount", 16.0f},
+    {"GeneratorMaxHealth", 400.0f},
+    {"MinionsAlwaysStage", 20.0f},
+    {"QuestGameStartingExtraLives", 2.0f},
+    {"MaxExtraLives", 9.0f},
+    {"QuestExitTimerStart", 720.0f},
+    {"PlayerDamageDiffInit", 0.5f},
+    {"PlayerDamageDiffCoeff", 0.3f},
+    {"PlayerDamageCap", 6.4f},
+    {"PlayerDifficultyDelta", 0.08f},
+    {"SystemHealthDiffInit", 0.15f},
+    {"SystemHealthDiffCoeff", 0.151f},
+    {"SystemHealthCap", 3.25f},
+    {"QuestDurabilityMultiplier", 3.0f},
+    {"QuestStaffChargeMultiplier", 2.0f},
+    {"QuestVampDurMultiplier", 3.0f},
+    {"QuestSellMultiplier", 0.3f},
+    {"QuestSpellWorthMultiplier", 3.0f},
+    {"QuestGuideWorthMultiplier", 3.0f},
+    {"QuestModifierWorthMultiplier", 3.0f},
+    {"WarpGateCutoffStage", 20.0f},
+    {"ShopAnkhCutoffStage", 20.0f},
+    {"ForceOfNatureStaffLimit", 3.0f},
+};
 /// Gives `data` those of kPatchNumbers it has no line for at all (one for the other kind of game only,
-/// or a 0, is the file's own choice), and notes in `beforePatch` whether it lacked any.
+/// or a 0, is the file's own choice), if it lacks either of the quiver's: `beforePatch` then. A file
+/// that has both (a mod's) reads 0 for whatever else it leaves out, as in the original.
 void addPatchNumbers(GameData& data);
 /// Reads and decrypts gamedata.bin, with what a file older than the 1.2b patch lacks
 /// (addPatchNumbers). Throws on a missing file.
