@@ -140,10 +140,6 @@ struct Missiles {
     {
         damageAround(x, y, reach, full, damage, type, source, except, spareSource, cause);
     }
-    /// What a spell flying from `missile` goes after (spellFlySearchTarget with a
-    /// hostile spell's flag): the nearest live creature, enemy to it, within `range` of (x, y)
-    /// that it and `owner` both see.
-    ServerObject* seekTarget(float x, float y, const ServerObject& missile, float range, const ServerObject* owner);
 
     /// Its COLLIDE function with what it met (`other` null: a wall, with its diagonal's normal
     /// in (nx, ny), or nothing at all, its time up).

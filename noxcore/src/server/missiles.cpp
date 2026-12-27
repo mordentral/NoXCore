@@ -602,9 +602,9 @@ void Missiles::chakramUpdate(ServerObject& m)
     } else {
         c.homeX = owner->x;
         c.homeY = owner->y;
-        // (mapCheck: in sight of it, the ray's flags 9; the bodies in the way: not yet)
+        // (mapCheck: in sight of it, no body in the way)
         bool steer = true;
-        if (!world.traceRay(m.x, m.y, owner->x, owner->y, Trace::Doors | Trace::NearWindows)) {
+        if (!bodiesClear(world, m, *owner)) {
             c.target = 0;
         } else if (c.leg != 0) {
             steer = false;
@@ -1059,39 +1059,6 @@ void Missiles::pushAround(float x, float y, float reach, float full, float force
     });
 }
 
-ServerObject* Missiles::seekTarget(float x, float y, const ServerObject& missile, float range, const ServerObject* owner)
-{
-    // (over the units in the square: creatures, not dead or gone, enemy to the
-    // missile, within range, in its sight and its owner's; the nearest.)
-    ServerObject* best = nullptr;
-    float bestD2 = 1e8f;
-    const float range2 = (X87(range) * range).f(); // (each stored: the reach squared, the box)
-    world.unitsInRect((X87(x) - range).f(), (X87(y) - range).f(), (X87(x) + range).f(), (X87(y) + range).f(), [&](ServerObject& o) { // (spellFlySearchTarget: getUnitsInRect, by the grid)
-        if (&o == &missile || !(o.classes & (oc::Monster | oc::Player)) || (o.flags & (ObjFlag::Dead | ObjFlag::Destroyed)) ||
-            o.pendingDelete || o.holder != 0) { // (0x8020: ours' 0x20 pendingDelete)
-            return;
-        }
-        if (owner && (&o == owner || !isEnemy(world, *owner, o))) {
-            return;
-        }
-        const X87 dx = X87(x) - o.x;
-        const X87 dy = X87(y) - o.y;
-        const float d2 = (dx * dx + dy * dy).f(); // (stored)
-        if (range2 < d2 || bestD2 <= d2) {
-            return;
-        }
-        // (unitCanInteractWith: the ray, flags 9; the invisible and the blind
-        // (unitCanSee) and the bodies in the way: not yet)
-        if (!world.traceRay(missile.x, missile.y, o.x, o.y, Trace::Doors | Trace::NearWindows) ||
-            (owner && !world.traceRay(owner->x, owner->y, o.x, o.y, Trace::Doors | Trace::NearWindows))) {
-            return;
-        }
-        best = &o;
-        bestD2 = d2;
-    });
-    return best;
-}
-
 void Missiles::magicMissileUpdate(ServerObject& m)
 {
     // MagicMissileUpdate: its owner gone or 3 s out, it bursts.
@@ -1145,7 +1112,9 @@ void Missiles::harpoonUpdate(ServerObject& m)
         }
     } else if (p.harpoonTarget == 0) {
         // The nearest enemy to the cursor within MaxHarpoonDistance, if ahead of the bolt.
-        const ServerObject* t = seekTarget(p.cursorX, p.cursorY, m, world.number(kMaxHarpoonDistance), owner);
+        // (spellFlySearchTarget, as a hostile spell's: the enemy under the cursor first.)
+        const float cursor[2]{p.cursorX, p.cursorY};
+        const ServerObject* t = searchTarget(world, cursor, &m, 0x20, world.number(kMaxHarpoonDistance), 0, owner);
         if (t && !(facingSides(m.x, m.y, m.direction, t->x, t->y) & 1)) {
             t = nullptr;
         }

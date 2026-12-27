@@ -1888,6 +1888,30 @@ void cancelLastingSpells(World& world, std::uint32_t spell, const ServerObject& 
     }
 }
 
+void cancelSpellsForMapChange(World& world)
+{
+    // (mapSwitchLevel's first step.)
+    const bool solo = (world.gameFlags & GameFlag::Solo) != 0;
+    for (DurationSpell& s : world.durationSpells()) {
+        const ServerObject* t = s.target ? world.byExtent(s.target) : nullptr;
+        if (!solo || !t || !(t->classes & oc::Player)) {
+            cancelDurationSpell(world, s);
+        }
+    }
+}
+
+void Spells::finishCancelled()
+{
+    auto& list = world.durationSpells();
+    for (auto it = list.begin(); it != list.end();) {
+        const auto next = std::next(it);
+        if (it->cancelled) {
+            finishLasting(it);
+        }
+        it = next;
+    }
+}
+
 void Spells::updateLasting()
 {
     // spellCastByPlayer.

@@ -166,6 +166,8 @@ struct Spells {
     /// The frame's lasting spells (spellCastByPlayer): the cancelled finished,
     /// the gone forgotten, each updated, ended at its end or when its update says so.
     void updateLasting();
+    /// A map change's pass over them, on the old map: each cancelled one's end run.
+    void finishCancelled();
     /// The lasting spells `caster` cast of `spell` (any summoning for a summoning) cancelled
     /// (spellCancelDurSpell).
     void cancelLasting(std::uint32_t spell, const ServerObject& caster);
@@ -276,6 +278,8 @@ std::uint32_t phonemeSpell(const things::ThingDb& things, const std::vector<std:
 /// (MSG_FX_DURATION_SPELL 0x9E: Plasma 8, Charm 9, Chain Lightning's bolts 10, Lightning 11,
 /// Drain Mana 12, Greater Heal 13), and it goes at the next pass.
 void cancelDurationSpell(World& world, DurationSpell& s);
+/// The lasting spells a map change ends, cancelled: all, but a solo game's on a player.
+void cancelSpellsForMapChange(World& world);
 /// A ray spell's beam shown (`start`) or taken away between its caster and `to`
 /// (MSG_FX_DURATION_SPELL 0x9E: Plasma 1, Charm 2, a chain bolt 3, Lightning 4, Drain Mana 5,
 /// Greater Heal 6 (from its target); +7 to stop).

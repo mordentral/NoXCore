@@ -26,6 +26,7 @@
 #include "noxcore/server/walls.hpp"
 #include "noxcore/things/monster_db.hpp"
 #include "noxcore/things/object_class.hpp"
+#include "noxcore/util/bytes.hpp"
 #include "noxcore/util/random.hpp"
 #include "noxcore/util/x87.hpp"
 
@@ -38,6 +39,8 @@ namespace nox::server {
 namespace {
 
 namespace oc = things::ObjectClass;
+using util::hi;
+using util::lo;
 using util::X87;
 
 constexpr float kSlopeLow = std::bit_cast<float>(0x3ED37A5Fu);  // (0.41291326: about tan 22.5)
@@ -1224,9 +1227,13 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
 
 void Fight::shieldTakes(ServerObject& t, int& dmg, int type, ServerObject* by)
 {
-    // unitShieldReduceDamage: its sound first (0x83). (The shield's flash,
-    // netSendShieldFx: not yet.)
+    // unitShieldReduceDamage: its sound first (0x83), then its flash (netSendShieldFx,
+    // MSG_FX_SHIELD 0x80): the 8-way of the blow's side, from who struck to it; its own facing
+    // without one.
     playSound(world, 0x83, t);
+    const int way = by ? directionOf((X87(t.x) - by->x).f(), (X87(t.y) - by->y).f()) : static_cast<std::int16_t>(t.direction);
+    const auto [gx, gy] = gridDirection(way);
+    world.broadcasts().push_back({{0x80, lo(t.extent), hi(t.extent), static_cast<std::uint8_t>(gy * 3 + 4 + gx)}, false, 0});
     if (static_cast<int>(t.health) <= dmg) {
         // Through it: left on 2, unless a raised shield faces the blow.
         if (!t.player || t.player->state != 0x10 || !by || !(facingSides(t.x, t.y, t.direction, by->x, by->y) & 1)) {

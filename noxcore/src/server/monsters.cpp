@@ -3483,8 +3483,8 @@ bool Monsters::castOffensive(ServerObject& o, ServerObject& enemy)
 bool Monsters::castHold(ServerObject& o, ServerObject& enemy)
 {
     // mobCastRelated2: one at random; a summons (spells 0x4B-0x72) only while it
-    // isn't summoning already and has room (checkSummonedCreaturesLimit: with the
-    // summons; none for now), else another draw (none at all when every one's a summons).
+    // isn't summoning already and has room (checkSummonedCreaturesLimit), else
+    // another draw (none at all when every one's a summons).
     auto& m = *o.monster;
     if (!mayCast(o, m.spellAt[3], fight.frame)) {
         return false;
@@ -3497,7 +3497,10 @@ bool Monsters::castHold(ServerObject& o, ServerObject& enemy)
     const bool all = std::all_of(list.begin(), list.end(), summons);
     for (;;) {
         const std::uint32_t s = list[static_cast<std::size_t>(nox::util::uniform_int_distribution<int>(0, static_cast<int>(list.size()) - 1)(fight.rng))];
-        if (!summons(s)) {
+        const auto summoning = [&] {
+            return std::ranges::any_of(fight.world.durationSpells(), [&](const DurationSpell& d) { return summons(d.spell) && d.caster == o.extent; });
+        };
+        if (!summons(s) || (!summoning() && fight.things && roomFor(fight.world, *fight.things, o, static_cast<int>(s) - 0x4A))) {
             castAt(o, s, enemy);
             m.spellAt[3] = fight.frame + static_cast<std::uint32_t>(nox::util::uniform_int_distribution<int>(m.spellDelays[6], m.spellDelays[7])(fight.rng));
             return true;

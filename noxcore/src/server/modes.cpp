@@ -1746,7 +1746,9 @@ void setupMode(Fight& fight, std::uint32_t mapFlags, std::uint32_t chosen)
             for (auto& [extent, o] : world.objects()) {
                 if ((o.classes & oc::Flag) && o.team != 0) {
                     if (ServerTeam* t = teamById(world, o.team)) {
-                        t->base = o.extent; // (its colour from the flag's: not yet)
+                        // (teamAssignFlags: the team takes its flag's colour)
+                        t->color = static_cast<std::uint8_t>(flagColor(o, fight.modifiers));
+                        t->base = o.extent;
                     }
                 }
             }

@@ -23,6 +23,7 @@
 #include "noxcore/server/quest.hpp"
 #include "noxcore/server/solo.hpp"
 #include "noxcore/server/solo_save.hpp"
+#include "noxcore/server/spells.hpp"
 #include "noxcore/server/teleport.hpp"
 #include "noxcore/server/trade.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -326,11 +327,16 @@ std::vector<std::uint32_t> Server::leaveOldMap(World* old)
     };
     std::vector<std::uint32_t> kept;
     Fight f{*old, rng_, clock_.frame(), &things_, options_.modifiers};
+    // (mapSwitchLevel: the lasting spells cancelled, then the thaws and trades; their ends run in
+    // its loop's pass, after the new things' one: a Shield's enchantment off, a summoning's ghost
+    // gone, a staff no longer casting.)
+    cancelSpellsForMapChange(*old);
     mapChangeTrades(f);
     // (mapSwitchLevel's loop: the new things' pass, unitsNewAddToList, ahead of each sweep.)
     // What was made since the last pass goes on the lists and into the motion first, so what
     // of it stays has its place there as the rest does (below).
     queueNewObjects(*old);
+    Spells{*old, things_, options_.modifiers, rng_, clock_.frame()}.finishCancelled();
     kept = keptOf(*old); // (what the trades gave back among it)
     // What doesn't stay is freed (all of it marked deleted
     // first): what it owns passed up to its owner (unitTransferSlaves: past
@@ -516,9 +522,8 @@ void Server::moveKept(World* old, const std::vector<std::uint32_t>& kept,
     // the switch.)
     carry_.keys_ = renumbered;
     carryLinks(world_, carried); // (the teams' members, bases and crowns, the level-up's player and object, the save's exit)
-    // The lasting spells: a solo game's on a player go on (their links carried;
-    // one already cancelled too: its end runs at the next pass), the rest are over. (The ends of
-    // those the exe cancels here aren't run: not yet.)
+    // The lasting spells: a solo game's on a player go on (their links carried); the rest ended
+    // on the old map (leaveOldMap).
     if (world_.gameFlags & GameFlag::Solo) {
         for (const DurationSpell& s : old->durationSpells()) {
             const ServerObject* t = s.target ? old->byExtent(s.target) : nullptr;
