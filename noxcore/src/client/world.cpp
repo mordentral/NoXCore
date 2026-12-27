@@ -327,6 +327,10 @@ Drawable& World::upsert(std::uint16_t netCode, std::uint16_t typeId, std::int32_
     // An update takes back a word of shadows and its pending expiry (the marks it set stay).
     d.fade.told = false;
     d.fade.expireAt = 0;
+    // (Its fractions stay while it's told the same whole place: at rest where it stopped.)
+    if (x != d.x || y != d.y) {
+        d.parts = 0;
+    }
     d.x = x;
     d.y = y;
     if (!created && (x != d.prevX || y != d.prevY)) {

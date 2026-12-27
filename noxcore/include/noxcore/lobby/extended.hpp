@@ -208,7 +208,12 @@ struct ClientSecret {
 ///      sent as kind 14, over strings.patch's), with its game data before the first map
 ///      (kModSoundLevel); a game that has them lets in no NoX Core client below 19 and no stock
 ///      client
-inline constexpr std::uint16_t kClientLevel = 19;
+///  20  places with their fractions (MSG_NOXCPP_SUBSTEP's records with a byte of fractions, marked in
+///      its substeps byte: net/messages.hpp), sent only to a client of level 20 or above; any other
+///      gets whole units, as before
+inline constexpr std::uint16_t kClientLevel = 20;
+/// The client level that reads places with their fractions (kClientLevel's list, 20).
+inline constexpr std::uint16_t kExactPlacesLevel = 20;
 /// The client level that reads a mod's own sounds and per-language texts with its game data
 /// (kClientLevel's list, 19): a game that has them lets in none below it.
 inline constexpr std::uint16_t kModSoundLevel = 19;

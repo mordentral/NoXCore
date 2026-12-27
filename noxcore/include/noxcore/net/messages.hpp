@@ -268,7 +268,11 @@ enum class Op : std::uint8_t {
     /// noxcpp's own (S->C, only to a client that identified itself: lobby/extended.hpp): the
     /// important objects' positions at a substep between frames. u8 substep k (1..m-1), u8 m,
     /// u8 count, u16 the frame it follows (its low 16 bits), then count x {u16 net code, u16 x,
-    /// u16 y}. A stock client never gets one.
+    /// u16 y}. With kExactPlaces set in m each record goes on with a u8, the fractions in 16ths
+    /// (x's low, y's high nibble; client level 20). Substep 0 is the frame itself, after its update
+    /// stream in the same datagram: with kExactPlaces its records are {u16 net code, u8 fractions}
+    /// alone, the whole units being the stream's (our own unit's odd ones, which the stream's
+    /// header drops: kOddX and kOddY). A stock client never gets one.
     NoxcppSubstep = 0xF2,
     /// noxcpp's own map vote (both ways, identified clients only: server/map_vote.hpp): u8 sub,
     /// u16 the rest's length, the rest.
@@ -303,6 +307,19 @@ enum class Op : std::uint8_t {
     /// u16 the rest's length, the rest.
     NoxcppGameData = 0xF9,
 };
+
+/// MSG_NOXCPP_SUBSTEP's bit in its substeps byte: the records carry fractions.
+inline constexpr std::uint8_t kExactPlaces = 0x80;
+/// (Substep 0 with fractions: the player's own whole x, y is one past the stream header's.)
+inline constexpr std::uint8_t kOddX = 0x40;
+inline constexpr std::uint8_t kOddY = 0x20;
+/// What of that byte is the substeps a frame.
+inline constexpr std::uint8_t kSubstepsMask = 0x1F;
+/// The bytes of one of its records, by its substep and substeps bytes.
+constexpr std::size_t substepRecordSize(std::uint8_t substep, std::uint8_t substeps) noexcept
+{
+    return (substeps & kExactPlaces) ? (substep == 0 ? 3 : 7) : 6;
+}
 
 /// The first of noxcpp's own opcodes (MSG_NOXCPP_*, and any after them): the 1.2b client's
 /// decoder has no case from here on (its default ends the datagram, what follows lost), so none

@@ -274,6 +274,8 @@ struct HeadlessClient::DecodeState {
     std::string mapName;
     std::uint32_t mapCrc = 0;
     std::optional<std::pair<int, int>> position;
+    std::uint8_t positionParts = 0;
+    bool exactPlaces = false;
     std::uint32_t snapshots = 0, frameUpdates = 0, lateUpdates = 0;
     double substep = 0;
     int substepsPerFrame = 1;
@@ -327,6 +329,8 @@ std::shared_ptr<const HeadlessClient::DecodeState> HeadlessClient::saveDecodeSta
     s->mapName = mapName_;
     s->mapCrc = mapCrc_;
     s->position = position_;
+    s->positionParts = positionParts_;
+    s->exactPlaces = exactPlaces_;
     s->snapshots = snapshots_;
     s->frameUpdates = frameUpdates_;
     s->lateUpdates = lateUpdates_;
@@ -368,6 +372,8 @@ void HeadlessClient::restoreDecodeState(const DecodeState& s)
     mapName_ = s.mapName;
     mapCrc_ = s.mapCrc;
     position_ = s.position;
+    positionParts_ = s.positionParts;
+    exactPlaces_ = s.exactPlaces;
     snapshots_ = s.snapshots;
     frameUpdates_ = s.frameUpdates;
     lateUpdates_ = s.lateUpdates;
@@ -1318,6 +1324,7 @@ void HeadlessClient::handlePayload(std::span<const std::uint8_t> payload)
                     ++lateUpdates_;
                 } else {
                     position_ = std::pair{stream.header.x, stream.header.y};
+                    positionParts_ = 0;
                     substep_ = 0; // (a frame's update: whole)
                     ++snapshots_;
                     ++frameUpdates_;
@@ -1421,20 +1428,43 @@ void HeadlessClient::handleMessage(std::span<const std::uint8_t> m, std::uint32_
         // noxcpp's (we asked: LiveSession's extended query): the important objects at substep k
         // of m after the frame we're at; one for another frame (late, or early) is let go.
         // Layout: k +1, m (substeps a frame) +2, count +3, the frame's low 16 bits +4, then count
-        // records of {u16 net code, u16 x, u16 y} from +6.
+        // records of {u16 net code, u16 x, u16 y} from +6, each with a byte of fractions after
+        // them when m says so.
         const int k = m[1];
         const int count = m[3];
-        const int per = m[2];
+        const int per = m[2] & net::kSubstepsMask;
+        const bool exact = (m[2] & net::kExactPlaces) != 0;
+        const std::size_t record = net::substepRecordSize(m[1], m[2]);
+        if (m.size() < 6 + record * static_cast<std::size_t>(count)) {
+            break;
+        }
+        const auto place = [&](std::uint16_t nc, int x, int y, std::uint8_t parts) {
+            if (world_.setSubstepPosition(nc, x, y, parts) && nc == netCode_ && position_) {
+                position_ = std::pair{x, y}; // (the camera's on us)
+                positionParts_ = parts;
+            }
+        };
         if (k == 0) {
             // Substep 0: the frame itself, after its stream (same datagram): our own unit at its
-            // whole place, where the stream's header put it at an even one. A correction of the
-            // frame just taken, not a snapshot of its own.
-            if (u16At(m, 4) == static_cast<std::uint16_t>(frame_) && count >= 1 && m.size() >= 12) {
-                const std::uint16_t nc = u16At(m, 6);
-                const int x = u16At(m, 8);
-                const int y = u16At(m, 10);
-                if (nc == netCode_ && world_.setSubstepPosition(nc, x, y) && position_) {
-                    position_ = std::pair{x, y};
+            // whole place, where the stream's header put it at an even one, and with fractions
+            // those the stream moved too. A correction of the frame just taken, not a snapshot
+            // of its own.
+            if (u16At(m, 4) == static_cast<std::uint16_t>(frame_)) {
+                exactPlaces_ = exact;
+                for (int i = 0; i < count; ++i) {
+                    const std::size_t at = 6 + record * static_cast<std::size_t>(i);
+                    const std::uint16_t nc = u16At(m, at);
+                    if (!exact) {
+                        if (nc == netCode_) {
+                            place(nc, u16At(m, at + 2), u16At(m, at + 4), 0);
+                        }
+                    } else if (nc == netCode_ && position_) {
+                        // (The stream's header has us at even units.)
+                        place(nc, (position_->first & ~1) + ((m[2] & net::kOddX) ? 1 : 0),
+                              (position_->second & ~1) + ((m[2] & net::kOddY) ? 1 : 0), m[at + 2]);
+                    } else if (const Drawable* d = world_.drawable(nc)) {
+                        place(nc, d->x, d->y, m[at + 2]);
+                    }
                 }
             }
             break;
@@ -1443,13 +1473,8 @@ void HeadlessClient::handleMessage(std::span<const std::uint8_t> m, std::uint32_
             break;
         }
         for (int i = 0; i < count; ++i) {
-            const std::size_t at = 6 + 6 * static_cast<std::size_t>(i);
-            const std::uint16_t nc = u16At(m, at);
-            const int x = u16At(m, at + 2);
-            const int y = u16At(m, at + 4);
-            if (world_.setSubstepPosition(nc, x, y) && nc == netCode_ && position_) {
-                position_ = std::pair{x, y}; // (the camera's on us)
-            }
+            const std::size_t at = 6 + record * static_cast<std::size_t>(i);
+            place(u16At(m, at), u16At(m, at + 2), u16At(m, at + 4), exact ? m[at + 6] : std::uint8_t{0});
         }
         substep_ = static_cast<double>(k) / per;
         substepsPerFrame_ = per;

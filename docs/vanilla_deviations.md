@@ -762,7 +762,11 @@ each identified client where those it knows are (MSG_NOXCPP_SUBSTEP 0xF2: the su
 the objects' net codes and positions, unreliable), which noxsdl blends in at frame + k/m. One
 goes every substep, the header alone when nothing it knows moved, so the client's clock keeps the
 rate (Smooth Network then waits about half a frame, not one and a half: measured 17-21 ms at
-120 Hz against 49 ms at 30, hosting locally). Every game noxsdl hosts (solo and Solo
+120 Hz against 49 ms at 30, hosting locally). A client of level 20 or
+above is told these places with their fractions (16ths of a unit: a byte more a record), and with each frame's
+update its own unit's and those the update moved: drawn from whole units, a walk wobbled to either
+side of its line and a stop was pulled onto the unit. The rules on both sides go by the whole units
+as ever, and a stock client's bytes are the stock server's. Every game noxsdl hosts (solo and Solo
 Quest too) runs at the setting, 60 unless it's changed.
 noxsdl's own host runs on its own thread (LocalHost: each millisecond, the substeps as they're
 due): at 60 fps a 120 Hz host had sent its substeps in pairs every 16.7 ms; now about every

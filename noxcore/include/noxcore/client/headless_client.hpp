@@ -445,6 +445,17 @@ public:
     }
     /// Camera position from the last update stream (the followed object, normally us).
     std::optional<std::pair<int, int>> position() const noexcept { return position_; }
+    /// The same with its fractions, for drawing (a noxcpp server's exact places; whole from any other).
+    std::optional<std::pair<float, float>> exactPosition() const noexcept
+    {
+        if (!position_) {
+            return std::nullopt;
+        }
+        return std::pair{static_cast<float>(position_->first) + static_cast<float>(positionParts_ & 15) / 16.0f,
+                         static_cast<float>(position_->second) + static_cast<float>(positionParts_ >> 4) / 16.0f};
+    }
+    /// Whether the server sends places with their fractions.
+    bool exactPlaces() const noexcept { return exactPlaces_; }
     /// Update streams applied so far: it changes whenever the world gets a new snapshot (one per
     /// server frame the server sends us), for renderers that interpolate between them.
     std::uint32_t snapshotCount() const noexcept { return snapshots_; }
@@ -714,6 +725,8 @@ private:
     std::uint16_t netCode_ = 0;
     std::string mapName_;
     std::optional<std::pair<int, int>> position_;
+    std::uint8_t positionParts_ = 0; ///< (exactPosition's fractions: Drawable::parts)
+    bool exactPlaces_ = false;
     std::uint32_t snapshots_ = 0;
     std::uint32_t frameUpdates_ = 0; ///< (frameUpdateCount)
     std::uint32_t lateUpdates_ = 0;  ///< (lateUpdateCount)

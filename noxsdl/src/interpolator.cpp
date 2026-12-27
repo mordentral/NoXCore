@@ -259,11 +259,9 @@ void Interpolator::update(const nox::client::HeadlessClient& client, double nowM
         Snapshot s;
         s.serverFrame = client.frameTime();
         minDelay_ = 1.0 / std::max(1, client.substepsPerFrame());  // one snapshot's interval, in frames
-        if (const auto c = client.position()) {
-            s.camera = std::pair{static_cast<float>(c->first), static_cast<float>(c->second)};
-        }
+        s.camera = client.exactPosition();
         for (const auto& [netCode, d] : client.world().drawables()) {
-            s.positions[netCode] = {static_cast<float>(d.x), static_cast<float>(d.y), static_cast<float>(d.z)};
+            s.positions[netCode] = {d.exactX(), d.exactY(), static_cast<float>(d.z)};
         }
         averageSelf(s);
         // Server frames only go forward; a stale or repeated stamp replaces the newest entry,
@@ -367,7 +365,7 @@ double Interpolator::targetDelayMs() const
 
 Interpolator::Position Interpolator::position(std::uint16_t netCode, const nox::client::Drawable& d) const
 {
-    const Position latest{static_cast<float>(d.x), static_cast<float>(d.y), static_cast<float>(d.z)};
+    const Position latest{d.exactX(), d.exactY(), static_cast<float>(d.z)};
     if (predicting() && netCode == predictor_.netCode()) {
         const SDL_FPoint p = predictor_.position();
         return {p.x, p.y, latest.z};

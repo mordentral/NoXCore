@@ -1064,6 +1064,16 @@ void sendOwedReports(net::ServerTransport& transport, std::uint8_t peer, World& 
     }
 }
 
+/// What the update stream's whole units (truncated: the FPU's chop mode) leave off an object's
+/// place, in 16ths: x's in the low nibble, y's in the high one.
+std::uint8_t placeParts(const ServerObject& o)
+{
+    const auto part = [](float at) {
+        return static_cast<unsigned>(std::clamp((at - static_cast<float>(static_cast<std::int32_t>(at))) * 16.0f, 0.0f, 15.0f));
+    };
+    return static_cast<std::uint8_t>(part(o.x) | part(o.y) << 4);
+}
+
 } // namespace
 
 // In order: the magic walls, its own height, the objects in view into the update stream, the
@@ -1529,9 +1539,22 @@ void GameHost::updatePlayer(HostedPlayer& p)
     // the client takes both before it draws. Without it the frame said one place and the substeps
     // between frames another (a unit apart), a back and forth at a stop and an uneven run. A stock
     // client's datagram is as GAME.EXE sends it.
+    // One that reads fractions (kExactPlacesLevel) is told it each frame, and after it where those
+    // the stream moved are, as far as the datagram has room: drawn from whole units, a walk wobbles
+    // to either side of its line and a stop is pulled onto the unit.
     std::vector<std::uint8_t>& exact = scratch.exact;
     exact.clear();
-    if (!observing && transport_.identified(p.peer) && ((self.x | self.y) & 1u)) {
+    const bool parts = transport_.clientLevel(p.peer) >= lobby::kExactPlacesLevel;
+    if (parts) {
+        exact.assign({static_cast<std::uint8_t>(net::Op::NoxcppSubstep), 0,
+                      static_cast<std::uint8_t>(server_.lastMultiplier() | net::kExactPlaces), 0, static_cast<std::uint8_t>(frame),
+                      static_cast<std::uint8_t>(frame >> 8)});
+        if (!observing) {
+            exact[2] |= static_cast<std::uint8_t>(((self.x & 1u) ? net::kOddX : 0u) | ((self.y & 1u) ? net::kOddY : 0u));
+            exact.insert(exact.end(), {static_cast<std::uint8_t>(self.netCode), static_cast<std::uint8_t>(self.netCode >> 8), placeParts(*unit)});
+            ++exact[3];
+        }
+    } else if (!observing && transport_.identified(p.peer) && ((self.x | self.y) & 1u)) {
         exact.assign({static_cast<std::uint8_t>(net::Op::NoxcppSubstep), 0, static_cast<std::uint8_t>(server_.lastMultiplier()), 1,
                       static_cast<std::uint8_t>(frame), static_cast<std::uint8_t>(frame >> 8),
                       static_cast<std::uint8_t>(self.netCode), static_cast<std::uint8_t>(self.netCode >> 8),
@@ -1564,6 +1587,18 @@ void GameHost::updatePlayer(HostedPlayer& p)
         }
     }
     append(payload, notices);
+    if (parts) {
+        for (std::size_t i = 0; i < recordOf.size() && exact[3] < 100; ++i) {
+            if (payload.size() + exact.size() + net::substepRecordSize(0, net::kExactPlaces) > 1000) {
+                break;
+            }
+            // (The important ones: players, monsters, missiles. The rest rarely move.)
+            if (const ServerObject& o = *recordOf[i].first; written[i] && o.priority == Priority::High) {
+                exact.insert(exact.end(), {static_cast<std::uint8_t>(o.extent), static_cast<std::uint8_t>(o.extent >> 8), placeParts(o)});
+                ++exact[3];
+            }
+        }
+    }
     append(payload, exact);
     if (!transport_.sendUnreliable(p.peer, payload)) {
         // (No room for the datagram: none of its records went.)
@@ -3837,9 +3872,11 @@ void GameHost::sendSubstep()
         }
         const std::uint32_t frame = server_.clock().frame();
         // MSG_NOXCPP_SUBSTEP: {op, substep, substeps a frame, count, u16 frame}, then {u16 code, u16 x,
-        // u16 y} for each object.
+        // u16 y} for each object, and its fractions to a client that reads them.
+        const bool parts = transport_.clientLevel(peer) >= lobby::kExactPlacesLevel;
         const std::array<std::uint8_t, 6> header = {static_cast<std::uint8_t>(net::Op::NoxcppSubstep), static_cast<std::uint8_t>(k),
-                                                    static_cast<std::uint8_t>(m), 0, static_cast<std::uint8_t>(frame),
+                                                    static_cast<std::uint8_t>(m | (parts ? net::kExactPlaces : 0)), 0,
+                                                    static_cast<std::uint8_t>(frame),
                                                     static_cast<std::uint8_t>(frame >> 8)};
         std::vector<std::uint8_t>& msg = updateScratch_.substep; // (its storage kept: this runs up to 120 times a second a client)
         msg.assign(header.begin(), header.end());
@@ -3867,6 +3904,9 @@ void GameHost::sendSubstep()
             const auto y = static_cast<std::uint16_t>(static_cast<std::int32_t>(o->y));
             msg.insert(msg.end(), {static_cast<std::uint8_t>(extent), static_cast<std::uint8_t>(extent >> 8), static_cast<std::uint8_t>(x),
                                    static_cast<std::uint8_t>(x >> 8), static_cast<std::uint8_t>(y), static_cast<std::uint8_t>(y >> 8)});
+            if (parts) {
+                msg.push_back(placeParts(*o));
+            }
             if (++msg[3] == 100) {  // (at most 100 objects a datagram)
                 flush(false);
             }
