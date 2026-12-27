@@ -44,6 +44,9 @@ bool shadowOfCaster(const TypeArt& art, ThingArt& types, SpriteCache& sprites);
 /// One whose picture is nothing else, so that it isn't drawn at all. (A standing stone's has the grass
 /// round the stone's foot as well: DruidRockShadow1.)
 bool onlyCastersShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites);
+/// Whether, with dynamic shadows, its pictures go without the shadow painted into them: it casts its own, is one's that does,
+/// or is a lamp on a wall, which throws none in its own light.
+bool losesPaintedShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites);
 
 class LightOccluders {
 public:

@@ -876,3 +876,6 @@ use RedElevator images
 use WhiteElevator images
 whole Elevator images
 whole WhiteElevator images
+
+# A wall lamp's shadow down the wall, pure black (issue #127).
+use VictorianLantern2 animation

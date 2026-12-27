@@ -972,7 +972,7 @@ void MapView::sightBlockers(std::vector<SightMap::Blocker>& out, const std::set<
 
 bool MapView::goesWithoutShadow(const Object& o, SpriteCache& sprites) const
 {
-    return withoutShadows_ && o.look == 0 && (castsShadow(*o.art, sprites) || shadowOfCaster(*o.art, *art_, sprites));
+    return withoutShadows_ && o.look == 0 && losesPaintedShadow(*o.art, *art_, sprites);
 }
 
 std::int32_t MapView::pictureOf(const Object& o, const nox::things::ImageRef& ref, SpriteCache& sprites) const

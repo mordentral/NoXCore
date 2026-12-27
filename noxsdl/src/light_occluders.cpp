@@ -144,6 +144,12 @@ bool onlyCastersShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites
     return shadowOfCaster(art, types, sprites) && !(art.still && sprites.hasPaintedShadow(sprites.indexOf(*art.still)));
 }
 
+bool losesPaintedShadow(const TypeArt& art, ThingArt& types, SpriteCache& sprites)
+{
+    const bool wallLamp = art.airborne && (art.classes & oc::Light) && (art.classes & oc::Immobile);
+    return wallLamp || castsShadow(art, sprites) || shadowOfCaster(art, types, sprites);
+}
+
 const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const TypeArt& art, bool fallen)
 {
     const auto [it, fresh] = (fallen ? fallen_ : shapes_).try_emplace(&art);
