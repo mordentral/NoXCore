@@ -25,4 +25,7 @@ std::vector<MipLevel> mipChain(const std::vector<std::uint8_t>& rgba, int width,
 std::vector<std::vector<std::uint8_t>> encodeBc7Chain(const std::vector<std::uint8_t>& rgba, int width, int height,
                                                       float rdoLambda);
 
+/// One picture's blocks (encodeBc7Chain's work a level), any size: rounded up to whole blocks.
+std::vector<std::uint8_t> encodeBc7Level(const std::vector<std::uint8_t>& rgba, int width, int height, float rdoLambda);
+
 } // namespace videotools

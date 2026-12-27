@@ -101,6 +101,9 @@ void InputConfigWindow::close(bool save)
                 if (r.keys[0] != m.key) {
                     modKeys.emplace_back(m.setting, r.keys[0]);
                 }
+                if (m.apart && r.keys[1] != m.apart->key2) {
+                    modKeys.emplace_back(m.apart->setting2, r.keys[1]);
+                }
                 continue;
             }
             for (const int k : {1, 0}) {
@@ -147,7 +150,16 @@ std::string InputConfigWindow::keyTitle(std::optional<std::uint32_t> code) const
     return {};
 }
 
-void InputConfigWindow::fill(const nox::config::Config& config)
+const modkeys::Row::Apart* InputConfigWindow::apart(const Row& r) const
+{
+    if (r.mod < 0) {
+        return nullptr;
+    }
+    const auto& a = modRows_[static_cast<std::size_t>(r.mod)].apart;
+    return a ? &*a : nullptr;
+}
+
+void InputConfigWindow::fill(const nox::config::Config& config, bool usual)
 {
     // every control but ToggleQuitMenu, in the table's order, with the first keys of
     // its first two bindings (a second the same as the first shows empty).
@@ -174,9 +186,14 @@ void InputConfigWindow::fill(const nox::config::Config& config)
         Row r;
         r.mod = static_cast<int>(i);
         r.keys[0] = modRows_[i].key;
+        const modkeys::Row::Apart* own = apart(r);
+        if (own) {
+            r.keys[0] = usual ? own->usual[0] : r.keys[0];
+            r.keys[1] = usual ? own->usual[1] : own->key2;
+        }
         // (A key the game's rows hold, the player's own since: theirs.)
         for (const Row& other : rows_) {
-            if (other.mod < 0 && r.keys[0] && (other.keys[0] == r.keys[0] || other.keys[1] == r.keys[0])) {
+            if (!own && other.mod < 0 && r.keys[0] && (other.keys[0] == r.keys[0] || other.keys[1] == r.keys[0])) {
                 r.keys[0].reset();
             }
         }
@@ -235,7 +252,7 @@ void InputConfigWindow::showRows()
             const modkeys::Row& m = modRows_[static_cast<std::size_t>(r.mod)];
             titles->lines.push_back({m.title, titles->textColor});
             first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
-            second->lines.push_back({m.pad, second->textColor});
+            second->lines.push_back({m.apart ? keyTitle(r.keys[1]) : m.pad, second->textColor});
         } else {
             titles->lines.push_back({gui_.text("bindevent:" + r.control), titles->textColor});
             first->lines.push_back({keyTitle(r.keys[0]), first->textColor});
@@ -269,8 +286,12 @@ void InputConfigWindow::assign(std::uint32_t code)
     if (!capture_) {
         return;
     }
-    // The key leaves every other cell, then goes in this one.
+    // The key leaves every other cell (of the 3D view's, or of the rest), then goes in this one.
+    const bool own = apart(rows_[static_cast<std::size_t>(capture_->second)]) != nullptr;
     for (Row& r : rows_) {
+        if ((apart(r) != nullptr) != own) {
+            continue;
+        }
         for (auto& k : r.keys) {
             if (k == code) {
                 k.reset();
@@ -311,7 +332,7 @@ bool InputConfigWindow::onMessage(int message, gui::Window& from)
         return true;
     case kDefaults:
         if (const auto c = readFile("default.cfg")) {
-            fill(*c);
+            fill(*c, true);
         }
         return true;
     case kBack:
@@ -364,19 +385,21 @@ void InputConfigWindow::handleEvent(const SDL_Event& event, int width, int heigh
         return;
     }
     if (capture_) {
-        // the next key or button goes in the cell; Escape leaves it.
+        // the next key or button goes in the cell; Escape leaves it. (Left Alt frees the mouse in the
+        // 3D view, so it's none of that view's keys, and a wheel step can't be held.)
+        const modkeys::Row::Apart* own = apart(rows_[static_cast<std::size_t>(capture_->second)]);
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
             if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
                 cancelCapture();
             } else if (const auto code = InputBindings::keyCode(event.key.scancode);
-                       code && nox::config::findKey(*code)) {
+                       !(own && event.key.scancode == SDL_SCANCODE_LALT) && code && nox::config::findKey(*code)) {
                 assign(*code);
             }
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             if (const auto code = InputBindings::mouseCode(event.button.button)) {
                 assign(*code);
             }
-        } else if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0) {
+        } else if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !(own && own->held)) {
             assign(event.wheel.y > 0 ? nox::config::kWheelUp : nox::config::kWheelDown);
         }
         return;

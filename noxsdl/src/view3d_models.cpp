@@ -165,6 +165,18 @@ const ModelPack::Entry* ModelPack::find(const std::string& name) const
     return it != entries_.end() ? &it->second : nullptr;
 }
 
+bool ModelPack::linear(std::uint32_t index) const
+{
+    for (const Mesh& m : meshes_) {
+        for (const Part& p : m.parts) {
+            if (p.texture == index) {
+                return p.linear;
+            }
+        }
+    }
+    return true;
+}
+
 SDL_Texture* ModelPack::texture(SDL_Renderer* renderer, std::uint32_t index)
 {
     if (index >= textures_.size() || failed_[index]) {

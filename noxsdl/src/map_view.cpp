@@ -287,6 +287,7 @@ void MapView::loadObjects(const nox::map::MapFile& map)
     const nox::things::ModifierDb& modifiers = *modifiers_;
     const ObjectSet objectSet = objectSet_;
     doorWalls_.reset();
+    waysOut_.clear();
     openSky_.reset();
     lamplight_.reset();
     // Top-level objects only: inventory records follow their owner and aren't drawn.
@@ -326,6 +327,11 @@ void MapView::loadObjects(const nox::map::MapFile& map)
             }
         }
         const TypeArt* a = art.get(name->second);
+        if (const std::uint32_t classes = def ? nox::things::thingClasses(*def) : 0;
+            (classes & (nox::things::ObjectClass::Exit | nox::things::ObjectClass::Transporter)) && (!a || !a->still)) {
+            const auto& h = xfers[root.record].header;
+            waysOut_.push_back({h.x, h.y, (classes & nox::things::ObjectClass::Exit) == 0});
+        }
         if (!a) {
             continue;
         }

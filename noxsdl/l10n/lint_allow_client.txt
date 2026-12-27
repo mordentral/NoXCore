@@ -346,5 +346,23 @@ file noxsdl/src/mod_hotkeys.hpp
 # (noxcpp) noxsdl/src/spell_set_keys.*: Select Spell Set 1-5's control and noxcore.cfg setting names and values
 file noxsdl/src/spell_set_keys.cpp
 file noxsdl/src/spell_set_keys.hpp
+# (noxcpp) noxsdl/src/view3d_keys.*: the 3D view's keys' noxcore.cfg setting names and values
+file noxsdl/src/view3d_keys.cpp
+file noxsdl/src/view3d_keys.hpp
 # (noxcpp) a replay header's build name when no release package names it (replay_file.hpp; never shown)
 noxsdl/src/game_session.cpp: "source build"
+# (noxcpp) the 3D view's: the time log's and the shadow log's lines, and its pack's names (never shown)
+noxsdl/src/view3d.cpp: "floor tiles"
+noxsdl/src/view3d.cpp: "the rest of the frame"
+noxsdl/src/view3d.cpp: "sky and ground"
+noxsdl/src/view3d.cpp: "shadow casters"
+noxsdl/src/view3d.cpp: "shadows, effects"
+noxsdl/src/view3d.cpp: "the pass"
+noxsdl/src/view3d_above.cpp: "walls from above"
+noxsdl/src/view3d_gpu.cpp: "submit the renderer's"
+noxsdl/src/view3d_gpu.cpp: "upload vertices"
+noxsdl/src/view3d_gpu.cpp: "upload models"
+noxsdl/src/view3d_gpu.cpp: "shadow maps"
+noxsdl/src/view3d_people.cpp: "Player"
+noxsdl/src/view3d_people.cpp: "Ground"
+noxsdl/src/view3d_shadows.cpp: "; a lamp at %.0f, %.0f, %.0f up, %.0f off, reaching %.0f, by %.2f"

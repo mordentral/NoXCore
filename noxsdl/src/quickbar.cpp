@@ -108,7 +108,7 @@ QuickbarState quickbarState(const App& app)
     q.multiclass = multiclass(app);
     q.bottles = app.inventory ? &app.inventory->bottles() : nullptr;
     if (app.input) {
-        q.slotKeys = &app.input->slotLabels();
+        q.slotKeys = app.view3d.active() ? &app.view3d.slotLabels() : &app.input->slotLabels();
         q.potionKeys = &app.input->potionLabels();
     }
     return q;

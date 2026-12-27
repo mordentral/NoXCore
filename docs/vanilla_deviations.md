@@ -532,7 +532,7 @@ Options switch unless noted.
   drawString puts the cell's top (Font::drawGameText). Widths are the TrueType font's.
 - **The game's text is in TrueType fonts:** with Options' Original Style Fonts (on by default)
   NoX Core's Nox-style fonts (fonts/ beside the program: the game's letters on its 9- and 15-row
-  grid, drawn smooth with Use HD Images), off Caudex Bold, with Noto Sans for the characters a face
+  grid, drawn smooth with the HD images), off Caudex Bold, with Noto Sans for the characters a face
   lacks (text.hpp, font_choice.hpp). Revert: none (the game's bitmap fonts aren't drawn).
 - **Russian fan translations are read as real Cyrillic:** their nox.csf stores each letter's
   Windows-1251 byte as the code point (U+00C0-U+00FF) and their .fnt files draw Cyrillic there; the

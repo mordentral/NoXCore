@@ -77,7 +77,7 @@ void DynamicLighting::clear()
     autoAmbient.clear();
 }
 
-bool dynamicShadowsOn(const App& app) { return app.lighting && app.light.perPixel() && app.light.shadows() && !app.view3d.active(); }
+bool dynamicShadowsOn(const App& app) { return app.lighting && app.light.perPixel() && app.light.shadows() && !app.view3d.drawsWorld(); }
 
 Rgb dynamicAmbient(App& app, Rgb map)
 {

@@ -230,6 +230,11 @@ SDL_Event scriptedMouseEvent(const App::ScriptedMouse& m)
         e.motion.y = m.y;
         return e;
     }
+    if (m.action == 9) {
+        e.type = SDL_EVENT_MOUSE_WHEEL;
+        e.wheel.y = m.y;
+        return e;
+    }
     e.type = m.action % 2 == 1 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
     e.button.button = m.action >= 3 ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
     e.button.down = m.action % 2 == 1;
@@ -352,6 +357,9 @@ void runGameTests(App& app, bool inGame)
         } else {
             SDL_Event e = scriptedMouseEvent(m);
             SDL_PushEvent(&e);
+            if (m.action == 9) {
+                app.testMouse.reset(); // (the mouse left where it was)
+            }
         }
     }
     if (inGame) {

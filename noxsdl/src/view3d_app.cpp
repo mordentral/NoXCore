@@ -1,52 +1,136 @@
 // The 3D view's place in noxsdl's frame (view3d_app.hpp).
 #include "view3d_app.hpp"
-#include "exe_dir.hpp"
 
 #include "app.hpp"
+#include "dynamic_lighting.hpp"
 #include "input.hpp"
+#include "pad/pad_play.hpp"
+#include "pad/pad_remap.hpp"
+#include "minimap.hpp"
+#include "noxcore/modes/script/script_ui.hpp"
+
+#include <cmath>
+#include <numbers>
 
 namespace noxsdl {
 
-void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite> extra,
-                 const std::set<std::uint32_t>& liveCodes, const SightMap* sight)
+namespace {
+
+// The weather the place has, for the sky: a script mode's (WeatherFx's reading of it), or the console's.
+View3D::Frame::Air airOf(const App& app)
 {
-    // The 3D model pack (models3d.nxm), looked for once: beside noxcore.exe, else in the game folder.
-    static bool modelPackLooked = false;
-    if (!modelPackLooked) {
-        modelPackLooked = true;
-        const auto exeDir = exeFolder();
-        const std::filesystem::path candidates[2] = {
-            exeDir.empty() ? exeDir : exeDir / "models3d.nxm",
-            app.gameDir / "models3d.nxm"};
-        app.view3d.findModelPack(candidates);
+    namespace wx = nox::modes::script::weather;
+    static const wx::Told kNone{};
+    const wx::Told* from = app.live && app.scriptUi ? &app.scriptUi->weather() : &kNone;
+#ifndef NOX_NO_TEST_COMMANDS
+    if (app.weatherTest) {
+        from = &*app.weatherTest;
     }
-    // The ring under what the crosshair is on, on its floor (only while it aims).
-    app.view3d.setRing(app.view3d.looking() ? hoverRing(app) : std::nullopt);
+#endif
+    const wx::Told& told = *from;
+    View3D::Frame::Air air;
+    air.serial = told.serial;
+    if (app.weatherEffects == static_cast<int>(WeatherFx::Level::Off)) {
+        return air;
+    }
+    air.fade = static_cast<float>(told.fade) / 30;
+    const float much = static_cast<float>(told.state.strength) / 255;
+    sky::Weather& w = air.weather;
+    w.rain = told.state.kind == wx::Kind::Rain || told.state.kind == wx::Kind::Storm ? much : 0.0f;
+    w.storm = told.state.kind == wx::Kind::Storm ? much : 0.0f;
+    w.snow = told.state.kind == wx::Kind::Snow ? much : 0.0f;
+    w.fog = told.state.kind == wx::Kind::Fog ? much : 0.0f;
+    // (Clockwise from north, as the map lies.)
+    const float way = static_cast<float>(told.state.windAngle) / 65536 * 2 * std::numbers::pi_v<float>;
+    const float speed = static_cast<float>(told.state.windSpeed) / 255;
+    w.windX = std::sin(way) * speed;
+    w.windY = -std::cos(way) * speed;
+    w.still = app.weatherEffects == static_cast<int>(WeatherFx::Level::Reduced);
+    return air;
+}
+
+// What the 2D view's scene goes by, and what's drawn under and over it by others than the 3D view.
+void fromAbove(App& app, View3D::Frame& frame, LightMap* light, SightMap* sight)
+{
+    frame.mask = sight;
+    app.view->setFadeObjects(app.fadeObjects);
+    std::optional<SDL_FPoint> self;
+    if (app.live) {
+        if (const auto* own = app.live->client().world().drawable(app.live->client().netCode())) {
+            const auto at = app.interpolator.position(app.live->client().netCode(), *own);
+            self = SDL_FPoint{at.x, at.y};
+        }
+    }
+    app.view->setSortSelf(self);
+    if (app.effects) {
+        app.effects->setSceneDraw(sight, app.renderGlow, app.fadeObjects);
+        app.effects->setLight(light);
+    }
+    frame.onFloor = [&app](const Camera& floor) {
+        // (They draw by the app's camera: the floor's for the while.)
+        const Camera own = std::exchange(app.camera, floor);
+        drawHoverRing(app);
+        if (app.live) {
+            for (auto& [id, ui] : app.modeUis) {
+                ui->drawFloor(app, app.renderer);
+            }
+        }
+        app.camera = own;
+    };
+    frame.over = [&app, sight](bool bloom) {
+        if (!app.effects) {
+            return;
+        }
+        app.effects->drawParticles(app.renderer, app.camera, sight, app.renderGlow, !bloom, bloom);
+        if (app.live) {
+            for (auto& [id, ui] : app.modeUis) {
+                ui->drawEffects(app, app.renderer, bloom);
+            }
+        }
+    };
+}
+
+} // namespace
+
+void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite> extra,
+                 const std::set<std::uint32_t>& liveCodes, SightMap* sight)
+{
+    // The ring under what the crosshair is on, on its floor (only while it aims); from above, the 2D view's.
+    // (All the way above they're drawn as the 2D view draws them: fromAbove.)
+    const bool firstPerson = app.view3d.active();
+    const bool ringed = !app.view3d.flat() && (!firstPerson || app.view3d.looking());
+    app.view3d.setRings(ringed ? hoverRing(app) : std::nullopt,
+                        ringed && !firstPerson ? padInteractRing(app) : std::nullopt);
     static const int kActionControl = InputBindings::control("Action"); // (its place in the control table)
     // In a game, release builds hold it to the 2D view's sight: nothing it hides (behind
     // sight blockers, past the screen's edge) is drawn in 3D either.
 #ifdef NOX_NO_TEST_COMMANDS
-    const SightMap* sight3d = sight;
+    SightMap* const sight3d = sight;
 #else
-    const SightMap* sight3d = app.view3dSight ? sight : nullptr;
+    SightMap* const sight3d = app.view3dSight || !firstPerson || app.view3d.above() > 0 ? sight : nullptr;
 #endif
     // The eye where we are, not on the 2D view's whole screen pixels (its camera is rounded so
     // the floor and sprites scroll in step): a first-person eye stepping a pixel at a time
-    // jitters. Only while the camera is ours (a replay's or a mode's own view keeps its own).
+    // jitters. Only in first person, and while the camera is ours (a replay's or a mode's own view keeps its own).
     Camera eye = app.camera;
-    if (app.live && !app.replay) {
+    bool ours = false;
+    if (app.live && !app.replay && firstPerson) {
         if (const auto pos = app.interpolator.camera();
             pos && std::abs(std::round(pos->x * eye.zoom) / eye.zoom - eye.x) < 0.01f &&
             std::abs(std::round(pos->y * eye.zoom) / eye.zoom - eye.y) < 0.01f) {
             eye.x = pos->x;
             eye.y = pos->y;
+            ours = true;
         }
     }
     View3D::Frame frame3d{app.renderer, *app.view, *app.sprites, app.live ? eye : app.camera, light, extra,
                           app.live ? &liveCodes : nullptr, app.live ? &app.live->client() : nullptr,
                           app.art.get(), &app.modifiers,
                           app.live ? app.interpolator.gameTime() : static_cast<double>(SDL_GetTicks()) * 30 / 1000,
+                          // (A stock server's places for us are even, ours whole.)
+                          !ours || app.live->client().exactPlaces() ? 0.0f : app.live->extended() ? 0.5f : 1.0f, app.smoothing == 1 || app.smoothing == 2,
                           app.input && app.input->held(kActionControl), app.effects.get(), sight3d};
+    frame3d.bloom = app.bloom.get();
     if (app.live) {
         // Our own player, for the eye's height: its height, its type, and its animation as
         // they're drawn.
@@ -82,7 +166,50 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
                       app.live ? gameFrame(app) : viewerFrame(app));
         };
     }
+    if (light && light->perPixel() && light->shadows()) {
+        frame3d.shadows = View3D::Frame::Shadows{lightshadow::deep(app.dynamic.shadowDarkness), app.dynamic.looks.sun,
+                                                 app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y)),
+                                                 !app.view3d.flat() ? app.view3d.skyCover() : app.weather ? app.weather->cover() : 0.0f};
+    }
+    if (app.view3d.above() > 0) {
+        fromAbove(app, frame3d, light, sight3d);
+    }
+    frame3d.air = airOf(app);
     app.view3d.draw(frame3d);
+    if (app.view3d.flat()) {
+        // The names and what else the 2D scene writes over its things.
+        for (const auto& e : extra) {
+            if (e.words && app.view3d.shows(e)) {
+                e.draw(app.renderer, app.camera);
+            }
+        }
+        if (app.live && app.minimap) {
+            // (The map's own obelisks that were drawn go on the minimap, as in the 2D view.)
+            for (const std::uint32_t extent : app.view->drawnMarkers()) {
+                app.minimap->markDrawn(static_cast<std::uint16_t>(extent | 0x8000u));
+            }
+        }
+        drawAir(app, light, sight, app.weather.get());
+    }
+}
+
+void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows)
+{
+    const std::array<const std::string*, view3dkeys::kWalks> walks{
+        &NOX_TR("input.view3d_forward", "Walk Forward"), &NOX_TR("input.view3d_back", "Walk Back"),
+        &NOX_TR("input.view3d_left", "Walk Left"), &NOX_TR("input.view3d_right", "Walk Right")};
+    for (std::size_t i = 0; i < view3dkeys::kCount; ++i) {
+        modkeys::Row row;
+        row.setting = view3dkeys::settingName({i, 0});
+        row.section = NOX_TR("input.view3d_section", "3D View");
+        row.title = i < view3dkeys::kWalks ? *walks[i] : pad::actionTitle(view3dkeys::gameControl(i));
+        row.key = keys[i][0];
+        row.apart = modkeys::Row::Apart{.setting2 = view3dkeys::settingName({i, 1}),
+                                        .key2 = keys[i][1],
+                                        .usual = view3dkeys::defaults()[i],
+                                        .held = i < view3dkeys::kWalks};
+        rows.push_back(std::move(row));
+    }
 }
 
 } // namespace noxsdl

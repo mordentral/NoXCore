@@ -58,9 +58,9 @@ constexpr std::int32_t kAdvancedClose = 2099;
 constexpr std::int32_t kAdvancedTemplate = 2040; // Render GUI: the checkbox noxsdl's are copied from
 // noxsdl's switches, added below them
 constexpr std::int32_t kFrameRate = 2900, kBloom = 2901, kSmoothEffects = 2903, kHdSpellFx = 2904,
-                       kHdImages = 2905, kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
+                       kMouseAccel = 2906, kKillFeed = 2907, kVsync = 2908, kExactMaths = 2909,
                        kOriginalFonts = 2960, kUpdateCheck = 2961, kRecordGames = 2962, kColourBlind = 2963,
-                       kSubtitles = 2964, kAutoAmbient = 2985, kHdAnimations = 2965;
+                       kSubtitles = 2964, kAutoAmbient = 2985;
 /// Those switches in the order they're stacked: their label (not a string-table id) and the
 /// Extras field each turns on and off.
 using Extras = OptionsWindow::Extras;
@@ -69,13 +69,11 @@ struct Switch {
     nox::l10n::Key label;
     bool Extras::*field;
 };
-constexpr std::array<Switch, 16> kSwitches{{
+constexpr std::array<Switch, 14> kSwitches{{
     {kFrameRate, NOX_TRK("options.switch.frame_rate", "Frame Rate"), &Extras::frameRate},
     {kBloom, NOX_TRK("options.switch.bloom", "Bloom"), &Extras::bloom},
     {kSmoothEffects, NOX_TRK("options.switch.smooth_fx", "Smooth Spell FX"), &Extras::smoothEffects},
     {kHdSpellFx, NOX_TRK("options.switch.hd_spell_fx", "HD FX"), &Extras::hdSpellFx},
-    {kHdImages, NOX_TRK("options.switch.hd_images", "Use HD Images"), &Extras::hdImages},
-    {kHdAnimations, NOX_TRK("options.switch.hd_animations", "Use HD Animations"), &Extras::hdAnimations},
     {kKillFeed, NOX_TRK("options.switch.kill_feed", "Kill Feed"), &Extras::killFeed},
     {kMouseAccel, NOX_TRK("options.switch.mouse_accel", "Win Mouse Accel"), &Extras::mouseAccel},
     {kVsync, NOX_TRK("options.switch.vsync", "VSync"), &Extras::vsync},
@@ -103,6 +101,12 @@ constexpr std::int32_t kLightLabel = 2970, kLightBox = 2971, kLightItem = 2972;
 constexpr std::array<nox::l10n::Key, 3> kLightNames{NOX_TRK("options.lighting.grid", "Grid"),
                                                     NOX_TRK("options.lighting.pixel", "Pixel Light"),
                                                     NOX_TRK("options.lighting.shadows", "Dynamic Shadows")};
+// Art: the same (Extras::artRow), its choices by the packs there are: every one it can have, as artchoice::Art has them
+constexpr std::int32_t kArtLabel = 2990, kArtBox = 2991, kArtItem = 2992;
+constexpr std::array<nox::l10n::Key, 4> kArtNames{NOX_TRK("options.art.original", "Original Art"),
+                                                  NOX_TRK("options.art.images", "Upscaled Images"),
+                                                  NOX_TRK("options.art.everything", "Upscaled Everything"),
+                                                  NOX_TRK("options.art.models", "3D Everything")};
 // Smoothing: the same (Extras::smoothing)
 constexpr std::int32_t kSmoothLabel = 2910, kSmoothBox = 2911, kSmoothItem = 2912;
 constexpr std::array<nox::l10n::Key, 4> kSmoothNames{
@@ -193,6 +197,28 @@ constexpr std::array<Advanced, 14> kAdvanced{{
 int number(const std::optional<std::string>& s, int fallback)
 {
     return s && !s->empty() ? std::atoi(s->c_str()) : fallback;
+}
+
+/// The Art box's choices' tooltips.
+std::string_view artTooltip(artchoice::Art row)
+{
+    switch (row) {
+    case artchoice::Art::Images:
+        return NOX_TR("options.tip.art_images",
+                      "Upscaled Images: the world, items and menus from the HD image pack.\n"
+                      "Characters move as in the original.");
+    case artchoice::Art::Everything:
+        return NOX_TR("options.tip.art_everything",
+                      "Upscaled Everything: the characters from the HD animation pack too.\n"
+                      "- More memory for the graphics card.");
+    case artchoice::Art::Models:
+        return NOX_TR("options.tip.art_models",
+                      "3D Everything: the world and everyone in it as 3D models, seen from\n"
+                      "above as always. What has no model keeps the best pictures there are.\n"
+                      "- More work for the graphics card.");
+    default:
+        return NOX_TR("options.tip.art_original", "Original Art: every picture as the original has it.");
+    }
 }
 
 /// noxsdl's switches' tooltips: what each does, then its upside (+) and downside (-).
@@ -350,12 +376,13 @@ std::string_view extraTooltip(std::int32_t id)
                       "+ No tearing.\n"
                       "- Up to a refresh's more latency.\n"
                       "Off: as many frames as the computer can draw.");
-    case kHdImages:
-        return NOX_TR("options.tip.hd_images",
-                      "Images from the HD image pack (video_hd.nxp) where it has them.\n- Greyed without a pack.");
-    case kHdAnimations:
-        return NOX_TR("options.tip.hd_animations",
-                      "Characters from the HD animation pack (video_hd_animations.nxp),\nwith or without the HD images.\n- Greyed without the pack.");
+    case kArtLabel:
+    case kArtBox:
+        return NOX_TR("options.tip.art",
+                      "The art the game is drawn with: the original's, or that of the\n"
+                      "packs installed, beside noxcore.exe or in the game folder.\n"
+                      "- Greyed without the HD image pack (video_hd.nxp) or the\n"
+                      "  HD animation pack (video_hd_animations.nxp).");
     case kKillFeed:
         return NOX_TR("options.tip.kill_feed",
                       "Who killed whom and with what, centred at the top of the\nscreen for a few seconds, as the original shows it.\nOff: in the console only.");
@@ -385,7 +412,7 @@ std::string_view extraTooltip(std::int32_t id)
     case kOriginalFonts:
         return NOX_TR("options.tip.original_fonts",
                       "The game's text in Nox-style fonts: the original's letters,\n"
-                      "drawn smooth with Use HD Images.\n"
+                      "drawn smooth with the HD images.\n"
                       "Off: Caudex, a book face, with Noto Sans for what it lacks.");
     case kUpdateCheck:
         return NOX_TR("options.tip.update_check",
@@ -500,6 +527,9 @@ std::string OptionsWindow::tooltip() const
         return {};
     }
     const gui::Window* w = gui_.hovered();
+    if (w && w->id >= kArtItem && w->id < kArtItem + artchoice::rows(extras_.artPacks).count) {
+        return std::string(artTooltip(artchoice::rows(extras_.artPacks).art[static_cast<std::size_t>(w->id - kArtItem)]));
+    }
     return w ? std::string(extraTooltip(w->id)) : std::string();
 }
 void OptionsWindow::setExtraEnabled(std::int32_t id, bool enabled)
@@ -510,6 +540,27 @@ void OptionsWindow::setExtraEnabled(std::int32_t id, bool enabled)
         gui::setEnabled(w, enabled);
         w->textColor = enabled ? extraText_ : nox::gui::Color{110, 110, 110};
     }
+}
+
+int OptionsWindow::choices(const DropDown& d) const
+{
+    return d.box == kArtBox ? artchoice::rows(extras_.artPacks).count : static_cast<int>(d.names.size());
+}
+
+nox::l10n::Key OptionsWindow::choiceName(const DropDown& d, int i) const
+{
+    if (d.box == kArtBox) {
+        if (i < 0) {
+            return NOX_TRK("options.art.animations_only", "HD Animations Only");
+        }
+        return kArtNames[static_cast<std::size_t>(artchoice::rows(extras_.artPacks).art[static_cast<std::size_t>(i)])];
+    }
+    return d.names[static_cast<std::size_t>(std::clamp(i, 0, static_cast<int>(d.names.size()) - 1))];
+}
+
+bool OptionsWindow::dropGreyed(const DropDown& d) const
+{
+    return (!extras_.gpu && (d.box == kLightBox || d.box == kWeatherBox)) || choices(d) < 2;
 }
 
 // The mouse label: the speed as a multiple (the 3D mouse look's while the 3D view is on).
@@ -602,11 +653,12 @@ void OptionsWindow::setSizeTexts()
 }
 
 // The drop-downs: their label, button and first choice's ids, their names, and the Extras field.
-const std::array<OptionsWindow::DropDown, 4>& OptionsWindow::drops()
+const std::array<OptionsWindow::DropDown, 5>& OptionsWindow::drops()
 {
     // (In the order they're stacked. Lighting first: a list closed under it never gives it back its button.)
-    static const std::array<DropDown, 4> kDrops{{
+    static const std::array<DropDown, 5> kDrops{{
         {kLightLabel, kLightBox, kLightItem, kLightNames, &Extras::lighting},
+        {kArtLabel, kArtBox, kArtItem, kArtNames, &Extras::artRow},
         {kSmoothLabel, kSmoothBox, kSmoothItem, kSmoothNames, &Extras::smoothing},
         {kDisplayLabel, kDisplayBox, kDisplayItem, kDisplayNames, &Extras::display},
         {kWeatherLabel, kWeatherBox, kWeatherItem, kWeatherNames, &Extras::weather},
@@ -616,7 +668,7 @@ const std::array<OptionsWindow::DropDown, 4>& OptionsWindow::drops()
 
 void OptionsWindow::showDrop(const DropDown& d, bool open)
 {
-    for (int i = 0; i < static_cast<int>(d.names.size()); ++i) {
+    for (int i = 0; i < choices(d); ++i) {
         if (gui::Window* w = advanced_ ? advanced_->find(d.item + i) : nullptr) {
             w->show(open);
             // the one in use lit as selected
@@ -655,9 +707,8 @@ void OptionsWindow::showDrop(const DropDown& d, bool open)
     }
     for (const DropDown& other : drops()) {
         gui::Window* below = advanced_ && other.box != d.box ? advanced_->find(other.box) : nullptr;
-        const bool greyed = !extras_.gpu && (other.box == kLightBox || other.box == kWeatherBox); // (they need the shaders)
         if (box && below && below->rect.y > box->rect.y) {
-            cover(*below, greyed);
+            cover(*below, dropGreyed(other));
         }
     }
 }
@@ -709,7 +760,7 @@ void OptionsWindow::setLanguageText()
 void OptionsWindow::setDropText(const DropDown& d)
 {
     if (gui::Window* w = advanced_ ? advanced_->find(d.box) : nullptr) {
-        w->text = nox::l10n::tr(d.names[static_cast<std::size_t>(std::clamp(extras_.*d.value, 0, static_cast<int>(d.names.size()) - 1))]);
+        w->text = nox::l10n::tr(choiceName(d, extras_.*d.value));
     }
 }
 
@@ -1036,7 +1087,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             addSwitch(l.id);
         }
         addSwitch(kBloom);
-        // Lighting, Smoothing and Display: the game has no combo box, so a label, a button showing the
+        // Lighting, Art, Smoothing and Display: the game has no combo box, so a label, a button showing the
         // choice and the choices as buttons under it while it's open, in the panel's colours.
         // (The choices go first in the panel: its first child is on top, drawn last, so an open
         // list covers the rows below it; the mouse finds the last first, so showDrop turns the
@@ -1045,9 +1096,9 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         for (const DropDown& d : drops()) {
             const int y = d.label == kLightLabel ? lightingRow : place(d.label, pageOf(d.label));
             paged_.emplace_back(d.box, pageOf(d.box)); // (its choices: shown only while it's open, showDrop)
-            // (Display's label is short and its choices long: its button starts further left;
-            // Weather Effects' the other way round.)
-            const int labelWidth = d.box == kDisplayBox ? 46 : d.box == kWeatherBox ? 108 : 64;
+            // (Display's and Art's labels are short and their choices long: their buttons start further
+            // left; Weather Effects' the other way round.)
+            const int labelWidth = d.box == kDisplayBox ? 46 : d.box == kArtBox ? 34 : d.box == kWeatherBox ? 108 : 64;
             nox::gui::WindowDef dropLabel = label;
             dropLabel.id = d.label;
             dropLabel.y = y;
@@ -1096,6 +1147,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         }
     }
     for (const auto& [id, label] : {std::pair{kLightLabel, NOX_TRC("options.label.lighting", "Lighting")},
+                                    std::pair{kArtLabel, NOX_TRC("options.label.art", "Art")},
                                     std::pair{kSmoothLabel, NOX_TRC("options.label.smoothing", "Smoothing")},
                                     std::pair{kDisplayLabel, NOX_TRC("options.label.display", "Display")},
                                     std::pair{kWeatherLabel, NOX_TRC("options.label.weather", "Weather Effects")}}) {
@@ -1107,7 +1159,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // alike, whatever their lengths: none falls to the small font by its length while the one
     // beside it stays large.)
     for (const std::int32_t id :
-         {kLightLabel, kAmbientLabel, kShadowLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
+         {kLightLabel, kAmbientLabel, kShadowLabel, kArtLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true;
             w->largeFont = false;
@@ -1118,9 +1170,9 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             box->dropArrow = true; // (the game's list-box arrow on the button: it opens a list)
             box->largeFont = false; // (the small font, as its choices: one face for the whole list)
         }
-        for (int i = 0; i < static_cast<int>(d.names.size()); ++i) {
+        for (int i = 0; i < choices(d); ++i) {
             if (gui::Window* w = advanced_->find(d.item + i)) {
-                w->text = nox::l10n::tr(d.names[static_cast<std::size_t>(i)]);
+                w->text = nox::l10n::tr(choiceName(d, i));
                 w->largeFont = false;
             }
         }
@@ -1228,12 +1280,15 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         sl->sliderValue = a11y::textPercent(extras_.textSize);
     }
     setSizeTexts();
-    setExtraEnabled(kHdImages, extras_.hdAvailable); // greyed without an image pack
-    setExtraEnabled(kHdAnimations, extras_.animationsAvailable);
     setExtraEnabled(kUpdateCheck, extras_.updateLocation); // (noxcpp) greyed without updateloc.txt
-    for (const auto id : {kBloom, kLightBox, kSmoothEffects, kHdSpellFx, kWeatherBox}) {
+    for (const auto id : {kBloom, kSmoothEffects, kHdSpellFx}) {
         if (!extras_.gpu) {
             setExtraEnabled(id, false); // they need the GPU renderer's shaders (off with --no-gpu)
+        }
+    }
+    for (const DropDown& d : drops()) {
+        if (dropGreyed(d)) {
+            setExtraEnabled(d.box, false);
         }
     }
 
@@ -1468,11 +1523,15 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
             }
             showDrop(d, opening);
             // ((noxcpp) the pad goes to the choice in use, and back to the button once it's shut)
-            gui_.padFocus(opening ? advanced_->find(d.item + extras_.*d.value) : &from);
+            gui_.padFocus(opening ? advanced_->find(d.item + std::max(extras_.*d.value, 0)) : &from);
             return true;
         }
-        if (from.id >= d.item && from.id < d.item + static_cast<std::int32_t>(d.names.size())) {
-            extras_.*d.value = from.id - d.item;
+        if (from.id >= d.item && from.id < d.item + choices(d)) {
+            if (d.box == kArtBox) {
+                extras_.pickArt(from.id - d.item);
+            } else {
+                extras_.*d.value = from.id - d.item;
+            }
             showDrop(d, false);
             gui_.padFocus(advanced_->find(d.box));
             setDropText(d);

@@ -16,6 +16,9 @@
 //             scene sprites), each pixel row of the sprite at the height it stands for in the 2D
 //             view (row y is height base - y); doors are panels along their leaf
 //   order     back to front (painter's), no depth buffer: SDL_Renderer has none
+//   lava      with the model pack: the lava floor flows and shines (view3d_lava.cpp), over the floor
+//             where a mask made of the floor's own tiles and edges has it
+//   halo      with the model pack: what shines by itself goes through the 2D view's bloom (addHalo)
 //   look      up and down by shearing (Build engine style), so upright things stay upright and a
 //             billboard is a plain screen rectangle drawn through SpriteCache::render (tints,
 //             mips, the HD pack all as in 2D)
@@ -47,11 +50,20 @@
 #include "camera.hpp"
 #include "lighting.hpp"
 #include "map_view.hpp"
+#include "scene_order.hpp"
 #include "sight.hpp"
 #include "sprite_cache.hpp"
 #include "thing_art.hpp"
+#include "view3d_fire.hpp"
 #include "view3d_gpu.hpp"
-#include "view3d_models.hpp"
+#include "view3d_keys.hpp"
+#include "view3d_mist.hpp"
+#include "view3d_points.hpp"
+#include "view3d_shadows.hpp"
+#include "view3d_eye.hpp"
+#include "view3d_sky_pass.hpp"
+#include "view3d_store.hpp"
+#include "view3d_figures.hpp"
 
 #include "noxcore/client/headless_client.hpp"
 #include "noxcore/things/modifier.hpp"
@@ -65,6 +77,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -76,7 +89,10 @@
 
 namespace noxsdl {
 
+class Bloom;
 class Effects;
+struct PlayerLayer;
+enum class LayerSource;
 
 class View3D {
 public:
@@ -94,6 +110,18 @@ public:
         enabled_ = on;
     }
     bool enabled() const { return enabled_; }
+    /// The world drawn with the models from above, as the 2D view sees it, wherever first person isn't on
+    /// (Options' 3D Everything). The mouse, the keys and all that's drawn over the world stay the 2D view's.
+    void setFromAbove(bool on)
+    {
+        letGo_ = letGo_ || (fromAbove_ && !on);
+        fromAbove_ = on;
+    }
+    bool fromAbove() const { return fromAbove_; }
+    /// Which of the two this frame is seen as: 1 from above, 0 in first person.
+    float above() const { return above_; }
+    /// What's over the world on the screen goes where the 2D view has it (not on the way to first person or back).
+    bool flat() const { return !drawsWorld() || above_ >= 1; }
     /// How far upright pictures lean back (degrees, 0-60): the art is drawn from above, so a
     /// sprite's rows go back by their height above its bottom times tan(tilt), its tops (a
     /// barrel's lid, a sign's edge, a head) receding as seen from above. The console's view3d tilt.
@@ -106,7 +134,7 @@ public:
     /// Degrees: yaw 0 east, 90 south (Nox's facing); pitch up positive.
     void setLook(float yawDegrees, float pitchDegrees);
 
-    /// The 3D model pack (view3d_models.hpp), an optional download: this file (--model-pack),
+    /// The 3D model pack (view3d_pack.hpp), an optional download: this file (--model-pack),
     /// else the first of findModelPack's `candidates` there (beside noxcore.exe, the game folder;
     /// looked for once). Read the first time the view draws with the depth pass: models are drawn
     /// only with it (the fallback's back-to-front order can't sort a model's own faces).
@@ -115,16 +143,21 @@ public:
     /// Things the pack has a model for drawn as their models (the console's view3d models; on).
     void setModels(bool on) { modelsOn_ = on; }
     bool models() const { return modelsOn_; }
+    /// How much of the sky the weather hides, 0-1.
+    float skyCover() const { return weather_.cover(); }
     /// The pack is read and in use.
-    bool hasModelPack() const { return models_ != nullptr; }
+    bool hasModelPack() const { return assets_ != nullptr; }
+    /// There's a file to read it from.
+    bool hasModelFile() const { return !modelPath_.empty(); }
 
     /// Each frame before anything else: whether the world is up (a game, or the map viewer), and
     /// whether a window or menu wants the mouse (the cursor is back while one is).
     void beginFrame(bool inWorld, bool windowWantsMouse)
     {
+        people_.clear();
         inWorld_ = inWorld;
         windowWantsMouse_ = windowWantsMouse;
-        if (std::exchange(letGo_, false) && !enabled_) {
+        if (std::exchange(letGo_, false) && !enabled_ && !fromAbove_) {
             releaseGpu(); // (switched off: near 100 MB of targets, made again if it comes back)
         }
     }
@@ -132,11 +165,17 @@ public:
     void tablesChanged()
     {
         wallHeights_.clear();
-        wallModelOf_.clear();
-        facadeFloors_.clear();
+        wallAssets_.clear();
+        facadesOf_ = {};
     }
-    /// The 3D view draws the world.
+    /// First person: the keys and the mouse are its own.
     bool active() const { return enabled_ && inWorld_; }
+    /// The 3D view draws the world, in first person or from above (not with nothing to draw the models by: the 2D
+    /// view's then).
+    bool drawsWorld() const
+    {
+        return inWorld_ && (enabled_ || (fromAbove_ && !(depthTried_ && !depth_) && !(assetsTried_ && !assets_)));
+    }
     /// The mouse turns the view and the crosshair aims.
     bool looking() const { return active() && !windowWantsMouse_ && !altHeld_; }
 
@@ -145,6 +184,14 @@ public:
     /// slots, previous / next spell set). In mouse look, button and wheel events are moved off
     /// every window (the crosshair is on the world).
     bool handleEvent(SDL_Event& event, std::string& control);
+
+    /// First person's own keys (view3d_keys.hpp), which handleEvent goes by.
+    const view3dkeys::Keys& keys() const { return keys_; }
+    void setKeys(const view3dkeys::Keys& keys);
+    /// What the spell bar prints on its slots in first person, by the keyboard's layout.
+    const std::array<std::string, view3dkeys::kSlots>& slotLabels() const { return slotLabels_; }
+    /// The keyboard's layout changed: the labels again.
+    void keyLabelsChanged();
 
     /// In mouse look: the crosshair's point in the world as the 2D view's pixel showing it.
     /// `running`: the ground ahead (not a thing) at least a run's distance out along the same
@@ -181,6 +228,21 @@ public:
     /// The camera's flat forward (x, y; length 1), for the pad's pick in front.
     SDL_FPoint forward() const { return {std::cos(yaw_), std::sin(yaw_)}; }
 
+    /// A player's or a player-like creature's pictures, from `from` on in `out`, are of these layers (playerLayers'): the
+    /// 3D view may draw it as the pack's figure in their place (view3d_people.cpp). `direction`: its AnimDir on the map.
+    struct PersonIs {
+        bool own = false, observer = false;
+        std::optional<std::array<std::uint8_t, 3>> mono; ///< all of it in this colour
+    };
+    void notePerson(std::vector<MapView::SceneSprite>& out, std::size_t from, std::uint16_t netCode, std::uint8_t direction, const std::vector<PlayerLayer>& layers,
+                    const std::vector<SpriteCache::Materials>& materials, PersonIs is);
+    /// The same of a creature's picture `out[at]`: `image` of its type's, on its way to `blend`'s, in the state `pose` has it
+    /// in. Its figure in the pack goes by the type's name; one with none, or with no such move, keeps its picture.
+    void noteCreature(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, std::uint8_t direction, const TypeArt& art,
+                      const Pose& pose, const nox::things::ImageRef* image, const FrameBlend& blend, const SpriteCache::Materials* dyes, PersonIs is);
+    /// The same of a thing's picture that may lie on the ground as the piece of a player's figure it is (a sword, a shirt).
+    void noteItem(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t type, const TypeArt& art, const SpriteCache::Materials* dyes);
+
     /// The area the light map is built over: the 3D view's, else `camera`.
     Camera worldCamera(const Camera& camera) const;
     /// A drawable's AnimDir (3 x 3 grid, 4 unused) for its picture as the eye sees it: the art is
@@ -194,8 +256,9 @@ public:
         float x = 0, y = 0, radius = 0;
         SDL_Color colour{255, 255, 255, 255};
     };
-    /// This frame's ring (none: nothing under the crosshair), drawn on the floor by draw().
-    void setRing(std::optional<Ring> ring) { ring_ = ring; }
+    /// This frame's rings (none: nothing under the crosshair or the cursor; the second the controller's, under what its
+    /// A takes), drawn on the floor by draw().
+    void setRings(std::optional<Ring> ring, std::optional<Ring> second = std::nullopt) { rings_ = {ring, second}; }
 
     enum class Reticle { Plain, Enemy, Friend, Pickup, Use, Talk, Caution, Target };
     /// The crosshair at the view's centre.
@@ -213,6 +276,10 @@ public:
         ThingArt* art = nullptr;
         const nox::things::ModifierDb* modifiers = nullptr;
         double time = 0;        ///< game frames
+        /// How far the camera's place may be off the true one, the server's units being whole (SteadyPlace: 0, it's
+        /// exact, or not ours), and whether it moves every frame (Smoothing).
+        float cell = 0;
+        bool glides = false;
         bool attacking = false; ///< Action held: the held weapon swings as it goes down
         const Effects* effects = nullptr; ///< the particles, beams and glows, drawn in 3D (depth pass only)
         /// In a game: the 2D view's line of sight. Given, what the server sends (its drawables and
@@ -220,6 +287,13 @@ public:
         /// (camera) and seen by its sight test. Release builds always give it, so the 3D view never
         /// shows what the 2D view hides (behind sight blockers, past the screen's edge).
         const SightMap* sight = nullptr;
+        /// The same from above, for the dark it lays over the floor (SightMap::drawMask).
+        SightMap* mask = nullptr;
+        /// From above: what's drawn on the floor under everything that lies or stands on it (the ring under the cursor's
+        /// thing, a mode's own), on the camera given; and what's drawn over it all (the particles and beams; `bloom`:
+        /// into the bloom).
+        std::function<void(const Camera&)> onFloor;
+        std::function<void(bool bloom)> over;
         /// Live: our own player as noxsdl draws it, for the eye's height (jumpLift): its height (z:
         /// riding an elevator, dropping into a pit), its type, and its animation state with the
         /// game frame it began (live_scene's AnimTrack: a jump's held landing in it).
@@ -236,7 +310,25 @@ public:
         /// Live: a drawable's animation start as the 2D scene tracks it (AnimTrack; 0 if it has
         /// none), for the solid things' one-shot animations (a workstation breaking).
         std::function<double(std::uint16_t netCode)> animStart;
+        Bloom* bloom = nullptr; ///< the halo round what shines, if it's on
+        /// With Dynamic Shadows on (view3d_shadows.hpp): how dark they are (lightshadow::deep), and what the sun or moon
+        /// goes by.
+        struct Shadows {
+            float deep = 1;
+            bool sun = false; ///< the option
+            Rgb map{};        ///< the map's own light, before the slider and the weather
+            float cover = 0;  ///< how much of the sky the weather hides, 0-1
+        };
+        std::optional<Shadows> shadows;
+        /// The weather the place is told to have (view3d_sky.hpp), reached over `fade` seconds; `serial` new each time.
+        struct Air {
+            sky::Weather weather;
+            float fade = 0;
+            std::uint32_t serial = 0;
+        } air;
     };
+    /// Whether the sight lets a live drawable's sprite be seen (this frame's, once drawn).
+    bool shows(const MapView::SceneSprite& e) const { return !unseen(e); }
     /// The world, in the frame's target (camera.viewWidth x viewHeight).
     void draw(const Frame& f);
 
@@ -264,7 +356,12 @@ private:
         std::uint8_t alpha = 255; ///< under 255: translucent (drawn after the opaque, blended)
         bool linear = false;      ///< filtered (HD art, the floor)
         DepthPass::Kind kind = DepthPass::Kind::Scene; ///< particles: no texture (view3d_particle)
+        bool glows = false;            ///< a light's own picture (DepthPass::Draw::glows)
+        /// With shadows (view3d_shadows.hlsli's `kind`): 1 a surface, 2 a picture standing at the first three, 3 the floor, 0 none.
+        std::array<float, 4> foot{0, 0, 0, 1};
         std::int32_t shadowImage = -1; ///< its picture's image: its baked shadow not drawn (DepthPass::mask)
+        DepthPass::Place place = DepthPass::Place::Things;
+        bool soft = false; ///< blended whatever its alpha
     };
     /// Something that casts its own shadow on the floor (drawShadows): a picture's body stood at
     /// `base` (row y at height base - y), or a box (its diamond, `height` tall).
@@ -303,6 +400,17 @@ private:
     bool unseen(const MapView::SceneSprite& e) const;
 
     Cam toCam(float x, float y, float z) const;
+    /// How far over who's at a place on the map is drawn: the map is flat where a building has stairs, and
+    /// they stand on them as in the picture. Only what's drawn moves; and the crosshair, with it.
+    struct Over {
+        float x = 0, y = 0, up = 0;
+        bool raised() const { return up > 1; }
+    };
+    Over over(float x, float y) const;
+    /// And a thing standing there: a flame in one of a building's own bowls, too.
+    Over overThing(float x, float y) const;
+    /// The ground straight ahead of the crosshair with stairs about: how far off, or none.
+    std::optional<float> stairsAhead() const;
     SDL_FPoint project(const Cam& p) const;
     float fog(float distance) const;
     SDL_FColor shade(Rgb light, float distance) const;
@@ -314,16 +422,53 @@ private:
     void drawSorted(const Frame& f);
     /// This frame's batches through the depth pass; false if it couldn't.
     bool drawDepth(const Frame& f);
-    /// The sky's colours this frame (skyTop_, skyHorizon_): outdoors, a sky tinted by the
-    /// ambient light (day to night); indoors (the floor round the eye is rooms, caves,
-    /// dungeons: outdoorShare), a dark rock gradient; eased between over about a second.
+    // From above (view3d_above.cpp).
+    /// A picture of the 2D scene's, and where it is.
+    struct Card {
+        const Sprite* sprite = nullptr;
+        float x = 0, y = 0;         ///< its top left on the map, less its offset
+        float footX = 0, footY = 0;
+        float depthY = 0;           ///< the place on the map it's as near as
+        float left = -1e9f, right = 1e9f, bottom = 1e9f; ///< nothing of it past these
+        float scale = 1, pivotX = std::numeric_limits<float>::quiet_NaN(), pivotY = std::numeric_limits<float>::quiet_NaN();
+        Rgb light{255, 255, 255};
+        std::uint8_t alpha = 255;
+        bool lit = false;           ///< by the map's light at its foot
+        bool glows = false;
+        std::int32_t image = -1;
+        int order = 0;              ///< in the scene: the later over the earlier
+    };
+    void sortAbove(const Frame& f);
+    void gatherAbove(const Frame& f);
+    bool cardOf(const Frame& f, std::size_t index, Card& c);
+    void addCard(const Frame& f, const Card& c, DepthPass::Place place);
+    void addWallAbove(const Frame& f, const nox::map::Wall& w, DepthPass::Place place, int order);
+    void addAbove(const Frame& f);
+    void drawDecalsAbove(const Frame& f, const Camera& above);
+    void drawFloorAbove(const Frame& f, const Camera& above);
+    void makeDark(const Frame& f);
+    /// The shadows the pictures of what's drawn as models have painted in them, onto the floor (without dynamic shadows).
+    void paintShadows(const Frame& f);
+    std::unordered_map<std::int32_t, SDL_Texture*> painted_; ///< by image: its painted shadow alone
+    void drawOver(const Frame& f);
+    scene::Groups aboveGroups_;
+    std::vector<std::uint8_t> aboveStood_; ///< by MapView's sceneItems_: drawn as a model
+    SDL_Texture* dark_ = nullptr;          ///< how much of the floor the sight leaves black, the view's size
+    bool darkOn_ = false;
+    /// The sky this frame, and the colours far things fade to (skyTop_, skyHorizon_): outdoors by
+    /// the ambient light and the weather (view3d_sky.hpp); indoors (the floor round the eye is rooms,
+    /// caves, dungeons: outdoorShare), a dark rock gradient; eased between over about a second.
     void updateSky(const Frame& f, float dt);
     /// How much of the floor round the eye is outdoor ground (grass, dirt, water, streets)
     /// rather than indoor floor (wood, rugs, brick, tiles, cave, dungeon), 0-1; -1 none known.
     float outdoorShare(const Frame& f);
-    /// The sky behind everything (DepthPass Kind::Sky): bands at a far depth, the horizon's
-    /// colour below the horizon, rising to the top colour.
-    void addSky();
+    float openShare(const Frame& f);
+    void easeWeather(const Frame& f, float dt);
+    float fromGround() const;
+    void findExits(const Frame& f);
+    void intoArch(const Frame& f, exits::Exit& e);
+    /// The mist in the map's exits that are in view (view3d_mist.hpp).
+    void addMist(const Frame& f);
     /// A vertical face from (ax, ay) to (bx, by), z0 to z1, split into a grid; the texture
     /// coordinates from the sprite at the line (mx0, my0) - (mx1, my1) (the face's own line, or
     /// the wall's centre line), by the oblique projection; `zScale` sprite rows per unit of height
@@ -395,19 +540,100 @@ private:
     const ShadowInfo& columnFit(const Frame& f, std::int32_t image);
     std::unordered_map<std::int32_t, ShadowInfo> shadows_;
     const void* shadowMods_ = nullptr; ///< (noxcpp) the mod pictures shadows_' from kModImageBase are of
-    /// A model (the pack's) stood at (ox, oy) turned `yaw` degrees clockwise and `mountZ` up: its
-    /// parts lit per vertex by the map's light (`light`, null: full) and shaded by their faces'
-    /// turn, fogged. `thing`: the crosshair finds it (its foot) and it casts its shadow (a bridge
-    /// does neither). `lit`: its fires' flames stand in it, the game's own animated flame
-    /// (`seed` staggers their frames).
-    void addModel(const Frame& f, const ModelPack::Mesh& mesh, float ox, float oy, float yaw, float mountZ,
-                  const LightMap* light, bool thing, bool lit, std::uint32_t seed);
-    /// The pack's model for a type while models are on, else null (looked up once a type).
-    const ModelPack::Entry* modelFor(const TypeArt& art);
-    /// The pack's model of a wall (Wall_<set>_<direction>_v<variant>), or null: kept a kind.
-    const ModelPack::Entry* wallModel(const Frame& f, const nox::map::Wall& w);
-    /// The pack's placements whose pieces this map has (worked out once a map), drawn.
-    void addPlacements(const Frame& f);
+    // The models (view3d_assets.cpp): the asset pack's, on the GPU (view3d_store.hpp).
+    /// A thing drawn as its model this frame.
+    struct Stand {
+        const TypeArt* art = nullptr;
+        const AssetPack::Thing* thing = nullptr;
+        const AssetPack::Variant* variant = nullptr; ///< its picture's
+        const AssetPack::Variant* next = nullptr;    ///< the picture's after it, `phase` of the way there (its parts' poses)
+        float phase = 0;
+        const nox::things::ImageRef* image = nullptr;
+        float x = 0, y = 0, z = 0;
+        std::uint32_t seed = 0;                      ///< staggers its flames
+        bool lit = false;
+        std::uint8_t alpha = 255;
+        std::optional<Rgb> light;                    ///< instead of the map's
+        std::array<Rgb, 2> dyes{{{255, 255, 255}, {255, 255, 255}}}; ///< what waves of it and the rest
+        std::optional<std::uint8_t> door;            ///< a door's angle (0-31)
+        // For the shadows (addStand's):
+        bool live = false;                           ///< the server's: it may move
+        bool still = false;                          ///< keeps its place and its look
+        bool placed = false;
+        ModelStore::Matrix place;
+        float reach = 0;
+    };
+    /// A kind of wall piece's models.
+    struct WallAsset {
+        const AssetPack::Variant* piece = nullptr;
+        const AssetPack::Variant* ends[4]{};         ///< closing the arm to the NE, SE, SW and NW corner
+        float half = 0;                              ///< half its thickness
+        float fit = 1;                               ///< from above as much taller, to end where its picture does
+    };
+    /// The pack opened (once), and put on this renderer's GPU (once each).
+    void openAssets();
+    bool modelsUp() const { return store_ && modelsOn_; }
+    /// A frame's models begun: the map's sent for (once a map), and stands_ picked.
+    void beginAssets(const Frame& f);
+    void planAssets(const Frame& f);
+    void gatherAssets(const Frame& f);
+    /// The pack's entry for a type (null: none), looked up once a type and map.
+    const AssetPack::Thing* assetOf(const TypeArt& art);
+    /// A wall's models, or null: kept a kind.
+    const WallAsset* wallAsset(const Frame& f, const nox::map::Wall& w);
+    /// A wall's model drawn, its open arms closed (`ends`: how many arms of its wall set meet at each point); its height.
+    float addWallAsset(const nox::map::Wall& w, const WallAsset& wall);
+    /// And each of the pieces that make it up (its variant given to `fn`).
+    template <class Fn>
+    void eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, Fn&& fn) const;
+    /// A stand's parts now, into standPoses_.
+    void posesOf(const Stand& s);
+    /// The variant of a type's picture, its model there to draw; and the picture after it (`blend`), for its parts' way there.
+    bool pickStand(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image, const FrameBlend& blend);
+    /// How much darker a plant's model has to be to be as its picture is (whose leaves lie in each other's shade): 1 for
+    /// what isn't one. Worked out once a variant.
+    float shadeOf(const Frame& f, const Stand& s);
+    std::unordered_map<const AssetPack::Variant*, float> shades_;
+    static bool movesItself(const TypeArt& art, const AssetPack::Thing& thing);
+    float placementReach(const AssetPack::Placement& p) const;
+    /// stands_ and the placements, drawn (after the walls: things hang on them).
+    void addAssets(const Frame& f);
+    void addStand(const Frame& f, Stand& s);
+    void addPlaced();
+    // The flames (view3d_fire.cpp).
+    void stirFires(const Frame& f);
+    const AssetPack::Flame& flameOf(const TypeArt& art);
+    void addFire(const AssetPack::Flame& look, std::uint32_t owner, std::uint32_t seed, float x, float y, float z, float width, float height);
+    void addFires(const Stand& stand, const ModelStore::Matrix& at);
+    /// `z`: over the floor, but for its type's own height; `owner`: its light's (LightSource::owner).
+    bool addFreeFire(const TypeArt& art, float x, float y, float z, std::uint32_t owner, std::uint32_t seed);
+    /// A hung thing's place moved onto the face of the wall it's by, on the side its `own` place is; false with none by it.
+    bool hangOnWall(SDL_FPoint own, float& x, float& y, float& height, const SDL_FPoint (&foot)[4]) const;
+    /// A model's bounds on the map, `pad` out each way.
+    void footprint(const AssetPack::Mesh& mesh, const AssetPack::Variant& v, float x, float y, float yaw, float pad,
+                   SDL_FPoint (&out)[4]) const;
+    /// Whether anything within `reach` of a point on the map can be in the view.
+    bool inSight(float x, float y, float reach) const;
+    void openFloor(const Frame& f);
+    // The lava (view3d_lava.cpp).
+    /// Which of the map's tiles have some, and each one's share of it (once a map).
+    void planLava(const Frame& f);
+    /// The floor's lava this frame: lavaMask_ drawn, its light asked for. Before the floor's things are drawn over it.
+    void placeLava(const Frame& f);
+    /// Something drawn on the floor (its texture at `on`): the lava isn't drawn over it.
+    void coverLava(const Sprite& s, const SDL_FRect& on, std::uint8_t alpha);
+    /// lavaMask_ less what lies on the floor; then the lava itself, over the floor's triangles (its batch).
+    void finishLava(const Frame& f);
+    void addLava(const Batch& floor);
+    void releaseLava();
+    /// What shines in the picture just drawn, through the bloom.
+    void addHalo(const Frame& f);
+    void logAssets(int frames);
+    /// The map's object `index`, or a live drawable, is one of stands_.
+    bool stood(std::uint32_t index) const { return index < stoodObjects_.size() && stoodObjects_[index] == standFrame_; }
+    bool stoodLive(std::uint32_t key) const { return std::ranges::binary_search(stoodKeys_, key); }
+    /// A building's model stands for the map's painted facades.
+    bool facadeModelled() const { return modelsUp() && facadePlaced_; }
     /// Whether a type is drawn as a solid (IMMOBILE with a box extent, not hung on a wall, not
     /// animated, not a floor thing).
     static bool solidType(const TypeArt& art);
@@ -430,6 +656,7 @@ private:
     /// meets the ground, and a point a distance north of it on the floor is that far up it (the
     /// oblique projection). A standing surface there, from the floor texture (lit as drawn).
     void addFacades(const Frame& f);
+    void findFacades(const Frame& f);
     void addWalls(const Frame& f);
     void addThings(const Frame& f);
     /// The effects (Effects' particles, sparks, puffs, orbs, beams and glows) as particles: at
@@ -440,21 +667,43 @@ private:
     /// A glowing line from (a) to (b), `width` each side, facing the eye (added; else blended).
     void addRibbon(float ax, float ay, float az, float bx, float by, float bz, float width, SDL_Color colour, float alpha,
                    bool added = true);
-    /// setRing's ring lying on the floor (a ribbon bent round its circle).
-    void addRing();
+    /// One of setRings' lying on the floor (a ribbon bent round its circle).
+    void addRing(const Ring& r);
     /// A billboard for a sprite drawn in 2D at world top-left (sx, sy), standing at (bx, by).
     /// `shadowImage`: the picture's image, its baked shadow left out and its own cast instead
     /// (casters_); -1 drawn as it is.
     void addBoard(const Sprite& s, float sx, float sy, float bx, float by, Rgb light, std::uint8_t alpha, float bias,
-                  std::int32_t shadowImage = -1);
+                  std::int32_t shadowImage = -1, float up = 0);
+    /// A sprite as the 2D view draws it at world top-left (sx, sy), lying on what's `up` there.
+    void addFlat(const Sprite& s, float sx, float sy, float up, Rgb light, std::uint8_t alpha);
     /// This frame's casters' shadows into floorTexture_: each picture's body (its baked shadow
     /// left out) laid down along the light, each box's outline and its top's; dark, see-through.
     void drawShadows(const Frame& f);
     /// A picture drawn at (sx, sy) standing on `base`: when its art has a baked shadow, its body
     /// is a caster (casters_) and its image returned (for addBoard to leave that shadow out);
     /// else -1.
-    std::int32_t castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base);
+    /// `up`: how high it stands, on a building's stairs (its shadow lies there then).
+    std::int32_t castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base, float up = 0);
+    // The shadows with Dynamic Shadows on (view3d_shadows.cpp), in place of the casters' above.
+    /// A frame's begun: made if they're wanted and aren't there, let go if they aren't.
+    void beginShadows(const Frame& f);
+    void letShadowsGo();
+    /// A standing picture's outline cast: its left edge, foot and top as the 2D view has them, `up` off the floor, its
+    /// thing at `x`. `still`: the map's own.
+    void castCard(const Sprite& s, std::int32_t image, float left, float foot, float top, float up, float x, bool still);
+    struct ShadowWall {
+        const nox::map::Wall* wall;
+        const WallAsset* asset;
+    };
+    void castWall(ModelStore::Cast& out, const ShadowWall& w, bool far);
+    /// Everything there is this frame in the maps, those that changed to be drawn.
+    void castShadows(const Frame& f);
+    void logShadows();
+    SDL_FPoint floorLit() const;
+    void drawFloorLight(const Frame& f);
     void drawFloorTexture(const Frame& f);
+    void planFloor(const Frame& f);
+    void askFloorAhead(const Frame& f);
     void drawHeld(const Frame& f);
     /// A held item as the pack's model (Held:<name>), its grip at (gripX, gripY) on the screen;
     /// false when the pack has none (then drawHeld draws its picture).
@@ -485,16 +734,25 @@ private:
     };
     /// A wall's pictures in the 2D view's order (each over the ones before): its own and those of
     /// the neighbours it carries straight on into, whose pictures fill its clear ends in 2D
-    /// (cells: the walls by wallKey). Empty without a picture.
-    void wallLayers(const Frame& f, const nox::map::Wall& w, const std::unordered_map<std::uint16_t, const nox::map::Wall*>& cells,
-                    std::vector<WallLayer>& out);
+    /// (wallPoints_ has them). Empty without a picture.
+    void wallLayers(const Frame& f, const nox::map::Wall& w, std::vector<WallLayer>& out);
+    WallPoints wallPoints_; ///< addWalls': the walls in range by cell, and where their arms end
     std::vector<WallLayer> wallLayers_; ///< addWalls' reused list
 
     bool enabled_ = false;
+    bool fromAbove_ = false; ///< setFromAbove's
     bool inWorld_ = false;
     bool windowWantsMouse_ = false;
     bool altHeld_ = false;
-    bool keyUp_ = false, keyDown_ = false, keyLeft_ = false, keyRight_ = false;
+    view3dkeys::Keys keys_ = view3dkeys::defaults();
+    std::array<std::string, view3dkeys::kSlots> slotLabels_{"1", "2", "3", "4", "5"};
+    std::array<std::array<bool, 2>, view3dkeys::kWalks> walkHeld_{}; ///< each walk's two keys
+    std::uint32_t buttonsTaken_ = 0; ///< the mouse buttons whose press was one of our keys, by bit
+    /// A key or button of ours pressed or let go: whether it's used up (handleEvent's answer).
+    bool keyEvent(std::uint32_t code, bool down, bool repeat, std::string& control);
+    bool walkKey(view3dkeys::Control control) const;
+    /// {forward, side} from the keys held, each -1, 0 or 1.
+    std::pair<float, float> walkKeys() const;
     static constexpr std::uint64_t kAimMs = 500; ///< the aim after a cast from 1-5
     std::uint64_t aimUntilMs_ = 0; ///< SDL ticks: aiming till then (a cast from 1-5, or the pad's)
     float padRight_ = 0, padForward_ = 0, padReach_ = 0; ///< setPadWalk's
@@ -507,15 +765,33 @@ private:
     /// Where the server has us (the eye trails it a little, smoothed): the crosshair's ground
     /// point is laid along the view's facing from here, so the cursor's way is exactly ours.
     float playerX_ = 0, playerY_ = 0;
+    float mapX_ = 0, mapY_ = 0; ///< where the eye is on the map (eyeX_, eyeY_: drawn, on a building's stairs)
     bool aiming() const;
     float pitch_ = 0;         ///< radians, up positive
     float tiltTan_ = 0;       ///< setTilt's (off)
     float wallRaise_ = 0.25f;     ///< setWallRaise's
+    float raised() const { return wallRaise_ * (1 - above_); } ///< this frame's: none from above, where they're as pictured
+
+    SteadyPlace steady_; ///< our place, for the eye
 
     // This frame's view.
     const SightMap* sight_ = nullptr; ///< Frame::sight in a game, else null
     float seenLeft_ = 0, seenTop_ = 0, seenRight_ = 0, seenBottom_ = 0; ///< the 2D view's rectangle, with sight_
-    float eyeX_ = 0, eyeY_ = 0, eyeZ_ = 44;
+    float eyeX_ = 0, eyeY_ = 0, eyeZ_ = 49;
+    /// From above: the camera this far behind and over the eye, 0 in first person. So far off that (x, y, z) lands on
+    /// (x, y - z), the 2D view's projection.
+    float top_ = 0;
+    float above_ = 0; ///< above()
+    float way_ = 0;   ///< the same before it's eased, by time (view3d_swoop.hpp)
+    std::uint64_t wayMap_ = 0; ///< the map (MapView::serial) it was on
+    void moveView(const Frame& f, float dt);
+    float seenYaw() const; ///< the way the view looks, on the way turning from north into our own
+    bool viewCut_ = false; ///< nothing drawn for a while: no way from there
+    float camX_ = 0, camY_ = 0; ///< this eye's (drawEye)
+    /// How much further than in first person the world is seen: all of it from above.
+    float clearer() const { return 4000 * above_ * above_ * above_; }
+    float camX() const { return eyeX_ - std::cos(seenYaw()) * top_; }
+    float camY() const { return eyeY_ - std::sin(seenYaw()) * top_; }
     float cos_ = 1, sin_ = 0;
     float focal_ = 1;
     float centreX_ = 0;
@@ -530,15 +806,22 @@ private:
     std::vector<SDL_FPoint> solidSpots_; ///< this frame's solids, whose live copies aren't drawn too
     Sprite floorSprite_;                 ///< the floor texture as a sprite (addFacades' addFace)
     std::vector<std::uint8_t> facadeCover_; ///< addFacades' grid: the ground facade tiles cover
-    /// addFacades: by floor type, whether its name has "Facade" in it (worked out once a thing.bin).
-    std::vector<std::uint8_t> facadeFloors_;
-    const void* facadeFloorsOf_ = nullptr;
+    std::vector<std::uint32_t> facadeTiles_; ///< findFacades': MapView's tiles
+    std::pair<std::uint64_t, std::size_t> facadesOf_{}; ///< the map they're of (its serial, how many tiles)
+    struct FloorSquare {
+        float x, y; ///< its top left (kFloorGrid a side)
+        float distance;
+    };
+    std::vector<FloorSquare> floorSquares_; ///< planFloor's
+    int floorBand_ = 0;                     ///< askFloorAhead's
     std::vector<ParticleQuad> addedQuads_;   ///< this frame's added particles (glows, beams)
     std::vector<ParticleQuad> blendedQuads_; ///< and blended ones (cores, puffs), sorted far to near
     /// This frame's wall arms as built (their centre lines), for the things hung on walls.
     struct WallLine {
         float ax, ay, bx, by;
         float height;
+        float half; ///< its thickness, half
+        bool modelled = false;
     };
     std::vector<WallLine> wallLines_;
     std::vector<std::uint32_t> wallsNear_; ///< addWalls' walls near the eye (MapView::wallGrid), reused
@@ -548,11 +831,57 @@ private:
     // The model pack (setModelPack).
     std::filesystem::path modelPath_;
     bool modelSearched_ = false; ///< findModelPack has looked
-    bool modelsTried_ = false;   ///< the pack read (or not there)
+    bool assetsTried_ = false;   ///< the pack read (or not there)
     bool modelsOn_ = true;
-    std::unique_ptr<ModelPack> models_;
-    std::unordered_map<const TypeArt*, const ModelPack::Entry*> modelOf_; ///< modelFor's
-    std::unordered_map<std::uint32_t, const ModelPack::Entry*> wallModelOf_; ///< wallModel's, by set, direction, variant
+    std::unique_ptr<AssetPack> assets_;
+    std::unique_ptr<ModelStore> store_;
+    bool storeTried_ = false;    ///< made (or not to be) on this renderer
+    std::optional<std::uint64_t> assetMap_; ///< the map (MapView::serial) that's been planned for
+    std::uint64_t assetsAskedMs_ = 0;       ///< when (the debug log's; 0 once said)
+    std::unordered_map<const TypeArt*, const AssetPack::Thing*> assetOf_;
+    std::unordered_map<std::uint32_t, WallAsset> wallAssets_; ///< by set, direction, variant
+    const void* wallAssetSets_ = nullptr; ///< the wall sets wallAssets_ was found for
+    std::vector<const AssetPack::Placement*> placed_; ///< the map's
+    bool facadePlaced_ = false;
+    std::vector<const AssetPack::Placement*> stairs_; ///< those of placed_ that have them
+    /// The ground where a building's painted front lay: a part of a tile's diamond, drawn with another
+    /// tile's picture (planGround, drawGround).
+    struct Ground {
+        std::uint32_t tile = 0; ///< whose picture (MapView's tiles_)
+        float dx = 0, dy = 0;   ///< from it to where it's drawn
+        std::uint32_t first = 0, count = 0; ///< its outline in groundPoints_
+    };
+    std::vector<Ground> ground_; ///< by tile
+    std::vector<SDL_FPoint> groundPoints_;
+    std::vector<const AssetPack::Placement*> groundOf_; ///< of these (their models ready)
+    void planGround(const Frame& f);
+    void drawGround(const Frame& f, SDL_Renderer* renderer, const Camera& camera);
+    std::vector<const AssetPack::Placement*> spotted_; ///< those of placed_ with things of the map's to put in their place
+    /// A tile with lava: its place, and its share's on lavaShares_ (kLavaCells a row).
+    struct LavaTile {
+        float x = 0, y = 0;
+        std::uint32_t cell = 0;
+    };
+    static constexpr int kLavaCell = 48, kLavaCells = 21;
+    std::vector<LavaTile> lavaTiles_;
+    SDL_Texture* lavaShares_ = nullptr;   ///< each kind of tile's share of lava, in its alpha
+    SDL_Texture* lavaMask_ = nullptr;     ///< round the eye, over floorTexture_'s place: how much of the floor is lava
+    std::vector<SDL_Vertex> lavaVerts_;
+    bool lavaUp_ = false;
+    struct LavaCover {
+        const Sprite* sprite = nullptr;
+        SDL_FRect on{};
+        std::uint8_t alpha = 255;
+    };
+    std::vector<LavaCover> lavaCovers_;
+    std::vector<Stand> stands_;
+    std::vector<std::uint32_t> stoodObjects_; ///< by the map's object: the frame (standFrame_) it was last a stand
+    std::uint32_t standFrame_ = 1;
+    std::vector<std::uint32_t> stoodKeys_;    ///< stands_' sight keys (SightMap::liveKey), sorted
+    std::vector<std::uint8_t> stoodExtra_;    ///< by Frame::extra: drawn as a model
+    std::vector<AssetPack::Pose> standPoses_, nextPoses_; ///< addStand's, reused
+    std::vector<SDL_Vertex> openVerts_;       ///< openFloor's, reused
+    std::vector<int> openIndices_;
     std::unordered_map<const TypeArt*, const ModelPack::Entry*> heldOf_;       ///< drawHeldModel's
     std::vector<SDL_Vertex> heldVerts_;                                        ///< drawHeldModel's, reused
     struct HeldTri {
@@ -562,13 +891,117 @@ private:
     };
     std::vector<HeldTri> heldTris_; ///< drawHeldModel's, reused
     std::vector<int> heldIndices_;  ///< drawHeldModel's, reused
-    const void* wallModelSets_ = nullptr; ///< the wall sets wallModelOf_ was found for
-    std::optional<std::uint64_t> placedMap_; ///< the map (MapView::serial) placed_ was worked out for
-    std::vector<const ModelPack::Placement*> placed_;
-    ThingArt::Named flameArt_[4]; ///< SmallFlame, MediumFlame, Flame, LargeFlame
-    std::vector<ClipVertex> modelVerts_; ///< addModel's vertices of a part, camera space
-    double modelMs_ = 0; ///< NOXSDL_VIEW3D_DEBUG: addModel's time since the last log line
-    int modelsDrawn_ = 0;
+
+    std::unique_ptr<FirePass> fires_;
+    bool firesTried_ = false;
+    std::unordered_map<const TypeArt*, const AssetPack::Flame*> flameOf_;
+    struct FireStir {
+        float lately, now;
+    };
+    std::unordered_map<std::uint32_t, FireStir> fireStirs_; ///< by whose light it is
+    double firesAt_ = -1;                                   ///< the game frame they're of
+
+    std::unique_ptr<ShadowMaps> shadowMaps_;
+    bool shadowsTried_ = false;
+    bool shadowsOn_ = false; ///< this frame
+    std::vector<ShadowWall> shadowWalls_; ///< the frame's walls with models
+    struct ShadowCard {
+        const Sprite* sprite;
+        std::int32_t image;
+        float x, y, up;   ///< its foot
+        float left, high; ///< its left edge from there, and its top
+        bool still;
+    };
+    std::vector<ShadowCard> shadowCards_;
+    std::vector<ShadowMaps::Lamp> shadowLamps_;
+    std::uint64_t sunPlace_ = 0; ///< where it was looked for open sky,
+    bool sunNear_ = false;       ///< whether there's any about there,
+    std::uint64_t sunAt_ = 0;    ///< and where its map is
+    std::uint64_t sunLookedMs_ = 0;
+    SDL_Texture* floorLight_ = nullptr; ///< with shadows: the map's light on the floor, a texel a unit, laid as floorTexture_
+
+    // Without dynamic shadows: their fall per unit of height (the art's light: from the upper right, shadows down-left on
+    // the screen), and how dark they are.
+    static constexpr float kShadowX = -0.55f, kShadowY = 0.55f, kShadowAlpha = 0.42f;
+
+    // Players as figures (view3d_people.cpp).
+    struct PersonNote {
+        struct Worn {
+            LayerSource source;
+            std::uint8_t bit; ///< its class bit's number
+            SpriteCache::Materials materials;
+        };
+        std::uint16_t netCode = 0;
+        std::int16_t who = -1; ///< the pack's figure
+        std::uint8_t direction = 0, state = 0;
+        bool creature = false;
+        std::int16_t clip = -1;        ///< (a creature's)
+        SpriteCache::Materials dyes{}; ///< (a creature's, a thing's)
+        std::int16_t lies = -1;        ///< a thing on the ground: its layer of the pack's "Ground"
+        float key = 0; ///< where in the action, in its frames
+        PersonIs is;
+        std::vector<Worn> worn;
+        std::uint8_t drawn = 0;   ///< 1: as its figure, 2: not
+        std::int32_t figure = -1; ///< FigurePass's number
+        float x = 0, y = 0;
+    };
+    struct WornNow {
+        int layer;
+        const SpriteCache::Materials* materials;
+        bool head;
+    };
+    /// One's from frame to frame.
+    struct PersonState {
+        using Local = std::array<float, 7>; ///< a joint's turn (x y z w) and place, from its parent's
+        double seen = -1e9;                 ///< the game's time it was last drawn
+        float yaw = 0;                      ///< degrees on the map
+        int who = -1, clip = -1;
+        double since = -1e9;     ///< when the clip began
+        std::vector<Local> from; ///< the pose it was in then
+        std::vector<Local> last;
+    };
+    void beginPeople();
+    /// `alpha`: instead of its own (-1: its own).
+    bool addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha = -1);
+    /// A creature's layers in a clip, into wornNow_.
+    void wearCreature(const PersonNote& note);
+    /// One out of sight: a creature's figure sent for, to be there when it comes into view.
+    void expectPerson(const MapView::SceneSprite& e);
+    std::vector<PersonNote> people_; ///< this frame's
+    std::map<std::uint16_t, PersonState> personStates_;
+    double peopleTime_ = 0, peopleSwept_ = 0;
+    /// A creature's figure, and its clip for each of a creature's states (-1: its picture).
+    struct Cast {
+        std::int16_t who = -1;
+        std::array<std::int16_t, nox::things::kMonsterStates.size()> clips{};
+        std::uint16_t oneWay = 0; ///< a bit each of the states whose pictures are the same whichever way it faces
+    };
+    const Cast& castOf(std::uint16_t type, const TypeArt& art);
+    /// A thing on the ground: the pack's "Ground" has one lying down by each one's name.
+    bool liesReady(const MapView::SceneSprite& e) const;
+    void addLying(const MapView::SceneSprite& e, std::uint8_t alpha);
+    std::vector<std::int16_t> liesOfType_; ///< by type: a layer of that, -1 none, -2 not looked for yet
+    std::vector<std::pair<const MapView::SceneSprite*, std::uint8_t>> lying_; ///< this frame's, and how solid
+    std::vector<std::int16_t> castOfType_; ///< by type: into casts_, -1 not looked for yet
+    std::vector<Cast> casts_;              ///< the first: no figure
+    int player_ = -1;                      ///< the player's figure
+    std::unique_ptr<FigurePass> figures_;
+    bool figuresTried_ = false;
+    bool outside_ = false; ///< we're seen from outside: from above (and in tests)
+    float outsideTurn_ = 0;
+    bool ownDrawn_ = false; ///< our own body is (what we hold with it)
+    bool debugPeople_ = SDL_getenv("NOXSDL_VIEW3D_PEOPLE") != nullptr;
+    std::vector<int> figureClips_, figureLayers_; ///< by the player's state; by the armour's and weapons' bits
+    std::vector<float> figureArms_;
+    std::vector<float> armsUp_; ///< by clip: degrees our own arms come up in it
+    float armsNow_ = 0;
+    int figureNeck_ = -1;
+    std::array<int, 2> figureHands_{-1, -1};
+    std::uint64_t figureHead_ = 0;
+    std::vector<WornNow> wornNow_;
+    std::vector<FigurePass::Piece> pieces_;
+    std::vector<std::array<float, 7>> locals_;
+    std::vector<ModelStore::Matrix> globals_, skin_;
 
     std::unique_ptr<DepthPass> depth_; ///< the depth-buffered drawing, when the renderer's GPU allows it
     bool depthTried_ = false;
@@ -580,6 +1013,18 @@ private:
     std::uint64_t skyMap_ = 0;
     std::vector<std::int8_t> outdoorCells_;
     float skyOutdoor_ = -1;
+    std::unique_ptr<SkyPass> skyPass_;
+    bool skyTried_ = false;
+    std::unique_ptr<MistPass> mist_;
+    bool mistTried_ = false;
+    std::vector<exits::Exit> exits_;                 ///< the map's (findExits),
+    std::vector<std::array<float, 3>> mistColours_;  ///< the colour each one's mist has come to,
+    std::pair<std::uint64_t, std::size_t> exitsOf_{}; ///< and which map's they are: its serial, how many buildings' models it has
+    sky::Weather weather_, weatherFrom_, weatherTo_; ///< as it is now (easeWeather), and between what
+    float weatherPast_ = 0, weatherFade_ = 0;
+    std::uint32_t weatherSerial_ = 0;
+    bool weatherKnown_ = false;
+    float skyDriftX_ = 0, skyDriftY_ = 0;
     std::vector<Caster> casters_; ///< this frame's (addBoard, addFurniture)
     float frameDt_ = 0;     ///< this frame's time (draw's dt, capped)
     bool sideEye_ = false;  ///< drawing the ride's old eye (drawRide)
@@ -593,13 +1038,14 @@ private:
     bool pickThing_ = false;           ///< the pick is a thing's foot
     std::optional<SDL_FPoint> target_; ///< last frame's pick, for the mouse
     bool targetThing_ = false;
-    std::optional<Ring> ring_; ///< setRing's
+    std::array<std::optional<Ring>, 2> rings_; ///< setRings'
 
     SDL_Texture* floorTexture_ = nullptr;
     int floorTextureSize_ = 0;
     float floorLeft_ = 0;
     float floorTop_ = 0;
     float floorTexelsPerUnit_ = 1;
+    float floorWide_ = 0, floorHigh_ = 0; ///< how much of the world it holds from there (planFloor)
 
     std::map<std::uint8_t, float> wallHeights_; ///< by WALL material, measured from its sprite
     std::map<std::int32_t, SDL_Rect> opaque_;   ///< opaqueBounds' by image

@@ -86,6 +86,10 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
             return false;
         }
         out.push_back({frames[std::min(frame, frames.size() - 1)], source, bit});
+        out.back().state = stateIndex;
+        out.back().frame = static_cast<std::uint8_t>(frame);
+        out.back().nextFrame = static_cast<std::uint8_t>(step.next);
+        out.back().nextPhase = step.phase;
         if (step.phase > 0) {
             out.back().next = &frames[std::min(step.next, frames.size() - 1)];
             out.back().phase = step.phase;

@@ -391,9 +391,10 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
                 App::ScriptedMouse m;
                 std::string what;
                 if (in >> m.atMs >> what >> m.x >> m.y) {
-                    // Actions: 0 move, 1 down, 2 up, 3 / 4 the right button down / up, 5 Escape, 7 goto, 8 a key.
+                    // Actions: 0 move, 1 down, 2 up, 3 / 4 the right button down / up, 5 Escape, 7 goto, 8 a key, 9 the wheel.
                     m.action = what == "down" ? 1 : what == "up" ? 2 : what == "rdown" ? 3 : what == "rup" ? 4 : what == "esc" ? 5 : what == "goto" ? 7
                              : what == "key" ? 8 // (x: an SDL keycode, pressed and let go)
+                             : what == "wheel" ? 9 // (y: its steps, up from us)
                                              : 0;
                     app.mouseScript.push_back(m);
                 }
@@ -408,11 +409,13 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
         } else if (a == "--image-pack" || a == "--animation-pack" || a == "--shadow-masks") {
             // The HD image pack, the HD animations', or dynamic shadows' masks, to use instead of the one found.
             (a == "--image-pack" ? app.imagePack : a == "--animation-pack" ? app.animationPack : app.shadowSetup.only.emplace_back()) = next();
-        } else if (a == "--hd-images" || a == "--hd-animations" || a == "--original-fonts" || a == "--no-original-fonts") {
-            // Use HD Images or Use HD Animations on for this run; Original Style Fonts on or off for this run. (One branch:
+        } else if (a == "--hd-images" || a == "--hd-animations" || a == "--3d-everything" || a == "--original-fonts" || a == "--no-original-fonts") {
+            // The HD images or the HD animations on for this run; Original Style Fonts on or off for this run. (One branch:
             // the chain is as deep as the compiler takes.)
             if (a == "--hd-images") {
                 opts.hdImages = true;
+            } else if (a == "--3d-everything") {
+                opts.models3d = true;
             } else if (a == "--hd-animations") {
                 opts.hdAnimations = true;
             } else {

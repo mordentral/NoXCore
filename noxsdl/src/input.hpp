@@ -94,6 +94,8 @@ public:
     /// for nox.cfg's "A"), for a key that types a character; empty for the rest (Ctrl, F1, the
     /// arrows, the keypad), whose names are the game's own.
     static std::string layoutName(std::uint32_t code);
+    /// A key's label on the HUD: layoutName, else the game's name for it.
+    static std::string keyLabel(std::uint32_t code);
     /// The spell bar's five slots' and the potions' (health, mana, cure poison) labels: each
     /// control's first single-key binding by layoutName, else the game's name for the key; empty
     /// when it has none. Kept, worked out again with the config or the keyboard layout.

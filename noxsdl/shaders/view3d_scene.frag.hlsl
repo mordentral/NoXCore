@@ -13,10 +13,18 @@
 cbuffer Params : register(b0, space3)
 {
     float4 u_params; // x: the alpha cut-off (0 for blended draws); yzw: the fog colour
-    float4 u_extra;  // x: 1 smoothed up close
+    float4 u_extra;  // x: 1 smoothed up close; y: 1 a light of its own (a flame, a missile)
     float4 u_mask;   // the mask's place on the atlas (w 0: none)
     float4 u_place;  // the sprite's place in its texture, 0-1
+#ifdef SHADOWS
+    float4 u_foot;   // w: how the shadows fall on it (shadowed()'s `kind`; 0: not at all); a picture's place
+#endif
 };
+#ifdef SHADOWS
+#include "view3d_shadows.hlsli"
+#endif
+
+#include "view3d_lava_common.hlsli"
 
 Texture2D u_texture : register(t0, space2);
 Texture2D u_masks : register(t1, space2);
@@ -26,6 +34,14 @@ SamplerState u_masks_sampler : register(s1, space2);
 struct PSInput {
     float4 v_color : TEXCOORD0;
     float4 v_uv : TEXCOORD1; // z: the fog colour's share
+#ifdef SHADOWS
+    float4 v_clip : TEXCOORD2;
+#endif
+};
+
+struct PSOutput {
+    float4 colour : SV_Target0;
+    float4 glow : SV_Target1; // what of it shines by itself, for the halo round it (view3d_gpu.hpp)
 };
 
 // Whether the mask marks the sprite's point at texture coordinate uv.
@@ -39,7 +55,7 @@ bool masked(float2 uv)
     return u_masks.Load(int3(int2(u_mask.xy) + at, 0)).r > 0.5;
 }
 
-float4 main(PSInput input) : SV_Target0
+PSOutput main(PSInput input)
 {
     float4 t;
     float w, h;
@@ -71,11 +87,25 @@ float4 main(PSInput input) : SV_Target0
             discard;
         }
         t = u_texture.Sample(u_sampler, input.v_uv.xy);
+        // The mask is in the original's pixels: a finer picture's shadow runs a little past its steps.
+        if (u_mask.z > 0.0 && max(t.r, max(t.g, t.b)) < 0.12) {
+            const float2 step = u_place.zw / u_mask.zw;
+            if (masked(input.v_uv.xy + float2(step.x, 0.0)) || masked(input.v_uv.xy - float2(step.x, 0.0)) ||
+                masked(input.v_uv.xy + float2(0.0, step.y)) || masked(input.v_uv.xy - float2(0.0, step.y))) {
+                discard;
+            }
+        }
     }
     float4 c = t * input.v_color;
     if (c.a < u_params.x) {
         discard;
     }
+    PSOutput o;
+    o.glow = float4(u_extra.y * brightPart(c.rgb), c.a);
+#ifdef SHADOWS
+    c.rgb = reshaded(c.rgb, input.v_color.rgb, input.v_uv.z, input.v_clip, u_foot);
+#endif
     c.rgb += u_params.yzw * input.v_uv.z;
-    return c;
+    o.colour = c;
+    return o;
 }

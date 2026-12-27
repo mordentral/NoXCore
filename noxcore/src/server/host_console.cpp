@@ -1292,10 +1292,11 @@ void GameHost::runConsole(std::string_view line, std::uint32_t issuer)
 }
 
 #ifndef NOX_NO_TEST_COMMANDS
-void GameHost::testCommand(const std::vector<std::string>& w, std::uint32_t issuer)
+void GameHost::testCommand(const std::vector<std::string>& words, std::uint32_t issuer)
 {
     // noxcpp's (not GAME.EXE's): for testing a game on this server. Each acts on the issuer's
     // player, or on a dedicated server's console on every player.
+    auto w = words;
     World& world = server_.world();
     Fight f = server_.fight();
     const auto is = [&](std::size_t i, std::string_view word) { return i < w.size() && equalsNoCase(w[i], word); };
@@ -1311,10 +1312,31 @@ void GameHost::testCommand(const std::vector<std::string>& w, std::uint32_t issu
             }
         }
     }
+    if (is(1, "monsters") && 3 <= w.size()) {
+        // The rest of it for every living creature instead: "nx monsters enchant FREEZE 60"; "calm [DIRECTION]": they see nobody.
+        targets.clear();
+        for (auto& [extent, o] : world.objects()) {
+            if ((o.classes & oc::Monster) && o.monster && !o.gone() && !(o.flags & ObjFlag::Dead)) {
+                targets.push_back(&o);
+            }
+        }
+        if (is(2, "calm")) {
+            for (ServerObject* t : targets) {
+                t->monster->aggression = 0.16f;
+                t->monster->sightRange = 0;
+                t->monster->enemy = 0;
+                if (4 <= w.size()) {  // which way they face (0 to 255, 64 south)
+                    t->direction = static_cast<std::uint16_t>(number(w[3]) & 0xFF);
+                }
+            }
+            return;
+        }
+        w.erase(w.begin() + 1);
+    }
     const auto anchor = [&]() -> ServerObject* { return me ? me : (targets.empty() ? nullptr : targets.front()); };
     if (w.size() < 2 || is(1, "help")) {
         printText("nx spawn TYPE [N] | give TYPE | god [off] | enchant NAME [SECONDS|off] | heal | mana [N] | charge N | level N | xp N | spells N | goto X Y | goto WAYPOINT | "
-                  "kill NAME|monsters | touch X Y | where | players | obelisks CHARGE | screen blind|unblind|wide [off]|intro [now]|endgame K | save NAME [FRAMES] | loadgame NAME");
+                  "kill NAME|monsters | monsters calm [DIRECTION]|enchant.. | touch X Y | where | players | obelisks CHARGE | screen blind|unblind|wide [off]|intro [now]|endgame K | save NAME [FRAMES] | loadgame NAME");
         return;
     }
     if (is(1, "save") && (w.size() == 3 || w.size() == 4)) {

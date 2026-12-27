@@ -5,7 +5,7 @@
 // and draws in a chain of faces (typeface.hpp): its main face, then the ones a character it lacks
 // is taken from, scaled so their capitals match the main face's. GameFonts loads the faces once
 // and puts the chain font_choice.hpp picks into each Font in place, so whoever holds a Font keeps
-// it when Options' Original Style Fonts or Use HD Images change. Glyphs are rasterised on first use
+// it when Options' Original Style Fonts or the HD images change. Glyphs are rasterised on first use
 // into atlas pages kept per face (GlyphAtlas); a Font keeps only which glyph each character is at
 // each size, dropped when its faces change.
 #pragma once

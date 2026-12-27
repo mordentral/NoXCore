@@ -6,7 +6,7 @@
 //          1 core     a solid dot, soft at its edge (the sparks' and particles' centres)
 //          2 puff     soft smoke (fx_puff: a round body broken up by value noise), v / 4 its seed
 //          3 ribbon   a glowing line (beams, trails): bright down the middle, gone at the edges
-//          4 flat     the vertex colour as it is (the sky)
+//          5 line     a ribbon that throws no halo (the ring under what the crosshair is on)
 struct PSInput {
     float4 v_color : TEXCOORD0;
     float4 v_uv : TEXCOORD1; // (z: the scene's fog share, not used here)
@@ -14,14 +14,17 @@ struct PSInput {
 
 #include "noise_common.hlsli"
 
-float4 main(PSInput input) : SV_Target0
+struct PSOutput {
+    float4 colour : SV_Target0;
+    float4 glow : SV_Target1; // what of it shines by itself, for the halo round it (view3d_gpu.hpp)
+};
+
+PSOutput main(PSInput input)
 {
     const float mode = floor(input.v_uv.x / 4.0);
     const float seed = floor(input.v_uv.y / 4.0);
     const float2 uv = float2(input.v_uv.x - mode * 4.0, input.v_uv.y - seed * 4.0);
-    if (mode > 3.5) {
-        return input.v_color;
-    }
+    PSOutput o;
     const float2 p = uv * 2.0 - 1.0;
     float a = 0.0;
     float3 rgb = input.v_color.rgb;
@@ -49,5 +52,8 @@ float4 main(PSInput input) : SV_Target0
     if (a <= 0.0) {
         discard;
     }
-    return float4(saturate(rgb), saturate(input.v_color.a * a));
+    o.colour = float4(saturate(rgb), saturate(input.v_color.a * a));
+    // (Smoke doesn't shine.)
+    o.glow = float4(mode < 4.5 && (mode < 1.5 || mode > 2.5) ? o.colour.rgb : float3(0.0, 0.0, 0.0), o.colour.a);
+    return o;
 }

@@ -727,12 +727,15 @@ struct App {
     std::uint64_t pacedAtMs = 0;     ///< and when
     bool predictMovement = false; ///< --predict-movement (an experiment; runs only with smoothMotion)
     int otherUnits = 0; ///< --other-units: 0 smooth, 1 newest, 2 ahead (Interpolator::Others; an experiment)
-    /// The HD image pack Options' Use HD Images draws from (empty: none found): --image-pack, else
+    /// The HD image pack Options' Art box draws from (empty: none found): --image-pack, else
     /// video_hd.nxp beside noxcore.exe, else in the game folder.
     std::filesystem::path imagePack;
-    /// The same for the HD animations, a pack of their own laid over it (Use HD Animations):
+    /// The same for the HD animations, a pack of their own laid over it (Upscaled Everything):
     /// --animation-pack, else video_hd_animations.nxp in the same places.
     std::filesystem::path animationPack;
+    /// The Art box's switches as the player set them, their packs there or not (noxcore.cfg keeps them).
+    artchoice::Packs artWished;
+    artchoice::Packs artTried; ///< those of them the pictures were last made by (a pack that can't be read isn't tried again)
     bool hdPlayerArt = false; ///< it's in use (remakePictures): PlayerLook::hdArt
     ShadowSetup shadowSetup; ///< the masks dynamic shadows take the painted shadows out by
     std::uint64_t fpsSince = 0; ///< SDL_GetTicks() when the current count started
@@ -860,7 +863,7 @@ struct App {
     spellsetkeys::KeyNames spellSetKeys = spellsetkeys::noKeys();
     /// The game text's faces (text.hpp's GameFonts: before the Fonts, so it outlives them), and the
     /// Fonts that stand for default.fnt (`font`, most text) and large.fnt (`largeFont`, the menus'
-    /// large text). Their faces are switched in place by Original Style Fonts and Use HD Images
+    /// large text). Their faces are switched in place by Original Style Fonts and the HD images
     /// (applyFonts), so the pointers handed out stay good.
     std::unique_ptr<GameFonts> fontFaces;
     std::unique_ptr<Font> font;

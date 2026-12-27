@@ -2,6 +2,9 @@
 // bookcases, fireplaces, racks...) drawn in the 3D view in place of their pictures, by thing name.
 // Without the pack the 3D view draws as it does without models; the 2D view never uses it.
 //
+// This is the first version of the file, still read; view3d_pack.hpp has the second, and takes
+// this one's contents as its own.
+//
 // The file (little-endian), version 1:
 //   "NXMODELS", u32 version, str built, u32 textures, u32 meshes, u32 entries, u32 placements
 //   texture:   u32 bytes, a PNG
@@ -87,6 +90,13 @@ public:
     /// The textures let go (the renderer going).
     void releaseTextures();
     const std::string& built() const { return built_; }
+    // Its contents, for view3d_pack.hpp (which draws them all but the held items).
+    std::span<const Mesh> meshes() const { return meshes_; }
+    const std::unordered_map<std::string, Entry>& entries() const { return entries_; }
+    std::uint32_t textures() const { return static_cast<std::uint32_t>(pngs_.size()); }
+    std::span<const std::uint8_t> png(std::uint32_t index) const { return pngs_[index]; }
+    /// Whether texture `index` is a filtered one (every part's on it).
+    bool linear(std::uint32_t index) const;
 
 private:
     ModelPack() = default;

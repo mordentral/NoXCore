@@ -60,8 +60,9 @@ struct StartOptions {
     std::optional<bool> predictMovement; ///< --predict-movement / --no-predict-movement
     bool noSmoothScrolling = false;      ///< --no-smooth-scrolling
     std::optional<int> otherUnits;       ///< --other-units smooth|newest|ahead
-    bool hdImages = false;       ///< --hd-images: Use HD Images for this run
-    bool hdAnimations = false;   ///< --hd-animations: Use HD Animations for this run
+    bool hdImages = false;       ///< --hd-images: the HD images for this run
+    bool models3d = false;       ///< --3d-everything: the 3D models from above for this run (tests)
+    bool hdAnimations = false;   ///< --hd-animations: the HD animations for this run
     std::optional<bool> originalFonts; ///< --original-fonts / --no-original-fonts: Original Style Fonts for this run
     bool noAudio = false;        ///< --no-audio: no sound at all
     std::string audioCapture;    ///< --audio-capture FILE: what's played, recorded

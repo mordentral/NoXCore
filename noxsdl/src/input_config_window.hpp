@@ -17,7 +17,9 @@
 // put there leaves every other cell, and one put elsewhere leaves it) and its pad button (shown, not
 // set here). Back gives the hotkeys whose key changed to onSaveModKeys (noxcore.cfg's, never nox.cfg).
 // NoX Core's own controls are rows of that kind too: the replay keep key in a "NoX Core" section, and
-// Select Spell Set 1-5 straight after the game's Select Spell Set (modkeys::Row::after).
+// Select Spell Set 1-5 straight after the game's Select Spell Set (modkeys::Row::after). The 3D
+// view's own keys are a section whose keys count apart (modkeys::Row::apart): one put there leaves
+// only the other 3D cells, and the game's rows keep theirs.
 #pragma once
 
 #include "gui.hpp"
@@ -70,11 +72,13 @@ private:
         bool heading = false;
     };
     /// Whether a row's cell takes a key (not a heading's, nor a hotkey's second: its pad button).
-    bool cellTakes(const Row& r, int column) const { return !r.heading && (r.mod < 0 || column == 0); }
+    bool cellTakes(const Row& r, int column) const { return !r.heading && (r.mod < 0 || column == 0 || apart(r)); }
+    /// (noxcpp) A row's keys counting apart from the game's (the 3D view's); nullptr: one of theirs.
+    const modkeys::Row::Apart* apart(const Row& r) const;
 
     bool onMessage(int message, gui::Window& from);
-    /// The rows from a configuration's bindings.
-    void fill(const nox::config::Config& config);
+    /// The rows from a configuration's bindings; the 3D view's as they were, or with `usual` its defaults.
+    void fill(const nox::config::Config& config, bool usual = false);
     /// The lists' lines from the rows.
     void showRows();
     /// The cell being set takes `code`, which leaves any other cell.

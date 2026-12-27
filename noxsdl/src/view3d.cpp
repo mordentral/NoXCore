@@ -2,12 +2,15 @@
 // things and effects as camera-space triangles, the crosshair's pick, and the held weapon. The
 // triangles go to the depth pass (view3d_gpu.cpp) when the GPU allows, else drawSorted.
 #include "view3d.hpp"
+#include "input.hpp"
+#include "view3d_swoop.hpp"
 
 #include "effects.hpp"
 #include "effects_draw.hpp"
 #include "pad/gamepad_manager.hpp"
 #include "player_art.hpp"
 #include "seen_facing.hpp"
+#include "view3d_laps.hpp"
 #include "wall_slot.hpp"
 
 #include "noxcore/things/data_files.hpp"
@@ -29,14 +32,18 @@ namespace {
 
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kFloorRadius = 800;   // the floor texture reaches this far each way from the eye
+constexpr float kFloorGrid = 32;      // the ground is drawn in squares this big
+constexpr float kFloorLit = 1280;     // the floor's lit part, a side: what's in view whichever way we look fits in it
 constexpr float kDrawDistance = 760;  // nothing further is drawn (the server sends about a screen's worth)
 constexpr float kFogStart = 340;      // from here to kDrawDistance the world fades to black
 constexpr float kNear = 2;            // the near plane, world units in front of the eye
-constexpr float kEyeHeight = 44;      // a Nox character's eyes (ZSIZE ~ 50-60)
+constexpr float kEyeHeight = 49;      // the eyes of a character 52.6 tall
 constexpr float kWallThickness = 6;
 // A wall's later picture layers (wallLayers) pulled this share nearer the eye each, along their rays: at
 // the draw distance a quarter unit, several times the depth buffer's step there, and the same pixels.
 constexpr float kLayerNudge = 3e-4f;
+constexpr float kOwnHead = 12;         // nearer than this on the way, we're seen as in our own eyes
+constexpr float kFromAbove = 400000;   // the view from above: its eye this far south and up (View3D::top_)
 constexpr float kHalfFov = 0.7853982f; // 90 degrees across
 constexpr float kMouseTurn = 0.0035f;  // radians per mouse unit (noxsdl scales the raw counts to game pixels)
 constexpr float kMaxPitch = 1.1f;
@@ -47,6 +54,8 @@ constexpr float kMinEye = 8;           // the eye never lower (down a pit)
 constexpr float kRideHeight = 8;       // a teleport this far above or below the floor is a ride (View3D::Ride)
 constexpr double kRideFrames = 20;     // a ride's band crosses the view in this many game frames
 constexpr float kRideBand = 0.14f;     // the band's height, of the view's
+constexpr float kRideStripHalf = 240;  // its picture: the floor this far to each side of the eye
+constexpr float kRideStripSouth = 192; // and from this far south of it
 
 /// NOXSDL_VIEW3D_DEBUG set: the debug log's lines (read once).
 bool debugLog()
@@ -122,11 +131,24 @@ View3D::~View3D()
 void View3D::releaseGpu()
 {
     endRide(); // (its target and light map's textures)
+    letShadowsGo();
+    shadowsTried_ = false;
+    figures_.reset();
+    figuresTried_ = false;
+    store_.reset(); // (the models' buffers and textures: before the pass they're drawn in)
+    storeTried_ = false;
+    fires_.reset();
+    firesTried_ = false;
+    skyPass_.reset();
+    skyTried_ = false;
+    mist_.reset();
+    mistTried_ = false;
     depth_.reset(); // (its pipelines, shaders, buffers and textures, on the renderer's GPU device)
     depthTried_ = false;
-    if (models_) {
-        models_->releaseTextures(); // (made again on the next renderer)
+    if (assets_ && assets_->first()) {
+        assets_->first()->releaseTextures(); // (the held items'; made again on the next renderer)
     }
+    releaseLava();
     if (floorTexture_) {
         SDL_DestroyTexture(floorTexture_);
         floorTexture_ = nullptr;
@@ -135,6 +157,14 @@ void View3D::releaseGpu()
         SDL_DestroyTexture(heldTarget_);
         heldTarget_ = nullptr;
     }
+    if (dark_) {
+        SDL_DestroyTexture(dark_);
+        dark_ = nullptr;
+    }
+    for (const auto& [image, texture] : painted_) {
+        SDL_DestroyTexture(texture);
+    }
+    painted_.clear();
     floorTextureSize_ = 0;
     floorSprite_.texture = nullptr;
 }
@@ -143,6 +173,59 @@ void View3D::setLook(float yawDegrees, float pitchDegrees)
 {
     yaw_ = yawDegrees * kPi / 180;
     pitch_ = std::clamp(pitchDegrees * kPi / 180, -kMaxPitch, kMaxPitch);
+}
+
+void View3D::setKeys(const view3dkeys::Keys& keys)
+{
+    keys_ = keys;
+    walkHeld_ = {};
+    keyLabelsChanged();
+}
+
+void View3D::keyLabelsChanged()
+{
+    for (std::size_t i = 0; i < slotLabels_.size(); ++i) {
+        const view3dkeys::Cells& cells = keys_[view3dkeys::kFirstSlot + i];
+        const auto code = cells[0] ? cells[0] : cells[1];
+        slotLabels_[i] = code ? InputBindings::keyLabel(*code) : std::string();
+    }
+}
+
+bool View3D::keyEvent(std::uint32_t code, bool down, bool repeat, std::string& control)
+{
+    const auto place = view3dkeys::find(keys_, code);
+    if (!place) {
+        return false;
+    }
+    const bool walk = place->control < view3dkeys::kWalks;
+    if (walk && !down) {
+        walkHeld_[place->control][place->cell] = false;
+        return active();
+    }
+    if (!active() || windowWantsMouse_) {
+        return false; // (typing, or the 2D view's own keys)
+    }
+    if (walk) {
+        walkHeld_[place->control][place->cell] = true;
+    } else if (down && !repeat) {
+        control = view3dkeys::gameControl(place->control);
+        if (place->control >= view3dkeys::kFirstSlot && place->control < view3dkeys::kFirstSlot + view3dkeys::kSlots) {
+            aimUntilMs_ = SDL_GetTicks() + kAimMs; // (facing the crosshair while it's cast)
+        }
+    }
+    return true;
+}
+
+bool View3D::walkKey(view3dkeys::Control control) const
+{
+    const auto& cells = walkHeld_[static_cast<std::size_t>(control)];
+    return cells[0] || cells[1];
+}
+
+std::pair<float, float> View3D::walkKeys() const
+{
+    using enum view3dkeys::Control;
+    return {static_cast<float>(walkKey(Forward) - walkKey(Back)), static_cast<float>(walkKey(Right) - walkKey(Left))};
 }
 
 bool View3D::handleEvent(SDL_Event& event, std::string& control)
@@ -156,52 +239,15 @@ bool View3D::handleEvent(SDL_Event& event, std::string& control)
             altHeld_ = down;
             return false;
         }
-        // FPS keys: 1-5 the spell bar's slots, E / R the previous / next spell set (the game's
-        // controls, run as its own bindings would run them).
-        const char* fpsControl = nullptr;
-        switch (code) {
-        case SDL_SCANCODE_1: fpsControl = "InvokeSlot1"; break;
-        case SDL_SCANCODE_2: fpsControl = "InvokeSlot2"; break;
-        case SDL_SCANCODE_3: fpsControl = "InvokeSlot3"; break;
-        case SDL_SCANCODE_4: fpsControl = "InvokeSlot4"; break;
-        case SDL_SCANCODE_5: fpsControl = "InvokeSlot5"; break;
-        case SDL_SCANCODE_E: fpsControl = "PreviousSpellSet"; break;
-        case SDL_SCANCODE_R: fpsControl = "NextSpellSet"; break;
-        default: break;
-        }
-        if (fpsControl) {
-            if (!active() || windowWantsMouse_) {
-                return false; // (typing, or the 2D view's own keys)
-            }
-            if (down && !event.key.repeat) {
-                control = fpsControl;
-                if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_5) {
-                    aimUntilMs_ = SDL_GetTicks() + kAimMs; // (facing the crosshair while it's cast)
-                }
-            }
-            return true;
-        }
-        // W A S D (and the arrows) walk.
-        bool* key = code == SDL_SCANCODE_UP || code == SDL_SCANCODE_W       ? &keyUp_
-                    : code == SDL_SCANCODE_DOWN || code == SDL_SCANCODE_S   ? &keyDown_
-                    : code == SDL_SCANCODE_LEFT || code == SDL_SCANCODE_A   ? &keyLeft_
-                    : code == SDL_SCANCODE_RIGHT || code == SDL_SCANCODE_D  ? &keyRight_
-                                                                            : nullptr;
-        if (!key) {
-            return false;
-        }
-        if (!down) {
-            *key = false;
-            return active();
-        }
-        if (!active() || windowWantsMouse_) {
-            return false; // (typing, or the 2D view's own arrows)
-        }
-        *key = true;
-        return true;
+        // First person's own keys (view3d_keys.hpp): the walks, and the game's controls run as its
+        // own bindings would run them.
+        const auto key = InputBindings::keyCode(code);
+        return key && keyEvent(*key, down, event.key.repeat, control);
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        keyUp_ = keyDown_ = keyLeft_ = keyRight_ = altHeld_ = false;
+        walkHeld_ = {};
+        buttonsTaken_ = 0;
+        altHeld_ = false;
         return false;
     case SDL_EVENT_MOUSE_MOTION:
         if (!looking()) {
@@ -212,12 +258,36 @@ bool View3D::handleEvent(SDL_Event& event, std::string& control)
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
+        // A button that is one of first person's keys: the press and its release.
+        if (event.button.which != pad::GamepadManager::kPadMouse) {
+            const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+            const auto button = InputBindings::mouseCode(event.button.button);
+            const std::uint32_t bit = 1u << (event.button.button & 31u);
+            if (button && (down ? looking() : (buttonsTaken_ & bit) != 0)) {
+                const bool taken = keyEvent(*button, down, false, control);
+                if (!down) {
+                    buttonsTaken_ &= ~bit;
+                    return true;
+                }
+                if (taken) {
+                    buttonsTaken_ |= bit;
+                    return true;
+                }
+            }
+        }
         if (looking() && event.button.which != pad::GamepadManager::kPadMouse) { // (the pad's clicks are on a window it has)
             event.button.x = -10000; // on no window: the crosshair is on the world
             event.button.y = -10000;
         }
         return false;
     case SDL_EVENT_MOUSE_WHEEL:
+        if (looking() && event.wheel.y != 0) {
+            // (A step has no release: never a walk.)
+            const std::uint32_t step = event.wheel.y > 0 ? nox::config::kWheelUp : nox::config::kWheelDown;
+            if (const auto place = view3dkeys::find(keys_, step); place && place->control >= view3dkeys::kWalks) {
+                return keyEvent(step, true, false, control);
+            }
+        }
         if (looking()) {
             event.wheel.mouse_x = -10000;
             event.wheel.mouse_y = -10000;
@@ -238,9 +308,9 @@ std::optional<SDL_FPoint> View3D::cursorMouse(const Camera& camera, bool running
         constexpr float kRunReach = 160;
         if (padWalks() && !aiming()) {
             // The pad's stick: out by its lean (a walk's distance, or a run's), along the same line.
-            p = SDL_FPoint{playerX_ + cos_ * padReach_, playerY_ + sin_ * padReach_};
+            p = SDL_FPoint{playerX_ + std::cos(yaw_) * padReach_, playerY_ + std::sin(yaw_) * padReach_};
         } else if (std::hypot(p.x - playerX_, p.y - playerY_) < kRunReach) {
-            p = SDL_FPoint{playerX_ + cos_ * kRunReach, playerY_ + sin_ * kRunReach};
+            p = SDL_FPoint{playerX_ + std::cos(yaw_) * kRunReach, playerY_ + std::sin(yaw_) * kRunReach};
         }
     }
     return SDL_FPoint{(p.x - camera.left()) * camera.zoom, (p.y - camera.top()) * camera.zoom};
@@ -285,8 +355,7 @@ std::uint8_t View3D::walkFacing(std::uint8_t fallback, bool attacking) const
 
 std::pair<float, float> View3D::walkInput() const
 {
-    const float forward = static_cast<float>((keyUp_ ? 1 : 0) - (keyDown_ ? 1 : 0));
-    const float side = static_cast<float>((keyRight_ ? 1 : 0) - (keyLeft_ ? 1 : 0));
+    const auto [forward, side] = walkKeys();
     if (forward != 0 || side != 0 || !padWalks()) {
         return {forward, side};
     }
@@ -295,7 +364,7 @@ std::pair<float, float> View3D::walkInput() const
 
 bool View3D::padWalks() const
 {
-    return !keyUp_ && !keyDown_ && !keyLeft_ && !keyRight_ && (padForward_ != 0 || padRight_ != 0);
+    return walkHeld_ == decltype(walkHeld_){} && (padForward_ != 0 || padRight_ != 0);
 }
 
 void View3D::padLook(float yaw, float pitch)
@@ -309,12 +378,16 @@ void View3D::padLook(float yaw, float pitch)
 
 std::uint8_t View3D::seenDirection(std::uint8_t direction, float x, float y) const
 {
-    return active() ? seenFacing(direction, x - eyeX_, y - eyeY_).direction : direction;
+    if (!drawsWorld()) {
+        return direction;
+    }
+    const Over o = over(x, y);
+    return seenFacing(direction, x + o.x - camX(), y + o.y - camY()).direction;
 }
 
 Camera View3D::worldCamera(const Camera& camera) const
 {
-    if (!active()) {
+    if (!drawsWorld()) {
         return camera;
     }
     Camera c = camera;
@@ -326,6 +399,9 @@ Camera View3D::worldCamera(const Camera& camera) const
 
 void View3D::drawCrosshair(SDL_Renderer* renderer, Reticle reticle) const
 {
+    if (above_ > 0.25f) {
+        return; // (on the way down)
+    }
     int w = 0, h = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &w, &h);
     SDL_Color c{235, 235, 235, 230};
@@ -392,8 +468,8 @@ void View3D::drawCrosshair(SDL_Renderer* renderer, Reticle reticle) const
 // (-sin_, cos_), up from the eye's height.
 View3D::Cam View3D::toCam(float x, float y, float z) const
 {
-    const float dx = x - eyeX_;
-    const float dy = y - eyeY_;
+    const float dx = x - camX_;
+    const float dy = y - camY_;
     return {-dx * sin_ + dy * cos_, dx * cos_ + dy * sin_, z - eyeZ_};
 }
 
@@ -408,7 +484,7 @@ SDL_FPoint View3D::project(const Cam& p) const
 // 1 out to kFogStart, falling to 0 at kDrawDistance.
 float View3D::fog(float distance) const
 {
-    return std::clamp((kDrawDistance - distance) / (kDrawDistance - kFogStart), 0.0f, 1.0f);
+    return std::clamp((kDrawDistance + clearer() - distance) / (kDrawDistance - kFogStart), 0.0f, 1.0f);
 }
 
 // A vertex colour (0-1): the light (0-255) fogged by distance.
@@ -467,7 +543,7 @@ void View3D::addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, 
         // (Nox's y is down, so (dy, -dx) of the edge points out).
         const float nx = by - ay;
         const float ny = -(bx - ax);
-        if (nx * (eyeX_ - midX) + ny * (eyeY_ - midY) <= 0) {
+        if (nx * (camX_ - midX) + ny * (camY_ - midY) <= 0) {
             return;
         }
     }
@@ -539,6 +615,7 @@ void View3D::addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, 
     const int rows = std::clamp(static_cast<int>((z1 - z0) * focal_ / near / 60) + 1, 1, 8);
 
     Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, 255, s.hd};  // opaque; filtered for HD art
+    batch.foot[3] = light ? 1.0f : 0.0f;
     std::array<SDL_FColor, 11> colours{};
     // Each column edge's light and fog, shared by the quads either side of it.
     for (int i = 0; i <= columns; ++i) {
@@ -625,16 +702,176 @@ float View3D::wallHeight(const Frame& f, std::uint8_t material)
     return height;
 }
 
-// Redraws floorTexture_ (made or resized as needed): the floor within kFloorRadius of the eye, from
-// above, with the things that lie on it. Sets floorLeft_, floorTop_ and floorTexelsPerUnit_, which
-// addFloor and addFacades map the texture by.
+// The ground's squares in the view (floorSquares_) and the part of the world floorTexture_ holds this frame: the
+// rectangle round them, on whole units. The whole of kFloorRadius round the eye where a facade's painting stands up
+// from it (addFacades), whose picture lies north of where it stands.
+void View3D::planFloor(const Frame& f)
+{
+    floorSquares_.clear();
+    if (flat()) {
+        // (The view's own rectangle and a little round it, on whole units, as MapView::drawFloor has it.)
+        findFacades(f);
+        floorLeft_ = std::floor(seenLeft_) - 1;
+        floorTop_ = std::floor(seenTop_) - 1;
+        floorWide_ = std::min(std::ceil(seenRight_) + 1 - floorLeft_, 2 * kFloorRadius);
+        floorHigh_ = std::min(std::ceil(seenBottom_) + 1 - floorTop_, 2 * kFloorRadius);
+        return;
+    }
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    const int i0 = static_cast<int>(std::floor((eyeX_ - kDrawDistance) / kFloorGrid));
+    const int i1 = static_cast<int>(std::floor((eyeX_ + kDrawDistance) / kFloorGrid));
+    const int j0 = static_cast<int>(std::floor((eyeY_ - kDrawDistance) / kFloorGrid));
+    const int j1 = static_cast<int>(std::floor((eyeY_ + kDrawDistance) / kFloorGrid));
+    for (int j = j0; j <= j1; ++j) {
+        for (int i = i0; i <= i1; ++i) {
+            const float x = static_cast<float>(i) * kFloorGrid;
+            const float y = static_cast<float>(j) * kFloorGrid;
+            const float d = std::hypot(x + kFloorGrid / 2 - eyeX_, y + kFloorGrid / 2 - eyeY_);
+            if (d > kDrawDistance + kFloorGrid) {
+                continue;
+            }
+            const Cam corners[4] = {toCam(x, y, 0), toCam(x + kFloorGrid, y, 0), toCam(x + kFloorGrid, y + kFloorGrid, 0),
+                                    toCam(x, y + kFloorGrid, 0)};
+            // Culled: squares wholly behind the near plane, or (all in front) wholly off one side.
+            bool anyFront = false;
+            bool allFront = true;
+            for (const auto& c : corners) {
+                anyFront = anyFront || c.depth >= kNear;
+                allFront = allFront && c.depth >= kNear;
+            }
+            if (!anyFront) {
+                continue;
+            }
+            if (allFront) {
+                bool left = true;
+                bool right = true;
+                for (const auto& c : corners) {
+                    const float at = project(c).x;
+                    left = left && at < 0;
+                    right = right && at > static_cast<float>(viewW_);
+                }
+                if (left || right) {
+                    continue;
+                }
+            }
+            floorSquares_.push_back({x, y, d});
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x + kFloorGrid);
+            y1 = std::max(y1, y + kFloorGrid);
+        }
+    }
+    const float cx = std::round(eyeX_), cy = std::round(eyeY_);
+    if (ride_ && !sideEye_) {
+        // (A ride's band is cut from the floor a little south of the eye: compositeRide.)
+        x0 = std::min(x0, cx - kRideStripHalf);
+        x1 = std::max(x1, cx + kRideStripHalf);
+        y1 = std::max(y1, cy + kRideStripSouth + 2 * kRideStripHalf * kRideBand * static_cast<float>(viewH_) / static_cast<float>(viewW_) + 2);
+    }
+    findFacades(f);
+    if (above_ >= 1) {
+        // From above: the 2D view's rectangle (a building's painted front too is where its picture is), one size
+        // wherever we are.
+        floorLeft_ = std::floor(seenLeft_) - 2;
+        floorTop_ = std::floor(seenTop_) - 2;
+        floorWide_ = std::min(std::ceil(seenRight_ - seenLeft_) + 5, 2 * kFloorRadius);
+        floorHigh_ = std::min(std::ceil(seenBottom_ - seenTop_) + 5, 2 * kFloorRadius);
+        std::erase_if(floorSquares_, [&](const FloorSquare& s) {
+            return s.x > floorLeft_ + floorWide_ - 1 || s.y > floorTop_ + floorHigh_ - 1 || s.x + kFloorGrid < floorLeft_ + 1 ||
+                   s.y + kFloorGrid < floorTop_ + 1;
+        });
+        return;
+    }
+    if (floorSquares_.empty() || !facadeTiles_.empty()) {
+        x0 = cx - kFloorRadius;
+        y0 = cy - kFloorRadius;
+        x1 = cx + kFloorRadius;
+        y1 = cy + kFloorRadius;
+    }
+    // (A texel more all round, which the filter reaches.)
+    floorLeft_ = std::max(x0 - 1, cx - kFloorRadius);
+    floorTop_ = std::max(y0 - 1, cy - kFloorRadius);
+    floorWide_ = std::min(x1 + 1, cx + kFloorRadius) - floorLeft_;
+    floorHigh_ = std::min(y1 + 1, cy + kFloorRadius) - floorTop_;
+}
+
+// The floor's HD tiles behind us and beside: asked for a band a frame over the whole of kFloorRadius, so none is
+// waited for when we turn round to them.
+void View3D::askFloorAhead(const Frame& f)
+{
+    if (!f.sprites.usingPack() || !f.sprites.waitsForHd() || !facadeTiles_.empty() || sideEye_ || flat()) {
+        return; // (all of it drawn, or nothing to wait for)
+    }
+    constexpr int kBands = 16;
+    constexpr float kBand = 2 * kFloorRadius / kBands;
+    floorBand_ = (floorBand_ + 1) % kBands;
+    const float top = std::round(eyeY_) - kFloorRadius + static_cast<float>(floorBand_) * kBand;
+    const float left = std::round(eyeX_) - kFloorRadius;
+    const bool water = f.view.scanWater(f.sprites);
+    const bool hd = floorTexelsPerUnit_ >= f.view.sdFloorBelow_;
+    f.view.tilesNear(left - kCell, top - kCell, left + 2 * kFloorRadius, top + kBand);
+    for (const std::uint32_t index : f.view.near_) {
+        const auto& t = f.view.tiles_[index];
+        if (t.y >= top && t.y < top + kBand) {
+            f.view.hdTile(t, f.sprites, nullptr, water && hd && f.view.waterOf(t) != 0);
+        }
+    }
+}
+
+// How much of the floor from there is lit: one size whichever way we look (the light's target is as big, and isn't made
+// again as we turn).
+SDL_FPoint View3D::floorLit() const
+{
+    if (above_ >= 1) {
+        return {floorWide_, floorHigh_};
+    }
+    const float side = floorWide_ <= kFloorLit && floorHigh_ <= kFloorLit ? kFloorLit : 2 * kFloorRadius;
+    return {side, side};
+}
+
+// The light over the floor with shadows: by itself, for the shaders to take what's in its way off (they need to know how
+// much there was), and over the floor's tiles.
+void View3D::drawFloorLight(const Frame& f)
+{
+    constexpr int kSide = static_cast<int>(2 * kFloorRadius);
+    if (!floorLight_) {
+        floorLight_ = SDL_CreateTexture(f.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kSide, kSide);
+        if (!floorLight_) {
+            return;
+        }
+        SDL_SetTextureBlendMode(floorLight_, SDL_BLENDMODE_MOD);
+    }
+    SDL_SetRenderTarget(f.renderer, floorLight_);
+    SDL_SetRenderDrawColor(f.renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
+    SDL_RenderClear(f.renderer);
+    const SDL_FPoint lit = floorLit();
+    Camera above;
+    above.viewWidth = static_cast<int>(lit.x);
+    above.viewHeight = static_cast<int>(lit.y);
+    above.x = floorLeft_ + lit.x / 2;
+    above.y = floorTop_ + lit.y / 2;
+    f.light->drawPerPixel(f.renderer, above);
+    SDL_SetRenderTarget(f.renderer, floorTexture_);
+    const SDL_FRect from{0, 0, floorWide_, floorHigh_};
+    const SDL_FRect to{0, 0, floorWide_ * floorTexelsPerUnit_, floorHigh_ * floorTexelsPerUnit_};
+    SDL_RenderTexture(f.renderer, floorLight_, &from, &to);
+}
+
+// Redraws floorTexture_ (made as needed): the floor planFloor found in view, from above, with the things that lie on
+// it, its top left at the texture's.
 void View3D::drawFloorTexture(const Frame& f)
 {
     // The floor round the eye as the 2D view draws it, seen from straight above.
     // Twice the texels per world unit with the HD pack.
-    const float texels = f.sprites.usingPack() ? 2.0f : 1.0f;
-    const int size = static_cast<int>(2 * kFloorRadius * texels);
-    if (!floorTexture_ || floorTextureSize_ != size) {
+    float texels = f.sprites.usingPack() ? 2.0f : 1.0f;
+    int size = static_cast<int>(2 * kFloorRadius * texels);
+    planFloor(f);
+    if (flat()) {
+        // (As sharp as the 2D view's.)
+        texels = std::clamp(std::ceil(f.camera.zoom), 1.0f, 4.0f);
+        size = std::max({size, static_cast<int>(floorWide_ * texels), static_cast<int>(floorHigh_ * texels)});
+    }
+    if (!floorTexture_ || floorTextureSize_ < size) {
         if (floorTexture_) {
             SDL_DestroyTexture(floorTexture_);
         }
@@ -645,23 +882,53 @@ void View3D::drawFloorTexture(const Frame& f)
             return;
         }
     }
-    // A camera centred on the eye (whole units) whose view is exactly the texture.
-    Camera above;
-    above.x = std::round(eyeX_);
-    above.y = std::round(eyeY_);
-    above.zoom = texels;
-    above.viewWidth = size;
-    above.viewHeight = size;
-    floorLeft_ = above.left();
-    floorTop_ = above.top();
     floorTexelsPerUnit_ = texels;
+    askFloorAhead(f);
+    // A camera whose view is that rectangle (whole units).
+    Camera above;
+    above.zoom = texels;
+    const auto look = [&](float wide, float high) {
+        above.viewWidth = static_cast<int>(std::lround(wide * texels));
+        above.viewHeight = static_cast<int>(std::lround(high * texels));
+        above.x = floorLeft_ + wide / 2;
+        above.y = floorTop_ + high / 2;
+    };
+    look(floorWide_, floorHigh_);
 
     // Drawn into the texture, then the previous render target put back.
     SDL_Texture* const previous = SDL_GetRenderTarget(f.renderer);
     SDL_SetRenderTarget(f.renderer, floorTexture_);
     SDL_SetRenderDrawColor(f.renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
     SDL_RenderClear(f.renderer);
-    f.view.drawFloor(f.renderer, above, f.sprites, f.light, nullptr);
+    planGround(f);
+    // (As MapView::drawFloor, straight into the texture: the tiles, what's over them, their light.)
+    const bool water = f.view.prepareWater(f.renderer, f.sprites);
+    f.view.drawTiles(f.renderer, above, f.sprites, texels >= f.view.sdFloorBelow_, water, f.light);
+    if (!ground_.empty()) {
+        drawGround(f, f.renderer, above);
+    }
+    if (flat()) {
+        drawDecalsAbove(f, above); // (lit with the floor)
+    }
+    if (shadowsOn_) {
+        drawFloorLight(f);
+    } else if (f.light && f.light->perPixel()) {
+        const SDL_FPoint lit = floorLit();
+        look(lit.x, lit.y);
+        f.light->drawPerPixel(f.renderer, above);
+        look(floorWide_, floorHigh_);
+    } else if (f.light) {
+        f.light->drawOverlay(f.renderer, above);
+    }
+    laps().lap("floor tiles");
+    placeLava(f);
+    if (flat()) {
+        drawFloorAbove(f, above);
+        finishLava(f);
+        SDL_SetRenderTarget(f.renderer, previous);
+        makeDark(f);
+        return;
+    }
 
     // (Debug: lists the floor types in use, once.)
     if (debugLog()) {
@@ -694,8 +961,8 @@ void View3D::drawFloorTexture(const Frame& f)
         for (const std::uint32_t index : objectsNear_) {
             const auto& o = f.view.objects_[index];
             // Skipped: no art, neither a floor type nor a plate, drawn from the server's copy instead (its
-            // extent is in liveCodes), or past the texture's reach.
-            if (!o.art || !(floorType(*o.art) || o.plate) || (f.liveCodes && f.liveCodes->contains(o.extent)) ||
+            // extent is in liveCodes) or as its model, or past the texture's reach.
+            if (!o.art || !(floorType(*o.art) || o.plate) || stood(index) || (f.liveCodes && f.liveCodes->contains(o.extent)) ||
                 std::hypot(o.x - eyeX_, o.y - eyeY_) > kFloorRadius) {
                 continue;
             }
@@ -721,16 +988,24 @@ void View3D::drawFloorTexture(const Frame& f)
                 }
                 f.view.drawSprite(f.renderer, f.sprites, above, *s, o.x - o.art->halfWidth, o.y - o.art->halfHeight - o.art->z,
                                   lightAt(o.x, o.y));
+                coverLava(*s, {o.x - o.art->halfWidth, o.y - o.art->halfHeight - o.art->z, s->width, s->height}, 255);
             }
         }
     }
     // The live drawables MapView sorts as lying on the floor (their sort y pushed back by kBelow).
-    for (const auto& e : f.extra) {
-        if (e.sprite && e.sortY < e.lightY - MapView::kBelow / 2 && !unseen(e)) {
-            f.view.drawSprite(f.renderer, f.sprites, above, *e.sprite, e.x, e.y, e.light ? *e.light : lightAt(e.lightX, e.lightY),
+    for (std::size_t i = 0; i < f.extra.size(); ++i) {
+        const auto& e = f.extra[i];
+        if (e.sprite && !stoodExtra_[i] && e.sortY < e.lightY - MapView::kBelow / 2 && !unseen(e)) {
+            const Over o = over(e.lightX, e.lightY);
+            if (o.raised()) {
+                continue; // (on a building's stairs: addThings lays it there)
+            }
+            f.view.drawSprite(f.renderer, f.sprites, above, *e.sprite, e.x + o.x, e.y + o.y, e.light ? *e.light : lightAt(e.lightX, e.lightY),
                               -1e9f, 1e9f, e.alpha);
+            coverLava(*e.sprite, {e.x + o.x, e.y + o.y, e.sprite->width, e.sprite->height}, e.alpha);
         }
     }
+    finishLava(f);
     SDL_SetRenderTarget(f.renderer, previous);
 }
 
@@ -743,78 +1018,81 @@ void View3D::addFloor(const Frame& f)
         return;
     }
     Batch batch{floorTexture_, nullptr, static_cast<int>(tris_.size()), 0, 255, true};
-    // The ground as squares of kGrid units within the draw distance, each culled against the view.
-    constexpr float kGrid = 32;
+    batch.foot[3] = 3;
+    // The ground's squares in view (planFloor).
     const float size = static_cast<float>(floorTextureSize_);
-    const int i0 = static_cast<int>(std::floor((eyeX_ - kDrawDistance) / kGrid));
-    const int i1 = static_cast<int>(std::floor((eyeX_ + kDrawDistance) / kGrid));
-    const int j0 = static_cast<int>(std::floor((eyeY_ - kDrawDistance) / kGrid));
-    const int j1 = static_cast<int>(std::floor((eyeY_ + kDrawDistance) / kGrid));
+    if (flat()) {
+        batch.place = DepthPass::Place::Floor;
+        const auto corner = [&](float x, float y) {
+            ClipVertex v;
+            v.p = toCam(x, y, 0);
+            v.u = (x - floorLeft_) * floorTexelsPerUnit_ / size;
+            v.v = (y - floorTop_) * floorTexelsPerUnit_ / size;
+            return v;
+        };
+        const float right = floorLeft_ + floorWide_, bottom = floorTop_ + floorHigh_;
+        const ClipVertex quad[4] = {corner(floorLeft_, floorTop_), corner(right, floorTop_), corner(right, bottom), corner(floorLeft_, bottom)};
+        emit(batch, quad, 4);
+    }
     const SDL_FColor white{1, 1, 1, 1};
-    for (int j = j0; j <= j1; ++j) {
-        for (int i = i0; i <= i1; ++i) {
-            const float x0 = static_cast<float>(i) * kGrid;
-            const float y0 = static_cast<float>(j) * kGrid;
-            const float d = std::hypot(x0 + kGrid / 2 - eyeX_, y0 + kGrid / 2 - eyeY_);
-            if (d > kDrawDistance + kGrid) {
-                continue;
-            }
-            const Cam corners[4] = {toCam(x0, y0, 0), toCam(x0 + kGrid, y0, 0), toCam(x0 + kGrid, y0 + kGrid, 0),
-                                    toCam(x0, y0 + kGrid, 0)};
-            // Culled: squares wholly behind the near plane, or (all in front) wholly off one side.
-            bool anyFront = false;
-            bool allFront = true;
-            for (const auto& c : corners) {
-                anyFront = anyFront || c.depth >= kNear;
-                allFront = allFront && c.depth >= kNear;
-            }
-            if (!anyFront) {
-                continue;
-            }
-            if (allFront) {
-                bool left = true;
-                bool right = true;
-                for (const auto& c : corners) {
-                    const float x = project(c).x;
-                    left = left && x < 0;
-                    right = right && x > static_cast<float>(viewW_);
-                }
-                if (left || right) {
-                    continue;
-                }
-            }
-            // Split finer near the eye, so the affine texture mapping of each piece doesn't show.
-            const int split = d < 90 ? 4 : d < 260 ? 2 : 1;
-            const float g = kGrid / static_cast<float>(split);
-            for (int b = 0; b < split; ++b) {
-                for (int a = 0; a < split; ++a) {
-                    const auto corner = [&](float x, float y) {
-                        ClipVertex v;
-                        v.p = toCam(x, y, 0);
-                        v.u = std::clamp((x - floorLeft_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
-                        v.v = std::clamp((y - floorTop_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
-                        const float f2 = fog(std::hypot(x - eyeX_, y - eyeY_));
-                        v.c = {white.r * f2, white.g * f2, white.b * f2, 1};
-                        return v;
-                    };
-                    const float xa = x0 + static_cast<float>(a) * g;
-                    const float ya = y0 + static_cast<float>(b) * g;
-                    const ClipVertex quad[4] = {corner(xa, ya), corner(xa + g, ya), corner(xa + g, ya + g), corner(xa, ya + g)};
-                    emit(batch, quad, 4);
-                }
+    for (const auto& [x0, y0, d] : floorSquares_) {
+        // Split finer near the eye, so the affine texture mapping of each piece doesn't show.
+        const int split = d < 90 ? 4 : d < 260 ? 2 : 1;
+        const float g = kFloorGrid / static_cast<float>(split);
+        for (int b = 0; b < split; ++b) {
+            for (int a = 0; a < split; ++a) {
+                const auto corner = [&](float x, float y) {
+                    ClipVertex v;
+                    v.p = toCam(x, y, 0);
+                    v.u = std::clamp((x - floorLeft_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
+                    v.v = std::clamp((y - floorTop_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
+                    const float f2 = fog(std::hypot(x - eyeX_, y - eyeY_));
+                    v.c = {white.r * f2, white.g * f2, white.b * f2, 1};
+                    return v;
+                };
+                const float xa = x0 + static_cast<float>(a) * g;
+                const float ya = y0 + static_cast<float>(b) * g;
+                const ClipVertex quad[4] = {corner(xa, ya), corner(xa + g, ya), corner(xa + g, ya + g), corner(xa, ya + g)};
+                emit(batch, quad, 4);
             }
         }
     }
     items_.push_back({1e9f, false, static_cast<int>(batches_.size())}); // under everything
     batches_.push_back(batch);
+    addLava(batch);
+}
+
+// The floor tiles a facade is painted on (facadeTiles_), found once a map; none where the pack has its model.
+void View3D::findFacades(const Frame& f)
+{
+    if (facadeModelled()) {
+        facadeTiles_.clear();
+        facadesOf_ = {};
+        return;
+    }
+    const std::pair<std::uint64_t, std::size_t> map{f.view.serial(), f.view.tiles_.size()};
+    if (facadesOf_ == map) {
+        return;
+    }
+    facadesOf_ = map;
+    facadeTiles_.clear();
+    const auto& floors = f.view.things_.floors;
+    std::vector<std::uint8_t> painted;
+    for (const auto& floor : floors) {
+        painted.push_back(floor.name.find("Facade") != std::string::npos ? 1 : 0);
+    }
+    for (std::size_t i = 0; i < f.view.tiles_.size(); ++i) {
+        if (const auto floor = f.view.tiles_[i].floor; floor < painted.size() && painted[floor]) {
+            facadeTiles_.push_back(static_cast<std::uint32_t>(i));
+        }
+    }
 }
 
 void View3D::addFacades(const Frame& f)
 {
-    if (!floorTexture_) {
+    if (!floorTexture_ || facadeTiles_.empty()) {
         return;
     }
-    const auto& floors = f.view.things_.floors;
     // The ground facade tiles cover, on a grid of kRes units over the floor texture's area (a
     // tile is a 46-unit diamond from its top-left).
     constexpr float kRes = 4;
@@ -827,30 +1105,20 @@ void View3D::addFacades(const Frame& f)
         if (!logged) {
             logged = true;
             std::map<int, float> south; // by 100-unit x band: the southernmost facade tile bottom
-            for (const auto& t : f.view.tiles_) {
-                if (t.floor < floors.size() && floors[t.floor].name.find("Facade") != std::string::npos) {
-                    auto& s = south[static_cast<int>(t.x) / 100];
-                    s = std::max(s, t.y + kTile);
-                }
+            for (const std::uint32_t index : facadeTiles_) {
+                const auto& t = f.view.tiles_[index];
+                auto& s = south[static_cast<int>(t.x) / 100];
+                s = std::max(s, t.y + kTile);
             }
             for (const auto& [band, y] : south) {
                 SDL_Log("view3d: facade x %d-%d: base y %.0f", band * 100, band * 100 + 99, y);
             }
         }
     }
-    if (facadeFloorsOf_ != &floors || facadeFloors_.size() != floors.size()) {
-        facadeFloorsOf_ = &floors;
-        facadeFloors_.clear();
-        for (const auto& floor : floors) {
-            facadeFloors_.push_back(floor.name.find("Facade") != std::string::npos ? 1 : 0);
-        }
-    }
     // Mark the cells each facade tile's diamond covers.
     bool any = false;
-    for (const auto& t : f.view.tiles_) {
-        if (t.floor >= floors.size() || !facadeFloors_[t.floor]) {
-            continue;
-        }
+    for (const std::uint32_t index : facadeTiles_) {
+        const auto& t = f.view.tiles_[index];
         // The grid cells under the tile: a cell counts when its centre is inside the diamond
         // (|dx| + |dy| within half the tile from the tile's middle).
         const int c0 = static_cast<int>((t.x - floorLeft_) / kRes);
@@ -985,7 +1253,7 @@ void View3D::addWallFace(const Sprite& s, float sx0, float sy0, float ax, float 
 {
     // Taller than pictured (the pictures alone make walls barely over a head), the picture
     // stretched up evenly: one piece, no seam.
-    addFace(s, sx0, sy0, ax, ay, bx, by, mx0, my0, mx1, my1, 0, height * (1 + wallRaise_), light, false, 1 / (1 + wallRaise_), 0,
+    addFace(s, sx0, sy0, ax, ay, bx, by, mx0, my0, mx1, my1, 0, height * (1 + raised()), light, false, 1 / (1 + raised()), 0,
             nudge);
 }
 
@@ -1013,8 +1281,7 @@ const nox::things::WallImage* View3D::wallImage(const Frame& f, const nox::map::
     return &slots[wallSlot(slots, false, f.view.breakableStanding_.contains(MapView::wallKey(w.x, w.y)))];
 }
 
-void View3D::wallLayers(const Frame& f, const nox::map::Wall& w,
-                        const std::unordered_map<std::uint16_t, const nox::map::Wall*>& cells, std::vector<WallLayer>& out)
+void View3D::wallLayers(const Frame& f, const nox::map::Wall& w, std::vector<WallLayer>& out)
 {
     out.clear();
     const auto* image = wallImage(f, w);
@@ -1054,11 +1321,12 @@ void View3D::wallLayers(const Frame& f, const nox::map::Wall& w,
             if (!(kEdgeFlags[dir] & kCorner[k][0])) {
                 continue;
             }
-            const auto it = cells.find(MapView::wallKey(w.x + kCorner[k][1], w.y + kCorner[k][2]));
-            if (it == cells.end()) {
+            const nox::map::Wall* const beside =
+                wallPoints_.find(WallPoints::cell(MapView::wallKey(w.x + kCorner[k][1], w.y + kCorner[k][2]))).wall;
+            if (!beside) {
                 continue;
             }
-            const nox::map::Wall& c = *it->second;
+            const nox::map::Wall& c = *beside;
             const std::size_t cd = c.direction & 0x7F;
             if (cd >= std::size(kEdgeFlags) || !(kEdgeFlags[cd] & kOpposite[k])) {
                 continue; // (not carrying on into this corner)
@@ -1095,13 +1363,13 @@ void View3D::addWalls(const Frame& f)
 {
     const auto& things = f.view.things_;
     const float tanPitch = std::tan(pitch_);  // the crosshair ray's rise per unit of depth
-    // Which corners walls end at, to close the free ends only.
-    std::map<std::pair<int, int>, int> ends;
+    // Which corners walls end at, to close the free ends only; and of a wall set (its models are cut to fit their own
+    // kind alone).
+    wallPoints_.clear();
     const auto inRange = [&](const nox::map::Wall& w) {
         return std::hypot(static_cast<float>(w.x) * kCell + 11.5f - eyeX_, static_cast<float>(w.y) * kCell + 11.5f - eyeY_) <=
                kDrawDistance + 40;
     };
-    const auto key = [](float x, float y) { return std::pair{static_cast<int>(std::lround(x)), static_cast<int>(std::lround(y))}; };
     // The ways arms leave each point (centres and corners), as a bit per compass octant: an arm
     // is run on past a point only where nothing carries straight on from it (an angle), else
     // the two would overlap in one plane.
@@ -1109,9 +1377,7 @@ void View3D::addWalls(const Frame& f)
         const int a = static_cast<int>(std::lround(std::atan2(dy, dx) / (kPi / 4))) & 7;
         return static_cast<std::uint8_t>(1u << a);
     };
-    std::map<std::pair<int, int>, std::uint8_t> ways;
-    std::unordered_map<std::uint16_t, const nox::map::Wall*> cells; // (wallLayers' neighbours)
-    std::vector<WallArm> arms;
+    static std::vector<WallArm> arms;
     // The walls near the eye, from the wall grid (those a walk of them all finds in range, in its
     // order): a wall's centre, half a cell into it, within the draw distance and 40.
     const auto& all = f.view.walls();
@@ -1123,16 +1389,20 @@ void View3D::addWalls(const Frame& f)
         if (!inRange(w)) {
             continue;
         }
-        cells[MapView::wallKey(w.x, w.y)] = &w;
+        wallPoints_.at(WallPoints::cell(MapView::wallKey(w.x, w.y))).wall = &w; // (wallLayers' neighbours)
         arms.clear();
         wallArms(w, arms);
         for (const auto& a : arms) {
-            ++ends[key(a.bx, a.by)];
+            const auto end = [&](float x, float y) {
+                ++wallPoints_.at(WallPoints::point(x, y)).ends;
+                ++wallPoints_.at(WallPoints::point(x, y, w.material)).ends;
+            };
+            end(a.bx, a.by);
             if (a.capA) {
-                ++ends[key(a.ax, a.ay)];
+                end(a.ax, a.ay);
             }
-            ways[key(a.ax, a.ay)] |= octant(a.bx - a.ax, a.by - a.ay);
-            ways[key(a.bx, a.by)] |= octant(a.ax - a.bx, a.ay - a.by);
+            wallPoints_.at(WallPoints::point(a.ax, a.ay)).ways |= octant(a.bx - a.ax, a.by - a.ay);
+            wallPoints_.at(WallPoints::point(a.bx, a.by)).ways |= octant(a.ax - a.bx, a.ay - a.by);
         }
     }
 
@@ -1145,20 +1415,22 @@ void View3D::addWalls(const Frame& f)
             continue;
         }
         // The pack's model of it when there's one (drawn whole, below), else its pictures on boxes.
-        const ModelPack::Entry* model = wallModel(f, w);
-        if (model) {
-            wallLayers_.clear();
+        const WallAsset* model = wallAsset(f, w);
+        if (model && !store_->ready(model->piece->mesh)) {
+            model = nullptr; // (on its way)
+        }
+        if (model || flat()) {
+            wallLayers_.clear(); // (from above only where it is: addWallAbove draws what's seen of it)
         } else {
-            wallLayers(f, w, cells, wallLayers_);
+            wallLayers(f, w, wallLayers_);
             if (wallLayers_.empty()) {
                 continue;
             }
         }
         const float pictured = wallHeight(f, w.material);
-        const float height = model ? model->mesh->hi[1] : pictured * (1 + wallRaise_);
-        if (model) {
-            addModel(f, *model->mesh, static_cast<float>(w.x) * kCell + 11.5f, static_cast<float>(w.y) * kCell + 11.5f,
-                     model->yaw, 0, f.light, false, false, 0);
+        const float height = model && flat() ? assets_->meshes()[model->piece->mesh].hi[1] * (assets_->first() ? 1 : 1 + raised()) : model ? addWallAsset(w, *model) : pictured * (1 + raised());
+        if (model && shadowsOn_) {
+            shadowWalls_.push_back({&w, model});
         }
         // The minimap's seen walls: in a game those the 2D view would mark (reached by the sight, or
         // drawn there); with no sight, one whose centre is in front of (or just behind) the eye.
@@ -1186,9 +1458,11 @@ void View3D::addWalls(const Frame& f)
             // a wedge between them shows what's behind). Where the next piece carries straight
             // on the two meet exactly at the corner (no overlap to fight over in the depth
             // buffer): its picture's clear ends are filled from the neighbour's (wallLayers).
-            const bool straightOnA = ways[key(arm.ax, arm.ay)] & octant(-dx, -dy);
-            const bool straightOnB = ways[key(arm.bx, arm.by)] & octant(dx, dy);
-            const bool sharedEnd = ends[key(arm.bx, arm.by)] > 1;
+            const WallPoints::Entry& from = wallPoints_.find(WallPoints::point(arm.ax, arm.ay));
+            const WallPoints::Entry& to = wallPoints_.find(WallPoints::point(arm.bx, arm.by));
+            const bool straightOnA = from.ways & octant(-dx, -dy);
+            const bool straightOnB = to.ways & octant(dx, dy);
+            const bool sharedEnd = to.ends > 1;
             const float backA = arm.capA || straightOnA ? 0.0f : h;
             const float onB = !sharedEnd || straightOnB ? 0.0f : h;
             const float ax = arm.ax - dx * backA;
@@ -1197,11 +1471,11 @@ void View3D::addWalls(const Frame& f)
             const float by = arm.by + dy * onB;
             const float nx = -dy * h; // a side's offset
             const float ny = dx * h;
-            wallLines_.push_back({ax, ay, bx, by, height});
+            wallLines_.push_back({ax, ay, bx, by, height, model ? model->half : h, model != nullptr});
             // The two sides, textured from the centre line; the free ends closed. Each picture a
             // layer, later ones a hair nearer the eye (the 2D view's order wins the depth test).
             const bool capB = arm.capB && !sharedEnd; // (end caps only where no other arm meets the end)
-            const bool capA = arm.capA && ends[key(arm.ax, arm.ay)] == 1;
+            const bool capA = arm.capA && from.ends == 1;
             for (std::size_t i = 0; i < wallLayers_.size(); ++i) {
                 const auto& [s, sx0, sy0] = wallLayers_[i];
                 const float nudge = kLayerNudge * static_cast<float>(i);
@@ -1329,6 +1603,7 @@ void View3D::addCap(const Sprite& s, float sx0, float sy0, const SDL_FPoint* cor
     const SDL_FColor colour = shade(light ? light->sample(cx, cy) : Rgb{255, 255, 255}, distance);
     // A fan from the centre, each triangle split once more, so the affine mapping holds.
     Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, 255, s.hd};
+    batch.foot[3] = light ? 1.0f : 0.0f;
     const auto vertex = [&](float x, float y) {
         ClipVertex v;
         v.p = toCam(x, y, z);
@@ -1390,15 +1665,7 @@ SDL_Rect View3D::opaqueBounds(const Frame& f, std::int32_t image)
     return r;
 }
 
-namespace {
-// The shadows' fall per unit of height (the art's light: from the upper right, shadows down-left
-// on the screen), and how dark they are.
-constexpr float kShadowX = -0.55f;
-constexpr float kShadowY = 0.55f;
-constexpr float kShadowAlpha = 0.42f;
-} // namespace
-
-std::int32_t View3D::castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base)
+std::int32_t View3D::castShadow(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, float base, float up)
 {
     if (image < 0) {
         return -1;
@@ -1407,7 +1674,35 @@ std::int32_t View3D::castShadow(const Frame& f, const Sprite& s, std::int32_t im
     if (!sh.any || sh.body.w <= 0 || sh.body.h <= 0) {
         return -1;
     }
-    if (std::hypot(sx + static_cast<float>(sh.body.x + sh.body.w / 2) - eyeX_, base - eyeY_) < kFloorRadius) {
+    if (shadowsOn_) {
+        return image; // (castCard's instead)
+    }
+    const float distance = std::hypot(sx + static_cast<float>(sh.body.x + sh.body.w / 2) - eyeX_, base - eyeY_);
+    if (up > 1) {
+        // (As drawShadows lays it, but over what's drawn.)
+        float tw = 0, th = 0;
+        if (!depth_ || distance > kDrawDistance || !SDL_GetTextureSize(s.texture, &tw, &th) || tw <= 0 || th <= 0) {
+            return image;
+        }
+        Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, static_cast<std::uint8_t>(kShadowAlpha * 255), s.hd};
+        const auto corner = [&](int x, int y) {
+            const float row = sy + static_cast<float>(y);
+            const float h = std::max(0.0f, base - row);
+            ClipVertex cv;
+            cv.p = toCam(sx + static_cast<float>(x) + h * kShadowX, std::max(base, row) + h * kShadowY, up + 0.3f);
+            cv.u = (s.rect.x + static_cast<float>(x) * s.imageWidth() / s.width) / tw;
+            cv.v = (s.rect.y + static_cast<float>(y) * s.rect.h / s.height) / th;
+            cv.c = {0, 0, 0, kShadowAlpha};
+            return cv;
+        };
+        const SDL_Rect& b = sh.body;
+        const ClipVertex quad[4] = {corner(b.x, b.y), corner(b.x + b.w, b.y), corner(b.x + b.w, b.y + b.h), corner(b.x, b.y + b.h)};
+        emit(batch, quad, 4);
+        items_.push_back({distance + 8, false, static_cast<int>(batches_.size())}); // (before who casts it)
+        batches_.push_back(batch);
+        return image;
+    }
+    if (distance < kFloorRadius) {
         Caster c;
         c.sprite = &s;
         c.body = sh.body;
@@ -1421,7 +1716,7 @@ std::int32_t View3D::castShadow(const Frame& f, const Sprite& s, std::int32_t im
 
 void View3D::drawShadows(const Frame& f)
 {
-    if (casters_.empty() || !floorTexture_) {
+    if (casters_.empty() || !floorTexture_ || shadowsOn_) {
         return;
     }
     SDL_Texture* const previous = SDL_GetRenderTarget(f.renderer);
@@ -1597,6 +1892,13 @@ const View3D::ShadowInfo& View3D::shadowInfo(const Frame& f, std::int32_t image)
     if (image >= nox::things::kModImageBase && f.sprites.modImages().get() != shadowMods_) {
         // (noxcpp) A mod's pictures changed (another game's set): their numbers name others now.
         shadowMods_ = f.sprites.modImages().get();
+        std::erase_if(painted_, [](const auto& p) {
+            const bool mods = p.first >= nox::things::kModImageBase;
+            if (mods) {
+                SDL_DestroyTexture(p.second);
+            }
+            return mods;
+        });
         std::erase_if(shadows_, [](const auto& kv) { return kv.first >= nox::things::kModImageBase; });
         if (depth_) {
             depth_->forgetMasks();
@@ -1721,17 +2023,18 @@ std::optional<float> View3D::rayPrism(const SDL_FPoint* poly, int n, float z0, f
 
 void View3D::pickBounds(float fx, float fy, float across, float half, float z0, float z1)
 {
+    const Over o = over(fx, fy);
     // A box facing the eye: its footprint a square of `half` each way round the middle of what's
     // drawn, turned to the view (its sides along our right and our forward).
     const float rx = -sin_; // (our right: facing east, south)
     const float ry = cos_;
-    const float mx = fx + rx * across;
-    const float my = fy + ry * across;
+    const float mx = fx + o.x + rx * across;
+    const float my = fy + o.y + ry * across;
     const SDL_FPoint square[4] = {{mx + (cos_ + rx) * half, my + (sin_ + ry) * half},
                                   {mx + (cos_ - rx) * half, my + (sin_ - ry) * half},
                                   {mx + (-cos_ - rx) * half, my + (-sin_ - ry) * half},
                                   {mx + (-cos_ + rx) * half, my + (-sin_ + ry) * half}};
-    if (const auto t = rayPrism(square, 4, z0, z1); t && *t < pickDepth_) {
+    if (const auto t = rayPrism(square, 4, z0 + o.up, z1 + o.up); t && *t < pickDepth_) {
         pickDepth_ = *t;
         pick_ = SDL_FPoint{fx, fy};
         pickThing_ = true;
@@ -1745,8 +2048,13 @@ void View3D::pickFlat(float fx, float fy, float x0, float y0, float x1, float y1
     // over it still meets its side.
     constexpr float kPad = 8;
     constexpr float kHeight = 10;
+    const Over o = over(fx, fy);
+    x0 += o.x;
+    x1 += o.x;
+    y0 += o.y;
+    y1 += o.y;
     const SDL_FPoint rect[4] = {{x0 - kPad, y0 - kPad}, {x1 + kPad, y0 - kPad}, {x1 + kPad, y1 + kPad}, {x0 - kPad, y1 + kPad}};
-    if (const auto t = rayPrism(rect, 4, 0, kHeight); t && *t < pickDepth_) {
+    if (const auto t = rayPrism(rect, 4, o.up, o.up + kHeight); t && *t < pickDepth_) {
         pickDepth_ = *t;
         pick_ = SDL_FPoint{fx, fy};
         pickThing_ = true;
@@ -1832,7 +2140,7 @@ bool View3D::addFurniture(const Frame& f, const Sprite& s, std::int32_t image, c
     const auto side = [&](const SDL_FPoint& p, const SDL_FPoint& q) {
         const float nx = q.y - p.y;
         const float ny = -(q.x - p.x);
-        if (nx * (eyeX_ - (p.x + q.x) / 2) + ny * (eyeY_ - (p.y + q.y) / 2) <= 0) {
+        if (nx * (camX_ - (p.x + q.x) / 2) + ny * (camY_ - (p.y + q.y) / 2) <= 0) {
             return; // (facing away)
         }
         // Seen in 2D (facing the bottom of the screen): the picture as drawn. Hidden: the other
@@ -1841,6 +2149,7 @@ bool View3D::addFurniture(const Frame& f, const Sprite& s, std::int32_t image, c
         const bool shown = ny > 0;
         const Fit& fit = shown || !hidden.s ? front : hidden;
         Batch batch{fit.s->texture, fit.s, static_cast<int>(tris_.size()), 0, 255, fit.s->hd};
+        batch.foot[3] = light ? 1.0f : 0.0f;
         batch.shadowImage = &fit == &front ? image : backImage;
         const float length = std::hypot(q.x - p.x, q.y - p.y);
         const int columns = std::clamp(static_cast<int>(length * focal_ / nearDepth / 40) + 1, 1, 6);
@@ -1877,6 +2186,7 @@ bool View3D::addFurniture(const Frame& f, const Sprite& s, std::int32_t image, c
     // The top, as the picture shows it (seen from above), when the eye is over it.
     if (eyeZ_ > height) {
         Batch batch{front.s->texture, front.s, static_cast<int>(tris_.size()), 0, 255, front.s->hd};
+        batch.foot[3] = light ? 1.0f : 0.0f;
         batch.shadowImage = image;
         const auto vertex = [&](float x, float y) {
             ClipVertex v;
@@ -1968,6 +2278,7 @@ bool View3D::addColumn(const Frame& f, const Sprite& s, std::int32_t image, cons
         return v;
     };
     Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, 255, s.hd};
+    batch.foot[3] = light ? 1.0f : 0.0f;
     batch.shadowImage = image;
     for (int i = 0; i < kSides; ++i) {
         const float a0 = angleOf(i);
@@ -1976,7 +2287,7 @@ bool View3D::addColumn(const Frame& f, const Sprite& s, std::int32_t image, cons
         const float nx = std::cos(am);
         const float ny = std::sin(am);
         const float mr = fit.columnRadius[kColumnRings / 2] * scale;
-        if (nx * (eyeX_ - (ox + nx * mr)) + ny * (eyeY_ - (oy + ny * mr)) <= 0) {
+        if (nx * (camX_ - (ox + nx * mr)) + ny * (camY_ - (oy + ny * mr)) <= 0) {
             continue; // (facing away)
         }
         const bool shown = ny > 0; // (facing the bottom of the screen, as the 2D view shows it)
@@ -2000,6 +2311,7 @@ bool View3D::addColumn(const Frame& f, const Sprite& s, std::int32_t image, cons
     const float lid = fit.columnRadius[kColumnRings] * scale;
     if (eyeZ_ > height) {
         Batch cap{s.texture, &s, static_cast<int>(tris_.size()), 0, 255, s.hd};
+        cap.foot[3] = light ? 1.0f : 0.0f;
         cap.shadowImage = image;
         for (int i = 0; i < kSides; ++i) {
             const float a0 = angleOf(i);
@@ -2065,205 +2377,6 @@ void View3D::findModelPack(std::span<const std::filesystem::path> candidates)
     }
 }
 
-const ModelPack::Entry* View3D::modelFor(const TypeArt& art)
-{
-    if (!models_ || !modelsOn_) {
-        return nullptr;
-    }
-    const auto it = modelOf_.find(&art);
-    if (it != modelOf_.end()) {
-        return it->second;
-    }
-    return modelOf_.emplace(&art, models_->find(art.name)).first->second;
-}
-
-const ModelPack::Entry* View3D::wallModel(const Frame& f, const nox::map::Wall& w)
-{
-    const auto& walls = f.view.things_.walls;
-    if (!models_ || !modelsOn_ || w.material >= walls.size()) {
-        return nullptr;
-    }
-    if (wallModelSets_ != &walls) {
-        wallModelOf_.clear();
-        wallModelSets_ = &walls;
-    }
-    // As wallImage picks the picture: the windowed piece (11, 12) for a window in 0 or 1.
-    const unsigned dir = w.direction & 0x7F;
-    const bool window = dir <= 1 && f.view.windows_.contains(MapView::wallKey(w.x, w.y));
-    const std::uint32_t key = (std::uint32_t{w.material} << 16) | ((dir + (window ? 11 : 0)) << 8) | w.variant;
-    if (const auto it = wallModelOf_.find(key); it != wallModelOf_.end()) {
-        return it->second;
-    }
-    // Its own variant, else the set's first; the plain piece where there's no windowed one.
-    const auto find = [&](unsigned d) -> const ModelPack::Entry* {
-        char name[96];
-        for (const unsigned variant : {static_cast<unsigned>(w.variant), 0u}) {
-            std::snprintf(name, sizeof name, "Wall_%s_%02u_v%u", walls[w.material].name.c_str(), d, variant);
-            if (const auto* model = models_->find(name)) {
-                return model;
-            }
-        }
-        return nullptr;
-    };
-    const ModelPack::Entry* model = window ? find(dir + 11) : nullptr;
-    if (!model) {
-        model = find(dir);
-    }
-    return wallModelOf_.emplace(key, model).first->second;
-}
-
-void View3D::addModel(const Frame& f, const ModelPack::Mesh& mesh, float ox, float oy, float yaw, float mountZ,
-                      const LightMap* light, bool thing, bool lit, std::uint32_t seed)
-{
-    const float distance = std::hypot(ox - eyeX_, oy - eyeY_);
-    const float reach = std::max({-mesh.lo[0], mesh.hi[0], -mesh.lo[2], mesh.hi[2], 0.0f});
-    if (distance - reach > kDrawDistance) {
-        return;
-    }
-    // Not when it's wholly outside the view across (behind us, or off to a side), with room for
-    // its shadow on the floor at the edge.
-    const Cam centre = toCam(ox, oy, 0);
-    const float spread = static_cast<float>(viewW_) / 2 / focal_; // (the view's half width at depth 1)
-    const float margin = (reach + 40) * std::sqrt(1 + spread * spread);
-    if (centre.depth < -margin || std::abs(centre.x) - margin > std::max(centre.depth, 0.0f) * spread) {
-        return;
-    }
-    const std::uint64_t startNs = debugLog() ? SDL_GetTicksNS() : 0;
-    // The model's space (Y up, front +Z) to the world's: turned `yaw` clockwise on the map
-    // (Nox's y is down, so clockwise is toward +y), X across, Z out, Y up from mountZ.
-    const float a = yaw * kPi / 180;
-    const float ca = std::cos(a);
-    const float sa = std::sin(a);
-    const auto worldX = [&](float x, float z) { return ox + x * ca - z * sa; };
-    const auto worldY = [&](float x, float z) { return oy + x * sa + z * ca; };
-    // A face's shade by its turn (the light from above and the upper left, as the art's): never
-    // under kFloor, so its own texture's shading still shows.
-    constexpr float kFloor = 0.62f;
-    constexpr float kLx = -0.33f, kLy = -0.45f, kLz = 0.83f;
-    // The light and fog at its footprint's corners (sampled once a model, not a vertex: a sample
-    // can walk the lights near it), each vertex's between them.
-    const float x0 = mesh.lo[0], x1 = mesh.hi[0], z0 = mesh.lo[2], z1 = mesh.hi[2];
-    const auto cornerColour = [&](float x, float z) {
-        const float wx = worldX(x, z);
-        const float wy = worldY(x, z);
-        return shade(light ? light->sample(wx, wy) : Rgb{255, 255, 255}, std::hypot(wx - eyeX_, wy - eyeY_));
-    };
-    const SDL_FColor c00 = cornerColour(x0, z0), c10 = cornerColour(x1, z0), c01 = cornerColour(x0, z1), c11 = cornerColour(x1, z1);
-    const float invX = x1 > x0 ? 1 / (x1 - x0) : 0.0f;
-    const float invZ = z1 > z0 ? 1 / (z1 - z0) : 0.0f;
-    for (const ModelPack::Part& part : mesh.parts) {
-        SDL_Texture* texture = models_->texture(f.renderer, part.texture);
-        if (!texture) {
-            continue;
-        }
-        modelVerts_.resize(part.vertices.size());
-        for (std::size_t i = 0; i < part.vertices.size(); ++i) {
-            const ModelPack::Vertex& v = part.vertices[i];
-            const float x = worldX(v.x, v.z);
-            const float y = worldY(v.x, v.z);
-            const float nx = v.nx * ca - v.nz * sa;
-            const float ny = v.nx * sa + v.nz * ca;
-            const float turn = kFloor + (1 - kFloor) * std::max(0.0f, nx * kLx + ny * kLy + v.ny * kLz);
-            const float tx = std::clamp((v.x - x0) * invX, 0.0f, 1.0f);
-            const float tz = std::clamp((v.z - z0) * invZ, 0.0f, 1.0f);
-            const auto mix = [&](float a, float b, float c, float d) {
-                const float near = a + (b - a) * tx;
-                return (near + (c + (d - c) * tx - near) * tz) * turn;
-            };
-            const SDL_FColor c{mix(c00.r, c10.r, c01.r, c11.r), mix(c00.g, c10.g, c01.g, c11.g), mix(c00.b, c10.b, c01.b, c11.b), 1};
-            ClipVertex& cv = modelVerts_[i];
-            cv.p = toCam(x, y, mountZ + v.y);
-            cv.u = v.u;
-            cv.v = v.v;
-            cv.c = c;
-        }
-        Batch batch{texture, nullptr, static_cast<int>(tris_.size()), 0, 255, part.linear};
-        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
-            const ClipVertex tri[3] = {modelVerts_[part.indices[t]], modelVerts_[part.indices[t + 1]], modelVerts_[part.indices[t + 2]]};
-            emit(batch, tri, 3);
-        }
-        if (batch.count > 0) {
-            items_.push_back({distance, false, static_cast<int>(batches_.size())});
-            batches_.push_back(batch);
-        }
-    }
-    if (startNs) {
-        modelMs_ += static_cast<double>(SDL_GetTicksNS() - startNs) / 1e6;
-        ++modelsDrawn_;
-    }
-    // A lit fire: the game's own flame standing in it (a billboard, animated), sized to it.
-    if (lit && f.art) {
-        static constexpr const char* kFlames[4] = {"SmallFlame", "MediumFlame", "Flame", "LargeFlame"};
-        for (const ModelPack::Fire& fire : mesh.fires) {
-            const std::size_t size = fire.width < 12 ? 0 : fire.width < 20 ? 1 : fire.width < 28 ? 2 : 3;
-            const TypeArt* flame = f.art->get(flameArt_[size], kFlames[size]);
-            if (!flame) {
-                continue;
-            }
-            Pose pose;
-            pose.time = f.time;
-            pose.netCode = static_cast<std::uint16_t>(seed);
-            pose.variant = seed;
-            const auto image = pickImage(*flame, pose);
-            const Sprite* s = image ? f.sprites.get(*image) : nullptr;
-            if (!s) {
-                continue;
-            }
-            const float fx = worldX(fire.x, fire.z);
-            const float fy = worldY(fire.x, fire.z);
-            // As the 2D view stands it at (fx, fy), lifted to the fire's floor.
-            const float sx = fx - flame->halfWidth + s->offsetX;
-            const float sy = fy - flame->halfHeight - flame->z + s->offsetY - (mountZ + fire.y);
-            addBoard(*s, sx, sy, fx, fy, Rgb{255, 255, 255}, 255, 0);
-        }
-    }
-    if (!thing) {
-        return;
-    }
-    // Its footprint (its bounds turned): the crosshair's prism (its foot), and on the floor its
-    // shadow (not a hanging's).
-    const SDL_FPoint c[4] = {{worldX(mesh.lo[0], mesh.lo[2]), worldY(mesh.lo[0], mesh.lo[2])},
-                             {worldX(mesh.hi[0], mesh.lo[2]), worldY(mesh.hi[0], mesh.lo[2])},
-                             {worldX(mesh.hi[0], mesh.hi[2]), worldY(mesh.hi[0], mesh.hi[2])},
-                             {worldX(mesh.lo[0], mesh.hi[2]), worldY(mesh.lo[0], mesh.hi[2])}};
-    if (mountZ <= 0 && distance < kFloorRadius) {
-        Caster caster;
-        std::copy(std::begin(c), std::end(c), caster.corners);
-        caster.height = mesh.hi[1];
-        casters_.push_back(caster);
-    }
-    if (const auto t = rayPrism(c, 4, mountZ + mesh.lo[1], mountZ + mesh.hi[1]); t && *t < pickDepth_) {
-        pickDepth_ = *t;
-        pick_ = SDL_FPoint{ox, oy};
-        pickThing_ = true;
-    }
-}
-
-void View3D::addPlacements(const Frame& f)
-{
-    if (!models_ || !modelsOn_ || models_->placements().empty()) {
-        return;
-    }
-    if (placedMap_ != f.view.serial()) {
-        // Once a map: the placements all of whose pieces it has, where the pack has them.
-        placedMap_ = f.view.serial();
-        placed_.clear();
-        for (const auto& p : models_->placements()) {
-            const bool all = std::ranges::all_of(p.pieces, [&](const ModelPack::Placement::Piece& piece) {
-                return std::ranges::any_of(std::span(f.view.objects_).first(f.view.drawnObjects_), [&](const MapView::Object& o) {
-                    return o.art && std::abs(o.x - piece.x) < 1 && std::abs(o.y - piece.y) < 1 && o.art->name == piece.name;
-                });
-            });
-            if (all) {
-                placed_.push_back(&p);
-            }
-        }
-    }
-    for (const auto* p : placed_) {
-        addModel(f, *p->mesh, p->x, p->y, p->yaw, 0, f.light, false, false, 0);
-    }
-}
-
 void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float sx, float sy, const TypeArt& art,
                       float ox, float oy, const LightMap* light)
 {
@@ -2287,8 +2400,8 @@ void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float
     // its place across, and its rows rise from the front edge of the footprint there (what's
     // nearest us at that column): an obelisk's drawn base (a V) sits on the box's front edges, from
     // any side. (Only obelisks are drawn so: on a wide thing it tilts the picture up at one end.)
-    float outX = eyeX_ - ox;
-    float outY = eyeY_ - oy;
+    float outX = camX_ - ox;
+    float outY = camY_ - oy;
     const float outLen = std::max(std::hypot(outX, outY), 1e-3f);
     outX /= outLen;
     outY /= outLen;
@@ -2323,7 +2436,7 @@ void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float
     const float pictured = std::clamp(oy + nearest - top, 8.0f, 250.0f); // (from this side's front)
     float height = std::clamp(c[2].y - top, 8.0f, 250.0f);
     if (art.nameObelisk) {
-        height = kEyeHeight + 10; // obelisks: a little over our eyes
+        height = 54; // obelisks: a little over our eyes
     }
     const float zScale = pictured / height;  // sprite rows per unit of height up the sides
     // The crosshair on a side: its foot (the thing itself).
@@ -2366,9 +2479,9 @@ void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float
 }
 
 void View3D::addBoard(const Sprite& s, float sx, float sy, float bx, float by, Rgb light, std::uint8_t alpha, float bias,
-                      std::int32_t shadowImage)
+                      std::int32_t shadowImage, float up)
 {
-    const Cam c = toCam(bx, by, 0);
+    const Cam c = toCam(bx, by, up);
     if (c.depth < kNear + 4) {
         return;
     }
@@ -2379,7 +2492,7 @@ void View3D::addBoard(const Sprite& s, float sx, float sy, float bx, float by, R
     // Each pixel row of the 2D sprite at the height it stands for (row y: height by - y), its
     // columns across from the base as they are in 2D.
     const float k = focal_ / c.depth;
-    const SDL_FRect dst{centreX_ + (c.x + (sx - bx)) * k, horizon_ + (sy - by + eyeZ_) * k, s.width * k, s.height * k};
+    const SDL_FRect dst{centreX_ + (c.x + (sx - bx)) * k, horizon_ + (sy - by + eyeZ_ - up) * k, s.width * k, s.height * k};
     if (dst.x > static_cast<float>(viewW_) || dst.x + dst.w < 0 || dst.y > static_cast<float>(viewH_) || dst.y + dst.h < 0) {
         return;
     }
@@ -2392,12 +2505,13 @@ void View3D::addBoard(const Sprite& s, float sx, float sy, float bx, float by, R
         if (tw > 0 && th > 0) {
             Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, alpha, s.hd};
             batch.shadowImage = shadowImage;
+            batch.foot = {bx, by, up + 18, light == Rgb{255, 255, 255} ? 0.0f : 2.0f};
             const float u0 = s.rect.x / tw;
             const float u1 = (s.rect.x + s.imageWidth()) / tw;
             const float v0 = s.rect.y / th;
             const float v1 = (s.rect.y + s.rect.h) / th;
             const float left = c.x + (sx - bx);
-            const float top = by - sy - eyeZ_;
+            const float top = by - sy + up - eyeZ_;
             const SDL_FColor colour{lit[0] / 255.0f, lit[1] / 255.0f, lit[2] / 255.0f, alpha / 255.0f};
             const auto corner = [&](float x, float up, float u, float v, float back = 0) {
                 ClipVertex cv;
@@ -2424,7 +2538,7 @@ void View3D::addBoard(const Sprite& s, float sx, float sy, float bx, float by, R
                 // On the floor: a row r below the base lies r units nearer us, a hair above it.
                 const auto flat = [&](float x, float rows, float u, float v) {
                     ClipVertex cv;
-                    cv.p = {x, c.depth - bias * 0.01f - rows, 0.05f - eyeZ_};
+                    cv.p = {x, c.depth - bias * 0.01f - rows, 0.05f + up - eyeZ_};
                     cv.u = u;
                     cv.v = v;
                     cv.c = colour;
@@ -2451,11 +2565,12 @@ void View3D::addParticle(float x, float y, float z, float radius, SDL_Color colo
     if (radius <= 0 || alpha <= 0 || unseen(x, y)) {
         return;
     }
-    const Cam c = toCam(x, y, z);
+    const Over o = over(x, y);
+    const Cam c = toCam(x + o.x, y + o.y, z + o.up);
     if (c.depth < kNear) {
         return;
     }
-    const float distance = std::hypot(x - eyeX_, y - eyeY_);
+    const float distance = std::hypot(x + o.x - eyeX_, y + o.y - eyeY_);
     if (distance > kDrawDistance) {
         return;
     }
@@ -2487,8 +2602,10 @@ void View3D::addParticle(float x, float y, float z, float radius, SDL_Color colo
 void View3D::addRibbon(float ax, float ay, float az, float bx, float by, float bz, float width, SDL_Color colour, float alpha,
                        bool added)
 {
-    const Cam a = toCam(ax, ay, az);
-    const Cam b = toCam(bx, by, bz);
+    const Over oa = over(ax, ay);
+    const Over ob = over(bx, by);
+    const Cam a = toCam(ax + oa.x, ay + oa.y, az + oa.up);
+    const Cam b = toCam(bx + ob.x, by + ob.y, bz + ob.up);
     if ((a.depth < kNear && b.depth < kNear) || alpha <= 0 || (unseen(ax, ay) && unseen(bx, by))) {
         return;
     }
@@ -2535,12 +2652,8 @@ void View3D::addRibbon(float ax, float ay, float az, float bx, float by, float b
     (added ? addedQuads_ : blendedQuads_).push_back(q);
 }
 
-void View3D::addRing()
+void View3D::addRing(const Ring& r)
 {
-    if (!ring_ || ring_->radius <= 0) {
-        return;
-    }
-    const Ring& r = *ring_;
     const float distance = std::hypot(r.x - eyeX_, r.y - eyeY_);
     if (distance > kDrawDistance) {
         return;
@@ -2555,8 +2668,11 @@ void View3D::addRing()
     const int n = std::clamp(static_cast<int>(r.radius * 0.75f), 24, 96);
     const auto corner = [&](float angle, float radius, float u, float v) {
         ClipVertex cv;
-        cv.p = toCam(r.x + std::cos(angle) * radius, r.y + std::sin(angle) * radius, kLift);
-        cv.u = 12 + u; // (mode 3, the ribbon: v across it)
+        const float x = r.x + std::cos(angle) * radius;
+        const float y = r.y + std::sin(angle) * radius;
+        const Over o = over(x, y);
+        cv.p = toCam(x + o.x, y + o.y, o.up + kLift);
+        cv.u = 20 + u; // (mode 5, a ribbon without a halo: v across it)
         cv.v = v;
         cv.c = fc;
         return cv;
@@ -2778,6 +2894,30 @@ void View3D::addEffects(const Frame& f)
     }
 }
 
+void View3D::addFlat(const Sprite& s, float sx, float sy, float up, Rgb light, std::uint8_t alpha)
+{
+    const float distance = std::hypot(sx + s.width / 2 - eyeX_, sy + s.height / 2 - eyeY_);
+    float tw = 0, th = 0;
+    if (!depth_ || distance > kDrawDistance || !SDL_GetTextureSize(s.texture, &tw, &th) || tw <= 0 || th <= 0) {
+        return;
+    }
+    const SDL_FColor colour = shade(light, distance);
+    const auto corner = [&](float u, float v) {
+        ClipVertex cv;
+        cv.p = toCam(sx + u * s.width, sy + v * s.height, up + 0.3f);
+        cv.u = (s.rect.x + u * s.imageWidth()) / tw;
+        cv.v = (s.rect.y + v * s.rect.h) / th;
+        cv.c = {colour.r, colour.g, colour.b, alpha / 255.0f};
+        return cv;
+    };
+    Batch batch{s.texture, &s, static_cast<int>(tris_.size()), 0, alpha, s.hd};
+    batch.foot[3] = light == Rgb{255, 255, 255} ? 0.0f : 1.0f;
+    const ClipVertex quad[4] = {corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)};
+    emit(batch, quad, 4);
+    items_.push_back({distance, false, static_cast<int>(batches_.size())});
+    batches_.push_back(batch);
+}
+
 float View3D::standingBase(const Frame& f, std::int32_t image, float sy, float height)
 {
     // The row under its lowest solid pixel (but its baked shadow's: not drawn): standing there,
@@ -2860,7 +3000,8 @@ void View3D::addThings(const Frame& f)
         if (b.alpha < 128 || b.scale <= 0 || !b.sprite) {
             return;
         }
-        const float depth = item ? focal_ / b.scale : toCam(bx, by, 0).depth;
+        const Over o = over(bx, by);
+        const float depth = item ? focal_ / b.scale : toCam(bx + o.x, by + o.y, 0).depth;
         if (depth >= pickDepth_) {
             return;
         }
@@ -2912,6 +3053,18 @@ void View3D::addThings(const Frame& f)
         pickThing_ = true;
     };
 
+    // What's drawn while this stands is a light's own picture: its bright parts are in the halo.
+    struct Glowing {
+        std::vector<Batch>& batches;
+        std::size_t first;
+        Glowing(std::vector<Batch>& all, bool on) : batches(all), first(on ? all.size() : ~std::size_t{0}) {}
+        ~Glowing()
+        {
+            for (std::size_t i = first; i < batches.size(); ++i) {
+                batches[i].glows = true;
+            }
+        }
+    };
     static bool listed = false;
     if (!listed && debugLog()) {
         listed = true;
@@ -2925,14 +3078,14 @@ void View3D::addThings(const Frame& f)
             }
         }
     }
-    addPlacements(f);
+    addAssets(f);
     // (The map's objects within the draw distance from the object grid, in their order.)
     f.view.objectGrid_.find(eyeX_ - kDrawDistance - 1, eyeY_ - kDrawDistance - 1, eyeX_ + kDrawDistance + 1, eyeY_ + kDrawDistance + 1,
                             objectsNear_);
     for (const std::uint32_t index : objectsNear_) {
         const auto& o = f.view.objects_[index];
-        if (!o.art || floorType(*o.art) || o.plate) {
-            continue; // (in the floor)
+        if (!o.art || floorType(*o.art) || o.plate || stood(index)) {
+            continue; // (in the floor; drawn as its model)
         }
         if (hiddenWhileOff(*o.art, o.enabled)) {
             continue; // an unlit candle, a sign turned off
@@ -2953,14 +3106,6 @@ void View3D::addThings(const Frame& f)
         if (std::hypot(o.x - eyeX_, o.y - eyeY_) > kDrawDistance) {
             continue;
         }
-        // What the model pack has a model for: that, from the map's copy (its live copy not
-        // drawn); lit (a fireplace), its fire's flames.
-        if (const ModelPack::Entry* model = still ? modelFor(*o.art) : nullptr) {
-            const bool lit = (o.art->classes & oc::Light) && o.enabled;
-            addModel(f, *model->mesh, o.x, o.y, model->yaw, model->mountZ, f.light, true, lit, o.extent);
-            solidSpots_.push_back({o.x, o.y});
-            continue;
-        }
         const auto image = mapObjectImage(*o.art, o.extent, o.doorAngle, o.frame, o.enabled, o.xStatus, o.xStatusSince, f.time);
         if (!image) {
             continue;
@@ -2970,7 +3115,14 @@ void View3D::addThings(const Frame& f)
             continue;
         }
         const bool selfLit = (o.art->classes & oc::Light) && o.enabled;
+        if (selfLit && addFreeFire(*o.art, o.x, o.y, 0, LightSource::mapOwner(o.extent), o.extent)) {
+            if (f.liveCodes && f.liveCodes->contains(o.extent)) {
+                solidSpots_.push_back({o.x, o.y});
+            }
+            continue;
+        }
         const Rgb light = selfLit ? Rgb{255, 255, 255} : lightAt(o.x, o.y);
+        const Glowing glowing(batches_, selfLit);
         const float sx = o.x - o.art->halfWidth + s->offsetX;
         const float sy = o.y - o.art->halfHeight - o.art->z + s->offsetY;
         if (solid && o.art->z >= 60) {
@@ -2993,7 +3145,7 @@ void View3D::addThings(const Frame& f)
                 const float opaqueTop = sy + static_cast<float>(seen.h > 0 ? seen.y : 0);
                 const float pictured = std::clamp(std::min(o.y, by) - opaqueTop, 20.0f, 150.0f);
                 constexpr float kDoorPictured = 58; // (as the walls about it)
-                const float height = kDoorPictured * (1 + wallRaise_);
+                const float height = kDoorPictured * (1 + raised());
                 const float fit = pictured / height;
                 const float len = std::hypot(bx - o.x, by - o.y);
                 const float half = 2; // (a door's thickness, half)
@@ -3044,8 +3196,12 @@ void View3D::addThings(const Frame& f)
         const bool item = itemType(*o.art);
         const float base = item ? standingBase(f, f.sprites.indexOf(*image), sy, s->height) : o.y;
         // (Its baked shadow cast by us instead, but a hanging's.)
-        const std::int32_t shadow = o.art->hanging ? -1 : castShadow(f, *s, f.sprites.indexOf(*image), sx, sy, base);
-        addBoard(*s, sx, sy, o.x, base, light, 255, o.art->hanging ? 8.0f : 0.0f, shadow);
+        const Over on = o.art->hanging ? Over{} : overThing(o.x, o.y);
+        const std::int32_t shadow = o.art->hanging ? -1 : castShadow(f, *s, f.sprites.indexOf(*image), sx + on.x, sy + on.y, base + on.y, on.up);
+        addBoard(*s, sx + on.x, sy + on.y, o.x + on.x, base + on.y, light, 255, o.art->hanging ? 8.0f : 0.0f, shadow, on.up);
+        if (!o.art->hanging && !(o.art->classes & oc::Light)) {
+            castCard(*s, f.sprites.indexOf(*image), sx + on.x, base + on.y, sy + on.y, on.up, o.x + on.x, true);
+        }
         if (boards_.size() > before) {
             pickBoard(before, o.x, o.y, sx, sy, base, f.sprites.indexOf(*image), interactiveType(*o.art), item);
         }
@@ -3063,8 +3219,7 @@ void View3D::addThings(const Frame& f)
             if (!a || hiddenWhileOff(*a, d.enabled, f.client->world().game().gameFlags) || a->editorOnly) {
                 continue;
             }
-            const ModelPack::Entry* model = modelFor(*a);
-            if (!model && !solidType(*a)) {
+            if (!solidType(*a) || stoodLive(SightMap::liveKey(netCode))) {
                 continue;
             }
             const auto x = static_cast<float>(d.x);
@@ -3075,11 +3230,6 @@ void View3D::addThings(const Frame& f)
             }
             if (sight_ && (offView(x, y) || // (Frame::sight: where the 2D view doesn't show it)
                            !sight_->drawableSeen(*a, SightMap::liveKey(netCode), x, y, static_cast<float>(d.z), 0, {}))) {
-                continue;
-            }
-            if (model) {
-                addModel(f, *model->mesh, x, y, model->yaw, model->mountZ, f.light, true, (a->classes & oc::Light) != 0, netCode);
-                solidSpots_.push_back({x, y}); // (its scene sprite not drawn too)
                 continue;
             }
             Pose pose;
@@ -3138,14 +3288,29 @@ void View3D::addThings(const Frame& f)
             }
         }
     }
-    for (const auto& e : f.extra) {
-        if (!e.sprite) {
-            continue; // (drawn otherwise)
+    for (std::size_t i = 0; i < f.extra.size(); ++i) {
+        const auto& e = f.extra[i];
+        if (!e.sprite || stoodExtra_[i]) {
+            continue; // (drawn otherwise, or as its model)
+        }
+        if (e.person >= 0) {
+            if (unseen(e)) {
+                expectPerson(e);
+            } else if (addPerson(f, e)) {
+                continue;
+            }
         }
         if (e.sortY < e.lightY - MapView::kBelow / 2) {
             // Lying in the floor (drawn into its texture: a staff, a sword on the ground): hit on
             // a flat box over what's drawn of it, padded as an item's, if it's an item or usable.
-            if (unseen(e) || (f.client && std::hypot(e.lightX - eyeX_, e.lightY - eyeY_) < 12)) {
+            if (unseen(e)) {
+                continue;
+            }
+            if (const Over on = over(e.lightX, e.lightY); on.raised()) {
+                addFlat(*e.sprite, e.x + e.sprite->offsetX + on.x, e.y + e.sprite->offsetY + on.y, on.up,
+                        e.light ? *e.light : lightAt(e.lightX, e.lightY), e.alpha);
+            }
+            if (f.client && std::hypot(e.lightX - mapX_, e.lightY - mapY_) < 12) {
                 continue;
             }
             const auto item = std::ranges::find_if(items, [&](const LiveItem& i) {
@@ -3168,13 +3333,16 @@ void View3D::addThings(const Frame& f)
         if (unseen(e)) {
             continue; // (Frame::sight: the 2D view hides it)
         }
-        if (f.client && std::hypot(e.lightX - eyeX_, e.lightY - eyeY_) < 12) {
+        if (f.client && std::hypot(e.lightX - mapX_, e.lightY - mapY_) < 12) {
             continue; // ourselves (and what's drawn on us): we're the eye
         }
         if (std::ranges::any_of(solidSpots_, [&](const SDL_FPoint& p) {
                 return std::abs(p.x - e.lightX) < 3 && std::abs(p.y - e.lightY) < 3;
             })) {
             continue; // the server's copy of a solid drawn as a box
+        }
+        if (e.sightArt && (e.sightArt->classes & oc::Light) && addFreeFire(*e.sightArt, e.lightX, e.lightY, e.sightZ, LightSource::liveOwner(static_cast<std::uint16_t>(e.sightKey)), e.sightKey & 0xFFFF)) {
+            continue;
         }
         const float sy = e.y + e.sprite->offsetY;
         float base = e.lightY;
@@ -3191,10 +3359,17 @@ void View3D::addThings(const Frame& f)
         // (Its baked shadow cast by us instead: an item's, a creature's, a thing's; not a light's
         // or a see-through one's.)
         const std::int32_t picture = itemImage >= 0 ? itemImage : e.image;
+        const Over on = overThing(e.lightX, e.lightY);
+        const Glowing glowing(batches_, e.bloom);
         const std::int32_t shadow =
-            picture >= 0 && !e.bloom && e.alpha == 255 ? castShadow(f, *e.sprite, picture, e.x + e.sprite->offsetX, sy, base) : -1;
-        addBoard(*e.sprite, e.x + e.sprite->offsetX, sy, e.lightX, base, e.light ? *e.light : lightAt(e.lightX, e.lightY),
-                 e.alpha, 0, shadow);
+            picture >= 0 && !e.bloom && e.alpha == 255
+                ? castShadow(f, *e.sprite, picture, e.x + e.sprite->offsetX + on.x, sy + on.y, base + on.y, on.up)
+                : -1;
+        addBoard(*e.sprite, e.x + e.sprite->offsetX + on.x, sy + on.y, e.lightX + on.x, base + on.y,
+                 e.light ? *e.light : lightAt(e.lightX, e.lightY), e.alpha, 0, shadow, on.up);
+        if (picture >= 0 && !e.bloom && e.alpha == 255 && !(e.sightArt && (e.sightArt->classes & oc::Light))) {
+            castCard(*e.sprite, picture, e.x + e.sprite->offsetX + on.x, base + on.y, sy + on.y, on.up, e.lightX + on.x, false);
+        }
         if (boards_.size() > before && (!e.bloom || itemImage >= 0)) {
             // (Not missiles and other lights; but glowing items: a potion, a staff.)
             pickBoard(before, e.lightX, e.lightY, e.x + e.sprite->offsetX, sy, base, itemImage,
@@ -3313,12 +3488,13 @@ void View3D::drawHeld(const Frame& f)
 
 bool View3D::drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float gripX, float gripY, float swing, const Rgb& light)
 {
-    if (!models_ || !modelsOn_) {
+    ModelPack* const pack = assets_ && modelsOn_ ? assets_->first() : nullptr; // (a version 1 pack's)
+    if (!pack) {
         return false;
     }
     auto it = heldOf_.find(&a);
     if (it == heldOf_.end()) {
-        it = heldOf_.emplace(&a, models_->find("Held:" + a.name)).first;
+        it = heldOf_.emplace(&a, pack->find("Held:" + a.name)).first;
     }
     if (!it->second) {
         return false;
@@ -3396,7 +3572,7 @@ bool View3D::drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float 
             heldIndices_.insert(heldIndices_.end(), std::begin(heldTris_[i].index), std::end(heldTris_[i].index));
         }
         const ModelPack::Part& p = mesh.parts[static_cast<std::size_t>(part)];
-        if (SDL_Texture* texture = models_->texture(f.renderer, p.texture)) {
+        if (SDL_Texture* texture = pack->texture(f.renderer, p.texture)) {
             SDL_SetTextureScaleMode(texture, p.linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
             SDL_RenderGeometry(f.renderer, texture, heldVerts_.data(), static_cast<int>(heldVerts_.size()), heldIndices_.data(),
                                static_cast<int>(heldIndices_.size()));
@@ -3428,11 +3604,6 @@ std::int8_t floorKind(std::string_view name)
         }
     }
     return 0;
-}
-
-SDL_FColor mix(SDL_FColor a, SDL_FColor b, float t)
-{
-    return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1};
 }
 
 } // namespace
@@ -3474,89 +3645,17 @@ float View3D::outdoorShare(const Frame& f)
     return outdoor + indoor > 0 ? static_cast<float>(outdoor) / static_cast<float>(outdoor + indoor) : -1.0f;
 }
 
-void View3D::updateSky(const Frame& f, float dt)
-{
-    // Outdoors or in, eased (about a second across); the ride's old eye (sideEye_) its own, not kept.
-    const float share = outdoorShare(f);
-    const float target = share < 0 ? (skyOutdoor_ < 0 ? 1.0f : skyOutdoor_) : std::clamp((share - 0.3f) / 0.4f, 0.0f, 1.0f);
-    const float kept = skyOutdoor_;
-    if (skyOutdoor_ < 0 || dt <= 0) {
-        skyOutdoor_ = target;
-    } else {
-        skyOutdoor_ += std::clamp(target - skyOutdoor_, -dt, dt);
-    }
-    const float outdoor = skyOutdoor_;
-    if (sideEye_) {
-        skyOutdoor_ = kept;
-    }
-    // The ambient's brightness takes the sky from night to day; its hue tints it (by half).
-    const Rgb ambient = f.light ? f.light->ambient() : Rgb{255, 255, 255};
-    const float bright = static_cast<float>(std::max({ambient[0], ambient[1], ambient[2]})) / 255.0f;
-    const float day = std::clamp((bright - 0.1f) / 0.7f, 0.0f, 1.0f);
-    float tint[3] = {1, 1, 1};
-    if (bright > 0.01f) {
-        for (int i = 0; i < 3; ++i) {
-            tint[i] = 0.5f + 0.5f * static_cast<float>(ambient[static_cast<std::size_t>(i)]) / 255.0f / bright;
-        }
-    }
-    const auto tinted = [&](SDL_FColor c, float by) {
-        return SDL_FColor{c.r * (1 - by + by * tint[0]), c.g * (1 - by + by * tint[1]), c.b * (1 - by + by * tint[2]), 1};
-    };
-    const SDL_FColor outTop = tinted(mix({0.02f, 0.03f, 0.07f, 1}, {0.24f, 0.43f, 0.80f, 1}, day), 1);
-    const SDL_FColor outHorizon = tinted(mix({0.07f, 0.09f, 0.14f, 1}, {0.64f, 0.73f, 0.85f, 1}, day), 1);
-    const SDL_FColor rockTop = tinted({0.025f, 0.022f, 0.020f, 1}, 0.4f);
-    const SDL_FColor rockHorizon = tinted({0.15f, 0.13f, 0.11f, 1}, 0.4f);
-    skyTop_ = mix(rockTop, outTop, outdoor);
-    skyHorizon_ = mix(rockHorizon, outHorizon, outdoor);
-    if (depth_) {
-        depth_->setFogColour(skyHorizon_);
-    }
-}
-
-void View3D::addSky()
-{
-    // Bands across the whole view at a far depth, by their height there: the horizon's colour
-    // below it (where the floor ends), easing to the top colour by 68 degrees up.
-    constexpr float kSkyDepth = 3000;
-    constexpr float kTopAngle = 68;
-    const float halfWidth = kSkyDepth * (static_cast<float>(viewW_) / 2) / focal_ * 1.1f;
-    const float bottom = std::min(-1.0f, -kSkyDepth * (static_cast<float>(viewH_) - horizon_) / focal_ - 10);
-    std::array<std::pair<float, SDL_FColor>, 10> rows{};
-    std::size_t n = 0;
-    rows[n++] = {bottom, skyHorizon_};
-    rows[n++] = {0.0f, skyHorizon_};
-    for (const float degrees : {5.0f, 12.0f, 22.0f, 35.0f, 50.0f, 68.0f, 85.0f}) {
-        const float t = std::clamp(degrees / kTopAngle, 0.0f, 1.0f);
-        rows[n++] = {kSkyDepth * std::tan(degrees * std::numbers::pi_v<float> / 180), mix(skyHorizon_, skyTop_, t * t * (3 - 2 * t))};
-    }
-    Batch batch{nullptr, nullptr, static_cast<int>(tris_.size()), 0, 255, false, DepthPass::Kind::Sky};
-    const auto corner = [&](float x, const std::pair<float, SDL_FColor>& row) {
-        ClipVertex v;
-        v.p = {x, kSkyDepth, row.first};
-        v.u = 16.5f; // (view3d_particle's flat colour)
-        v.v = 0.5f;
-        v.c = row.second;
-        return v;
-    };
-    for (std::size_t i = 0; i + 1 < n; ++i) {
-        const ClipVertex quad[4] = {corner(-halfWidth, rows[i]), corner(halfWidth, rows[i]), corner(halfWidth, rows[i + 1]),
-                                    corner(-halfWidth, rows[i + 1])};
-        emit(batch, quad, 4);
-    }
-    items_.push_back({1e9f, false, static_cast<int>(batches_.size())});
-    batches_.push_back(batch);
-}
-
 bool View3D::drawDepth(const Frame& f)
 {
     // Camera space to clip space: across by the focal length; up sheared by the horizon (the
     // look up and down); depth into 0-1 between the near plane and far.
-    constexpr float kFar = 4000;
+    const float kFar = std::max(4000.0f, top_ + 2000);
+    const float nearest = std::max(kNear, top_ - 2000);
     const float xs = focal_ / (static_cast<float>(viewW_) / 2);
     const float ya = 1 - 2 * horizon_ / static_cast<float>(viewH_);
     const float yb = 2 * focal_ / static_cast<float>(viewH_);
-    const float za = kFar / (kFar - kNear);
-    const float zb = -kNear * kFar / (kFar - kNear);
+    const float za = kFar / (kFar - nearest);
+    const float zb = -nearest * kFar / (kFar - nearest);
     gpuVerts_.resize(tris_.size());
     // Each vertex: clip x and y, depth mapped into 0-1, w the camera depth (for the perspective
     // divide), then its texture coordinates and colour.
@@ -3564,7 +3663,7 @@ bool View3D::drawDepth(const Frame& f)
         const ClipVertex& v = tris_[i];
         // (The fog colour's share: what the distance took from the colour, the eye's way.)
         gpuVerts_[i] = {v.p.x * xs, v.p.depth * ya + v.p.up * yb, v.p.depth * za + zb, v.p.depth, v.u, v.v,
-                        1 - fog(std::hypot(v.p.x, v.p.depth)), v.c.r, v.c.g, v.c.b, v.c.a};
+                        1 - fog(std::hypot(v.p.x, v.p.depth - top_)), v.c.r, v.c.g, v.c.b, v.c.a};
     }
     gpuDraws_.clear();
     for (const auto& item : items_) {
@@ -3578,14 +3677,28 @@ bool View3D::drawDepth(const Frame& f)
         if (b.sprite && !b.sprite->ready()) {
             continue; // (an atlas page's new images uploaded before our pass; a failed BC7 batch's left out)
         }
-        gpuDraws_.push_back({b.texture, b.sprite, b.first, b.count, b.alpha < 255, b.linear, item.depth, b.kind});
+        gpuDraws_.push_back({b.texture, b.sprite, b.first, b.count, b.alpha < 255 || b.soft, b.linear, item.depth, b.kind});
+        gpuDraws_.back().glows = b.glows;
+        gpuDraws_.back().place = b.place;
+        gpuDraws_.back().foot = b.foot;
         if (b.shadowImage >= 0) {
             if (const ShadowInfo& sh = shadowInfo(f, b.shadowImage); sh.any) {
                 gpuDraws_.back().mask = depth_->mask(b.shadowImage, sh.width, sh.height, sh.mask);
             }
         }
     }
-    SDL_Texture* scene = depth_->render(f.renderer, viewW_, viewH_, gpuVerts_, gpuDraws_);
+    if (flat() && darkOn_) {
+        // Over all of the view, as far as the floor's end.
+        const auto first = static_cast<int>(gpuVerts_.size());
+        for (const auto& [x, y] : {SDL_FPoint{-1, 1}, {3, 1}, {-1, -3}}) {
+            gpuVerts_.push_back({x, y, 0, 1, (x + 1) / 2, (1 - y) / 2, 0, 1, 1, 1, above()});
+        }
+        gpuDraws_.push_back({dark_, nullptr, first, 3, false, true, 0, DepthPass::Kind::Dark});
+        gpuDraws_.back().place = DepthPass::Place::Floor;
+    }
+    depth_->setOrdered(flat());
+    laps().lap("vertices");
+    SDL_Texture* scene = depth_->render(f.renderer, viewW_, viewH_, gpuVerts_, gpuDraws_, modelsUp() ? store_.get() : nullptr);
     if (!scene) {
         // (The frame drawn back to front instead; the pass is tried again next frame.)
         if (!depthFallbackLogged_) {
@@ -3596,6 +3709,10 @@ bool View3D::drawDepth(const Frame& f)
     }
     const SDL_FRect all{0, 0, static_cast<float>(viewW_), static_cast<float>(viewH_)};
     SDL_RenderTexture(f.renderer, scene, nullptr, &all);
+    if (flat()) {
+        drawOver(f);
+    }
+    addHalo(f);
     return true;
 }
 
@@ -3798,6 +3915,26 @@ float View3D::jumpLift(const Frame& f)
     return static_cast<float>(rise.back() * (end - t) / (end - last));
 }
 
+float View3D::seenYaw() const
+{
+    return above_ >= 1 ? -kPi / 2 : yaw_ + std::remainder(-kPi / 2 - yaw_, 2 * kPi) * above_;
+}
+
+// Between first person and the view from above, or at once where there's nothing to go on from: the view
+// just come up, another map, or no view from above.
+void View3D::moveView(const Frame& f, float dt)
+{
+    const bool up = !enabled_;
+    if (!fromAbove_ || dt <= 0 || viewCut_ || wayMap_ != f.view.serial()) {
+        way_ = up ? 1.0f : 0.0f;
+    } else {
+        way_ = swoop::move(way_, up, dt);
+    }
+    wayMap_ = f.view.serial();
+    above_ = swoop::eased(way_);
+    top_ = swoop::back(above_, kFromAbove);
+}
+
 void View3D::draw(const Frame& f)
 {
     viewW_ = f.camera.viewWidth;
@@ -3811,31 +3948,71 @@ void View3D::draw(const Frame& f)
     // The frame's time (capped at 0.1 s), for the viewer's flight.
     const std::uint64_t nowNs = SDL_GetTicksNS();
     const float dt = lastNs_ ? std::min(static_cast<float>(nowNs - lastNs_) / 1e9f, 0.1f) : 0.0f;
+    viewCut_ = nowNs - lastNs_ > 1'000'000'000; // (not drawn for a while)
     lastNs_ = nowNs;
     frameDt_ = dt;
-    if (!f.client) {
+    laps().lap("the rest of the frame");
+    if (!f.client && enabled_) {
         // The map viewer: the arrows fly the eye about.
-        const float forward = static_cast<float>((keyUp_ ? 1 : 0) - (keyDown_ ? 1 : 0));
-        const float side = static_cast<float>((keyRight_ ? 1 : 0) - (keyLeft_ ? 1 : 0));
+        const auto [forward, side] = walkKeys();
         f.camera.x += (std::cos(yaw_) * forward - std::sin(yaw_) * side) * kWalkSpeed * dt;
         f.camera.y += (std::sin(yaw_) * forward + std::cos(yaw_) * side) * kWalkSpeed * dt;
     }
+    // Our place, steadier than the server's whole units have it (view3d_eye.hpp).
+    const SteadyPlace::Place place = steady_.step({f.camera.x, f.camera.y, f.self ? f.self->z : 0.0f}, f.cell, f.glides, dt);
     // The held weapon bobs by how far we moved (a jump of 50 or more is a teleport, not a walk).
-    const float moved = std::hypot(f.camera.x - eyeX_, f.camera.y - eyeY_);
+    const float moved = std::hypot(place[0] - mapX_, place[1] - mapY_);
     if (moved < 50) {
         walkPhase_ += moved * 0.07f;
     }
     const float lastX = eyeX_;
     const float lastY = eyeY_;
     const float lastZ = eyeZ_;
-    eyeX_ = f.camera.x;
-    eyeY_ = f.camera.y;
+    eyeX_ = mapX_ = place[0];
+    eyeY_ = mapY_ = place[1];
     // Our eye at our height (an elevator, a pit) plus a jump's (the head's rise as its animation
     // draws it).
-    const float selfZ = f.self ? f.self->z : 0.0f;
+    const float selfZ = place[2];
     eyeZ_ = std::max(kMinEye, kEyeHeight + selfZ + jumpLift(f));
-    playerX_ = eyeX_;
-    playerY_ = eyeY_;
+    // From above, the 2D view's own place: its camera's.
+    moveView(f, dt);
+    outside_ = top_ > kOwnHead;
+    outsideTurn_ = 0;
+    // On a building's stairs, higher by a little at a time (the mean of a step about us).
+    if (!stairs_.empty() && above_ < 1) {
+        constexpr float kAbout = 11;
+        for (const auto& [dx, dy] : {SDL_FPoint{0, 0}, {kAbout, 0}, {-kAbout, 0}, {0, kAbout}, {0, -kAbout}}) {
+            const Over o = over(mapX_ + dx, mapY_ + dy);
+            eyeX_ += o.x / 5 * (1 - above_);
+            eyeY_ += o.y / 5 * (1 - above_);
+            eyeZ_ += o.up / 5;
+        }
+    }
+#ifndef NOX_NO_TEST_COMMANDS
+    // (Tests: NOXSDL_VIEW3D_TOP=DISTANCE: the 2D view's projection, from that far off. With it _OUTSIDE=0,0,DEGREES.)
+    if (const char* const from = SDL_getenv("NOXSDL_VIEW3D_TOP"); from && f.client) {
+        top_ = static_cast<float>(SDL_atof(from));
+        above_ = 1;
+        outside_ = true;
+    }
+    // (Tests: NOXSDL_VIEW3D_OUTSIDE=DISTANCE,HEIGHT[,DEGREES we're turned by]: ourselves seen from there, as another player sees us.)
+    static float turn = 0;
+    static const std::optional<SDL_FPoint> outside = [] {
+        SDL_FPoint p{100, 60};
+        const char* const given = SDL_getenv("NOXSDL_VIEW3D_OUTSIDE");
+        return given && std::sscanf(given, "%f,%f,%f", &p.x, &p.y, &turn) > 0 ? std::optional(p) : std::nullopt;
+    }();
+    if (f.client && outside) {
+        outside_ = true;
+        outsideTurn_ = turn;
+        eyeX_ -= std::cos(yaw_) * outside->x;
+        eyeY_ -= std::sin(yaw_) * outside->x;
+        eyeZ_ += outside->y - kEyeHeight;
+    }
+#endif
+    eyeZ_ = top_ + eyeZ_ * (1 - above_);
+    playerX_ = mapX_;
+    playerY_ = mapY_;
     if (f.client) {
         if (const auto at = f.client->position()) {
             playerX_ = static_cast<float>(at->first);
@@ -3843,11 +4020,11 @@ void View3D::draw(const Frame& f)
         }
     }
     // A ride: a teleport with us well above the floor or below it the frame before (Ride).
-    if (f.self && moved >= 50 && std::fabs(lastSelfZ_) >= kRideHeight) {
+    if (f.self && moved >= 50 && std::fabs(lastSelfZ_) >= kRideHeight && top_ == 0) {
         startRide(f, lastX, lastY, lastZ, lastSelfZ_ > 0);
     }
     lastSelfZ_ = selfZ;
-    if (ride_ && (f.time < ride_->start || f.time - ride_->start >= kRideFrames)) {
+    if (ride_ && (top_ > 0 || f.time < ride_->start || f.time - ride_->start >= kRideFrames)) {
         endRide();
     }
     // The depth pass made once, on the first frame (NOXSDL_VIEW3D_NO_DEPTH keeps the fallback).
@@ -3858,10 +4035,7 @@ void View3D::draw(const Frame& f)
         }
     }
     // The model pack once, with the depth pass (models drawn only with it).
-    if (depth_ && !modelsTried_ && !modelPath_.empty()) {
-        modelsTried_ = true;
-        models_ = ModelPack::open(modelPath_);
-    }
+    openAssets();
 
     // The old place during a ride, then ours, then the old laid over ours by the band.
     if (ride_) {
@@ -3877,15 +4051,18 @@ void View3D::draw(const Frame& f)
     // ahead, flat, at a run's distance. A ground point is laid along our facing from where the
     // server has us, at its distance from the eye, so the cursor's way from us is exactly the
     // crosshair's (the game turns us to the cursor as the 2D view's mouse does).
+    if (top_ > 0) {
+        pick_.reset(); // (the view's middle isn't our own look yet)
+    }
     targetThing_ = pick_ && pickThing_;
     if (!targetThing_) {
         float t = 300;
         if (pick_) {
-            t = std::hypot(pick_->x - eyeX_, pick_->y - eyeY_);
+            t = std::hypot(pick_->x - mapX_, pick_->y - mapY_);
         } else if (const float tanPitch = std::tan(pitch_); tanPitch < -1e-3f) {
-            t = std::min(eyeZ_ / -tanPitch, kDrawDistance);
+            t = stairsAhead().value_or(std::min((eyeZ_ - top_) / -tanPitch, kDrawDistance));
         }
-        pick_ = SDL_FPoint{playerX_ + cos_ * t, playerY_ + sin_ * t};
+        pick_ = SDL_FPoint{playerX_ + std::cos(yaw_) * t, playerY_ + std::sin(yaw_) * t};
     }
     target_ = pick_;
     if (debugLog()) {
@@ -3894,17 +4071,20 @@ void View3D::draw(const Frame& f)
             lastLog = SDL_GetTicks();
             SDL_Log("view3d: pick %s at %.0f,%.0f", targetThing_ ? "thing" : "ground", pick_->x, pick_->y);
             if (drawFrames_ > 0) {
-                SDL_Log("view3d: draw %.2f ms a frame (%d frames); models %.3f ms a frame (%.1f a frame)", drawMs_ / drawFrames_,
-                        drawFrames_, modelMs_ / drawFrames_, static_cast<double>(modelsDrawn_) / drawFrames_);
+                SDL_Log("view3d: draw %.2f ms a frame (%d frames), %zu figures", drawMs_ / drawFrames_, drawFrames_, figures_ ? figures_->people().size() : 0);
+                logAssets(drawFrames_);
+                logShadows();
+                SDL_Log("view3d: of a frame, ms (the longest): %s", laps().text(drawFrames_).c_str());
             }
-            modelMs_ = 0;
-            modelsDrawn_ = 0;
             drawMs_ = 0;
             drawFrames_ = 0;
         }
     }
 
-    drawHeld(f);
+    if (!ownDrawn_ && top_ == 0 && !outside_) {
+        drawHeld(f);
+    }
+    laps().lap("held");
     if (debugLog()) {
         const double ms = static_cast<double>(SDL_GetTicksNS() - nowNs) / 1e6;
         (ride_ ? rideDrawMs_ : drawMs_) += ms;
@@ -3916,11 +4096,15 @@ void View3D::drawEye(const Frame& f)
 {
     // This frame's view: its rotation, the focal length for the field of view, and the horizon moved
     // by the pitch.
-    cos_ = std::cos(yaw_);
-    sin_ = std::sin(yaw_);
-    focal_ = static_cast<float>(viewW_) / 2 / std::tan(kHalfFov);
+    const float yaw = seenYaw();
+    cos_ = std::cos(yaw);
+    sin_ = std::sin(yaw);
+    camX_ = camX();
+    camY_ = camY();
+    focal_ = swoop::focal(above_, top_, static_cast<float>(viewW_) / 2 / std::tan(kHalfFov),
+                          static_cast<float>(viewW_) / (seenRight_ - seenLeft_));
     centreX_ = static_cast<float>(viewW_) / 2;
-    horizon_ = static_cast<float>(viewH_) / 2 + std::tan(pitch_) * focal_;
+    horizon_ = static_cast<float>(viewH_) / 2 + swoop::look(top_, std::tan(pitch_)) * focal_;
 
     f.view.setTime(f.time);
     f.view.setCollectBloom(false);
@@ -3938,23 +4122,55 @@ void View3D::drawEye(const Frame& f)
     pick_.reset();
     pickThing_ = false;
 
+    beginShadows(f);
+    beginPeople();
+    if (flat()) {
+        sortAbove(f);
+    }
+    beginAssets(f); // (which things are models: before the floor's texture, which those lying in it are left out of)
+    laps().lap("models");
     drawFloorTexture(f);
-    if (depth_) {
+    laps().lap("floor");
+    if (flat()) {
+        if (depth_) {
+            depth_->setFogColour({0, 0, 0, 1}); // (past the map's end, as in the 2D view)
+            depth_->setSky(nullptr);
+            depth_->setMist(nullptr);
+        }
+    } else if (depth_) {
         updateSky(f, sideEye_ ? 0.0f : frameDt_);
-        addSky();
+        addMist(f);
     }
     addFloor(f);
+    laps().lap("sky and ground");
     addWalls(f);
-    addFacades(f); // (stood up along the walls' lines)
-    addThings(f);
+    laps().lap("walls");
+    if (flat()) {
+        addAbove(f);
+    } else {
+        addFacades(f); // (stood up along the walls' lines)
+        laps().lap("facades");
+        addThings(f);
+    }
+    laps().lap("things");
+    castShadows(f);
+    laps().lap("shadow casters");
+    if (flat() && !shadowsOn_) {
+        paintShadows(f);
+    }
     drawShadows(f); // (into the floor texture, before the pass draws it)
+    openFloor(f);   // (and so are the holes the pits and stairs go down through)
     addedQuads_.clear();
     blendedQuads_.clear();
-    if (depth_) {
+    if (depth_ && !flat()) { // (from above: drawOver)
         if (f.effects) {
             addEffects(f);
         }
-        addRing(); // (with them: drawn over the world's floor, behind what stands in front of it)
+        for (const auto& ring : rings_) {
+            if (ring && ring->radius > 0) {
+                addRing(*ring); // (with them: drawn over the world's floor, behind what stands in front of it)
+            }
+        }
         // Two batches: the blended far to near, the added in any order (the depth pass draws
         // them after the world).
         std::ranges::sort(blendedQuads_, [](const ParticleQuad& a, const ParticleQuad& b) { return a.depth > b.depth; });
@@ -3971,10 +4187,12 @@ void View3D::drawEye(const Frame& f)
         }
     }
 
+    laps().lap("shadows, effects");
     // The depth pass, else (no GPU pass, or it failed) the painter's fallback.
     if (!depth_ || !drawDepth(f)) {
         drawSorted(f);
     }
+    laps().lap("the pass");
 }
 
 void View3D::startRide(const Frame& f, float x, float y, float z, bool up)
@@ -4023,7 +4241,9 @@ void View3D::drawRide(const Frame& f)
     // The old eye (the look is ours), into the target; then ours put back. No ring there.
     const float x = eyeX_, y = eyeY_, z = eyeZ_;
     const SightMap* sight = sight_;
-    const std::optional<Ring> ring = std::exchange(ring_, std::nullopt);
+    const auto rings = std::exchange(rings_, {});
+    const float mapX = std::exchange(mapX_, ride_->x);
+    const float mapY = std::exchange(mapY_, ride_->y);
     eyeX_ = ride_->x;
     eyeY_ = ride_->y;
     eyeZ_ = ride_->z;
@@ -4036,11 +4256,13 @@ void View3D::drawRide(const Frame& f)
     drawEye(old);
     sideEye_ = false;
     SDL_SetRenderTarget(f.renderer, previous);
+    mapX_ = mapX;
+    mapY_ = mapY;
     eyeX_ = x;
     eyeY_ = y;
     eyeZ_ = z;
     sight_ = sight;
-    ring_ = ring;
+    rings_ = rings;
 }
 
 void View3D::compositeRide(const Frame& f)
@@ -4077,13 +4299,12 @@ void View3D::compositeRide(const Frame& f)
         verts.push_back({{0, y1}, c1, {u0, v1}});
         indices.insert(indices.end(), {at, at + 1, at + 2, at, at + 2, at + 3});
     };
-    // A strip of the floor texture a little way from the eye (not what we stand on: the
-    // elevator's own ring), as wide as about a third of it.
-    constexpr float kStripWidth = 0.3f;
-    const float stripHeight = kStripWidth * band / w;
-    const float u0 = 0.5f - kStripWidth / 2;
-    const float u1 = 0.5f + kStripWidth / 2;
-    const float vTop = 0.62f;
+    // A strip of the floor a little way from the eye (not what we stand on: the elevator's own ring).
+    const float perUnit = floorTextureSize_ > 0 ? floorTexelsPerUnit_ / static_cast<float>(floorTextureSize_) : 0.0f;
+    const float stripHeight = 2 * kRideStripHalf * band / w * perUnit;
+    const float u0 = (std::round(eyeX_) - kRideStripHalf - floorLeft_) * perUnit;
+    const float u1 = u0 + 2 * kRideStripHalf * perUnit;
+    const float vTop = (std::round(eyeY_) + kRideStripSouth - floorTop_) * perUnit;
     for (std::size_t i = 0; i + 1 < std::size(kRows); ++i) {
         const Row& a = kRows[i];
         const Row& b = kRows[i + 1];

@@ -186,14 +186,20 @@ std::string InputBindings::labelFor(std::string_view control) const
         if (b->keys.size() != 1) {
             continue; // (a combination doesn't fit a slot's label)
         }
-        if (std::string name = layoutName(b->keys.front()); !name.empty()) {
+        if (std::string name = keyLabel(b->keys.front()); !name.empty()) {
             return name;
-        }
-        if (const auto* k = cfg::findKey(b->keys.front())) {
-            return std::string(k->name);
         }
     }
     return {};
+}
+
+std::string InputBindings::keyLabel(std::uint32_t code)
+{
+    if (std::string name = layoutName(code); !name.empty()) {
+        return name;
+    }
+    const auto* k = cfg::findKey(code);
+    return k ? std::string(k->name) : std::string();
 }
 
 void InputBindings::labelsChanged()

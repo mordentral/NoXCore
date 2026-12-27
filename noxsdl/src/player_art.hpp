@@ -67,6 +67,10 @@ struct PlayerLayer {
     /// (FrameBlend; the DrawSpec's own): for a pack's in-betweens (in_between.hpp). Null: held.
     const nox::things::ImageRef* next = nullptr;
     float phase = 0;
+    /// Its state's number among the player's, and the frame, with the next (the 3D view's figures go by them).
+    std::uint8_t state = 0;
+    std::uint8_t frame = 0, nextFrame = 0;
+    float nextPhase = 0; ///< (0: held)
 };
 
 struct PlayerLook {

@@ -4,6 +4,7 @@
 #include "app.hpp"
 #include "mode_ui.hpp"
 #include "pad/pad_remap.hpp"
+#include "view3d_app.hpp"
 
 #include <string>
 #include <vector>
@@ -244,6 +245,10 @@ void makeGameWindows(App* app, const gui::Resources& res)
                 }
                 modRows.push_back(std::move(set));
             }
+            // (noxcpp) The 3D view's own keys, for a player who has it.
+            if (app->view3d.enabled() || app->view3d.hasModelFile()) {
+                view3dKeyRows(app->view3d.keys(), modRows);
+            }
             if (app->live) {
                 for (const auto& [id, ui] : app->modeUis) {
                     ui->hotkeyRows(*app, modRows);
@@ -273,8 +278,13 @@ void makeGameWindows(App* app, const gui::Resources& res)
     // (noxcpp) The keys the player gave a mod's hotkeys: noxcore.cfg's, in use with onSave's
     // bindings, which comes next and gives the hotkeys their keys again.
     inputCallbacks.onSaveModKeys = [app](const std::vector<std::pair<std::string, std::optional<std::uint32_t>>>& keys) {
+        view3dkeys::Keys view3dKeys = app->view3d.keys();
         for (const auto& [setting, code] : keys) {
             const nox::config::KeyName* k = code ? nox::config::findKey(*code) : nullptr;
+            if (const auto place = view3dkeys::placeOfSetting(setting)) {
+                view3dKeys[place->control][place->cell] = code; // ((noxcpp) noxcore.cfg's)
+                continue;
+            }
             if (setting == modkeys::kReplayKeepSetting) {
                 app->replayKeepKey = k ? std::string(k->name) : std::string(modkeys::kNoKey); // ((noxcpp) noxcore.cfg's)
                 continue;
@@ -289,6 +299,7 @@ void makeGameWindows(App* app, const gui::Resources& res)
             }
             app->modHotkeys[setting] = k ? std::string(k->name) : std::string(modkeys::kNoKey);
         }
+        app->view3d.setKeys(view3dKeys);
         saveExtras(*app, currentExtras(*app));
     };
     inputCallbacks.onClose = [app] { openOptions(*app); };

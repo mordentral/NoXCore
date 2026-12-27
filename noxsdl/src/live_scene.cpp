@@ -453,6 +453,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
     const auto floating = [&](std::uint16_t nc) { return std::ranges::find(floaters, nc) != floaters.end(); };
     const auto damageNumbers = [&](std::uint16_t nc, const nox::client::Drawable& d, const TypeArt& a, const auto& p) {
         overlay(nc, d, a, p.x, p.y, p.z, [&app, nc](SDL_Renderer*, const Camera&) { app.damageShown.push_back(nc); });
+        out.back().words = true;
     };
     // Each drawable: skip what isn't drawn, follow its animation state, test it against the mouse, then draw it
     // by kind: an NPC, a player, or anything else.
@@ -643,6 +644,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 pose.share = modeAnimShare(*modeAnim, n);
             }
         }
+        const std::uint8_t mapDirection = pose.direction;
         pose.direction = app.view3d.seenDirection(pose.direction, p.x, p.y); // (the 3D view: as its eye sees it)
         const float x = p.x - a->halfWidth;
         const float y = p.y - a->halfHeight - a->z - p.z;
@@ -744,6 +746,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             const auto ghost = ghostLook(client, netCode, d);
             if (!(ghost && ghost->alpha == 0)) {
                 float clipBottom = 1e9f;
+                const std::size_t from = out.size();
                 // (Between two frames: the HD pack's in-betweens, all its layers' or none.)
                 const auto between = blue ? std::nullopt : inBetweenLayers(*app.sprites, layers, materials, withoutShadow(*a, d));
                 for (std::size_t i = 0; i < layers.size(); ++i) {
@@ -772,6 +775,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                         }
                     }
                 }
+                app.view3d.notePerson(out, from, netCode, mapDirection, layers, materials,
+                                      {.mono = blue ? std::optional<std::array<std::uint8_t, 3>>{{0, 0xA0, 0xFF}} : std::nullopt});
             }
             // Over it, as over a player but always (drawn apart from the drawable draw, so even unseen):
             // the skull (enchantment 16) and crown (30), and the column of a creature we watch;
@@ -884,6 +889,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             // Below the floor (riding an elevator down): every layer cut at the line the first one's
             // bottom makes, its depth up from where it's drawn (client_drawImg_bbb).
             float clipBottom = 1e9f;
+            const std::size_t bodyFrom = out.size();
             // Between two frames of its animation: the HD pack's in-betweens, all its layers' or none.
             const auto between = inBetweenLayers(*app.sprites, layers, materials, withoutShadow(*a, d));
             for (std::size_t i = 0; i < layers.size(); ++i) {
@@ -901,6 +907,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     }
                 }
             }
+            app.view3d.notePerson(out, bodyFrom, netCode, mapDirection, layers, materials,
+                                  {.own = netCode == client.netCode(), .observer = player && (player->status & 1)});
             if (layers.empty()) {
                 unsprited.push_back({p.x, p.y - p.z});
             }
@@ -914,6 +922,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             if (plateHere && ((app.font && app.namePlates) || plateHere->pencil)) {
                 overlay(netCode, d, *a, p.x, p.y, p.z,
                         [&app, plate = std::move(*plateHere)](SDL_Renderer*, const Camera&) { drawNamePlate(app, plate); });
+                out.back().words = true;
             }
             enchantments(anchor, netCode, d, *a, true);
             continue;
@@ -997,6 +1006,12 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             // floor's decals under the other BELOW things.
             out.push_back({a->floorDecal ? p.y - MapView::kFloorDecal : a->below ? p.y - MapView::kBelow : p.y, x, y, s, p.x, p.y});
             out.back().image = app.sprites->indexOf(*image);
+            out.back().picture = image;
+            out.back().blend = blend;
+            if (colours && a->drawFn == DrawFn::Flag) {
+                out.back().dyes = {(*colours)[1], (*colours)[3]};
+            }
+            const std::size_t bodyAt = out.size() - 1;
             scaled(out.back()); // (and the image drawn over it, below: a copy of this one, its pivot too)
             out.back().bloom = (a->classes & nox::things::ObjectClass::Light) != 0; // light sources bloom
             out.back().light = light;
@@ -1078,6 +1093,12 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     out.push_back(second);
                 }
             }
+            if (a->drawFn == DrawFn::Monster || a->drawFn == DrawFn::Maiden) {
+                app.view3d.noteCreature(out, bodyAt, netCode, d.typeId, mapDirection, *a, pose, image, blend, colours ? &*colours : nullptr,
+                                        {.mono = caged.count(netCode) || (d.buffs & kFrozen) ? std::optional<std::array<std::uint8_t, 3>>{{0, 0xA0, 0xFF}} : std::nullopt});
+            } else if (a->classes & nox::things::ObjectClass::Pickup) {
+                app.view3d.noteItem(out, bodyAt, d.typeId, *a, colours ? &*colours : nullptr);
+            }
         }
         // MonsterDraw's (and so MaidenDraw's) last, once its state has frames, even for a far
         // ghost or an invisible creature it didn't draw: the column beside a creature we watch,
@@ -1111,6 +1132,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         // FlagDraw's team name over the flag (drawFlagLabels).
         if (a->drawFn == DrawFn::Flag && app.font && app.namePlates && (client.world().game().gameFlags & 0x80)) {
             overlay(netCode, d, *a, p.x, p.y, p.z, [&app, netCode](SDL_Renderer*, const Camera&) { app.flagLabels.push_back(netCode); });
+            out.back().words = true;
         }
         // The DRAW functions the effects draw (magic and missiles' glows, pixies, spider spit,
         // waypoints: Effects::drawDrawables).

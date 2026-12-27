@@ -1,4 +1,4 @@
-// The images drawn from the game's own art even with Use HD Images on (sprite_cache.cpp): HD
+// The images drawn from the game's own art even with the HD images on (sprite_cache.cpp): HD
 // redraws that don't keep their original's layout where windows are placed on that layout, so the
 // original's pixels are what lines up with them. Listed by the bad redraw itself (its slot's CRC),
 // not by name: a pack with the redraw fixed draws it in HD, while the packs players already have,

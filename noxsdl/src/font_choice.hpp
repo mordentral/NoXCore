@@ -1,5 +1,5 @@
 // Which face the game's text is drawn in: the one place that picks it, by Options' Original Style
-// Fonts and Use HD Images and the font files there are. No SDL (tested on its own).
+// Fonts and the HD images and the font files there are. No SDL (tested on its own).
 //
 //   roles      default.fnt's text (most of it) and large.fnt's (the menus' large text: the .wnd
 //              windows drawn large, gui::Painter's large font).

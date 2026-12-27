@@ -133,10 +133,13 @@ public:
         /// Draws something other than a sprite in the sprite's place in the order (glows and
         /// lines round a drawable); `sprite` is then unused.
         std::function<void(SDL_Renderer*, const Camera&)> draw;
+        bool words = false; ///< `draw` writes over the thing (its name, its damage): over the 3D view from above too
         bool bloom = false; ///< a light source's sprite (CLASS LIGHT): its bright parts bloom
         /// Its light instead of the map's (the drawable draw's colour multiplier): white for a sprite drawn
         /// unlit, blue / white for an invulnerable creature, grey for an afraid one.
         std::optional<std::array<std::uint8_t, 3>> light;
+        /// A flag's: its cloth's and its pole's colour (the 3D view's model of it is grey).
+        std::array<std::array<std::uint8_t, 3>, 2> dyes{{{255, 255, 255}, {255, 255, 255}}};
         /// World y below which it isn't drawn: a drawable below the floor (z < 0, an elevator going
         /// down and its riders) sinks into it, its bottom cut by its depth (client_drawImg_bbb).
         float clipBottom = 1e9f;
@@ -184,6 +187,11 @@ public:
         /// The generic drawable draw's body: its video.bag image (the 3D view leaves its baked
         /// shadow out and casts its own); -1 anything else.
         std::int32_t image = -1;
+        /// One of a player's layers: the 3D view's note of them all (View3D::notePerson); -1 none.
+        std::int32_t person = -1;
+        /// And that picture among its type's, with the one after it (the 3D view's models go by it).
+        const nox::things::ImageRef* picture = nullptr;
+        FrameBlend blend;
     };
 
     /// A sprite drawn this frame that matters to the bloom (bloomSprites), as it was drawn: a light
@@ -786,6 +794,12 @@ private:
     std::vector<std::pair<std::uint16_t, bool>> secret_; ///< SecretWalls cells and "starts open", by id
     std::set<std::uint16_t> windows_;
     DoorWalls doorWalls_; ///< (loadObjects)
+    /// The map's things one leaves by that nothing shows (the 3D view's mist in the exits); `within`: to elsewhere on the same map.
+    struct WayOut {
+        float x = 0, y = 0;
+        bool within = false;
+    };
+    std::vector<WayOut> waysOut_;
     std::vector<Object> objects_;
     std::size_t drawnObjects_ = 0; ///< how many of objects_ are ever drawn: the rest, at its end, never are (neverSeen)
     std::map<std::uint32_t, std::size_t> objectIndex_; ///< objects_ by extent

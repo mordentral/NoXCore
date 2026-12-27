@@ -1,4 +1,4 @@
-// video.bag images as SDL textures, decoded on first use; with Options' Use HD Images, the image
+// video.bag images as SDL textures, decoded on first use; with the HD images on, the image
 // pack's (.nxp, noxcore video/image_pack.hpp) upscaled images over them: only what the pack holds
 // in high definition (and the in-between frames it adds) comes from it, the rest from video.bag.
 //

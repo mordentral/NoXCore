@@ -5459,6 +5459,11 @@ trap_set = 陷阱组 {n}
 [input]
 noxcore_section = NoX Core
 replay_keep = 保留本局录像
+view3d_back = 向后走
+view3d_forward = 向前走
+view3d_left = 向左走
+view3d_right = 向右走
+view3d_section = 3D 视角
 
 [input_mode]
 controller = 手柄
@@ -5828,12 +5833,20 @@ mouse_speed_3d = 3D 鼠标 x{speed}
 shadow_darkness = 阴影 {percent}%
 text_size = 文字 x{size}
 
+[options.art]
+animations_only = 仅高清动画
+everything = 全部高清
+images = 高清图像
+models = 全部 3D
+original = 原版画面
+
 [options.display]
 fullscreen = 全屏
 fullscreen_windowed = 全屏窗口
 windowed = 窗口化
 
 [options.label]
+art = 画面
 display = 显示
 lighting = 光照
 smoothing = 平滑
@@ -5857,8 +5870,6 @@ bounced_light = 反射光
 colour_blind = 色盲配色
 exact_maths = 原版精确运算
 frame_rate = 帧率
-hd_animations = 使用高清动画
-hd_images = 使用高清图像
 hd_spell_fx = 高清特效
 kill_feed = 击杀信息
 light_in_air = 空气中的光
@@ -5880,6 +5891,11 @@ more = 更多
 
 [options.tip]
 ambient_light = 使用动态阴影时，远离灯火处地图自身的光：\n从 20% 到全部。\n+ 调暗：光源、法术和阴影更突出。\n- 调暗：远离光源的东西更难看清。\n- 开启自动环境光或未使用动态阴影时为灰色不可用。
+art = 游戏所用的画面：原版的，或已安装的包中的\n（放在 noxcore.exe 旁或游戏文件夹中）。\n- 没有高清图像包（video_hd.nxp）或高清动画包\n  （video_hd_animations.nxp）时为灰色不可用。
+art_everything = 全部高清：角色也使用高清动画包。\n- 占用更多显存。
+art_images = 高清图像：世界、物品和菜单使用高清图像包。\n角色动作与原版相同。
+art_models = 全部 3D：世界和其中的一切以 3D 模型显示，\n仍从上方观看。没有模型的使用现有最好的图像。\n- 显卡负担更重。
+art_original = 原版画面：所有图像与原版相同。
 auto_ambient = 把明亮的地方调暗，有灯火照明之处调得更多，\n昏暗的地方保持不变。代替环境光滑块生效。\n+ 在每张地图上，光、法术和阴影都更醒目。\n- 远离光源的地方更难看清。\n- 未使用动态阴影时为灰色不可用。
 bloom = 明亮的特效和光源周围出现柔和的光晕。\n+ 法术和火焰看起来更明亮。\n- 显卡负担略有增加。
 bounced_light = 光从照到的地面继续散开，绕过拐角，\n并带上地面的颜色。\n- 未使用动态阴影时为灰色不可用。
@@ -5890,8 +5906,6 @@ display_fullscreen_windowed = 全屏窗口：与屏幕同样大小的无边框�
 display_windowed = 窗口化：可以移动和调整大小的窗口。
 exact_maths = 完全按照原版游戏的方式对游戏的运算取整。\n关闭时，护甲减免后的伤害、药水治疗量、负重、\n经验和磨损偶尔会相差一点，\n移动、投射物路径和视野边缘也会有极细微的差别。\n+ 适合想要原版精确行为的\n  战役和地图脚本玩家。\n适用于你主持的游戏以及单人或战役游玩，不适用于你加入的游戏。\n从下一局游戏开始生效。
 frame_rate = 右上角显示帧率和帧时间\n（开启平滑移动时还显示其延迟）。
-hd_animations = 使用高清动画包（video_hd_animations.nxp）中的角色，\n无论是否开启高清图像。\n- 没有动画包时为灰色不可用。
-hd_images = 在高清图像包（video_hd.nxp）提供的地方使用其中的图像。\n- 没有图像包时为灰色不可用。
 hd_spell_fx = 用重新绘制的法术代替原版的精灵图：\n毒云呈现为柔和翻涌的云雾，力场\n呈现为玻璃屏障，在你的屏幕分辨率下保持平滑。\n水面在原版的浑浊底色上呈现为流动的表面，\n有东西涉水时泛起涟漪，落水时溅起水花。\n+ 任何缩放下都有细致的法术效果和水面。\n- 关闭：使用原版的精灵图和水面。\n火花、射线和光晕属于“平滑法术特效”（在“常规”页）。
 interface_size = 放大游戏的 HUD 和窗口（状态条、物品栏、\n法术书、商店和对话框），以原版最小画面\n仍能放进你的窗口为限，不会被裁掉。\n菜单已经填满窗口。
 kill_feed = 谁用什么杀死了谁，像原版一样在屏幕顶部\n居中显示几秒钟。\n关闭：只在控制台中显示。
@@ -5903,7 +5917,7 @@ lighting_pixel = 逐像素光照：光源照亮每个像素。\n+ 光照平滑�
 lighting_shadows = 动态阴影：逐像素光照，但墙和门会挡住光，\n物体和生物会投下阴影。\n+ 阴影随光源和生物的移动而转动、伸长。\n- 有些地方比原版更暗。\n- 显卡负担增加。
 mouse_accel = 对鼠标的原始移动应用 Windows 的指针速度和加速\n（提高指针精确度）。\n关闭：只使用原始移动，每个计数对应一个游戏像素，\n与原版的读取方式相同（鼠标 x1.00 时）。
 mouse_speed = 光标移动的速度：x0.25 到 x3。在 x1.00 时，鼠标每个计数\n让光标在游戏画面上移动一个像素，\n与原版相同。游戏获得焦点时，光标会\n留在窗口内，与原版相同。
-original_fonts = 用 Nox 风格的字体显示游戏文本：原版的字形，\n开启“使用高清图像”时平滑绘制。\n关闭：使用书籍字体 Caudex，缺少的字符由 Noto Sans 补充。
+original_fonts = 用 Nox 风格的字体显示游戏文本：原版的字形，\n使用高清图像时平滑绘制。\n关闭：使用书籍字体 Caudex，缺少的字符由 Noto Sans 补充。
 record_games = 把你玩的每局游戏（单人、主持或加入的）\n录制为录像，可在“多人”>“录像”中重看。\n录像文件夹保留最近 20 个；在那里标记“保留”\n（或在游戏中按 F8）即可永久保留。\n录像显示游戏发送给你的内容：包括聊天。
 relief = 生物、物品、墙壁和地面按每个光源所在的方向\n逐像素照亮。\n- 未使用动态阴影时为灰色不可用。
 richer_light = 火焰温暖，阴影偏冷，强光比原图更亮，\n物品和墙壁与地面相接处有柔和的阴影。\n- 未使用动态阴影时为灰色不可用。

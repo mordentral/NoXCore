@@ -20,6 +20,7 @@
 
 #include "noxcore/config/nox_config.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -70,6 +71,15 @@ struct Row {
     /// (noxcpp) The game control whose row this one follows, with no heading of its own (NoX Core's
     /// Select Spell Set 1-5 under Select Spell Set); empty: in its section, after the game's.
     std::string after;
+    /// (noxcpp) A key that counts only where the game's own don't (the 3D view's, view3d_keys.hpp):
+    /// it may be a key of theirs too, both cells take one, and Defaults gives it `usual`.
+    struct Apart {
+        std::string setting2;               ///< the second key's
+        std::optional<std::uint32_t> key2;  ///< the second key now
+        std::array<std::optional<std::uint32_t>, 2> usual;
+        bool held = false;                  ///< read while held: no wheel step
+    };
+    std::optional<Apart> apart;
 };
 
 /// (noxcpp) The key that keeps this game's replay (replay_file.hpp): noxcore.cfg's setting (a key's

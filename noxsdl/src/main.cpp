@@ -805,6 +805,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     setWindowIcon(app->window); // (window_icon.hpp: on Windows the exe's own icon is the class's already)
     if (app->input) {
         app->input->layoutChanged(); // (the key labels by this keyboard's layout, known now SDL's up)
+        app->view3d.keyLabelsChanged();
     }
     startPads(*app); // (noxcpp: the game controllers, beside the video; none is no matter)
     if (opts.useGpu) {
@@ -887,17 +888,25 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                     }
                 }
             }
-            SDL_Log("image pack: %s", app->imagePack.empty() ? "none (Use HD Images is greyed)"
+            SDL_Log("image pack: %s", app->imagePack.empty() ? "none"
                                                               : nox::pathUtf8(app->imagePack).c_str());
             if (!app->animationPack.empty()) {
                 SDL_Log("animation pack: %s", nox::pathUtf8(app->animationPack).c_str());
+            }
+            {
+                // (The 3D models': the same places.)
+                const fs::path exeDir = exeFolder();
+                const fs::path models[] = {exeDir.empty() ? exeDir : exeDir / "models3d.nxm", gameDir / "models3d.nxm"};
+                app->view3d.findModelPack(models);
             }
             noteWhatsNewSettings(*app, backend::settingsDirectory(gameDir)); // ((noxcpp) a new install's: whats_new.hpp)
             OptionsWindow::Extras extras = loadExtras(backend::settingsDirectory(gameDir));
             app->whatsNew.seen = extras.whatsNewSeen;
             app->patchWarning.hidden = extras.patchWarningHidden;
-            extras.hdImages = (extras.hdImages || opts.hdImages) && !app->imagePack.empty();
-            extras.hdAnimations = (extras.hdAnimations || opts.hdAnimations) && !app->animationPack.empty();
+            // (A switch whose pack isn't there stays as it's set: applyExtras.)
+            extras.hdImages = extras.hdImages || (opts.hdImages && !app->imagePack.empty());
+            extras.hdAnimations = extras.hdAnimations || (opts.hdAnimations && !app->animationPack.empty());
+            extras.models3d = extras.models3d || opts.models3d;
             if (opts.originalFonts) {
                 extras.originalFonts = *opts.originalFonts;
             }
@@ -980,7 +989,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         preloadSession(*app); // (the pack's set on first: the session's images queued now that the art is known)
         try {
             // The game text's faces (the Nox-style fonts from the fonts folder beside the exe) and
-            // the two Fonts set to the ones Original Style Fonts and Use HD Images pick.
+            // the two Fonts set to the ones Original Style Fonts and the HD images pick.
             app->fontFaces = std::make_unique<GameFonts>(app->renderer, gameDir, exeFolder() / "fonts");
             app->font = std::make_unique<Font>(Font::kDefaultCell);
             app->largeFont = std::make_unique<Font>(Font::kLargeCell);
@@ -1347,6 +1356,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
     }
     if (event->type == SDL_EVENT_KEYMAP_CHANGED && app->input) {
         app->input->layoutChanged(); // (another keyboard layout: the keys' labels as it prints them)
+        app->view3d.keyLabelsChanged();
     }
     // The play-test's game has the window; F2 goes back to the editor (and the editor's Play keys:
     // Release Mouse, Stop, Pause).
@@ -1465,7 +1475,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
             break;
         }
     }
-    // The 3D view's mouse look, W A S D, and 1-5 / E / R as the game's controls (view3d.hpp).
+    // The 3D view's mouse look and its own keys (view3d.hpp, view3d_keys.hpp).
     if (std::string control; app->view3d.handleEvent(*event, control)) {
         if (!control.empty() && app->live) {
             liveControls(*app, {control});
@@ -1980,6 +1990,9 @@ SDL_AppResult menusFrame(App& app, bool shotReady)
             app.testMouse.reset(); // (the mouse left where it was)
         } else {
             e = scriptedMouseEvent(m);
+            if (m.action == 9) {
+                app.testMouse.reset();
+            }
         }
         SDL_PushEvent(&e);
     }
@@ -2568,7 +2581,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
     LightMap* light = nullptr;
     // The weather (a script mode's nox.weather, or the console's test): moved on before the light
     // pass, which it darkens and flashes.
-    WeatherFx* weather = app.weather && !app.view3d.active() ? app.weather.get() : nullptr;
+    WeatherFx* weather = app.weather && app.view3d.flat() ? app.weather.get() : nullptr;
     if (weather) {
         static const nox::modes::script::weather::Told kNone{};
         const nox::modes::script::weather::Told* told = app.live && app.scriptUi ? &app.scriptUi->weather() : &kNone;
@@ -2634,14 +2647,14 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
     }
     updatePending(app); // (a map editor session's walls, floor and things not yet published: drawing only)
     feedWaterRipples(app); // (HD water's ripples and splashes, from the drawables over it: drawing only)
-    if (app.live && app.minimap && app.view3d.active()) {
+    if (app.live && app.minimap && !app.view3d.flat()) {
         // (In 2D the scene's sort lists the obelisks it draws: liveSprites, drawnMarkers.)
         app.minimap->observe(app.live->client().world(), app.camera, sight); // obelisks seen
     }
     const std::uint64_t worldDrawStart = app.frameStats ? SDL_GetTicksNS() : 0;
     beginDynamicLighting(app, liveCodes, sight, extra);
-    if (app.view3d.active()) {
-        // The world in first person (view3d_app.hpp); the HUD and windows draw over it.
+    if (app.view3d.drawsWorld()) {
+        // The world in first person or from above with models (view3d_app.hpp); the HUD and windows draw over it.
         drawWorld3D(app, light, extra, liveCodes, sight);
     } else {
         app.view->setFadeObjects(app.fadeObjects);
@@ -3259,11 +3272,11 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     SDL_SetRenderDrawColor(app->renderer, 255, 220, 64, SDL_ALPHA_OPAQUE);
     for (const auto& m : markers) {
         const SDL_FRect r = app->camera.toScreen(m.x - 6, m.y - 40, 12, 40);
-        if (worldShown && !app->view3d.active()) { // (2D only)
+        if (worldShown && app->view3d.flat()) { // (2D only)
             SDL_RenderFillRect(app->renderer, &r);
         }
     }
-    if (!whiteFlash && worldShown && !app->view3d.active()) { // (2D only)
+    if (!whiteFlash && worldShown && app->view3d.flat()) { // (2D only)
         drawFlagLabels(*app);
         drawHealthBars(*app, healthBars);
         drawMinionDots(*app);

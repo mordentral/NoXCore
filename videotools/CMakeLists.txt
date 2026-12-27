@@ -132,3 +132,9 @@ add_custom_command(TARGET noxcontent POST_BUILD
 # line tool for whoever puts an HD image pack's release together, not shipped (the game can make its own).
 add_executable(noxshadows src/noxshadows.cpp)
 target_link_libraries(noxshadows PRIVATE videotools_core nox_warnings)
+
+# noxmodels: the 3D view's model pack's pictures to BC7 and its data to zstd, for build_model_pack.py (which reads
+# the models and writes the pack); not shipped.
+add_executable(noxmodels src/noxmodels.cpp)
+target_include_directories(noxmodels SYSTEM PRIVATE ${stb_image_SOURCE_DIR})
+target_link_libraries(noxmodels PRIVATE videotools_core libzstd_static nox_warnings)

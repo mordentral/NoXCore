@@ -387,6 +387,22 @@ std::vector<Console::Command> consoleCommands(App& app)
     // noxcpp's test commands on the game we host (nx help): spawn, give, god, heal, goto...
     // (Not in release builds: NOX_TEST_COMMANDS=OFF leaves them out, so a host can't cheat.)
     c.push_back({"nx", Console::kNoxsdl, "noxcpp's test commands on a game NoX Core hosts (nx help)", hostOnly});
+    // (Tests) something we carry put on or taken in hand, by its type's name.
+    c.push_back({"wear", Console::kNoxsdl, "TYPE...: puts on what we carry of it, or takes it off (tests)", [&app](const Args& a) {
+                     if (!app.live || !app.art) {
+                         return;
+                     }
+                     auto& client = app.live->client();
+                     for (const auto& name : a) {
+                         for (const auto& [netCode, item] : client.world().self().inventory) {
+                             const TypeArt* art = app.art->get(item.typeId);
+                             if (art && art->name == name) {
+                                 item.equipped ? client.unequip(netCode) : client.equip(netCode);
+                                 break;
+                             }
+                         }
+                     }
+                 }});
     // (Tests) a weather drawn here as a mod's nox.weather would set it, in place of the server's.
     c.push_back({"weather", Console::kNoxsdl,
                  "rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off: the weather drawn here (tests)",
@@ -612,7 +628,7 @@ std::vector<Console::Command> consoleCommands(App& app)
                            (app.shaders && app.shaders->gamma() ? "" : " (needs the GPU renderer's shaders)"),
                        Yellow);
          }},
-        {"hdimages", Console::kNoxsdl, "[on|off]: images from the HD image pack (Options' Use HD Images, --hd-images)",
+        {"hdimages", Console::kNoxsdl, "[on|off]: images from the HD image pack (Options' Art, --hd-images)",
          [&app, &con, onOff, extras](const Args& a) {
              if (app.imagePack.empty()) {
                  con.print("no image pack (video_hd.nxp beside noxcore.exe or in the game folder, or --image-pack)", Grey);
@@ -622,7 +638,7 @@ std::vector<Console::Command> consoleCommands(App& app)
              extras([on](OptionsWindow::Extras& e) { e.hdImages = on; });
              con.print(std::string("hdimages ") + (app.sprites && app.sprites->usingPack(app.imagePack) ? "on" : "off"), Yellow);
          }},
-        {"hdanimations", Console::kNoxsdl, "[on|off]: characters from the HD animation pack (Options' Use HD Animations, --hd-animations)",
+        {"hdanimations", Console::kNoxsdl, "[on|off]: characters from the HD animation pack (Options' Art, --hd-animations)",
          [&app, &con, onOff, extras](const Args& a) {
              if (app.animationPack.empty()) {
                  con.print("no animation pack (video_hd_animations.nxp beside noxcore.exe or in the game folder, or --animation-pack)", Grey);
@@ -763,8 +779,15 @@ std::vector<Console::Command> consoleCommands(App& app)
     };
     c.push_back(noxsdl);
     // The world in first person (view3d.hpp); not listed by help.
-    c.push_back({"view3d", Console::kNoxsdl, "[on|off] | tilt [DEGREES] | walls [PERCENT] | models [on|off]: the world in first person",
-                 [&app, &con, onOff, says](const Args& a) {
+    c.push_back({"view3d", Console::kNoxsdl, "[on|off] | tilt [DEGREES] | walls [PERCENT] | models [on|off] | above [on|off]: the world in first person",
+                 [&app, &con, onOff, says, extras](const Args& a) {
+                     if (!a.empty() && a[0] == "above") {
+                         // Options' 3D Everything.
+                         const bool on = onOff(Args(a.begin() + 1, a.end()), app.view3d.fromAbove());
+                         extras([on](OptionsWindow::Extras& e) { e.models3d = on; });
+                         says("view3d above", app.view3d.fromAbove());
+                         return;
+                     }
                      if (!a.empty() && (a[0] == "tilt" || a[0] == "walls")) {
                          // Its look: how far pictures lean back, how much taller walls stand.
                          const bool tilt = a[0] == "tilt";

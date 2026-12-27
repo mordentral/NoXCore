@@ -9,11 +9,14 @@
 
 namespace noxsdl {
 
-/// Every embedded shader: the fragment shaders by name, view3d_scene_vert the 3D view's vertex shader.
+/// Every embedded shader: the fragment shaders by name, view3d_*_vert the 3D view's vertex shaders.
 #define NOXSDL_SHADER_LIST(X)                                                                              \
     X(material) X(material_split) X(fx_disc) X(fx_rect) X(fx_glow) X(fx_glowline) X(fx_puff) X(fx_barrier) X(fx_ripple) X(fx_water) \
-    X(bloom_blur) X(bloom_bright) X(fx_light) X(fx_light_shadow) X(gamma) X(pending) X(weather) X(haze) X(contact) X(relief) X(relief_who) X(relief_edge) X(light_way) X(bounce) X(mist) X(sun) X(view3d_scene) X(view3d_material) X(view3d_particle) \
-    X(view3d_scene_vert)
+    X(bloom_blur) X(bloom_bright) X(fx_light) X(fx_light_shadow) X(gamma) X(pending) X(weather) X(haze) X(contact) X(relief) X(relief_who) X(relief_edge) X(light_way) X(bounce) X(mist) X(sun) X(view3d_scene) X(view3d_material) X(view3d_particle) X(view3d_sight) X(view3d_model) X(view3d_lava) X(view3d_fire) X(view3d_sky) X(view3d_mist) \
+    X(view3d_scene_vert) X(view3d_model_vert) X(view3d_fire_vert) X(view3d_sky_vert) X(view3d_mist_vert) \
+    X(view3d_scene_shadowed) X(view3d_material_shadowed) X(view3d_model_shadowed) X(view3d_shadow_solid) X(view3d_shadow_cut) \
+    X(view3d_scene_shadowed_vert) X(view3d_shadow_model_vert) X(view3d_shadow_flat_vert) \
+    X(view3d_figure) X(view3d_figure_shadowed) X(view3d_figure_flat) X(view3d_figure_vert) X(view3d_figure_flat_vert) X(view3d_shadow_figure_vert)
 
 enum class ShaderId {
 #define NOXSDL_SHADER_ENUM(name) name,

@@ -244,6 +244,14 @@ public:
     /// rectangle, the widest first, up to out.size() of them; how many it wrote. (HD water's
     /// sheen: hd_water.hpp.)
     std::size_t pointLights(float left, float top, float right, float bottom, std::span<PointLight> out) const;
+    /// Each of the last build()'s lights as it was worked out (the 3D view's shadows: view3d_shadows.cpp).
+    template <class Fn>
+    void eachLight(Fn&& fn) const
+    {
+        for (const auto& l : resolved_) {
+            fn(l);
+        }
+    }
 
 private:
     struct Accum {

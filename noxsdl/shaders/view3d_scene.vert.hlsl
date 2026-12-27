@@ -10,6 +10,9 @@ struct VSInput {
 struct VSOutput {
     float4 color : TEXCOORD0;
     float4 uv : TEXCOORD1;
+#ifdef SHADOWS
+    float4 clip : TEXCOORD2;
+#endif
     float4 pos : SV_Position;
 };
 
@@ -19,5 +22,8 @@ VSOutput main(VSInput input)
     o.pos = input.pos;
     o.uv = float4(input.uv, 0.0);
     o.color = input.color;
+#ifdef SHADOWS
+    o.clip = input.pos;
+#endif
     return o;
 }
