@@ -63,7 +63,7 @@ public:
     /// How many times its own size it's drawn.
     float scale(std::int32_t outline) const;
     /// And of a thing of the map's, by its picture. (The same for all that look the same: a field of corn has a few.)
-    std::int32_t placed(const TypeArt& art, std::int32_t image);
+    std::int32_t placed(const TypeArt& art, std::int32_t image, float strength = 1);
 
     /// An outline as a light sees it: one mask, or two mixed.
     struct Seen {

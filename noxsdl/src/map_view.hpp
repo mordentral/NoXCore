@@ -405,6 +405,7 @@ public:
         std::uint8_t doorAngle = 0; ///< a door's (0-31)
         std::uint32_t xStatus = 0;
         std::size_t index = 0; ///< its place in the map's list
+        std::uint8_t frame = 0; ///< the picture the server set (a lift's height)
     };
     /// The image it's drawn with now, less its painted shadow while that's left out (setWithoutShadows); -1: none.
     std::int32_t pictureOf(const PlacedObject& o, SpriteCache& sprites) const;
@@ -422,7 +423,7 @@ public:
             if ((i < pendingHideObject_.size() && pendingHideObject_[i]) || hiddenWhileOff(*o.art, o.enabled)) {
                 continue;
             }
-            fn(PlacedObject{o.extent, o.x, o.y, *o.art, o.doorAngle.value_or(0), o.xStatus, i});
+            fn(PlacedObject{o.extent, o.x, o.y, *o.art, o.doorAngle.value_or(0), o.xStatus, i, o.frame.value_or(std::uint8_t{0})});
         }
     }
 

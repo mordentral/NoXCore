@@ -27,6 +27,9 @@ constexpr float kLeastHeight = 12;
 constexpr float kLeafLength = 32;
 // The highest an item that lies on the floor is.
 constexpr float kFlat = 5;
+// How much higher each of a lift's pictures shows its platform, and by which its shadow is all there.
+constexpr float kLiftStep = 3.4f;
+constexpr float kLiftUp = 4;
 
 /// A creature that's drawn and seen on the screen (liveSprites' own tests), and may be known of.
 bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netCode, const nox::client::Drawable& d, const TypeArt& a,
@@ -52,6 +55,13 @@ bool creatureCasts(const nox::client::HeadlessClient& client, std::uint16_t netC
     // (Not one off the screen's edge: its shadow would come into view before it does.)
     return own || !sight || sight->drawableSeenOnScreen(a, SightMap::liveKey(netCode), at.x, at.y, at.z, d.special.value_or(0), d.drawn);
 }
+
+/// A lift: down it's the floor, up its platform stands over it, with its own picture for each height.
+bool isLift(const TypeArt& art) { return art.extentBox && (art.classes & oc::Elevator); }
+bool liftDown(const TypeArt& art, std::uint8_t frame) { return isLift(art) && frame == 0; }
+/// How much higher than down, and how much of its shadow there is there (of anything else: all).
+float liftRise(const TypeArt& art, std::uint8_t frame) { return isLift(art) ? static_cast<float>(frame) * kLiftStep : 0; }
+float liftShadow(const TypeArt& art, std::uint8_t frame) { return isLift(art) ? std::min(static_cast<float>(frame) / kLiftUp, 1.0f) : 1; }
 
 /// Whether one of those lies flat. (By their names what the data doesn't tell from what stands.)
 bool liesFlat(const TypeArt& art)
@@ -97,8 +107,12 @@ bool castsSlightly(const TypeArt& art, SpriteCache& sprites)
         (art.classes & (oc::Missile | oc::Fire | oc::Player | oc::Door | oc::Exit)) || art.name.find("Shadow") != std::string::npos) {
         return false;
     }
-    // (Not the ground itself, piers and lifts; nor a fish, under water.)
-    if (!item && ((art.extentBox && (art.below || (art.classes & oc::Elevator))) || ((art.classes & oc::Monster) && (art.subclasses & kNoTarget)) ||
+    if (isLift(art)) {
+        // (Only the pictures of it up have a shadow. The lit one's, in the Land of the Dead, have none.)
+        return art.slight = !art.draw.images.empty() && sprites.hasPaintedShadow(sprites.indexOf(art.draw.images.back()));
+    }
+    // (Not the ground itself and piers; nor a fish, under water.)
+    if (!item && ((art.extentBox && art.below) || ((art.classes & oc::Monster) && (art.subclasses & kNoTarget)) ||
                   art.ghost || solidCasts(art, sprites))) {
         return false;
     }
@@ -231,13 +245,14 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
     }
     app.dynamic.outlines.begin(*app.sprites);
     view.objectsNear(area[0], area[1], area[2], area[3], [&](const MapView::PlacedObject& o) {
-        if (!app.live || !liveCodes.contains(o.extent)) {
+        if ((!app.live || !liveCodes.contains(o.extent)) && !liftDown(o.art, o.frame)) {
             const Shape& shape = shapeOf(*app.sprites, o.art, lies(o.art, 0, o.xStatus));
             if (!add(shape, o.x, o.y, 0, o.doorAngle, LightSource::mapOwner(o.extent), area)) {
                 return;
             }
             if (throwsOutline(o.art, *app.sprites)) {
-                casters_.back().outline = app.dynamic.outlines.placed(o.art, view.pictureOf(o, *app.sprites));
+                casters_.back().outline = app.dynamic.outlines.placed(o.art, view.pictureOf(o, *app.sprites), liftShadow(o.art, o.frame));
+                casters_.back().top += liftRise(o.art, o.frame);
             }
             if (!shape.slight && inView(o.x, o.y, shape.radius) && view.seen(o, sight)) {
                 contacts_.push_back(casters_.size() - 1);
@@ -255,7 +270,8 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
             continue;
         }
         const Shape& shape = shapeOf(*app.sprites, *a, lies(*a, d.animState, d.xStatus));
-        if (shape.kind == Shape::Kind::None) {
+        const std::uint8_t frame = d.frame.value_or(std::uint8_t{0});
+        if (shape.kind == Shape::Kind::None || liftDown(*a, frame)) {
             continue;
         }
         auto at = app.interpolator.position(netCode, d);
@@ -273,8 +289,9 @@ void LightOccluders::gather(App& app, const std::set<std::uint32_t>& liveCodes, 
             constexpr float kComesIn = 40;
             const float in = std::min({at.x - app.camera.left(), app.camera.right() - at.x, at.y - app.camera.top(), app.camera.bottom() - at.y});
             const bool all = !creature || netCode == client.netCode();
-            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, all ? 1.0f : std::clamp(in / kComesIn, 0.0f, 1.0f), shape.lies > 0);
-            casters_.back().top = shape.top * app.dynamic.outlines.scale(casters_.back().outline) + at.z;
+            const float strength = all ? liftShadow(*a, frame) : std::clamp(in / kComesIn, 0.0f, 1.0f);
+            casters_.back().outline = app.dynamic.outlines.live(netCode, at.z, strength, shape.lies > 0);
+            casters_.back().top = (shape.top + liftRise(*a, frame)) * app.dynamic.outlines.scale(casters_.back().outline) + at.z;
         }
         if (!shape.slight && inView(at.x, at.y, shape.radius) &&
             (creature || !sight || sight->drawableSeen(*a, SightMap::liveKey(netCode), at.x, at.y, at.z, d.special.value_or(0), d.drawn))) {

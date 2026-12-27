@@ -49,6 +49,9 @@ int tileOf(float v);
 /// A wall in the way of `mover` at (tx, ty): its shape, -1 none.
 int wallBlocking(World& world, const ServerObject& mover, int tx, int ty, std::minstd_rand& rng);
 
+/// Whether `mover` could stand on the tile at (x, y): no wall in its way there and free of obstacles.
+bool freeAt(World& world, const ServerObject& mover, float x, float y, std::minstd_rand& rng);
+
 /// The search (pathFind): to (toX, toY) from the mover; `away` looks for the
 /// tile farthest from it instead; `inside`, when given, keeps it to the tiles it allows (one
 /// that starts outside them gets in first); `maxSteps` (0: none) the levels it may go.

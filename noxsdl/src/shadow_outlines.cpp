@@ -75,14 +75,14 @@ float ShadowOutlines::scale(std::int32_t outline) const
     return look ? look->scale : 1;
 }
 
-std::int32_t ShadowOutlines::placed(const TypeArt& art, std::int32_t image)
+std::int32_t ShadowOutlines::placed(const TypeArt& art, std::int32_t image, float strength)
 {
     if (image < 0) {
         return -1;
     }
     const auto [it, fresh] = placed_.try_emplace({&art, image}, static_cast<std::int32_t>(subjects_.size()));
     if (fresh) {
-        subjects_.push_back({nullptr, image, &art});
+        subjects_.push_back({nullptr, image, &art, 0, strength});
     }
     return it->second;
 }

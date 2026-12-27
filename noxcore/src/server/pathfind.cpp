@@ -347,7 +347,7 @@ int cornerWall(World& w, const ServerObject& mover, int x, int y, bool& keyCheck
         return -1;
     }
     const WallCell* c = w.wall(x, y);
-    if (!c) {
+    if (!c || c->broken) {
         return -1;
     }
     const bool walker = !flying(mover);
@@ -578,7 +578,7 @@ int wallBlocking(World& world, const ServerObject& mover, int tx, int ty, std::m
         return -1;
     }
     const WallCell* c = world.wall(tx, ty);
-    if (!c) {
+    if (!c || c->broken) {
         return -1;
     }
     if (c->door == 0) {
@@ -607,6 +607,16 @@ int wallBlocking(World& world, const ServerObject& mover, int tx, int ty, std::m
         return shape;
     }
     return -1;
+}
+
+bool freeAt(World& world, const ServerObject& mover, float x, float y, std::minstd_rand& rng)
+{
+    if (world.pathTiles.empty()) {
+        buildGrid(world);
+    }
+    const int tx = tileOf(x);
+    const int ty = tileOf(y);
+    return wallBlocking(world, mover, tx, ty, rng) == -1 && clearTile(world, mover, tx, ty);
 }
 
 PathSearch findPath(World& world, const ServerObject& mover, float toX, float toY, std::minstd_rand& rng, std::uint32_t frame, bool away,

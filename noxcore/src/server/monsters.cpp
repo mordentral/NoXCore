@@ -1872,11 +1872,50 @@ bool Monsters::reactToHurt(ServerObject& o)
 
 bool Monsters::chaseSound(ServerObject& o)
 {
-    // A sound heard within 3 s. (Going to it, the path finder's check and the
-    // hearing itself: with the hearing.)
+    // A sound heard within 3 s. One made on lava (but for the fireproof), or where it couldn't stand,
+    // is let go. In sight of the place already (doors shut, near windows open) it only looks; else it goes
+    // there, while that's safe and it isn't stuck, sees no enemy and hears nothing new.
+    World& world = fight.world;
     auto& m = *o.monster;
     if (m.heard == 0 || 90u <= fight.frame - m.heardAt) {
         return false;
+    }
+    if (((o.subclasses & 0x400u) || world.floorAt(m.heardX, m.heardY) != 6) && freeAt(world, o, m.heardX, m.heardY, fight.rng)) {
+        if (world.traceRay(o.x, o.y, m.heardX, m.heardY, Trace::Doors | Trace::NearWindows)) {
+            lookAtSound(o);
+        } else {
+            push(o, dep::NoInterestingSound);
+            push(o, dep::NoVisibleEnemy);
+            push(o, dep::NotFrustrated);
+            if (Item* it = push(o, dep::LocationIsSafe)) {
+                it->args[0] = bitsOf(m.heardX);
+                it->args[1] = bitsOf(m.heardY);
+            }
+            if (Item* it = push(o, MonsterAction::MoveTo)) {
+                it->args[0] = bitsOf(m.heardX);
+                it->args[1] = bitsOf(m.heardY);
+                it->args[2] = 0;
+            }
+        }
+    }
+    m.heard = 0;
+    return true;
+}
+
+bool Monsters::lookAtSound(ServerObject& o)
+{
+    auto& m = *o.monster;
+    if (m.heard == 0 || 90u <= fight.frame - m.heardAt) {
+        return false;
+    }
+    push(o, dep::NoInterestingSound);
+    push(o, dep::NoVisibleEnemy);
+    if (Item* it = push(o, MonsterAction::Wait)) {
+        it->args[0] = fight.frame + static_cast<std::uint32_t>(nox::util::uniform_int_distribution<int>(30, 60)(fight.rng));
+    }
+    if (Item* it = push(o, MonsterAction::FaceLocation)) {
+        it->args[0] = bitsOf(m.heardX);
+        it->args[1] = bitsOf(m.heardY);
     }
     m.heard = 0;
     return true;
@@ -1994,17 +2033,7 @@ void Monsters::guard(ServerObject& o)
     if (!atWill(m)) {
         if (!isMimic(o)) {
             // A sound heard within 3 s: it looks that way a while.
-            if (m.heard != 0 && fight.frame - m.heardAt < 90u) {
-                push(o, dep::NoInterestingSound);
-                push(o, dep::NoVisibleEnemy);
-                if (Item* it = push(o, MonsterAction::Wait)) {
-                    it->args[0] = fight.frame + static_cast<std::uint32_t>(nox::util::uniform_int_distribution<int>(30, 60)(fight.rng));
-                }
-                if (Item* it = push(o, MonsterAction::FaceLocation)) {
-                    it->args[0] = bitsOf(m.heardX);
-                    it->args[1] = bitsOf(m.heardY);
-                }
-                m.heard = 0;
+            if (lookAtSound(o)) {
                 return;
             }
         }
@@ -2572,6 +2601,31 @@ void Monsters::randomWalk(ServerObject& o)
     o.forceX = (speed * vx).f();
     o.forceY = (speed * vy).f();
     stepSound(fight.world, fight.frame, o); // (monsterMoveAudio)
+}
+
+void Monsters::confused(ServerObject& o)
+{
+    // 15 times in 101 it lashes out: a blow, or a shot at the point ahead of it (either as likely when it has
+    // both; the shot's distance is the original's). Else it walks at random.
+    const auto roll = [&] { return nox::util::uniform_int_distribution<int>(0, 100)(fight.rng); };
+    if (15 <= roll()) {
+        randomWalk(o);
+        return;
+    }
+    const bool shoots = canShoot(o);
+    if (canMelee(o) && (!shoots || roll() < 50)) {
+        push(o, MonsterAction::MeleeAttack);
+        return;
+    }
+    if (!shoots) {
+        return;
+    }
+    if (Item* it = push(o, MonsterAction::MissileAttack)) {
+        const auto [vx, vy] = directionVector(o.direction);
+        it->args[0] = bitsOf((X87(vx) * 10.0f + o.x).f());
+        it->args[1] = bitsOf((X87(vy) * 10.0f + o.y).f());
+        it->args[2] = 0;
+    }
 }
 
 namespace {
@@ -3964,6 +4018,9 @@ void Monsters::act(ServerObject& o, int action)
         break;
     case MonsterAction::RandomWalk:
         randomWalk(o);
+        break;
+    case MonsterAction::Confused:
+        confused(o);
         break;
     case MonsterAction::MissileAttack:
         shoot(o);

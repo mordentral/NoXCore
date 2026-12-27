@@ -105,8 +105,10 @@ private:
     bool reactToHurt(ServerObject& m);
     /// Hurt this frame: it turns to face the blow.
     bool lookAtDamager(ServerObject& m);
-    /// A sound heard within 3 s (forgotten once asked).
+    /// To what it heard within 3 s: there if it can be stood on, a look that way when it's in sight already.
     bool chaseSound(ServerObject& m);
+    /// A look towards what it heard within 3 s, for a second or two.
+    bool lookAtSound(ServerObject& m);
     /// FIGHT's update: a spell or an attack while its enemy's seen; else it goes to where it
     /// last saw it; 10 s unseen (or its body found there), done.
     void fightUpdate(ServerObject& m);
@@ -130,6 +132,8 @@ private:
     void roam(ServerObject& m);
     bool roamOn(ServerObject& m, std::uint32_t waypoint);
     void randomWalk(ServerObject& m);
+    /// Walks at random, now and then striking or shooting ahead of it.
+    void confused(ServerObject& m);
     // Striking (B3): the nearest enemy in front within its reach
     // (monsterPickMeleeTarget), and monster.bin's STRIKE_FUNCTION (its functions' table):
     // whether it hit.

@@ -643,9 +643,16 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
     case Op::UseMap:
         game_.mapName = asciiAt(m, 1, 32);
         game_.mapCrc = u32At(m, 33);
+        // The players' figures outlast the map in the game, their enchantments with them: the server doesn't
+        // report those anew. Ours are made again as they come into view, so they're kept for then.
+        early_.clear();
+        for (const auto& [nc, d] : drawables_) {
+            if (d.buffs != 0 && players_.contains(nc)) {
+                keepEarly(nc).buffs = d.buffs;
+            }
+        }
         drawables_.clear();
         expiring_.clear();
-        early_.clear();
         game_.destroyedWalls.clear();
         game_.openWalls.clear();
         game_.closedWalls.clear();

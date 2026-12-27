@@ -21,6 +21,7 @@ colour BarPiece3C image 8 8 8
 colour BarPiece3D image 8 8 8
 colour Bed3 image 8 8 8
 colour BigRock image 0 0 24
+colour BlueElevator images 0 8 24
 colour Bush1 images 8 8 8
 colour Bush2 images 8 8 8
 colour Bush3 images 8 8 8
@@ -218,6 +219,7 @@ cut AlbinoSpiderGenerator condition_1 24 8 26 28 dark 24
 cut AlbinoSpiderGenerator condition_2 0 34 22 28 dark 8
 cut AlbinoSpiderGenerator condition_2 14 8 28 28 dark 24
 cut BrainsInGlass animation 0 33 29 25
+cut Brick images -8 -8 40 40 0 0 24
 cut LOTDCandleGroupLarge1 animation 7 10 14 12 0 0 0
 cut LOTDCandleGroupLarge2 animation 0 24 25 22 0 0 0
 cut LOTDCandleGroupLarge2 animation 24 14 12 15 0 0 0
@@ -828,3 +830,49 @@ use WizardHelm image
 use WizardRobe image
 use WoodenShield image
 use YellowPotion image
+
+# Small things, low or walked through, that were left in the table before.
+use BeachConch images
+use BearTrap animation
+use Brick images
+use CaveBouldersImmobile images
+use ChestNE slot_0
+use ChestSW slot_0
+use ChestSW slot_1
+use ClosedBearTrap animation
+use CorpseLeftLowerArmE image
+use CorpseLeftLowerArmN image
+use CorpseLeftLowerLegSE image
+use CorpseRightLowerLegE image
+use CorpseRightLowerLegS image
+use CryptChest1 slot_0
+use CryptChest1 slot_1
+use CryptChest3 slot_0
+use DarkWoodenChairFallen2 image
+use DarkWoodenChairFallen7 image
+use Emerald animation
+use LeatherArmorDestroyed image
+use MechArm images
+use MechLeg images
+use Rock4 images
+use Rock5 images
+use Ruby animation
+use SackChestSmall1 slot_0
+use SackChestSmall1 slot_1
+use SackChestSmall2 slot_0
+use SackChestSmall2 slot_1
+use SignDunMir06 image
+use SignRoad05 image
+use SteelHelmDestroyed image
+use Stocks2 image
+use Stool image
+use SummoningWand images
+use UrchinStool1 image
+
+# The lifts, up: down they're the floor.
+use Elevator images
+use GreenElevator images
+use RedElevator images
+use WhiteElevator images
+whole Elevator images
+whole WhiteElevator images
