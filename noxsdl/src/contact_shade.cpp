@@ -59,13 +59,14 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
         }
     }
     for (const lightshadow::Caster* c : things) {
-        const float dark = kThingDark * light.footShade(*c).round;
+        const float dark = c->foot < 0 ? 0 : kThingDark * light.footShade(*c).round;
         if (!(dark > 0)) {
             continue;
         }
         // The bigger a thing is, the further it goes.
-        const float reach = std::clamp(c->radius * 0.7f, 5.0f, 14.0f);
-        if (c->box) {
+        const float radius = c->foot > 0 ? c->foot : c->radius;
+        const float reach = std::clamp(radius * 0.7f, 5.0f, 14.0f);
+        if (c->box && !(c->foot > 0)) {
             const auto& k = c->corners;
             const float ux = (k[2] - k[0]) / 2, uy = (k[3] - k[1]) / 2, vx = (k[4] - k[2]) / 2, vy = (k[5] - k[3]) / 2;
             const float u = std::hypot(ux, uy), v = std::hypot(vx, vy);
@@ -73,7 +74,7 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
                 add(camera, c->x, c->y, ux / u, uy / u, u, v, 0, reach, dark);
             }
         } else {
-            add(camera, c->x, c->y, 1, 0, 0, 0, c->radius, reach, dark);
+            add(camera, c->x + c->footX, c->y + c->footY, 1, 0, 0, 0, radius, reach, dark);
         }
     }
     if (indices_.empty() || !state_) {

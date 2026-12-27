@@ -2,6 +2,7 @@
 #include "shadow_outlines.hpp"
 
 #include "light_occluders.hpp"
+#include "light_receivers.hpp"
 #include "seen_facing.hpp"
 #include "sprite_cache.hpp"
 
@@ -40,7 +41,9 @@ bool throwsOutline(const TypeArt& art, SpriteCache& sprites)
         art.outlined = true;
     } else {
         art.outlined = false;
-        if (!art.extentBox && !art.shadow && art.still) {
+        if (!art.shadow && standsNarrow(art, sprites)) {
+            art.outlined = true;
+        } else if (!art.extentBox && !art.shadow && art.still) {
             sprites.lookAt(sprites.indexOf(*art.still), [&](const nox::video::DecodedImage& picture) {
                 art.outlined = static_cast<float>(picture.height) >= kTall * 2 * art.extentRadius;
             });

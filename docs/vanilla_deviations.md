@@ -297,7 +297,8 @@ Options switch unless noted.
   other things a wedge as wide as they are. What can be picked up and what's walked through (crops,
   plants, rubble, what's breaking) throw their outlines on the floor too, and what lies flat its own shape beside
   it; rugs, floor pieces and what hangs on a wall throw none. The map's own light comes from all round: in it
-  what casts a shadow has only a soft shade on the floor right round its foot, and
+  what casts a shadow has only a soft shade on the floor right round its foot (a sign's or a banner's round
+  its post, an item's as wide as its picture, thin stems apart from each other none), and
   none where the sun or moon shines on it or a lamp throws its shadow. The glow that shows what can be
   picked up throws no shadows and fills none. How dark the shadows are is Options'
   Shadows, 0-100% (20% by default). What casts a

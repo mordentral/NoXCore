@@ -33,6 +33,10 @@ struct TypeArt;
 /// How high a thing standing on the floor reaches: many round ones' ZSIZE is the default 30 whatever
 /// they look like, so as tall as their picture, less the circle it stands on seen from above.
 float standingHeight(const TypeArt& art, SpriteCache* sprites);
+
+/// Whether a fixed thing's picture meets the floor in far less than the circle it's bumped into by: a sign or a banner
+/// on its post. Where it does is then in art.foot, and in any case how wide the picture is.
+bool standsNarrow(const TypeArt& art, SpriteCache& sprites);
 /// Whether it lies on the floor, and is lit as that: a dead creature, a destroyed monster generator.
 bool lies(const TypeArt& art, std::uint8_t animState, std::uint32_t xStatus);
 /// Whether a wall stops light: its material blocks sight, and it's neither a window nor in a door's cell.

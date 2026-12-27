@@ -165,7 +165,17 @@ const LightOccluders::Shape& LightOccluders::shapeOf(SpriteCache& sprites, const
         s.lies = !fallen && !liesFlat(art) ? 0.0f : art.classes & (oc::Weapon | oc::Wand) ? lightshadow::kThinLies : lightshadow::kLies;
         s.based = !(s.lies > 0) && (art.classes & oc::Pickup);
         s.top = s.lies > 0 ? kFlat : std::max(standingHeight(art, &sprites), kFlat);
+        // (An apple is far smaller than the circle it's picked up by.)
+        standsNarrow(art, sprites);
+        s.foot = art.foot->wide < s.radius ? art.foot->wide : 0.0f;
         return s;
+    }
+    if (standsNarrow(art, sprites)) {
+        s.footX = art.foot->x;
+        s.footY = art.foot->y;
+        s.foot = art.foot->radius;
+    } else if (art.foot->several) {
+        s.foot = -1;
     }
     s.top = standingHeight(art, &sprites);
     s.endless = art.shadow;
@@ -199,7 +209,8 @@ bool LightOccluders::add(const Shape& shape, float x, float y, float z, std::uin
     if (!(shape.top + z > 0) && !(shape.endless && z >= 0)) {
         return false;
     }
-    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies, z, shape.based});
+    casters_.push_back({x, y, shape.radius, shape.kind == Shape::Kind::Box, shape.corners, shape.top + z, shape.endless, key, -1, shape.slight, shape.lies, z, shape.based,
+                        shape.footX, shape.footY, shape.foot});
     return true;
 }
 

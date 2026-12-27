@@ -76,6 +76,74 @@ float standingHeight(const TypeArt& art, SpriteCache* sprites)
     return art.standing;
 }
 
+bool standsNarrow(const TypeArt& art, SpriteCache& sprites)
+{
+    if (art.foot) {
+        return art.foot->radius > 0;
+    }
+    art.foot.emplace();
+    if (!art.still || (art.classes & (oc::Monster | oc::Player))) {
+        return false;
+    }
+    sprites.lookAt(sprites.indexOf(*art.still), [&](const nox::video::DecodedImage& picture) {
+        const auto stands = [&](int x, int y) {
+            // (Its painted shadow, near black, isn't what stands there.)
+            constexpr int kDark = 14;
+            const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x)) * 4;
+            return picture.rgba[i + 3] > 127 && std::max({picture.rgba[i], picture.rgba[i + 1], picture.rgba[i + 2]}) > kDark;
+        };
+        struct Rows {
+            int left = 0, right = -1, top = 0, bottom = -1; // what's in them, its edges in
+            int pixels = 0;
+            int wide() const { return right - left + 1; }
+            int high() const { return bottom - top + 1; }
+        };
+        const auto rows = [&](int from, int to) {
+            Rows r{picture.width, -1, picture.height, -1, 0};
+            for (int y = from; y < to; ++y) {
+                for (int x = 0; x < picture.width; ++x) {
+                    if (stands(x, y)) {
+                        r.left = std::min(r.left, x);
+                        r.right = std::max(r.right, x);
+                        r.top = std::min(r.top, y);
+                        r.bottom = y;
+                        ++r.pixels;
+                    }
+                }
+            }
+            return r;
+        };
+        const Rows all = rows(0, picture.height);
+        if (all.pixels == 0) {
+            return;
+        }
+        art.foot->wide = static_cast<float>(all.wide()) / 2;
+        // From its lowest row up to the one its place is in, or a little.
+        constexpr int kAtLeast = 8;
+        const float place = art.halfHeight + art.z - static_cast<float>(picture.offsetY);
+        const Rows foot = rows(std::max(0, std::min(all.bottom - kAtLeast, static_cast<int>(place))), all.bottom + 1);
+        // (Tables, on one leg or more, shade the floor under all of them.)
+        const float shape = static_cast<float>(all.high()) / static_cast<float>(all.wide());
+        const bool thin = foot.wide() * 9 < all.wide() * 4;
+        if (art.extentBox || shape < (thin ? 1.36f : 1.55f)) {
+            return;
+        }
+        if (foot.pixels * 2 < foot.wide() * foot.high() && foot.wide() > 2 * kAtLeast) {
+            art.foot->several = true;
+            return;
+        }
+        constexpr float kNarrow = 0.6f; // of what it's bumped into by
+        constexpr float kLeast = 3;
+        const float radius = std::max(static_cast<float>(foot.wide()) / 2, kLeast);
+        if (radius < art.extentRadius * kNarrow) {
+            art.foot->radius = radius;
+            art.foot->x = static_cast<float>(foot.left + foot.right + 1) / 2 + static_cast<float>(picture.offsetX) - art.halfWidth;
+            art.foot->y = static_cast<float>(all.bottom + 1) - radius - place;
+        }
+    });
+    return art.foot->radius > 0;
+}
+
 bool lies(const TypeArt& art, std::uint8_t animState, std::uint32_t xStatus)
 {
     // (The states creatures lie dead in: monsters' and players'.)

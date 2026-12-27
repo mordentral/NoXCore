@@ -88,6 +88,8 @@ struct Caster {
     float lies = 0;      ///< it lies on the floor: its outline is its own shape there, so far to the side away from the light
     float lift = 0;      ///< how far off the floor it is (less than 0: down a lift's shaft)
     bool based = false;  ///< an item that stands: its picture is round its place, and its shadow starts at the picture's foot
+    float footX = 0, footY = 0; ///< the middle of what stands on the floor of it, from (x, y)
+    float foot = 0;             ///< and its radius, less than `radius` for a sign on its post (0: `radius`; less: there's none, but thin stems)
 };
 
 struct Light {

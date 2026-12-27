@@ -103,9 +103,13 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
     };
     static constexpr std::array<Ring, 4> kRings{{{-6, 1}, {-1, 0.75f}, {3, 0.25f}, {8, 0}}};
     constexpr float kHigh = 48; // as far off the floor, none
+    constexpr float kWide = 10; // a post's foot this wide has the rings as they are
     constexpr float kLeast = 0.4f; // of the way from a thing's middle to its edge: no ring is further in
     clear();
     for (const lightshadow::Caster& c : casters) {
+        if (c.foot < 0) {
+            continue;
+        }
         const float reach = c.radius + kRings.back().out * 1.5f; // (a box's corner is further out than its sides)
         if (!(c.radius > 0) || c.x + reach < view[0] || c.y + reach < view[1] || c.x - reach > view[2] || c.y - reach > view[3]) {
             continue;
@@ -118,21 +122,26 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
         if (!(under > 0)) {
             continue;
         }
-        float footY = c.y;
+        // (A sign's round its post alone, and no further out from it than it's wide.)
+        const bool box = c.box && !(c.foot > 0);
+        const float radius = c.foot > 0 ? c.foot : c.radius;
+        const float spread = c.foot > 0 ? std::min(c.foot / kWide, 1.0f) : 1.0f;
+        const float footX = c.x + c.footX;
+        float footY = c.y + c.footY;
         if (c.based && outlines) {
             if (auto seen = outlines->seenAlong(c.outline, 0, 1)) {
                 footY += seen->toBase();
             }
         }
         const int first = static_cast<int>(solid_.size());
-        const auto put = [&](float x, float y, float part) { solid_.push_back({{c.x + x, footY + y}, {0, 0, 0, under * part}, {0, 0}}); };
+        const auto put = [&](float x, float y, float part) { solid_.push_back({{footX + x, footY + y}, {0, 0, 0, under * part}, {0, 0}}); };
         put(0, 0, 1);
-        const int around = c.box ? 4 : kRound;
+        const int around = box ? 4 : kRound;
         for (const Ring& ring : kRings) {
             for (int i = 0; i < around; ++i) {
-                if (!c.box) {
+                if (!box) {
                     const SDL_FPoint& way = unitCircle()[static_cast<std::size_t>(i)];
-                    const float r = std::max(c.radius + ring.out, c.radius * kLeast);
+                    const float r = std::max(radius + ring.out * spread, radius * kLeast);
                     put(way.x * r, way.y * r, ring.part);
                     continue;
                 }
