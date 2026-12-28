@@ -52,6 +52,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -106,8 +107,18 @@ public:
     /// others go: asked for again, it's the same one. Null (logged) if it couldn't be made.
     SDL_GPUShader* make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers);
 
+    /// After each frame: drawOnce (draw_once.hpp) with the next of the render states above, till each
+    /// has had its turn. So a frame's held up by one shader at most, and in the menus or as a game
+    /// starts, not when a spell first needs it.
+    void drawNextOnce(SDL_Renderer* renderer);
+
 private:
     GpuShaders() = default;
+    /// Those above but for the material's (null: couldn't be made).
+    std::array<SDL_GPURenderState*, 14> states() const
+    {
+        return {disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_};
+    }
     bool add(SDL_Renderer* renderer, const char* name, ShaderId id, std::uint32_t uniformBuffers,
              SDL_GPURenderState*& state);
 
@@ -133,6 +144,7 @@ private:
     SDL_GPURenderState* haze_ = nullptr;
     SDL_GPUShader* water_ = nullptr;
     SDL_GPUShader* lightShadow_ = nullptr;
+    std::size_t drawnOnce_ = 0; ///< how many drawNextOnce has been through
 };
 
 } // namespace noxsdl

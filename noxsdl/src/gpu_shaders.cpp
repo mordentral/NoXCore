@@ -3,6 +3,7 @@
 // make them.
 #include "gpu_shaders.hpp"
 
+#include "draw_once.hpp"
 #include "gpu_shader_code.hpp"
 
 #include <algorithm>
@@ -161,10 +162,22 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
 #endif
 }
 
+void GpuShaders::drawNextOnce(SDL_Renderer* renderer)
+{
+    const auto all = states();
+    if (drawnOnce_ > all.size()) {
+        return;
+    }
+    if (SDL_GPURenderState* const state = drawnOnce_ < all.size() ? all[drawnOnce_] : material_->next()) {
+        drawOnce(renderer, state);
+    }
+    ++drawnOnce_;
+}
+
 GpuShaders::~GpuShaders()
 {
     material_.reset(); // (the states before their shaders)
-    for (SDL_GPURenderState* state : {disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_}) {
+    for (SDL_GPURenderState* state : states()) {
         if (state) {
             SDL_DestroyGPURenderState(state);
         }

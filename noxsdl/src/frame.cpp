@@ -260,6 +260,9 @@ void present(App& app)
     devhooks::beforePresent(app.renderer);
 #endif
     SDL_RenderPresent(app.renderer);
+    if (app.shaders) {
+        app.shaders->drawNextOnce(app.renderer);
+    }
     if (app.sprites) {
         // (HD decodes put in place, what wasn't drawn for a while let go: SpriteCache.)
         app.sprites->endFrame(SDL_GetTicks());
