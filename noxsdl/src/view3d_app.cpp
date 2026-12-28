@@ -23,11 +23,9 @@ View3D::Frame::Air airOf(const App& app)
     namespace wx = nox::modes::script::weather;
     static const wx::Told kNone{};
     const wx::Told* from = app.live && app.scriptUi ? &app.scriptUi->weather() : &kNone;
-#ifndef NOX_NO_TEST_COMMANDS
-    if (app.weatherTest) {
-        from = &*app.weatherTest;
+    if (app.weatherHere) {
+        from = &*app.weatherHere;
     }
-#endif
     const wx::Told& told = *from;
     View3D::Frame::Air air;
     air.serial = told.serial;

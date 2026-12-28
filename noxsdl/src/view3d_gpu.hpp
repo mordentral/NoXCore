@@ -35,6 +35,7 @@ namespace noxsdl {
 class ShadowMaps;
 class ModelStore;
 class FirePass;
+class WeatherPass;
 class SkyPass;
 class MistPass;
 
@@ -143,6 +144,8 @@ public:
     void setSky(const SkyPass* sky) { sky_ = sky; }
     /// The mist in the exits, over the world and under the flames (null: none).
     void setMist(const MistPass* mist) { mist_ = mist; }
+    /// The rain and the snow, over all of it (null: none).
+    void setFalls(const WeatherPass* falls) { falls_ = falls; }
     /// Whether a pass after the world's can read its depth.
     bool depthReadable() const { return depthReadable_; }
     SDL_GPUTextureFormat colourFormat() const;
@@ -169,6 +172,7 @@ private:
     FirePass* fires_ = nullptr;
     const SkyPass* sky_ = nullptr;
     const MistPass* mist_ = nullptr;
+    const WeatherPass* falls_ = nullptr;
     bool depthReadable_ = false;
     /// A pipeline of the scene's: `added` light, else blended.
     SDL_GPUGraphicsPipeline* pipeline(SDL_GPUShader* vertex, SDL_GPUShader* fragment, bool writeDepth, bool added = false,

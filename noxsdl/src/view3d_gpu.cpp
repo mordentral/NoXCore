@@ -10,6 +10,7 @@
 #include "gpu_shader_code.hpp"
 #include "render_target.hpp"
 #include "view3d_fire.hpp"
+#include "view3d_weather.hpp"
 #include "view3d_laps.hpp"
 #include "view3d_mist.hpp"
 #include "view3d_shadows.hpp"
@@ -533,7 +534,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
     if (fires_) {
         fires_->upload(cmd);
     }
-    const bool burning = fires_ && fires_->any(), misty = mist_ && mist_->any();
+    const bool burning = fires_ && fires_->any(), misty = mist_ && mist_->any(), falling = falls_ && falls_->any();
     const bool shadowed = shadows_ && shadowed_[0][0] && shadowed_[0][1] && shadowed_[1][0] && shadowed_[1][1];
     SDL_GPUColorTargetInfo targets[2]{};
     targets[0].texture = colour;
@@ -547,7 +548,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
     depth.texture = depth_;
     depth.clear_depth = 1;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth.store_op = burning || misty ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // (after the pass only the mist and the flames ask)
+    depth.store_op = burning || misty || falling ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // (after the pass only the mist, the flames and the rain ask)
     depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     depth.cycle = true;
@@ -767,7 +768,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         }
     }
     SDL_EndGPURenderPass(pass);
-    if (burning || misty) {
+    if (burning || misty || falling) {
         targets[0].load_op = targets[1].load_op = SDL_GPU_LOADOP_LOAD;
         if (SDL_GPURenderPass* const over = SDL_BeginGPURenderPass(cmd, targets, 2, nullptr)) {
             if (misty) {
@@ -775,6 +776,9 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
             }
             if (burning) {
                 fires_->draw(cmd, over, depth_, ordered_ ? depthRange(Place::Things) : std::array<float, 2>{0, 1});
+            }
+            if (falling) {
+                falls_->draw(cmd, over, depth_);
             }
             SDL_EndGPURenderPass(over);
         }

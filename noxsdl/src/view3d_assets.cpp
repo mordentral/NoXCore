@@ -983,16 +983,8 @@ void View3D::openFloor(const Frame& f)
     SDL_SetRenderTarget(f.renderer, previous);
 }
 
-void View3D::beginAssets(const Frame& f)
+ModelStore::View View3D::viewNumbers(const Frame& f) const
 {
-    planAssets(f);
-    if (depth_) {
-        depth_->setFires(nullptr);
-    }
-    if (!modelsUp()) {
-        gatherAssets(f);
-        return;
-    }
     // (View3D::drawDepth's numbers.)
     const float kFar = std::max(4000.0f, top_ + 2000);
     const float nearest = std::max(kNear, top_ - 2000);
@@ -1013,6 +1005,20 @@ void View3D::beginAssets(const Frame& f)
     view.fogEnd = above_ >= 1 ? 1e9f : kDrawDistance + clearer() + top_;
     view.fogLength = kDrawDistance - kFogStart;
     view.clock = static_cast<float>(std::fmod(f.time / 30, static_cast<double>(FirePass::kRound)));
+    return view;
+}
+
+void View3D::beginAssets(const Frame& f)
+{
+    planAssets(f);
+    if (depth_) {
+        depth_->setFires(nullptr);
+    }
+    if (!modelsUp()) {
+        gatherAssets(f);
+        return;
+    }
+    const ModelStore::View view = viewNumbers(f);
     store_->begin(view);
     store_->setOrdered(flat());
     if (depth_ && !firesTried_) {

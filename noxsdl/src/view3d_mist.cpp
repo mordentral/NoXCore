@@ -13,8 +13,6 @@ namespace noxsdl {
 namespace {
 
 constexpr float kDrawDistance = 760; // (view3d.cpp's)
-constexpr float kFogStart = 340;
-constexpr float kNear = 2, kFar = 4000;
 
 // The ways in that a building's model has, by the floor it stands for: on the model, how far across from its middle, where
 // the mist begins and ends (south of its middle: more), and how high it is there.
@@ -225,21 +223,7 @@ void View3D::addMist(const Frame& f)
         return;
     }
     findExits(f);
-    ModelStore::View view;
-    view.eyeX = camX_;
-    view.eyeY = camY_;
-    view.eyeZ = eyeZ_;
-    view.cos = cos_;
-    view.sin = sin_;
-    view.across = focal_ / (static_cast<float>(viewW_) / 2);
-    view.yDepth = 1 - 2 * horizon_ / static_cast<float>(viewH_);
-    view.yUp = 2 * focal_ / static_cast<float>(viewH_);
-    const float away = std::max(kFar, top_ + 2000), nearest = std::max(kNear, top_ - 2000); // (drawDepth's)
-    view.zDepth = away / (away - nearest);
-    view.zNear = -nearest * away / (away - nearest);
-    view.fogEnd = kDrawDistance + clearer() + top_;
-    view.fogLength = kDrawDistance - kFogStart;
-    mist_->begin(view, skyHorizon_, f.time / 30, fromGround());
+    mist_->begin(viewNumbers(f), skyHorizon_, f.time / 30, fromGround());
     if (fromGround() <= 0) {
         return;
     }

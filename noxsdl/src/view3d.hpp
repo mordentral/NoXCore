@@ -59,6 +59,7 @@
 #include "view3d_gpu.hpp"
 #include "view3d_keys.hpp"
 #include "view3d_mist.hpp"
+#include "view3d_weather.hpp"
 #include "view3d_points.hpp"
 #include "view3d_shadows.hpp"
 #include "view3d_eye.hpp"
@@ -477,6 +478,10 @@ private:
     void intoArch(const Frame& f, exits::Exit& e);
     /// The mist in the map's exits that are in view (view3d_mist.hpp).
     void addMist(const Frame& f);
+    /// The rain and the snow (view3d_weather.hpp).
+    void addWeather(const Frame& f);
+    /// The view's numbers for the shaders.
+    ModelStore::View viewNumbers(const Frame& f) const;
     /// A vertical face from (ax, ay) to (bx, by), z0 to z1, split into a grid; the texture
     /// coordinates from the sprite at the line (mx0, my0) - (mx1, my1) (the face's own line, or
     /// the wall's centre line), by the oblique projection; `zScale` sprite rows per unit of height
@@ -909,6 +914,8 @@ private:
 
     std::unique_ptr<FirePass> fires_;
     bool firesTried_ = false;
+    std::unique_ptr<WeatherPass> falls_;
+    bool fallsTried_ = false;
     std::unordered_map<const TypeArt*, const AssetPack::Flame*> flameOf_;
     struct FireStir {
         float lately, now;

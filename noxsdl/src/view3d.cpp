@@ -137,6 +137,8 @@ void View3D::releaseGpu()
     storeTried_ = false;
     fires_.reset();
     firesTried_ = false;
+    falls_.reset();
+    fallsTried_ = false;
     skyPass_.reset();
     skyTried_ = false;
     mist_.reset();
@@ -4095,10 +4097,12 @@ void View3D::drawEye(const Frame& f)
             depth_->setFogColour({0, 0, 0, 1}); // (past the map's end, as in the 2D view)
             depth_->setSky(nullptr);
             depth_->setMist(nullptr);
+            depth_->setFalls(nullptr);
         }
     } else if (depth_) {
         updateSky(f, sideEye_ ? 0.0f : frameDt_);
         addMist(f);
+        addWeather(f);
     }
     addFloor(f);
     laps().lap("sky and ground");

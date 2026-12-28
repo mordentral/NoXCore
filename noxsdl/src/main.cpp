@@ -2579,17 +2579,15 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
 {
     SightMap* sight = nullptr;
     LightMap* light = nullptr;
-    // The weather (a script mode's nox.weather, or the console's test): moved on before the light
+    // The weather (a script mode's nox.weather, or the console's): moved on before the light
     // pass, which it darkens and flashes.
     WeatherFx* weather = app.weather.get();
     if (weather) {
         static const nox::modes::script::weather::Told kNone{};
         const nox::modes::script::weather::Told* told = app.live && app.scriptUi ? &app.scriptUi->weather() : &kNone;
-#ifndef NOX_NO_TEST_COMMANDS
-        if (app.weatherTest) {
-            told = &*app.weatherTest;
+        if (app.weatherHere) {
+            told = &*app.weatherHere;
         }
-#endif
         weather->update(*told, SDL_GetTicksNS(), app.camera, static_cast<WeatherFx::Level>(std::clamp(app.weatherEffects, 0, 2)));
     }
     if (app.lineOfSight.value_or(app.live != nullptr)) {

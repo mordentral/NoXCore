@@ -250,10 +250,8 @@ struct App {
     int weatherEffects = 0;
     /// The live game's script mode UI side (its weather: ScriptUiClient::weather); null: none.
     nox::modes::script::ScriptUiClient* scriptUi = nullptr;
-#ifndef NOX_NO_TEST_COMMANDS
-    /// The console's "weather KIND ...": drawn in place of the server's (tests); unset: the server's.
-    std::optional<nox::modes::script::weather::Told> weatherTest;
-#endif
+    /// The console's "weather KIND ...": drawn in place of the server's; unset: the server's.
+    std::optional<nox::modes::script::weather::Told> weatherHere;
     float bloomStrength = 0.2f;          ///< --bloom N
     std::unique_ptr<ThingArt> art;
     /// The types the scene names itself (live_scene.cpp: NewPlayer for NPCs, the skull and crown

@@ -383,6 +383,30 @@ std::vector<Console::Command> consoleCommands(App& app)
     c.push_back({"window", 3, "", notYet("window")});
     c.push_back({"startSoloQuest", 5, "", hostOnly});
     c.push_back({"ques", 3, "", {}}); // (as help)
+    // A weather drawn here alone, as a mod's nox.weather would set it, in place of the server's.
+    c.push_back({"weather", Console::kNoxsdl,
+                 "rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off: weather on your own screen; off: the game's",
+                 [&app, &con](const Args& a) {
+                     namespace wx = nox::modes::script::weather;
+                     const std::string kind = a.empty() ? std::string() : a[0];
+                     if (kind == "off") {
+                         app.weatherHere.reset();
+                         con.print("weather: the game's", Yellow);
+                         return;
+                     }
+                     const wx::Kind k = kind == "rain" ? wx::Kind::Rain : kind == "snow" ? wx::Kind::Snow : kind == "storm" ? wx::Kind::Storm : kind == "fog" ? wx::Kind::Fog : wx::Kind::None;
+                     if (k == wx::Kind::None && kind != "none") {
+                         con.print("weather rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off", Grey);
+                         return;
+                     }
+                     const auto number = [&a](std::size_t i, double fallback) { return a.size() > i ? std::strtod(a[i].c_str(), nullptr) : fallback; };
+                     wx::Told told;
+                     told.state = wx::make(k, number(1, 1.0), number(2, 0.0), number(3, 0.0));
+                     told.fade = static_cast<std::uint16_t>(std::clamp(number(4, 0.0), 0.0, 65535.0));
+                     told.serial = (app.weatherHere ? app.weatherHere->serial : 0x80000000u) + 1;
+                     app.weatherHere = told;
+                     con.print("weather " + kind + (!app.weather ? " (not drawn: no GPU shaders)" : app.weatherEffects == 0 ? " (not drawn: weather effects are off in Options)" : ""), Yellow);
+                 }});
 #ifndef NOX_NO_TEST_COMMANDS
     // noxcpp's test commands on the game we host (nx help): spawn, give, god, heal, goto...
     // (Not in release builds: NOX_TEST_COMMANDS=OFF leaves them out, so a host can't cheat.)
@@ -402,30 +426,6 @@ std::vector<Console::Command> consoleCommands(App& app)
                              }
                          }
                      }
-                 }});
-    // (Tests) a weather drawn here as a mod's nox.weather would set it, in place of the server's.
-    c.push_back({"weather", Console::kNoxsdl,
-                 "rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off: the weather drawn here (tests)",
-                 [&app, &con](const Args& a) {
-                     namespace wx = nox::modes::script::weather;
-                     const std::string kind = a.empty() ? std::string() : a[0];
-                     if (kind == "off") {
-                         app.weatherTest.reset();
-                         con.print("weather: the server's", Yellow);
-                         return;
-                     }
-                     const wx::Kind k = kind == "rain" ? wx::Kind::Rain : kind == "snow" ? wx::Kind::Snow : kind == "storm" ? wx::Kind::Storm : kind == "fog" ? wx::Kind::Fog : wx::Kind::None;
-                     if (k == wx::Kind::None && kind != "none") {
-                         con.print("weather rain|snow|storm|fog|none [strength 0-1] [wind angle] [wind speed 0-1] [fade frames] | off", Grey);
-                         return;
-                     }
-                     const auto number = [&a](std::size_t i, double fallback) { return a.size() > i ? std::strtod(a[i].c_str(), nullptr) : fallback; };
-                     wx::Told told;
-                     told.state = wx::make(k, number(1, 1.0), number(2, 0.0), number(3, 0.0));
-                     told.fade = static_cast<std::uint16_t>(std::clamp(number(4, 0.0), 0.0, 65535.0));
-                     told.serial = (app.weatherTest ? app.weatherTest->serial : 0x80000000u) + 1;
-                     app.weatherTest = told;
-                     con.print("weather " + kind + (app.weather ? "" : " (not drawn: no GPU shaders)"), Yellow);
                  }});
     // (Tests) the rest of the line to the NoX Core mode we host, as its own console takes it
     // (a mod's console: "mod dd status").
