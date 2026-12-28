@@ -100,10 +100,14 @@ float coverage(const Picture& p, float scale)
     return static_cast<float>(n) / static_cast<float>(p.rgba.size() / 4);
 }
 
-// The level's alpha scaled so as much of it is over the cut-off as `wanted`.
+// The level's alpha raised until as much of it is over the cut-off as `wanted`. Never lowered: a solid picture's
+// would end right at the cut-off, and the encoding's noise make holes in it.
 void keepCoverage(Picture& p, float wanted)
 {
-    float lo = 0.25f, hi = 8;
+    if (coverage(p, 1) >= wanted) {
+        return;
+    }
+    float lo = 1, hi = 8;
     for (int i = 0; i < 12; ++i) {
         const float mid = (lo + hi) / 2;
         (coverage(p, mid) < wanted ? lo : hi) = mid;
