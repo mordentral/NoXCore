@@ -93,7 +93,7 @@ PSOutput main(PSInput input)
         discard;
     }
 #ifdef SHADOWS
-    c.rgb = reshaded(c.rgb, input.v_color.rgb, input.v_uv.z, input.v_clip, u_foot);
+    c.rgb = reshaded(c.rgb, input.v_clip, u_foot);
 #endif
     c.rgb += u_fog.rgb * input.v_uv.z;
     PSOutput o;

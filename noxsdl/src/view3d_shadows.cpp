@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <tuple>
 #include <utility>
 
 namespace noxsdl {
@@ -197,9 +198,36 @@ void ShadowMaps::Scene::clear()
 {
     models.clear();
     people.clear();
+    peopleFaces.clear();
     points.clear();
     cards.clear();
     solid = 0;
+    others = faces = 0;
+    on = {1e9f, 1e9f, -1e9f, -1e9f};
+}
+
+std::uint8_t ShadowMaps::Scene::puts(float x, float y, float r, float low, float high)
+{
+    on = {std::min(on[0], x - r), std::min(on[1], y - r), std::max(on[2], x + r), std::max(on[3], y + r)};
+    if (!from) {
+        return 0;
+    }
+    const std::array<float, 3> least{x - r - (*from)[0], y - r - (*from)[1], low - (*from)[2]};
+    const std::array<float, 3> most{x + r - (*from)[0], y + r - (*from)[1], high - (*from)[2]};
+    std::array<float, 3> nearest{}; // (how near the box comes to the lamp, each way)
+    for (std::size_t i = 0; i < 3; ++i) {
+        nearest[i] = std::max({least[i], -most[i], 0.0f});
+    }
+    std::uint8_t in = 0;
+    for (std::size_t face = 0; face < 6; ++face) {
+        const std::size_t ahead = face / 2;
+        const float furthest = (face % 2 == 0 ? most[ahead] : -least[ahead]) * 1.03f + 1;
+        if (furthest > 1 && furthest >= nearest[(ahead + 1) % 3] && furthest >= nearest[(ahead + 2) % 3]) {
+            in |= static_cast<std::uint8_t>(1u << face);
+        }
+    }
+    faces |= in;
+    return in;
 }
 
 void ShadowMaps::Scene::box(float ax, float ay, float bx, float by, float half, float height)
@@ -217,12 +245,12 @@ void ShadowMaps::Scene::box(float ax, float ay, float bx, float by, float half, 
     solid = static_cast<std::uint32_t>(points.size());
 }
 
-void ShadowMaps::pick(std::vector<Lamp>& lamps)
+void ShadowMaps::pick(std::vector<Lamp>& lamps, float far)
 {
-    // From so far off a lamp's shadows start to count, whole by the second; and one is weaker the nearer the fifth
-    // is to being nearer: at the change neither of the two has any.
-    constexpr float kWhole = 340, kNext = 40;
-    std::erase_if(lamps, [](const Lamp& l) { return l.distance >= kFar; });
+    // From so far off a lamp's shadows start to count, whole by so much nearer; and one is weaker the nearer the first
+    // without a slot is to being nearer: at the change neither of the two has any.
+    constexpr float kComes = 100, kNext = 40;
+    std::erase_if(lamps, [&](const Lamp& l) { return l.distance >= far; });
     std::ranges::sort(lamps, {}, &Lamp::distance);
     const float next = lamps.size() > kLamps ? lamps[kLamps].distance : std::numeric_limits<float>::max();
     if (lamps.size() > kLamps) {
@@ -235,7 +263,7 @@ void ShadowMaps::pick(std::vector<Lamp>& lamps)
         const Lamp& l = lamps[lamp];
         s.lamp = l;
         s.on = true;
-        s.weight = std::min(std::clamp((kFar - l.distance) / (kFar - kWhole), 0.0f, 1.0f), std::clamp((next - l.distance) / kNext, 0.0f, 1.0f));
+        s.weight = std::min(std::clamp((far - l.distance) / kComes, 0.0f, 1.0f), std::clamp((next - l.distance) / kNext, 0.0f, 1.0f));
         given[lamp] = taken[slot] = true;
     };
     for (std::size_t i = 0; i < lamps.size(); ++i) {
@@ -245,6 +273,22 @@ void ShadowMaps::pick(std::vector<Lamp>& lamps)
                 put(k, i);
                 break;
             }
+        }
+    }
+    // One that has moved on: the nearest of its owner's.
+    for (std::size_t i = 0; i < lamps.size(); ++i) {
+        float nearest = 40 * 40;
+        std::size_t was = kLamps;
+        for (std::size_t k = 0; k < kLamps && !given[i]; ++k) {
+            const Lamp& had = slots_[k].lamp;
+            const float dx = had.homeX - lamps[i].homeX, dy = had.homeY - lamps[i].homeY;
+            if (slots_[k].on && !taken[k] && had.owner == lamps[i].owner && dx * dx + dy * dy < nearest) {
+                nearest = dx * dx + dy * dy;
+                was = k;
+            }
+        }
+        if (was < kLamps) {
+            put(was, i);
         }
     }
     for (std::size_t i = 0; i < lamps.size(); ++i) {
@@ -278,9 +322,8 @@ void ShadowMaps::placeSun(float x, float y)
     };
     sunRows_[0] = row(right, wide, 0);
     sunRows_[1] = row(up, high, 100);
-    constexpr float kDeep = 3000; // (near what's high towards the light, far the ground the other way)
     const float middle = wx * x + wy * y;
-    sunRows_[2] = {-wx / kDeep, -wy / kDeep, -wz / kDeep, 0.5f + middle / kDeep};
+    sunRows_[2] = {-wx / kSunDeep, -wy / kSunDeep, -wz / kSunDeep, 0.5f + middle / kSunDeep};
 }
 
 void ShadowMaps::setOpen(const std::vector<std::uint8_t>& open, std::uint64_t serial)
@@ -331,15 +374,24 @@ void ShadowMaps::sendUp(Scene& scene, SDL_GPUCopyPass* copy, ModelStore* store)
     SDL_UploadToGPUBuffer(copy, &from, &to, true);
 }
 
-void ShadowMaps::drawScene(const Scene& scene, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, ModelStore* store, SDL_GPUTexture* masks) const
+void ShadowMaps::drawScene(const Scene& scene, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, ModelStore* store, SDL_GPUTexture* masks, int face)
 {
+    const auto in = [face](std::uint8_t faces) { return face < 0 || (faces >> face & 1) != 0; };
     if (store) {
-        store->drawCast(scene.models, cmd, pass, solidModel_, cutModel_);
+        if (in(scene.others)) {
+            store->drawCast(scene.models, cmd, pass, solidModel_, cutModel_);
+        }
         if (store->figures()) {
-            store->figures()->drawCast(cmd, pass, scene.people, depthFormat_);
+            peopleIn_.clear();
+            for (std::size_t i = 0; i < scene.people.size(); ++i) {
+                if (in(scene.peopleFaces[i])) {
+                    peopleIn_.push_back(scene.people[i]);
+                }
+            }
+            store->figures()->drawCast(cmd, pass, peopleIn_, depthFormat_);
         }
     }
-    if (scene.points.empty()) {
+    if (scene.points.empty() || !in(scene.others)) {
         return;
     }
     const SDL_GPUBufferBinding points{scene.buffer, 0};
@@ -398,7 +450,7 @@ void ShadowMaps::drawSun(SDL_GPUCommandBuffer* cmd, Scene& scene, Uint8 layer, M
     rows[15] = 1;
     rows[16] = scene.clock;
     SDL_PushGPUVertexUniformData(cmd, 0, rows, sizeof(rows));
-    drawScene(scene, cmd, pass, store, masks);
+    drawScene(scene, cmd, pass, store, masks, -1);
     SDL_EndGPURenderPass(pass);
 }
 
@@ -412,6 +464,9 @@ void ShadowMaps::drawLamp(SDL_GPUCommandBuffer* cmd, const Lamp& lamp, Scene& sc
     const float far = lamp.reach;
     constexpr float kInside = 504.0f / 512.0f; // (view3d_shadows.hlsli's kLampInside)
     for (int face = 0; face < 6 && !scene.empty(); ++face) {
+        if ((scene.faces >> face & 1) == 0) {
+            continue;
+        }
         // The way ahead an axis, either way along it; across and up the two that follow it.
         const auto ahead = static_cast<std::size_t>(face / 2);
         const std::size_t across = (ahead + 1) % 3, up = (ahead + 2) % 3;
@@ -431,7 +486,7 @@ void ShadowMaps::drawLamp(SDL_GPUCommandBuffer* cmd, const Lamp& lamp, Scene& sc
         SDL_SetGPUViewport(pass, &view);
         const SDL_Rect inside{face % 3 * kFace, face / 3 * kFace, kFace, kFace};
         SDL_SetGPUScissor(pass, &inside);
-        drawScene(scene, cmd, pass, store, masks);
+        drawScene(scene, cmd, pass, store, masks, face);
     }
     SDL_EndGPURenderPass(pass);
 }
@@ -522,14 +577,18 @@ void ShadowMaps::draw(SDL_GPUCommandBuffer* cmd, ModelStore* store, SDL_GPUTextu
 
 void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
 {
-    SDL_GPUTexture* const floor = view_.floorLight ? gpuTexture(view_.floorLight) : nullptr;
-    const SDL_GPUTextureSamplerBinding samplers[6] = {
-        {white_, nearest_}, {white_, nearest_}, {sunMap_, compare_}, {lampMaps_, compare_}, {open_, linear_}, {floor ? floor : white_, linear_}};
-    SDL_BindGPUFragmentSamplers(pass, kSlots - 6, samplers, 6);
+    const auto own = [&](SDL_Texture* t) {
+        SDL_GPUTexture* const on = t ? gpuTexture(t) : nullptr;
+        return on ? on : white_;
+    };
+    const SDL_GPUTextureSamplerBinding samplers[10] = {
+        {white_, nearest_}, {white_, nearest_}, {sunMap_, compare_}, {lampMaps_, compare_}, {open_, linear_},
+        {own(view_.sum), linear_}, {own(view_.rows), nearest_}, {own(view_.ways), linear_}, {sunMap_, nearest_}, {lampMaps_, nearest_}};
+    SDL_BindGPUFragmentSamplers(pass, kSlots - 10, samplers, 10);
     // (view3d_shadows.hlsli's.)
     struct {
-        float eye[4], view[4], floor[4], sunX[4], sunY[4], sunZ[4], sunWay[4], sunLit[4], sunLess[4], ambient[4];
-        float lampAt[kLamps][4], lampColour[kLamps][4], lampMap[kLamps][4];
+        float eye[4], view[4], floor[4], more[4], sunX[4], sunY[4], sunZ[4], sunWay[4], sunLit[4], sunLess[4], sunMoves[4], ambient[4];
+        float lampAt[kLamps][4], lampColour[kLamps][4], lampMap[kLamps][4], lampHome[kLamps][4];
     } u{};
     const auto set = [](float (&out)[4], float a, float b, float c, float d) {
         out[0] = a;
@@ -539,7 +598,8 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
     };
     set(u.eye, view_.eyeX, view_.eyeY, view_.eyeZ, view_.deep);
     set(u.view, view_.cos, view_.sin, view_.across, view_.yDepth);
-    set(u.floor, view_.floorX, view_.floorY, 1 / view_.floorSide, view_.yUp);
+    set(u.floor, view_.floorX, view_.floorY, 1 / view_.floorWide, 1 / view_.floorHigh);
+    set(u.more, view_.yUp, view_.ways ? view_.relief : 0.0f, view_.hot, 0);
     // Clip space to the texture's.
     const auto& [x, y, z] = sunRows_;
     set(u.sunX, x[0] / 2, x[1] / 2, x[2] / 2, x[3] / 2 + 0.5f);
@@ -547,7 +607,22 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
     set(u.sunZ, z[0], z[1], z[2], z[3]);
     set(u.sunWay, sun_.way[0], sun_.way[1], sun_.way[2], !sun_.shines ? 0.0f : sunMoving_.empty() ? 1.0f : 2.0f);
     set(u.sunLit, sun_.lit[0], sun_.lit[1], sun_.lit[2], 2 * kSunReach);
-    set(u.sunLess, sun_.less[0], sun_.less[1], sun_.less[2], 0);
+    set(u.sunLess, sun_.less[0], sun_.less[1], sun_.less[2], kSunDeep);
+    if (sun_.shines && !sunMoving_.empty()) {
+        // (Where on its map what's moving is.)
+        float left = 1, top = 1, right = 0, bottom = 0;
+        for (int i = 0; i < 8; ++i) {
+            const float wx = sunMoving_.on[i & 1 ? 2 : 0], wy = sunMoving_.on[i & 2 ? 3 : 1], wz = i & 4 ? kTall : 0;
+            const float tx = u.sunX[0] * wx + u.sunX[1] * wy + u.sunX[2] * wz + u.sunX[3];
+            const float ty = u.sunY[0] * wx + u.sunY[1] * wy + u.sunY[2] * wz + u.sunY[3];
+            left = std::min(left, tx);
+            top = std::min(top, ty);
+            right = std::max(right, tx);
+            bottom = std::max(bottom, ty);
+        }
+        constexpr float kEdge = 8.0f / kSunSide;
+        set(u.sunMoves, left - kEdge, top - kEdge, right + kEdge, bottom + kEdge);
+    }
     set(u.ambient, view_.ambient[0], view_.ambient[1], view_.ambient[2], 0);
     for (std::size_t i = 0; i < kLamps; ++i) {
         const Slot& s = slots_[i];
@@ -555,8 +630,9 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
             continue;
         }
         set(u.lampAt[i], s.lamp.x, s.lamp.y, s.lamp.z, s.lamp.strength);
-        set(u.lampColour[i], s.lamp.colour[0] / 32, s.lamp.colour[1] / 32, s.lamp.colour[2] / 32, s.lamp.falloff);
-        set(u.lampMap[i], s.weight, s.moving.empty() ? 0.0f : 1.0f, s.lamp.reach, 0);
+        set(u.lampColour[i], s.lamp.colour[0], s.lamp.colour[1], s.lamp.colour[2], s.lamp.falloff);
+        set(u.lampMap[i], s.weight, static_cast<float>(s.still.faces | s.moving.faces << 6), s.lamp.reach, static_cast<float>(s.lamp.row));
+        set(u.lampHome[i], s.lamp.homeX, s.lamp.homeY, s.lamp.lift, 1 / s.lamp.size);
     }
     SDL_PushGPUFragmentUniformData(cmd, 1, &u, sizeof(u));
 }
@@ -604,10 +680,7 @@ void View3D::letShadowsGo()
     }
     shadowMaps_.reset();
     sunAt_ = 0;
-    if (floorLight_) {
-        SDL_DestroyTexture(floorLight_);
-        floorLight_ = nullptr;
-    }
+    letLightGo();
 }
 
 void View3D::castCard(const Sprite& s, std::int32_t image, float left, float foot, float top, float up, float x, bool still)
@@ -630,7 +703,16 @@ void View3D::castShadows(const Frame& f)
         return dx * dx + dy * dy < reach * reach;
     };
     const auto keyOf = [&](std::uint64_t& h, const Stand& s) {
-        mix(h, reinterpret_cast<std::uintptr_t>(s.variant));
+        // (By its shape: what only shines differently, a hearth or a generator, throws the same shadow.)
+        if (!s.variant->poses.empty()) {
+            mix(h, reinterpret_cast<std::uintptr_t>(s.variant));
+        }
+        const AssetPack::Mesh& mesh = assets_->meshes()[s.variant->mesh];
+        mix(h, std::uint64_t{mesh.geometry});
+        for (const AssetPack::Submesh& part : mesh.submeshes) {
+            mix(h, (std::uint64_t{part.first} << 32) | part.count);
+            mix(h, std::uint64_t{part.vertex});
+        }
         for (const std::size_t i : {0u, 2u, 3u, 6u, 7u, 9u, 11u}) {
             mix(h, s.place.m[i]);
         }
@@ -662,6 +744,7 @@ void View3D::castShadows(const Frame& f)
         return !in || s.reach > kHouse;
     };
     const auto models = [&](Scene& out, const Stand& s, bool far) {
+        out.others |= out.puts(s.place.m[3], s.place.m[7], s.reach, -20, ShadowMaps::kTall);
         const AssetPack::Variant& v = *s.variant;
         far = far && v.farMesh != AssetPack::kNone && store_->ready(v.farMesh);
         posesOf(s);
@@ -680,6 +763,7 @@ void View3D::castShadows(const Frame& f)
             ax = -ax;
             ay = -ay;
         }
+        out.others |= out.puts(c.x, c.y, std::max(std::abs(c.left), std::abs(c.left + s.width)), c.up - 1, c.up + c.high);
         Scene::Card d;
         d.texture = s.texture;
         d.first = static_cast<std::uint32_t>(out.points.size());
@@ -713,8 +797,13 @@ void View3D::castShadows(const Frame& f)
     };
     constexpr float kFarWall = 280, kFarThing = 380; // (view3d_assets.cpp's)
     const bool built = modelsUp();
-    // What's round a light, still or moving: its key, or itself into the map's scene.
-    const auto gather = [&](Scene* out, bool still, float x, float y, float reach, const ShadowMaps::Lamp* lamp) {
+    // Where a lamp's light is too weak for a figure's shadow to show.
+    const auto weak = [&](const ShadowMaps::Lamp& lamp, float px, float py) {
+        const float off = std::max(std::hypot(px - lamp.x, py - lamp.y) - 40, 0.0f);
+        return lamp.strength / (1 + lamp.falloff * off * off) - 4 < 2;
+    };
+    // What's round a light, still or moving: its key, or itself into the map's scene. `clock`: the game's frames, for those that move.
+    const auto gather = [&](Scene* out, bool still, float x, float y, float reach, const ShadowMaps::Lamp* lamp, double clock) {
         std::uint64_t h = still ? 1 : 2;
         const bool sun = !lamp;
         for (const Stand& s : stands_) {
@@ -729,14 +818,15 @@ void View3D::castShadows(const Frame& f)
         }
         if (!still) {
             for (const PersonNote& p : people_) {
-                if (p.figure < 0 || !near(p.x, p.y, x, y, reach + 40) || figures_->people()[static_cast<std::size_t>(p.figure)].alpha < 1) {
+                if (p.figure < 0 || (lamp && lamp->owner == LightSource::liveOwner(p.netCode)) || !near(p.x, p.y, x, y, reach + 40) || (lamp && weak(*lamp, p.x, p.y)) || figures_->people()[static_cast<std::size_t>(p.figure)].alpha < 1) {
                     continue;
                 }
                 if (out) {
                     out->people.push_back(static_cast<std::uint32_t>(p.figure));
+                    out->peopleFaces.push_back(out->puts(p.x, p.y, 40, -20, 130));
                 } else {
                     // (Drawn again as often as the game goes on, at most 30 times a second.)
-                    mix(h, (static_cast<std::uint64_t>(std::max(f.time, 0.0)) << 16) | p.netCode);
+                    mix(h, (static_cast<std::uint64_t>(std::max(clock, 0.0)) << 16) | p.netCode);
                 }
             }
             return h;
@@ -745,6 +835,7 @@ void View3D::castShadows(const Frame& f)
             const float wx = static_cast<float>(w.wall->x) * kCell + 11.5f, wy = static_cast<float>(w.wall->y) * kCell + 11.5f;
             if (near(wx, wy, x, y, reach + 16)) {
                 if (out) {
+                    out->others |= out->puts(wx, wy, 24, -10, 200);
                     castWall(out->models, w, sun && !near(wx, wy, x, y, kFarWall));
                 } else {
                     mix(h, (std::uint64_t{w.wall->x} << 40) | (std::uint64_t{w.wall->y} << 32) | (std::uint64_t{w.wall->direction} << 24) | w.wall->variant);
@@ -757,6 +848,7 @@ void View3D::castShadows(const Frame& f)
                 const float size = placementReach(*p);
                 if (near(p->x, p->y, x, y, reach + size) && store_->ready(p->mesh)) {
                     if (out) {
+                        out->others |= out->puts(p->x, p->y, size, -20, ShadowMaps::kTall);
                         store_->cast(out->models, p->mesh, ModelStore::Matrix::stood(p->x, p->y, 0, p->yaw), {});
                     } else {
                         mix(h, reinterpret_cast<std::uintptr_t>(p));
@@ -772,6 +864,7 @@ void View3D::castShadows(const Frame& f)
         for (const WallLine& l : wallLines_) {
             if (!l.modelled && near((l.ax + l.bx) / 2, (l.ay + l.by) / 2, x, y, reach + 16)) {
                 if (out) {
+                    out->others |= out->puts((l.ax + l.bx) / 2, (l.ay + l.by) / 2, std::max(std::abs(l.bx - l.ax), std::abs(l.by - l.ay)) / 2 + l.half, 0, l.height);
                     out->box(l.ax, l.ay, l.bx, l.by, l.half, l.height);
                 } else {
                     mix(h, l.ax + l.bx * 3);
@@ -787,6 +880,7 @@ void View3D::castShadows(const Frame& f)
                         return SDL_FPoint{(c.corners[i].x + c.corners[k].x) / 2, (c.corners[i].y + c.corners[k].y) / 2};
                     };
                     const SDL_FPoint a = middle(0, 3), b = middle(1, 2);
+                    out->others |= out->puts(cx, cy, std::hypot(c.corners[0].x - cx, c.corners[0].y - cy), 0, c.height);
                     out->box(a.x, a.y, b.x, b.y, std::hypot(c.corners[0].x - c.corners[3].x, c.corners[0].y - c.corners[3].y) / 2, c.height);
                 } else {
                     mix(h, cx);
@@ -797,8 +891,8 @@ void View3D::castShadows(const Frame& f)
         }
         return h;
     };
-    const auto update = [&](Scene& scene, bool still, float x, float y, float reach, const ShadowMaps::Lamp* lamp, std::uint64_t place) {
-        std::uint64_t h = gather(nullptr, still, x, y, reach, lamp);
+    const auto update = [&](Scene& scene, bool still, float x, float y, float reach, const ShadowMaps::Lamp* lamp, std::uint64_t place, double clock) {
+        std::uint64_t h = gather(nullptr, still, x, y, reach, lamp, clock);
         if (still) {
             mix(h, boxes(nullptr, x, y, reach, lamp != nullptr));
         }
@@ -809,11 +903,12 @@ void View3D::castShadows(const Frame& f)
         scene.key = h;
         scene.made = scene.dirty = true;
         scene.clear();
+        scene.from = lamp ? std::optional(std::array{lamp->x, lamp->y, lamp->z}) : std::nullopt;
         scene.clock = still ? -1.0f : static_cast<float>(std::fmod(f.time / 30, static_cast<double>(FirePass::kRound)));
         if (still) {
             boxes(&scene, x, y, reach, lamp != nullptr);
         }
-        gather(&scene, still, x, y, reach, lamp);
+        gather(&scene, still, x, y, reach, lamp, clock);
     };
 
     // The sun or moon: the 2D view's colours (sun.cpp) and way.
@@ -868,23 +963,24 @@ void View3D::castShadows(const Frame& f)
                     sunAt_ = place;
                     maps.placeSun(x, y);
                 }
-                update(maps.sunStill(), true, x, y, 700, nullptr, place);
+                update(maps.sunStill(), true, x, y, 700, nullptr, place, f.time);
             }
-            update(maps.sunMoving(), false, x, y, 560, nullptr, place);
+            update(maps.sunMoving(), false, x, y, 560, nullptr, place, f.time);
         }
     }
     maps.setSun(sun);
 
-    // The lamps: none of a creature's or an item's own glow, nor a spell's many.
+    // The lamps: none of a creature's or an item's own glow, nor a spell's many. From above, all in view.
+    const float lampsFar = std::lerp(ShadowMaps::kFar, std::hypot(seenRight_ - seenLeft_, seenBottom_ - seenTop_) / 2 + 200, above());
     shadowLamps_.clear();
     f.light->eachLight([&](const auto& l) {
-        if (l.anti || l.coned || l.shadowless || l.glow || l.item || l.chained || l.carried || l.numerator <= 4.5f || l.whole < 1) {
+        if (l.anti || l.coned || l.shadowless || l.glow || l.item || l.chained || l.row == 0 || l.numerator <= 4.5f || l.whole < 1) {
             return;
         }
         ShadowMaps::Lamp lamp;
         const float dx = l.x - eyeX_, dy = l.y - eyeY_;
         lamp.distance = std::hypot(dx, dy);
-        if (lamp.distance >= ShadowMaps::kFar) {
+        if (lamp.distance >= lampsFar) {
             return;
         }
         constexpr float kFalloff = 961.0f * 66.0f / 65536.0f; // (lighting.cpp's)
@@ -896,19 +992,30 @@ void View3D::castShadows(const Frame& f)
         // (In first person.) Beside the view or behind it, with less and less of its light in it: it gives way to one that's seen.
         const float beside = (std::abs(dy * cos_ - dx * sin_) - (dx * cos_ + dy * sin_)) * 0.7071f * (1 - above());
         const float gone = std::clamp(beside / std::sqrt((l.numerator / 4 - 1) / lamp.falloff) * 2 - 1, 0.0f, 1.0f);
-        lamp.distance = std::lerp(lamp.distance, ShadowMaps::kFar, gone);
+        lamp.distance = std::lerp(lamp.distance, std::max(lampsFar, lamp.distance), gone);
         if (gone >= 1) {
             return;
         }
         lamp.colour = {static_cast<float>(l.color[0]) / 255, static_cast<float>(l.color[1]) / 255, static_cast<float>(l.color[2]) / 255};
         lamp.owner = l.owner;
+        lamp.lift = l.lift;
+        lamp.size = l.whole;
+        lamp.row = l.row;
         shadowLamps_.push_back(lamp);
     });
-    maps.pick(shadowLamps_);
-    for (ShadowMaps::Slot& slot : maps.slots()) {
+    maps.pick(shadowLamps_, lampsFar);
+    ++shadowFrame_;
+    // (In a fight with many moving lights: so many maps a frame, by turns. A lamp waiting for its turn keeps the place its
+    // maps were drawn from.)
+    constexpr int kDraws = 2;
+    int drawn = 0;
+    for (std::uint32_t turn = 0; turn < ShadowMaps::kLamps; ++turn) {
+        const std::uint32_t at = (shadowFrame_ + turn) % ShadowMaps::kLamps;
+        ShadowMaps::Slot& slot = maps.slots()[at];
         if (!slot.on) {
             continue;
         }
+        const bool waits = drawn >= kDraws;
         ShadowMaps::Lamp& lamp = slot.lamp;
         slot.reach = std::max(slot.reach, std::clamp(std::ceil(std::sqrt((35.0f / 4 - 1) / lamp.falloff) / 40) * 40, 80.0f, 400.0f));
         lamp.reach = slot.reach;
@@ -927,13 +1034,28 @@ void View3D::castShadows(const Frame& f)
                 break;
             }
         }
+        // (One that stirs by no more than this keeps its maps.)
+        const float kStirs = waits ? 24.0f : 2.0f;
+        if (slot.still.from && near(lamp.x, lamp.y, (*slot.still.from)[0], (*slot.still.from)[1], kStirs) && std::abs(lamp.z - (*slot.still.from)[2]) < kStirs) {
+            std::tie(lamp.x, lamp.y, lamp.z) = std::tuple_cat(*slot.still.from);
+        }
         std::uint64_t place = 0;
         mix(place, lamp.x);
         mix(place, lamp.y);
         mix(place, lamp.z);
         mix(place, lamp.reach);
-        update(slot.still, true, lamp.x, lamp.y, lamp.reach, &lamp, place);
-        update(slot.moving, false, lamp.x, lamp.y, lamp.reach, &lamp, place);
+        // (What's still by one that is: each lamp's looked over every fourth frame.)
+        const bool moved = !slot.still.made || slot.place != place;
+        if (moved || (!waits && (shadowFrame_ + at) % 4 == 0)) {
+            slot.place = place;
+            update(slot.still, true, lamp.x, lamp.y, lamp.reach, &lamp, place, f.time);
+        }
+        // (Not all in one frame, and the far ones half as often.)
+        const double part = static_cast<double>(at) / ShadowMaps::kLamps;
+        if (!waits || moved || !slot.moving.made) {
+            update(slot.moving, false, lamp.x, lamp.y, lamp.reach, &lamp, place, lamp.distance < 170 ? f.time + part : f.time / 2 + part);
+        }
+        drawn += (slot.still.dirty ? 1 : 0) + (slot.moving.dirty && !slot.moving.empty() ? 1 : 0);
     }
 
     ShadowMaps::View view;
@@ -948,10 +1070,15 @@ void View3D::castShadows(const Frame& f)
     view.deep = f.shadows->deep;
     const Rgb ambient = f.light->ambient();
     view.ambient = {static_cast<float>(ambient[0]) / 255, static_cast<float>(ambient[1]) / 255, static_cast<float>(ambient[2]) / 255};
-    view.floorLight = floorLight_;
+    view.sum = f.light->summed();
     view.floorX = floorLeft_;
     view.floorY = floorTop_;
-    view.floorSide = floorLight_ ? static_cast<float>(floorLight_->w) : 1;
+    view.floorWide = floorLit().x;
+    view.floorHigh = floorLit().y;
+    view.rows = f.light->shadowTable();
+    view.ways = f.shadows->relief ? lightWays_ : nullptr;
+    view.relief = kRelief;
+    view.hot = f.light->hot();
     maps.setView(view);
     depth_->setShadows(shadowMaps_.get(), built ? store_.get() : nullptr);
     if (store_) {

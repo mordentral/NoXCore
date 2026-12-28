@@ -94,13 +94,17 @@ PSOutput main(PSInput input)
         // Half a diamond out along the normal: from a wall's line to the middle of the one beside it.
         const float2 at = input.world.xy + n.xy * 8.13;
         const float2 cell = float2(at.x - at.y, at.x + at.y) / 23.0 - u_light.xy;
-        const float3 light = input.look.y < 0.0 ? u_map_light.SampleLevel(u_light_sampler, cell / u_light.z, 0.0).rgb : input.look.yzw;
+        float3 light = input.look.y < 0.0 ? u_map_light.SampleLevel(u_light_sampler, cell / u_light.z, 0.0).rgb : input.look.yzw;
         // The textures come from the game's pictures and hold their light already (from the lower
         // right): only what was evened out between a wall's two faces is put back, about 1.
         const float side = dot(n.xy, float2(0.7071, 0.7071));
         const float turn = 0.92 + 0.11 * side * side + 0.03 * side + 0.1 * saturate(n.z);
 #ifdef SHADOWS
-        c.rgb *= input.look.y < 0.0 ? shadowed(light, input.world, n, u_sides.x > 0.5 ? 4.0 : 1.0) * turn : light * turn;
+        float3 before;
+        [branch] if (input.look.y < 0.0) {
+            light = shadowed(input.world, n, u_sides.x > 0.5 ? 4.0 : 1.0, at, before);
+        }
+        c.rgb *= light * turn;
 #else
         c.rgb *= light * turn;
 #endif

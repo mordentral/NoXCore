@@ -142,9 +142,9 @@ void View3D::updateSky(const Frame& f, float dt)
     } else {
         easeWeather(f, dt);
     }
-    sky::Look look = sky::look(f.light ? f.light->ambient() : Rgb{255, 255, 255}, weather_, outdoor);
+    sky::Look look = sky::look(f.air.fair ? *f.air.fair : f.light ? f.light->ambient() : Rgb{255, 255, 255}, weather_, outdoor);
     const double seconds = f.time / 30;
-    const sky::Flash flash = sky::flash(seconds, weather_);
+    const sky::Flash flash = f.air.flash.value_or(sky::flash(seconds, weather_));
     for (std::size_t i = 0; i < 3; ++i) {
         const float white = std::array{0.62f, 0.70f, 0.86f}[i], by = 0.3f * flash.bright * outdoor;
         look.top[i] += (white - look.top[i]) * by;

@@ -23,6 +23,10 @@ class SightMap;
 void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite> extra,
                  const std::set<std::uint32_t>& liveCodes, SightMap* sight);
 
+/// The frame's lights made ready for that (view3d_light.cpp): the walls in their way, and what bounces off the floor.
+/// False: they're not dynamic shadows'.
+bool light3D(App& app, const std::set<std::uint32_t>& liveCodes, const SightMap* sight);
+
 /// Input Config's "3D View" section: first person's own keys, a row each.
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows);
 

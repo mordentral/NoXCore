@@ -2581,7 +2581,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
     LightMap* light = nullptr;
     // The weather (a script mode's nox.weather, or the console's test): moved on before the light
     // pass, which it darkens and flashes.
-    WeatherFx* weather = app.weather && app.view3d.flat() ? app.weather.get() : nullptr;
+    WeatherFx* weather = app.weather.get();
     if (weather) {
         static const nox::modes::script::weather::Told kNone{};
         const nox::modes::script::weather::Told* told = app.live && app.scriptUi ? &app.scriptUi->weather() : &kNone;
@@ -2624,7 +2624,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         const Rgb mapAmbient = app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y));
         Rgb ambient = dynamicAmbient(app, mapAmbient);
         if (weather) {
-            ambient = weather->ambient(ambient, dynamicShadowsOn(app));
+            ambient = weather->ambient(ambient, dynamicLightOn(app));
         }
         std::vector<LightSource> lights = frameLights(app, liveCodes, sight);
         dynamicLights(app, lights, mapAmbient, ambient, weather);

@@ -201,8 +201,16 @@ public:
     /// there's a sun, whose shadows start there. The white lights the game gives what can be picked up take the colour of the
     /// light they're in, and fade where there's enough of it. In the dark or the shade they're nearly as they were: they're
     /// there to be found by.
+    /// `feetOnly`: the walls alone stop the lights, the casters have but that shade (the 3D view, which throws their
+    /// shadows itself).
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
-                      ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
+                      ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {}, bool feetOnly = false);
+    /// The lights' whole sum as drawPerPixel last drew it (a float target: its colour without the things' shadows, its alpha
+    /// how bright it is with them); null: there's none.
+    SDL_Texture* summed() const { return drawnSummed_ ? sum_ : nullptr; }
+    /// What drawAsIs shows from then on: this part of it, 0-1 (the 3D view's is of the floor, not of the screen).
+    void setShownPart(const SDL_FRect& part) { shown_ = part; }
+    float hot() const { return hot_; }
     /// What of `view` the lights reach that are neither white nor warm (coloured light: shine.frag.hlsl), world units, after
     /// buildShadows. Nothing (w 0): there are none.
     SDL_FRect colouredIn(const Camera& view) const;
@@ -217,8 +225,6 @@ public:
     SDL_Texture* shadowTable() const { return shadowTable_; }
     /// Which one it is, counting each made: turned off and on, the light has a new table, which may be at the old one's address.
     std::uint64_t shadowTableMade() const { return shadowTableMade_; }
-    /// The lights' sum as last drawn over the floor, how bright it is with the things' shadows in its alpha; null: there's none.
-    SDL_Texture* summed() const { return drawnSummed_ ? sum_ : nullptr; }
     /// (`glows`: the creatures' own (LightSource::glow) alone; else all the others.)
     void drawWays(SDL_Renderer* renderer, const Camera& camera, SDL_GPURenderState* state, bool glows) const;
     /// The light on a thing (light_receivers.hpp). sample(x, y)'s with no shadows.
@@ -284,7 +290,7 @@ private:
         float lift = 0;        ///< how much brighter it is where it's weakest, with a row
         float fade = 0;        ///< and how fast it fades on its way in haze, for each unit
         std::uint8_t outlines = 0; ///< how many outlines it throws (buildShadows)
-        bool flame = false;    ///< it has a Waver: another light each frame
+        bool flame = false;    ///< it sways: another light each frame
         bool sameRow = false;  ///< its row has the last frame's in it, which is as this one's would be (giveRows)
         std::uint64_t key = 0; ///< what its row is made of (lightshadow::Builder::keyOf)
     };
@@ -414,6 +420,7 @@ private:
     bool ambientShaded_ = false; ///< there are some this frame
     std::array<float, 4> view_{}; ///< build()'s camera's: left, top, right, bottom
     SDL_GPURenderState* skyBlur_ = nullptr;
+    SDL_FRect shown_{0, 0, 1, 1}; ///< setShownPart's
     bool drawnSummed_ = false; ///< drawPerPixel last drew into sum_, not target_
 };
 

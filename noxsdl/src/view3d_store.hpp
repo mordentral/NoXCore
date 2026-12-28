@@ -166,6 +166,8 @@ public:
     static SDL_GPUVertexInputState castLayout();
     /// The shadows the models are drawn with; null: none.
     void setShadows(const ShadowMaps* shadows) { shadows_ = shadows; }
+    /// Whether the shadows' shaders light what's drawn, by the lights' sum: the diamonds aren't looked at for it.
+    void setFine(bool fine) { fine_ = fine; }
     /// The characters drawn with the models (null: none).
     void setFigures(FigurePass* figures) { figures_ = figures; }
     FigurePass* figures() const { return figures_; }
@@ -270,6 +272,7 @@ private:
     SDL_GPUGraphicsPipeline* pipelines_[2][3]{};
     SDL_GPUGraphicsPipeline* shadowed_[2][3]{}; ///< the same with shadows: made the first time there are any
     bool shadowedTried_ = false;
+    bool fine_ = false;
     const ShadowMaps* shadows_ = nullptr;
     FigurePass* figures_ = nullptr;
     std::unique_ptr<WornCuts> cuts_;

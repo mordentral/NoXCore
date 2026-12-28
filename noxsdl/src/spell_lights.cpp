@@ -34,7 +34,7 @@ float animationGone(const App& app, std::uint16_t netCode, const TypeArt& art)
 } // namespace
 
 SpellLights::SpellLights(App& app, const Camera& view, const SightMap* sight)
-    : app_(app), view_(view), sight_(sight), on_(dynamicShadowsOn(app)), time_(app.interpolator.gameTime())
+    : app_(app), view_(view), sight_(sight), on_(dynamicLightOn(app)), time_(app.interpolator.gameTime())
 {
 }
 

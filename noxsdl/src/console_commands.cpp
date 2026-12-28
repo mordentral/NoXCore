@@ -692,7 +692,7 @@ std::vector<Console::Command> consoleCommands(App& app)
                  all.set("all");
                  con.print("lightlooks: names are " + all.text(), Grey);
              }
-             con.print("lightlooks " + app.dynamic.looks.text() + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
+             con.print("lightlooks " + app.dynamic.looks.text() + (dynamicLightOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
          }},
         {"ambientlight", Console::kNoxsdl, "[20-100|auto]: how much of a map's own light dynamic shadows leave, percent, or by the place (--ambient-light)",
          [&app, &con, extras](const Args& a) {
@@ -700,14 +700,14 @@ std::vector<Console::Command> consoleCommands(App& app)
                  extras([&a](OptionsWindow::Extras& e) { e.setAmbient(a[0]); });
              }
              const std::string now = app.dynamic.autoAmbientOn ? "auto (" + std::to_string(app.dynamic.autoAmbient.percent()) + "% here)" : std::to_string(app.dynamic.ambientLight);
-             con.print("ambientlight " + now + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
+             con.print("ambientlight " + now + (dynamicLightOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
          }},
         {"shadowdarkness", Console::kNoxsdl, "[0-100]: how dark dynamic shadows are, percent (--shadow-darkness)",
          [&app, &con, extras](const Args& a) {
              if (!a.empty()) {
                  extras([&a](OptionsWindow::Extras& e) { e.setShadowDarkness(a[0]); });
              }
-             con.print("shadowdarkness " + std::to_string(app.dynamic.shadowDarkness) + (dynamicShadowsOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
+             con.print("shadowdarkness " + std::to_string(app.dynamic.shadowDarkness) + (dynamicLightOn(app) ? "" : " (needs dynamic shadows)"), Yellow);
          }},
         {"stockeffects", Console::kNoxsdl, "[on|off]: the effects' pixel shapes and sprites: Smooth Spell FX and HD FX off (--stock-effects)",
          [onOff, says, extras](const Args& a) {

@@ -16,7 +16,7 @@ namespace noxsdl {
     X(view3d_scene_vert) X(view3d_model_vert) X(view3d_fire_vert) X(view3d_sky_vert) X(view3d_mist_vert) \
     X(view3d_scene_shadowed) X(view3d_material_shadowed) X(view3d_model_shadowed) X(view3d_shadow_solid) X(view3d_shadow_cut) \
     X(view3d_scene_shadowed_vert) X(view3d_shadow_model_vert) X(view3d_shadow_flat_vert) \
-    X(view3d_figure) X(view3d_figure_shadowed) X(view3d_figure_flat) X(view3d_figure_vert) X(view3d_figure_flat_vert) X(view3d_shadow_figure_vert)
+    X(view3d_way) X(view3d_figure) X(view3d_figure_shadowed) X(view3d_figure_flat) X(view3d_figure_vert) X(view3d_figure_flat_vert) X(view3d_shadow_figure_vert)
 
 enum class ShaderId {
 #define NOXSDL_SHADER_ENUM(name) name,

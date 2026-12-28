@@ -294,6 +294,10 @@ public:
         /// thing, a mode's own), on the camera given; and what's drawn over it all (the particles and beams; `bloom`:
         /// into the bloom).
         std::function<void(const Camera&)> onFloor;
+        /// With shadows: what's drawn on the lit floor before anything that lies on it (the shade along the walls and round
+        /// what stands); and the light bounced off it.
+        std::function<void(const Camera&)> shade;
+        BounceLight* bounce = nullptr;
         std::function<void(bool bloom)> over;
         /// Live: our own player as noxsdl draws it, for the eye's height (jumpLift): its height (z:
         /// riding an elevator, dropping into a pit), its type, and its animation state with the
@@ -317,6 +321,7 @@ public:
         struct Shadows {
             float deep = 1;
             bool sun = false; ///< the option
+            bool relief = false; ///< and Relief
             Rgb map{};        ///< the map's own light, before the slider and the weather
             float cover = 0;  ///< how much of the sky the weather hides, 0-1
         };
@@ -326,6 +331,8 @@ public:
             sky::Weather weather;
             float fade = 0;
             std::uint32_t serial = 0;
+            std::optional<Rgb> fair;          ///< the ambient light without the weather's dark (the sky has its own)
+            std::optional<sky::Flash> flash; ///< the lightning that lights the ground
         } air;
     };
     /// Whether the sight lets a live drawable's sprite be seen (this frame's, once drawn).
@@ -700,6 +707,8 @@ private:
     /// Everything there is this frame in the maps, those that changed to be drawn.
     void castShadows(const Frame& f);
     void logShadows();
+    static constexpr float kFloorRadius = 800; ///< the floor texture reaches this far each way from the eye
+    static constexpr float kFloorLit = 1280;   ///< the floor's lit part, a side: what's in view whichever way we look fits in it
     SDL_FPoint floorLit() const;
     void drawFloorLight(const Frame& f);
     void drawFloorTexture(const Frame& f);
@@ -924,7 +933,16 @@ private:
     bool sunNear_ = false;       ///< whether there's any about there,
     std::uint64_t sunAt_ = 0;    ///< and where its map is
     std::uint64_t sunLookedMs_ = 0;
-    SDL_Texture* floorLight_ = nullptr; ///< with shadows: the map's light on the floor, a texel a unit, laid as floorTexture_
+    std::uint32_t shadowFrame_ = 0;
+    // The lights with shadows (view3d_light.cpp).
+    static constexpr float kRelief = 0.55f; ///< how much a surface's turn to the lights shows
+    SDL_Texture* lightWays_ = nullptr;      ///< where they come from, half a texel a unit, laid as their sum
+    SDL_GPURenderState* waysState_ = nullptr;
+    SDL_GPUShader* waysShader_ = nullptr;
+    SDL_GPUSampler* waysSampler_ = nullptr;
+    std::uint64_t waysTable_ = 0;           ///< the shadow table waysState_ reads (LightMap::shadowTableMade)
+    void drawLightWays(const Frame& f, const Camera& above);
+    void letLightGo();
 
     // Without dynamic shadows: their fall per unit of height (the art's light: from the upper right, shadows down-left on
     // the screen), and how dark they are.

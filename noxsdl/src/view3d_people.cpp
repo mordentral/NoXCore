@@ -306,7 +306,9 @@ void View3D::addLying(const MapView::SceneSprite& e, std::uint8_t alpha)
     note.x = x;
     note.y = y;
     note.drawn = 1;
-    store_->wantLight(x, y, 30);
+    if (!shadowsOn_) {
+        store_->wantLight(x, y, 30);
+    }
     if (alpha < 128 || !e.sightArt || !interactiveType(*e.sightArt)) {
         return;
     }
@@ -721,7 +723,9 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     note.x = x;
     note.y = y;
     const float broad = note.creature ? g.height / 50 : 1;
-    store_->wantLight(x, y, 30 * size * std::max(broad, 1.0f));
+    if (!shadowsOn_) {
+        store_->wantLight(x, y, 30 * size * std::max(broad, 1.0f));
+    }
     note.drawn = 1;
     ownDrawn_ = ownDrawn_ || own;
 

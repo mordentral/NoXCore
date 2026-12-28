@@ -27,7 +27,6 @@ namespace noxsdl {
 
 namespace {
 
-constexpr float kFloorRadius = 800;  // (view3d.cpp's)
 constexpr float kDrawDistance = 760;
 constexpr int kTile = 46; // (a floor tile's side: its picture's pixels, a unit each)
 

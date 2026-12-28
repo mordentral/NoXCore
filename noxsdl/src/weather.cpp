@@ -418,6 +418,7 @@ void WeatherFx::simulate(float dt, const Camera& camera)
 Rgb WeatherFx::ambient(Rgb base, bool shadows)
 {
     flashLight_.reset();
+    fair_ = base;
     if (level_ == Level::Off || !active()) {
         brightness_ = static_cast<float>(std::max({base[0], base[1], base[2]})) / 255.0f;
         return base;

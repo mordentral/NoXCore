@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 namespace noxsdl {
@@ -47,14 +48,16 @@ void DynamicLighting::keepLooks(App& app, bool on)
             look = std::make_unique<Look>(renderer_, *shaders_, with...);
         }
     };
+    // (The 3D view has its own relief, and its own sun.)
+    const bool flat = !app.view3d.drawsWorld();
     keep(contactShade, on && looks.contact, white_);
-    keep(relief, on); // (coloured light and molten rock are part of it)
+    keep(relief, on && flat); // (coloured light and molten rock are part of it)
     if (relief) {
         relief->setShapes(looks.relief);
     }
     keep(bounceLight, on && looks.bounce);
-    keep(groundMist, on && looks.mist);
-    keep(sun, on && looks.sun);
+    keep(groundMist, on && (flat || app.view3d.flat()) && looks.mist);
+    keep(sun, on && flat && looks.sun);
 }
 
 void DynamicLighting::keepAir(bool wanted)
@@ -80,11 +83,13 @@ void DynamicLighting::clear()
     autoAmbient.clear();
 }
 
-bool dynamicShadowsOn(const App& app) { return app.lighting && app.light.perPixel() && app.light.shadows() && !app.view3d.drawsWorld(); }
+bool dynamicLightOn(const App& app) { return app.lighting && app.light.perPixel() && app.light.shadows(); }
+
+bool dynamicShadowsOn(const App& app) { return dynamicLightOn(app) && !app.view3d.drawsWorld(); }
 
 Rgb dynamicAmbient(App& app, Rgb map)
 {
-    if (!dynamicShadowsOn(app)) {
+    if (!dynamicLightOn(app)) {
         return map;
     }
     DynamicLighting& d = app.dynamic;
@@ -103,11 +108,17 @@ Rgb dynamicAmbient(App& app, Rgb map)
 void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, Rgb ambient, const WeatherFx* weather)
 {
     DynamicLighting& d = app.dynamic;
-    const bool on = dynamicShadowsOn(app);
+    const bool on = dynamicLightOn(app);
     d.keepLooks(app, on);
     const double time = app.view->time();
     if (on) {
         burnEvenly(lights, time);
+        if (app.view3d.drawsWorld()) {
+            // (Its shadow maps are kept while a flame stays where it is.)
+            for (LightSource& l : lights | std::views::filter([](const LightSource& l) { return l.waver.has_value(); })) {
+                l.waver->x = l.waver->y = 0;
+            }
+        }
         d.fireLights.add(lights, time, app.camera, [&app](lightshadow::Point a, lightshadow::Point b) { return wallBetween(*app.view, app.things, a, b); });
         d.manaLights.update(lights, app.view->crystalLights(), time, app.camera);
     } else {
@@ -212,7 +223,7 @@ void drawRelief(App& app, const SightMap* sight)
 void drawAir(App& app, LightMap* light, const SightMap* sight, WeatherFx* weather)
 {
     DynamicLighting& d = app.dynamic;
-    const bool on = dynamicShadowsOn(app);
+    const bool on = dynamicLightOn(app);
     const AirLight::Haze haze = weather ? weather->air(on) : AirLight::Haze{};
     d.keepAir((on && d.groundMist) || (weather && (weather->drawn() || haze.thick > 0)));
     AirLight* const airLight = d.airLight.get();

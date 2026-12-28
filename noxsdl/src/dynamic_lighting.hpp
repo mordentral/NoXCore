@@ -83,6 +83,8 @@ private:
     SDL_Texture* white_ = nullptr;
 };
 
+/// Whether the lights are dynamic shadows' now: stopped by walls, summed, with the looks' say in them; in the 3D view too.
+bool dynamicLightOn(const App& app);
 /// Whether the 2D scene is drawn with dynamic shadows now.
 bool dynamicShadowsOn(const App& app);
 

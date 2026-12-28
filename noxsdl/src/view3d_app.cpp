@@ -2,6 +2,7 @@
 #include "view3d_app.hpp"
 
 #include "app.hpp"
+#include "contact_shade.hpp"
 #include "dynamic_lighting.hpp"
 #include "input.hpp"
 #include "pad/pad_play.hpp"
@@ -46,6 +47,11 @@ View3D::Frame::Air airOf(const App& app)
     w.windX = std::sin(way) * speed;
     w.windY = -std::cos(way) * speed;
     w.still = app.weatherEffects == static_cast<int>(WeatherFx::Level::Reduced);
+    if (app.weather && app.lighting) {
+        air.fair = app.weather->fair();
+        const float falls = app.weather->lightningWay();
+        air.flash = sky::Flash{app.weather->lightning(), -std::sin(falls), -std::cos(falls)};
+    }
     return air;
 }
 
@@ -166,8 +172,14 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
                       app.live ? gameFrame(app) : viewerFrame(app));
         };
     }
-    if (light && light->perPixel() && light->shadows()) {
-        frame3d.shadows = View3D::Frame::Shadows{lightshadow::deep(app.dynamic.shadowDarkness), app.dynamic.looks.sun,
+    if (light && light3D(app, liveCodes, sight3d)) {
+        frame3d.bounce = app.dynamic.bounceLight.get();
+        if (app.dynamic.contactShade) {
+            frame3d.shade = [&app](const Camera& floor) {
+                app.dynamic.contactShade->draw(app.renderer, floor, app.dynamic.occluders.walls(), app.dynamic.occluders.standing(), app.light);
+            };
+        }
+        frame3d.shadows = View3D::Frame::Shadows{lightshadow::deep(app.dynamic.shadowDarkness), app.dynamic.looks.sun, app.dynamic.looks.relief,
                                                  app.ambient.value_or(app.view->ambientAt(app.camera.x, app.camera.y)),
                                                  !app.view3d.flat() ? app.view3d.skyCover() : app.weather ? app.weather->cover() : 0.0f};
     }

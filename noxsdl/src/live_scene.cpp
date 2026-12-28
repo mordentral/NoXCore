@@ -1555,7 +1555,7 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
             out.push_back(ml.at(frame)); // ColorLights animate their colour and intensity
         }
     }
-    const bool dynamicShadows = dynamicShadowsOn(app);
+    const bool dynamicShadows = dynamicLightOn(app);
     SpellLights spells(app, lit, sight); // (dynamic shadows' say in them)
     app.effects->moveBeamLights(dynamicShadows, sight);
     app.effects->lights(out, app.light.perPixel(), dynamicShadows); // per-pixel: the glows light the ground too

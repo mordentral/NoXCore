@@ -1029,6 +1029,7 @@ void View3D::beginAssets(const Frame& f)
     } else {
         store_->setLight({});
     }
+    store_->setFine(shadowsOn_);
     store_->flow(f.time / 30);
     gatherAssets(f);
 }

@@ -168,7 +168,7 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
             }
             resolved.swayX = light.cone ? 0.0f : waver.x;
             resolved.swayY = light.cone ? 0.0f : waver.y;
-            resolved.flame = true;
+            resolved.flame = resolved.swayX != 0 || resolved.swayY != 0;
         }
         resolved.height = light.height;
         resolved.owner = light.owner;
@@ -829,7 +829,7 @@ bool LightMap::copyRows(std::size_t first, std::size_t rows)
 }
 
 void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
-                            ShadowOutlines* outlines, std::span<const lightshadow::Segment> sunWalls)
+                            ShadowOutlines* outlines, std::span<const lightshadow::Segment> sunWalls, bool feetOnly)
 {
     using lightshadow::kRays;
     using lightshadow::kRowTexels;
@@ -853,7 +853,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         shadeFeet();
         return;
     }
-    shadowBuilder_.setPieces(walls, casters);
+    shadowBuilder_.setPieces(walls, feetOnly ? std::span<const lightshadow::Caster>{} : casters);
     for (Resolved& l : resolved_) {
         if (l.row == 0) {
             continue;
@@ -1335,7 +1335,8 @@ bool LightMap::drawAsIs(SDL_Renderer* renderer, int w, int h, SDL_Texture* seen)
         const SDL_FColor c{ambient_[0] / 255.0f, ambient_[1] / 255.0f, ambient_[2] / 255.0f, -1.0f};
         const auto right = static_cast<float>(w);
         const auto bottom = static_cast<float>(h);
-        const SDL_Vertex v[4] = {{{0, 0}, c, {0, 0}}, {{right, 0}, c, {1, 0}}, {{right, bottom}, c, {1, 1}}, {{0, bottom}, c, {0, 1}}};
+        const float u0 = shown_.x, v0 = shown_.y, u1 = shown_.x + shown_.w, v1 = shown_.y + shown_.h;
+        const SDL_Vertex v[4] = {{{0, 0}, c, {u0, v0}}, {{right, 0}, c, {u1, v0}}, {{right, bottom}, c, {u1, v1}}, {{0, bottom}, c, {u0, v1}}};
         SDL_SetGPURenderState(renderer, shadowState_);
         SDL_RenderGeometry(renderer, from, v, 4, kQuad, 6);
         SDL_SetGPURenderState(renderer, nullptr);

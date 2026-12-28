@@ -31,9 +31,7 @@ namespace noxsdl {
 namespace {
 
 constexpr float kPi = std::numbers::pi_v<float>;
-constexpr float kFloorRadius = 800;   // the floor texture reaches this far each way from the eye
 constexpr float kFloorGrid = 32;      // the ground is drawn in squares this big
-constexpr float kFloorLit = 1280;     // the floor's lit part, a side: what's in view whichever way we look fits in it
 constexpr float kDrawDistance = 760;  // nothing further is drawn (the server sends about a screen's worth)
 constexpr float kFogStart = 340;      // from here to kDrawDistance the world fades to black
 constexpr float kNear = 2;            // the near plane, world units in front of the eye
@@ -816,45 +814,6 @@ void View3D::askFloorAhead(const Frame& f)
             f.view.hdTile(t, f.sprites, nullptr, water && hd && f.view.waterOf(t) != 0);
         }
     }
-}
-
-// How much of the floor from there is lit: one size whichever way we look (the light's target is as big, and isn't made
-// again as we turn).
-SDL_FPoint View3D::floorLit() const
-{
-    if (above_ >= 1) {
-        return {floorWide_, floorHigh_};
-    }
-    const float side = floorWide_ <= kFloorLit && floorHigh_ <= kFloorLit ? kFloorLit : 2 * kFloorRadius;
-    return {side, side};
-}
-
-// The light over the floor with shadows: by itself, for the shaders to take what's in its way off (they need to know how
-// much there was), and over the floor's tiles.
-void View3D::drawFloorLight(const Frame& f)
-{
-    constexpr int kSide = static_cast<int>(2 * kFloorRadius);
-    if (!floorLight_) {
-        floorLight_ = SDL_CreateTexture(f.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kSide, kSide);
-        if (!floorLight_) {
-            return;
-        }
-        SDL_SetTextureBlendMode(floorLight_, SDL_BLENDMODE_MOD);
-    }
-    SDL_SetRenderTarget(f.renderer, floorLight_);
-    SDL_SetRenderDrawColor(f.renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
-    SDL_RenderClear(f.renderer);
-    const SDL_FPoint lit = floorLit();
-    Camera above;
-    above.viewWidth = static_cast<int>(lit.x);
-    above.viewHeight = static_cast<int>(lit.y);
-    above.x = floorLeft_ + lit.x / 2;
-    above.y = floorTop_ + lit.y / 2;
-    f.light->drawPerPixel(f.renderer, above);
-    SDL_SetRenderTarget(f.renderer, floorTexture_);
-    const SDL_FRect from{0, 0, floorWide_, floorHigh_};
-    const SDL_FRect to{0, 0, floorWide_ * floorTexelsPerUnit_, floorHigh_ * floorTexelsPerUnit_};
-    SDL_RenderTexture(f.renderer, floorLight_, &from, &to);
 }
 
 // Redraws floorTexture_ (made as needed): the floor planFloor found in view, from above, with the things that lie on

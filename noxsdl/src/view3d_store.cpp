@@ -637,7 +637,7 @@ void ModelStore::add(std::uint32_t mesh, const Matrix& at, std::span<const Asset
     for (const auto& s : pack_.meshes()[mesh].submeshes) {
         stats_.triangles += s.count / 3;
     }
-    if (!light) {
+    if (!light && !fine_) {
         wantLight(x, y, reach);
     }
 }

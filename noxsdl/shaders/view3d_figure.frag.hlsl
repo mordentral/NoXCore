@@ -107,7 +107,8 @@ PSOutput main(PSInput input)
     float3 light = u_look.y < 0.0 ? u_map_light.SampleLevel(u_light_sampler, cell / u_light.z, 0.0).rgb : u_look.yzw;
 #ifdef SHADOWS
     if (u_look.y < 0.0) {
-        light = shadowed(light, input.world, out_, 4.0);
+        float3 before;
+        light = shadowed(input.world, out_, 4.0, input.world.xy, before);
     }
 #endif
     c = min(c * light, 1.0);

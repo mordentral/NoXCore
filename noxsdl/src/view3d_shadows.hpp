@@ -3,11 +3,14 @@
 // (shaders/view3d_shadows.hlsli). Apart from the 2D view's, which work on the flat map.
 //
 //   the sun or moon  one map of all round the eye, moved on a step at a time by whole texels so nothing crawls
-//   the lamps        the nearest four, six ways each. One going out of the four, or far off, has its
+//   the lamps        the nearest twelve, six ways each. One going out of the twelve, or far off, has its
 //                    shadows fade first, so none come or go at once
 //
 // Each has two layers: what stands still, drawn again only when something of it changed (or the eye went a
 // step), and what moves, drawn when it did. A flicker is a lamp's brightness alone: its maps stay.
+//
+// How bright it is before them is the 2D view's own sum of the lights, walls in their way, laid on the map
+// (LightMap::summed; view3d_light.cpp).
 //
 // Made when they're first wanted and let go when they're turned off: off, there's nothing of this.
 #pragma once
@@ -21,6 +24,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -31,11 +35,12 @@ SDL_GPUShader* shadowShader(SDL_GPUDevice* device, ShaderId id, SDL_GPUShaderSta
 
 class ShadowMaps {
 public:
-    static constexpr Uint32 kSlots = 8; ///< a shadowed fragment shader's samplers: its own (up to 4), then ours
-    static constexpr int kLamps = 4;
+    static constexpr Uint32 kSlots = 12; ///< a shadowed fragment shader's samplers: its own (up to 4), then ours
+    static constexpr int kLamps = 12;       ///< (view3d_shadows.hlsli's SHADOW_LAMPS)
     static constexpr float kSunReach = 820; ///< the sun's map: so far round its middle
     static constexpr float kStep = 64;      ///< which goes on by so much
-    static constexpr float kFar = 440;      ///< a lamp this far off throws no shadows
+    static constexpr float kTall = 400;     ///< nothing's higher
+    static constexpr float kFar = 440;      ///< a lamp this far off throws no shadows (in first person)
 
     /// Null when the GPU can't.
     static std::unique_ptr<ShadowMaps> create(DepthPass& pass);
@@ -51,6 +56,10 @@ public:
     struct Scene {
         ModelStore::Cast models;
         std::vector<std::uint32_t> people; ///< FigurePass's
+        std::vector<std::uint8_t> peopleFaces; ///< which of a lamp's faces each is in, a bit a face
+        std::uint8_t others = 0, faces = 0;    ///< and all the rest; all together
+        std::optional<std::array<float, 3>> from; ///< the lamp it's round, if it is one
+        std::array<float, 4> on{};             ///< what's in it stands on this much of the map: left, top, right, bottom
         std::vector<Point> points; ///< the plain walls' (`solid` of them), then the cards'
         std::uint32_t solid = 0;
         struct Card {
@@ -70,6 +79,8 @@ public:
         std::uint32_t room = 0;
 
         void clear();
+        /// Something `r` round a point of the map, from `low` to `high`, is put in it: the faces it's in.
+        std::uint8_t puts(float x, float y, float r, float low, float high);
         /// An upright box of a line's: `half` to each side of it, up to `height`.
         void box(float ax, float ay, float bx, float by, float half, float height);
     };
@@ -80,16 +91,19 @@ public:
         std::uint32_t owner = 0;
         float distance = 0; ///< from the eye, more for one whose light is nearly out of the view
         float homeX = 0, homeY = 0; ///< where it is on the map; x and y: where its map is drawn from (out of a wall)
+        float lift = 0, size = 1;   ///< the sum's: how much brighter where it's weak, and floor(I)
+        std::uint16_t row = 0;      ///< its row of the walls' table
     };
     struct Slot {
         Lamp lamp;
         bool on = false;
         float weight = 0;    ///< how much its shadows count
+        std::uint64_t place = 0; ///< (what its place comes to)
         float reach = 0;     ///< the furthest it has reached: a flicker makes no other map
         Scene still, moving;
     };
-    /// The frame's lamps: the nearest four of them get the slots (one that has one keeps it). `lamps` is sorted.
-    void pick(std::vector<Lamp>& lamps);
+    /// The frame's lamps: the nearest of them get the slots (one that has one keeps it), none `far` off. `lamps` is sorted.
+    void pick(std::vector<Lamp>& lamps, float far);
     std::span<Slot, kLamps> slots() { return slots_; }
 
     /// The sun's (or moon's) light.
@@ -113,8 +127,11 @@ public:
         float across = 1, yDepth = 0, yUp = 1; ///< (ModelStore::View's)
         float deep = 1;
         std::array<float, 3> ambient{};
-        SDL_Texture* floorLight = nullptr; ///< the map's light on the floor
-        float floorX = 0, floorY = 0, floorSide = 1;
+        SDL_Texture* sum = nullptr;  ///< the lights' sum on the floor,
+        float floorX = 0, floorY = 0, floorWide = 1, floorHigh = 1; ///< where it lies,
+        SDL_Texture* rows = nullptr; ///< and the table of the walls in their way
+        SDL_Texture* ways = nullptr; ///< where the lights come from (null: `relief` is 0)
+        float relief = 0, hot = 0;
     };
     void setView(const View& view) { view_ = view; }
 
@@ -134,11 +151,13 @@ public:
 private:
     ShadowMaps() = default;
     void sendUp(Scene& scene, SDL_GPUCopyPass* copy, ModelStore* store);
-    void drawScene(const Scene& scene, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, ModelStore* store, SDL_GPUTexture* masks) const;
+    void drawScene(const Scene& scene, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, ModelStore* store, SDL_GPUTexture* masks, int face);
+    std::vector<std::uint32_t> peopleIn_; ///< (drawScene's)
     void drawSun(SDL_GPUCommandBuffer* cmd, Scene& scene, Uint8 layer, ModelStore* store, SDL_GPUTexture* masks);
     void drawLamp(SDL_GPUCommandBuffer* cmd, const Lamp& lamp, Scene& scene, Uint8 layer, ModelStore* store, SDL_GPUTexture* masks);
 
-    static constexpr int kSunSide = 2048, kFace = 512;
+    static constexpr int kSunSide = 2048, kFace = 384; ///< (view3d_shadows.hlsli's kSunSide, kLampSides)
+    static constexpr float kSunDeep = 3000; ///< (near what's high towards the light, far the ground the other way)
     static constexpr float kNear = 5; ///< (view3d_shadows.hlsli's kLampNear)
 
     SDL_GPUDevice* device_ = nullptr;

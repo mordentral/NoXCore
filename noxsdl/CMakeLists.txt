@@ -235,6 +235,7 @@ add_executable(noxsdl WIN32
     src/view3d_shadows.cpp
     src/view3d_assets.cpp
     src/view3d_lava.cpp
+    src/view3d_light.cpp
     src/view3d_fire.cpp
     src/view3d_above.cpp
     src/view3d_exits.cpp
@@ -359,7 +360,7 @@ set(NOXSDL_SHADERS
     view3d_scene.frag view3d_material.frag view3d_particle.frag view3d_model.frag view3d_sight.frag
     view3d_lava.frag view3d_fire.frag view3d_sky.frag view3d_mist.frag view3d_figure.frag view3d_figure_shadowed.frag view3d_figure_flat.frag
     # And its shadows (view3d_shadows.cpp).
-    view3d_scene_shadowed.frag view3d_material_shadowed.frag view3d_model_shadowed.frag view3d_shadow_solid.frag view3d_shadow_cut.frag
+    view3d_way.frag view3d_scene_shadowed.frag view3d_material_shadowed.frag view3d_model_shadowed.frag view3d_shadow_solid.frag view3d_shadow_cut.frag
     # The 3D view's vertex shaders (view3d_gpu.cpp and view3d_store.cpp draw with their own pipelines, not SDL's).
     view3d_scene.vert view3d_model.vert view3d_fire.vert view3d_sky.vert view3d_mist.vert view3d_scene_shadowed.vert view3d_shadow_model.vert view3d_shadow_flat.vert
     view3d_figure.vert view3d_figure_flat.vert view3d_shadow_figure.vert)

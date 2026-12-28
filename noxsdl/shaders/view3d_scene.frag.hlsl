@@ -103,7 +103,7 @@ PSOutput main(PSInput input)
     PSOutput o;
     o.glow = float4(u_extra.y * brightPart(c.rgb), c.a);
 #ifdef SHADOWS
-    c.rgb = reshaded(c.rgb, input.v_color.rgb, input.v_uv.z, input.v_clip, u_foot);
+    c.rgb = reshaded(c.rgb, input.v_clip, u_foot);
 #endif
     c.rgb += u_params.yzw * input.v_uv.z;
     o.colour = c;
