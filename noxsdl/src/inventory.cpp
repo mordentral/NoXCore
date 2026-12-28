@@ -1965,7 +1965,7 @@ void Inventory::drawStats(SDL_Renderer* r, const nox::client::World& world, std:
     const std::string armorLabel = text("GuiInv.c:StatsArmorLabel");
     const float labelW = width(armorLabel, false);
     say(armorLabel, a3, yy, false);
-    say(format(minMax, {std::to_string(std::lround(self.armorValue * 1000 + 0.5f)), "1000"}), a3 + labelW + 5, yy, false);
+    say(format(minMax, {std::to_string(armorPoints(self.armorValue)), "1000"}), a3 + labelW + 5, yy, false);
     yy += 1 + fh;
     // What's carried: each cell's stack at its type's WEIGHT.
     int carried = 0;
@@ -2063,7 +2063,7 @@ void Inventory::drawIdentify(SDL_Renderer* r, const nox::client::World& world, f
                                                 : nullptr;
     if (armour && def) {
         // ARMOR_VALUE times the effectiveness, in thousandths; shields don't say.
-        const long value = std::lround(effect(0, "ArmorMultiplierEffect", 1.0f) * def->armorValue * 1000 + 0.5f);
+        const int value = armorPoints(def->armorValue, effect(0, "ArmorMultiplierEffect", 1.0f));
         lines.push_back((a->subclasses & 2) ? text("guiinv.c:ArmorValueLabelNA")
                                             : format(text("guiinv.c:ArmorValueLabel"), {std::to_string(value)}));
         lines.emplace_back();

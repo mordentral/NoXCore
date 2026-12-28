@@ -1,5 +1,5 @@
 // The identify page's first line, how worn the item is: a solo game says its durability and its
-// most in numbers, a network game in words.
+// most in numbers, a network game in words. And its armour value.
 
 #pragma once
 
@@ -27,6 +27,13 @@ inline IdentifyDurability identifyDurability(int health, int most, bool solo, fl
             : health >= most * 0.5 ? "GuiInv.c:IdentifyDurabilitySlight"
             : health < most * 0.25 ? "GuiInv.c:IdentifyDurabilitySevere"
                                    : "GuiInv.c:IdentifyDurabilityModerate"};
+}
+
+/// An armour value (the part of a blow it takes, 0-1) times its material's ArmorMultiplierEffect as it's shown: in
+/// thousandths, half of one added and the rest cut off.
+inline int armorPoints(float value, float material = 1.0f)
+{
+    return static_cast<int>(static_cast<double>(material) * static_cast<double>(value) * 1000.0 + 0.5);
 }
 
 } // namespace noxsdl
