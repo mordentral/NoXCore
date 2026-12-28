@@ -100,7 +100,7 @@ void ShadowOutlines::addPiece(const Subject& subject, std::int32_t image, bool t
     const float scale = subject.look ? subject.look->scale : 1;
     const float x = s->offsetX - subject.art->halfWidth;
     const float y = s->offsetY - subject.art->halfHeight - subject.art->z;
-    pieces_.push_back({s, {x * scale, y * scale - subject.lift, s->width * scale, s->height * scale}});
+    pieces_.push_back({s, {x * scale, y * scale - subject.lift, s->width * scale, s->height * scale}, sprites_->lowest(image) / s->height, image});
 }
 
 std::optional<SDL_Point> ShadowOutlines::room(int w, int h)
@@ -181,12 +181,14 @@ std::int32_t ShadowOutlines::maskOf(Subject& subject, std::uint8_t direction)
         return mask;
     }
     float left = kFurthest, top = kFurthest, right = -kFurthest, bottom = -kFurthest;
+    m.low = -kFurthest;
     for (std::size_t i = m.first; i < pieces_.size(); ++i) {
         const SDL_FRect& at = pieces_[i].at;
         left = std::min(left, at.x);
         top = std::min(top, at.y);
         right = std::max(right, at.x + at.w);
         bottom = std::max(bottom, at.y + at.h);
+        m.low = std::max(m.low, at.y + pieces_[i].low * at.h);
     }
     left = std::floor(std::max(left, -kFurthest));
     top = std::floor(std::max(top, -kFurthest));
@@ -207,6 +209,12 @@ std::int32_t ShadowOutlines::maskOf(Subject& subject, std::uint8_t direction)
     return mask = static_cast<std::int32_t>(masks_.size()) - 1;
 }
 
+bool ShadowOutlines::creature(std::int32_t outline) const
+{
+    const Subject& s = subjects_[static_cast<std::size_t>(outline)];
+    return (s.art->classes & (oc::Monster | oc::Player)) != 0;
+}
+
 std::optional<ShadowOutlines::Seen> ShadowOutlines::seenAlong(std::int32_t outline, float dx, float dy)
 {
     if (outline < 0 || static_cast<std::size_t>(outline) >= subjects_.size()) {
@@ -224,7 +232,7 @@ std::optional<ShadowOutlines::Seen> ShadowOutlines::seenAlong(std::int32_t outli
         return std::nullopt;
     }
     const Mask a = masks_[static_cast<std::size_t>(first)];
-    Seen seen{{a.feet, a.feet}, 0, subject.strength, a.left, a.right, a.below, a.top};
+    Seen seen{{a.feet, a.feet}, 0, subject.strength, a.left, a.right, a.below, a.top, a.low};
     // The next facing over the last part of the way to it, half of each where they meet.
     constexpr float kMixed = 0.2f;
     const float in = (facing.towards - (0.5f - kMixed)) / kMixed;
@@ -239,7 +247,7 @@ std::optional<ShadowOutlines::Seen> ShadowOutlines::seenAlong(std::int32_t outli
     const std::int32_t other = roomierMaskOf(subject, facing.next, left, right, below, top);
     if (one >= 0 && other >= 0) {
         seen = {{masks_[static_cast<std::size_t>(one)].feet, masks_[static_cast<std::size_t>(other)].feet}, 0.5f * std::min(in, 1.0f), subject.strength,
-                left, right, below, top};
+                left, right, below, top, std::max(a.low, b.low)};
     }
     return seen;
 }
@@ -252,32 +260,52 @@ float ShadowOutlines::Seen::toBase()
         at.y += down;
     }
     below -= down;
+    low -= down;
     top += down;
     return down;
 }
 
-void ShadowOutlines::draw(SDL_Renderer* renderer, SDL_Texture* atlas)
+bool ShadowOutlines::Put::operator==(const Put& o) const
+{
+    return image == o.image && sprite == o.sprite && texture == o.texture && SDL_RectsEqualFloat(&from, &o.from) && SDL_RectsEqualFloat(&at, &o.at) &&
+           scale == o.scale && SDL_RectsEqual(&inside, &o.inside);
+}
+
+void ShadowOutlines::draw(SDL_Renderer* renderer, SDL_Texture* atlas, std::uint64_t made)
 {
     if (masks_.empty() || !atlas) {
         return;
     }
-    SDL_Texture* previous = SDL_GetRenderTarget(renderer);
-    SDL_SetRenderTarget(renderer, atlas);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-    SDL_RenderClear(renderer);
+    puts_.clear();
+    bool ready = true;
     for (const Mask& m : masks_) {
         // (Cut off at its own edges, however much room it has.)
         const SDL_Rect inside{static_cast<int>(m.feet.x - m.left), static_cast<int>(m.feet.y - m.top), static_cast<int>(m.left + m.right),
                               static_cast<int>(m.top + m.below)};
-        SDL_SetRenderClipRect(renderer, &inside);
         for (std::size_t i = m.first; i < m.first + m.count; ++i) {
             const Piece& p = pieces_[i];
             // (To the pixel, as a picture's own pixels are.)
             const SDL_FRect at{std::round(m.feet.x + p.at.x), std::round(m.feet.y + p.at.y), p.at.w, p.at.h};
             const SDL_FRect whole{0, 0, p.sprite->imageWidth(), p.sprite->rect.h};
-            SDL_SetTextureAlphaMod(p.sprite->texture, 255);
-            drawSprite(renderer, *p.sprite, &whole, at);
+            puts_.push_back({p.image, p.sprite, p.sprite->texture, p.sprite->source(&whole), at, p.sprite->scale, inside});
+            ready = p.sprite->ready() && ready;
         }
+    }
+    // (Most frames show everyone as the last one did: the pictures step far slower than the screen.)
+    if (drawnIn_ == made && puts_ == drawn_) {
+        return;
+    }
+    drawnIn_ = ready ? made : 0; // (what isn't up yet is drawn once it is)
+    drawn_.swap(puts_);
+    SDL_Texture* previous = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, atlas);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+    for (const Put& p : drawn_) {
+        SDL_SetRenderClipRect(renderer, &p.inside);
+        const SDL_FRect whole{0, 0, p.sprite->imageWidth(), p.sprite->rect.h};
+        SDL_SetTextureAlphaMod(p.texture, 255);
+        drawSprite(renderer, *p.sprite, &whole, p.at);
     }
     SDL_SetRenderClipRect(renderer, nullptr);
     SDL_SetRenderTarget(renderer, previous);

@@ -250,6 +250,7 @@ add_executable(noxsdl WIN32
     src/auto_ambient.cpp
     src/relief.cpp
     src/bounce_light.cpp
+    src/glow_lights.cpp
     src/ground_mist.cpp
     src/outdoors.cpp
     src/sun.cpp
@@ -352,7 +353,7 @@ set(NOXSDL_SHADERS
     # nox.weather's rain, snow, storm and wind (weather.cpp), and the haze of its fog and snow (air_light.cpp).
     weather.frag haze.frag
     # Dynamic shadows' extra looks (src/light_looks.hpp).
-    contact.frag relief.frag relief_who.frag relief_edge.frag light_way.frag bounce.frag mist.frag sun.frag
+    contact.frag relief.frag relief_who.frag relief_edge.frag light_way.frag shine.frag bounce.frag mist.frag sun.frag
     view3d_scene.frag view3d_material.frag view3d_particle.frag view3d_model.frag view3d_sight.frag
     view3d_lava.frag view3d_fire.frag view3d_sky.frag view3d_mist.frag view3d_figure.frag view3d_figure_shadowed.frag view3d_figure_flat.frag
     # And its shadows (view3d_shadows.cpp).

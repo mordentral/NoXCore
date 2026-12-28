@@ -297,9 +297,10 @@ Options switch unless noted.
   other things a wedge as wide as they are. What can be picked up and what's walked through (crops,
   plants, rubble, what's breaking) throw their outlines on the floor too, and what lies flat its own shape beside
   it; rugs, floor pieces and what hangs on a wall throw none. The map's own light comes from all round: in it
-  what casts a shadow has only a soft shade on the floor right round its foot (a sign's or a banner's round
-  its post, an item's as wide as its picture, thin stems apart from each other none), and
-  none where the sun or moon shines on it or a lamp throws its shadow. The glow that shows what can be
+  what casts a shadow has only a soft shade on the floor right under it, in its own shape: creatures' under their
+  bodies and feet, one in the air's below it, an item's close round it, and faintly away from the lamps where they're
+  too far to throw a shadow (a barrel's, a crate's or a column's is round its foot, thin stems apart from each other have
+  none). There's none where the sun or moon shines on it or a lamp throws its shadow. The glow that shows what can be
   picked up throws no shadows and fills none. How dark the shadows are is Options'
   Shadows, 0-100% (20% by default). What casts a
   shadow is drawn without the one painted into its picture, by finished masks (shadow_pack.hpp):
@@ -323,9 +324,14 @@ Options switch unless noted.
   snow soften the lights: paler shadows with softer edges, pools of light that fade sooner, and the
   air glowing round each light (air_light.hpp); rain and flakes take the colour of the lights near
   them, and a storm's lightning comes from one side, throwing the shadows of walls, trees and
-  creatures for as long as it lasts (sky_light.hpp). Not in the 3D view. Extra looks go with it, each
+  creatures for as long as it lasts (sky_light.hpp). Coloured light shows in its own colour on what has little
+  of that colour to give back (shine.frag.hlsl); lava, the monster generators maps place and walls of magic give light,
+  which the original gives none (glow_lights.hpp); and armour, weapons and whatever else can be picked up and has a
+  white light to be found by are lit as other things are, where the original draws them full bright: that light takes
+  the colour of the light round it and fades where there's enough, and in the dark or the shade it's nearly as it was
+  (LightMap::buildShadows). Not in the 3D view. Extra looks go with it, each
   with a switch of its own (light_looks.hpp; the console's noxsdl lightlooks): soft shade on the floor
-  along walls and round what stands on it (contact_shade.hpp); cooler shade, warmer lamps that waver a little, and
+  along walls and round barrels, crates and columns (contact_shade.hpp); cooler shade, warmer lamps that waver a little, and
   strong lights that take the floor past its art's own brightness (light_mood.hpp); and creatures,
   things, walls and floors lit pixel by pixel by where the lights are, their shape taken from their
   own pictures, with a bright edge on what stands near a light (relief.hpp); light carried on

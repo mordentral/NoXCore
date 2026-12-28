@@ -2683,7 +2683,7 @@ void drawWorld(App& app, std::vector<MapView::SceneSprite>& extra, const std::se
         }
         app.view->drawScene(app.renderer, app.camera, *app.sprites, extra, app.live ? &liveCodes : nullptr,
                              light, sight);
-        drawRelief(app);
+        drawRelief(app, sight);
         if (app.frameStats) {
             app.worldDrawTimes.push_back(static_cast<float>(static_cast<double>(SDL_GetTicksNS() - worldDrawStart) / 1e6));
         }

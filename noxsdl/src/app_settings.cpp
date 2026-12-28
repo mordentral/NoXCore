@@ -174,9 +174,7 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
         } else if (name == "LightLooks") {
             std::string v = line.substr(eq + 1); // (as --light-looks: light_looks.hpp)
             std::erase_if(v, [](char c) { return c == ' ' || c == '\t' || c == '\r'; });
-            if (LightLooks looks; looks.set(v)) {
-                e.looks = looks;
-            }
+            e.looks.set(v); // (one that's no look any more is passed over)
         } else if (name == "SmoothEffects") {
             e.smoothEffects = on;
         } else if (name == "HDSpellFX") {

@@ -71,14 +71,17 @@ public:
         float blend = 0;                  ///< how much of the second
         float strength = 1;               ///< live()'s
         float left = 0, right = 0, below = 0, top = 0; ///< how far from there they go
+        float low = 0; ///< and how far below there its lowest pixel is (in the air: less than 0)
 
         /// The feet moved down to its lower edge, but for the last bit (Caster::based). How far that is.
         float toBase();
     };
+    bool creature(std::int32_t outline) const; ///< or a player
     /// Looked at along (dx, dy) (world units, y down). Nullopt: there's nothing of it, or no room left.
     std::optional<Seen> seenAlong(std::int32_t outline, float dx, float dy);
-    /// The masks asked for since begin(), into `atlas` (a render target of its size): before what reads it.
-    void draw(SDL_Renderer* renderer, SDL_Texture* atlas);
+    /// The masks asked for since begin(), into `atlas` (a render target of its size): before what reads it. `made`: which
+    /// atlas it is, for one made anew at the old one's address. (Nothing's drawn if it has just these in it already.)
+    void draw(SDL_Renderer* renderer, SDL_Texture* atlas, std::uint64_t made);
 
 private:
     static constexpr std::int32_t kNone = -1;  ///< not asked for yet
@@ -95,12 +98,15 @@ private:
     struct Piece {
         const Sprite* sprite = nullptr;
         SDL_FRect at{}; ///< from the feet
+        float low = 1;  ///< of its height, how far down there is something of it
+        std::int32_t image = -1; ///< whose picture it is
     };
     struct Mask {
         std::size_t first = 0, count = 0; ///< its pieces
         SDL_Rect place{};                 ///< in the atlas, its margin with it
         SDL_FPoint feet{};
         float left = 0, right = 0, below = 0, top = 0;
+        float low = 0;
     };
     std::int32_t maskOf(Subject& subject, std::uint8_t direction);
     /// maskOf's, with a place in the atlas that goes this far from its feet: it's looked at as far as the one it's mixed
@@ -125,6 +131,18 @@ private:
     std::vector<Piece> pieces_;
     std::vector<Mask> masks_;
     int shelfX_ = 0, shelfY_ = 0, shelfHeight_ = 0;
+    /// A picture as it's drawn into the atlas: all that its pixels there go by.
+    struct Put {
+        std::int32_t image = -1;
+        const Sprite* sprite = nullptr;
+        SDL_Texture* texture = nullptr;
+        SDL_FRect from{}, at{};
+        SDL_ScaleMode scale = SDL_SCALEMODE_NEAREST;
+        SDL_Rect inside{};
+        bool operator==(const Put& o) const;
+    };
+    std::vector<Put> puts_, drawn_; ///< this frame's, and those in the atlas
+    std::uint64_t drawnIn_ = 0;     ///< which atlas that is; 0: none has all of them
 };
 
 } // namespace noxsdl

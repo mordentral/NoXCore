@@ -17,6 +17,9 @@ constexpr int kRound = 12; // a circle's corners
 /// The shadows' texture is half the view's size; its edges are softened over about this many of its pixels.
 constexpr int kDivisor = 2;
 constexpr float kSoft = 0.6f;
+// ownShape: how far an outline is thrown for each unit of height, and the highest it counts as.
+constexpr float kThrownFar = 0.6f;
+constexpr float kThrownHighest = 70;
 
 /// The corners of a circle 1 across its middle to each side.
 const std::array<SDL_FPoint, kRound>& unitCircle()
@@ -101,25 +104,38 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
     struct Ring {
         float out, part;
     };
-    static constexpr std::array<Ring, 4> kRings{{{-6, 1}, {-1, 0.75f}, {3, 0.25f}, {8, 0}}};
+    static constexpr std::array<Ring, 4> rings{{{-6, 0.83f}, {-1, 0.58f}, {3, 0.29f}, {12, 0}}};
     constexpr float kHigh = 48; // as far off the floor, none
     constexpr float kWide = 10; // a post's foot this wide has the rings as they are
     constexpr float kLeast = 0.4f; // of the way from a thing's middle to its edge: no ring is further in
     clear();
+    shaded_.clear();
     for (const lightshadow::Caster& c : casters) {
-        if (c.foot < 0) {
+        if (c.foot < 0 && c.outline < 0) {
             continue;
         }
-        const float reach = c.radius + kRings.back().out * 1.5f; // (a box's corner is further out than its sides)
+        // (A box's corner is further out than its sides; and a shape goes as far as it's thrown.)
+        const float reach = c.radius + rings.back().out * 1.5f + (c.outline >= 0 ? kThrownHighest * kThrownFar : 0);
         if (!(c.radius > 0) || c.x + reach < view[0] || c.y + reach < view[1] || c.x - reach > view[2] || c.y - reach > view[3]) {
             continue;
         }
-        const LightMap::FootShade shade = light.footShade(c);
+        const FootShade shade = light.footShade(c);
         if (shade.sun > 0) {
             outline(c, Sun::way(), shade.sun, outlines);
         }
-        const float under = dark * (1 - std::abs(c.lift) / kHigh) * shade.round;
-        if (!(under > 0)) {
+        if (!(shade.round > 0) || !(std::abs(c.lift) < kHigh)) {
+            continue;
+        }
+        shaded_.push_back({&c, shade});
+        // (Each one's picture as it's drawn before anyone's other sides: with too little room for all of them, those go short.)
+        if (c.outline >= 0 && outlines) {
+            outlines->seenAlong(c.outline, 0, -1);
+        }
+    }
+    for (const auto& [caster, shade] : shaded_) {
+        const lightshadow::Caster& c = *caster;
+        const float part = (1 - std::abs(c.lift) / kHigh) * shade.round;
+        if ((c.outline >= 0 && ownShape(c, shade, part, outlines)) || c.foot < 0) {
             continue;
         }
         // (A sign's round its post alone, and no further out from it than it's wide.)
@@ -134,10 +150,10 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
             }
         }
         const int first = static_cast<int>(solid_.size());
-        const auto put = [&](float x, float y, float part) { solid_.push_back({{footX + x, footY + y}, {0, 0, 0, under * part}, {0, 0}}); };
+        const auto put = [&](float x, float y, float of) { solid_.push_back({{footX + x, footY + y}, {0, 0, 0, dark * part * of}, {0, 0}}); };
         put(0, 0, 1);
         const int around = box ? 4 : kRound;
-        for (const Ring& ring : kRings) {
+        for (const Ring& ring : rings) {
             for (int i = 0; i < around; ++i) {
                 if (!box) {
                     const SDL_FPoint& way = unitCircle()[static_cast<std::size_t>(i)];
@@ -158,7 +174,7 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
                 put(moved.x, moved.y, ring.part);
             }
         }
-        for (int r = 0; r < static_cast<int>(kRings.size()); ++r) {
+        for (int r = 0; r < static_cast<int>(rings.size()); ++r) {
             for (int i = 0; i < around; ++i) {
                 const int out = first + 1 + r * around + i;
                 const int next = first + 1 + r * around + (i + 1) % around;
@@ -170,6 +186,98 @@ void SkyLight::gatherFeet(std::span<const lightshadow::Caster> casters, float da
             }
         }
     }
+}
+
+// The map's light comes from all round: what keeps it off the floor is a thing's body and its feet. And where there are
+// lights too, but none near enough to throw a shadow of its own there, a faint one away from them.
+bool SkyLight::ownShape(const lightshadow::Caster& c, const FootShade& shade, float part, ShadowOutlines* outlines)
+{
+    // How dark each part of it is, all its layers together.
+    constexpr float kLying = 0.9f;    // round what lies on the floor
+    constexpr float kFeet = 0.97f;    // where it stands
+    constexpr float kBody = 0.8f;     // under a creature's body
+    constexpr float kInAir = 0.85f;   // under one in the air
+    constexpr float kThrown = 0.75f;  // its outline thrown away from the lights,
+    constexpr float kWhole = 0.33f;   // where that much of the light is theirs, all from one side: less of it with less
+    // How far they go.
+    constexpr float kFlat = 0.4f;     // a body laid on the floor, of its height
+    constexpr float kFeetHigh = 20;   // what counts as its feet, from its lowest pixel up
+    constexpr float kLyingOut = 3;
+    constexpr float kFeetOut = 4;
+    constexpr float kBodyOut = 5;
+    // Its picture as it's drawn.
+    auto drawn = outlines ? outlines->seenAlong(c.outline, 0, -1) : std::nullopt;
+    if (!drawn) {
+        return false;
+    }
+    // `dark` where `layers` lie over each other: each of them.
+    const auto each = [&](float dark, float layers) { return part * (1 - std::pow(1 - dark, 1 / layers)); };
+    // Its outline from `low` to `high` above its feet, on the floor where `at` puts it.
+    const auto lay = [&](const ShadowOutlines::Seen& seen, float low, float high, float darkLow, float darkHigh, const auto& at) {
+        for (std::size_t i = 0; i < 2; ++i) {
+            const float of = seen.strength * (i == 0 ? 1 - seen.blend : seen.blend);
+            if (!(of * std::max(darkLow, darkHigh) > 0.004f) || !(high > low)) {
+                continue;
+            }
+            const int first = static_cast<int>(masks_.size());
+            for (const auto& [u, h, dark] : {std::tuple{-seen.left, high, darkHigh}, {seen.right, high, darkHigh}, {seen.right, low, darkLow}, {-seen.left, low, darkLow}}) {
+                masks_.push_back({at(u, h), {0, 0, 0, of * dark}, {(seen.feet[i].x + u) / ShadowOutlines::kWidth, (seen.feet[i].y - h) / ShadowOutlines::kHeight}});
+            }
+            maskIndices_.insert(maskIndices_.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+        }
+    };
+    static constexpr std::array<SDL_FPoint, 4> kRoundIt{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+    if (c.lies > 0) {
+        const float dark = each(kLying, 4);
+        for (const SDL_FPoint& by : kRoundIt) {
+            lay(*drawn, -drawn->low, drawn->top, dark, dark, [&](float u, float h) { return SDL_FPoint{c.x + u + by.x * kLyingOut, c.y - h + by.y * kLyingOut}; });
+        }
+        return true;
+    }
+    // Right under a creature, its shape laid flat. That's all there is of one in the air.
+    if (outlines->creature(c.outline)) {
+        const float inAir = std::clamp((-drawn->low - 3) / 9, 0.0f, 1.0f);
+        const float middle = (drawn->top - drawn->low) / 2;
+        const float dark = each(std::lerp(kBody, kInAir, inAir), 4);
+        for (const SDL_FPoint& by : kRoundIt) {
+            lay(*drawn, -drawn->low, drawn->top, dark, dark, [&](float u, float h) { return SDL_FPoint{c.x + u + by.x * kBodyOut, c.y - (h - middle) * kFlat + by.y * kBodyOut}; });
+        }
+        part *= 1 - inAir;
+        if (!(part > 0)) {
+            return true;
+        }
+    }
+    const float base = c.based ? drawn->toBase() : 0.0f;
+    // Where it stands, a little nearer the eye.
+    const float feetHigh = std::min(kFeetHigh, drawn->top + drawn->low);
+    for (const SDL_FPoint& by : {SDL_FPoint{-kFeetOut, 2}, SDL_FPoint{kFeetOut, 2}, SDL_FPoint{0, 2 + kFeetOut}}) {
+        lay(*drawn, -drawn->low, feetHigh - drawn->low, each(kFeet, 3), 0, [&](float u, float h) { return SDL_FPoint{c.x + u + by.x, c.y + base - h + by.y}; });
+    }
+    // Its outline as the lights see it, gone at its top. (Shorter and paler with less of their light: at its full dark a wide
+    // creature's would be a thin line across it.)
+    const float length = std::hypot(shade.wayX, shade.wayY);
+    if (!(length > 0.02f)) {
+        return true;
+    }
+    const SDL_FPoint along{shade.wayX / length, shade.wayY / length};
+    auto seen = outlines->seenAlong(c.outline, along.x, along.y);
+    if (!seen) {
+        return true;
+    }
+    if (c.based) {
+        seen->toBase();
+    }
+    const float whole = std::min(length / kWhole, 1.0f);
+    const float far = kThrownFar * whole;
+    const auto at = [&](float u, float h) { return SDL_FPoint{c.x - along.y * u + along.x * far * h, c.y + base + along.x * u + along.y * far * h}; };
+    const float high = std::min(seen->top, kThrownHighest);
+    const float foot = std::max(-seen->low, 0.0f);
+    const float thrown = part * kThrown * whole;
+    const float half = thrown * 0.72f;
+    lay(*seen, -seen->low, 0, thrown, thrown, at);
+    lay(*seen, foot, high / 2, thrown, half, at);
+    lay(*seen, std::max(foot, high / 2), high, half, 0, at);
+    return true;
 }
 
 void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
@@ -216,7 +324,7 @@ void SkyLight::gather(const Source& source, std::span<const lightshadow::Segment
     }
 }
 
-SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur)
+SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Texture* atlas, SDL_GPURenderState* blur, float softest)
 {
     const int w = camera.viewWidth / kDivisor;
     const int h = camera.viewHeight / kDivisor;
@@ -252,8 +360,9 @@ SDL_Texture* SkyLight::draw(SDL_Renderer* renderer, const Camera& camera, SDL_Te
     }
     SDL_SetRenderDrawBlendMode(renderer, was);
     if (blur) {
-        blurPass(renderer, blur, shadows_, spare_, kSoft / static_cast<float>(w), 0);
-        blurPass(renderer, blur, spare_, shadows_, 0, kSoft / static_cast<float>(h));
+        const float soft = std::max(kSoft, softest * scaleX / 2); // (the blur's sigma is two of its steps)
+        blurPass(renderer, blur, shadows_, spare_, soft / static_cast<float>(w), 0);
+        blurPass(renderer, blur, spare_, shadows_, 0, soft / static_cast<float>(h));
     }
     SDL_SetRenderTarget(renderer, previous);
     return shadows_;

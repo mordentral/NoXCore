@@ -1,5 +1,6 @@
-// Dynamic shadows' contact shade (light_looks.hpp): soft shade on the floor along the walls and round what stands on
-// it, as little of the light from all round gets into a corner. It shows in any light, a bright map's too.
+// Dynamic shadows' contact shade (light_looks.hpp): soft shade on the floor along the walls and round barrels, crates and
+// columns, as little of the light from all round gets into a corner (what throws its outline has its own:
+// SkyLight::gatherFeet). It shows in any light, a bright map's too.
 //
 // What there is to shade comes from the frame's occluders (light_occluders.hpp), the walls and the things the player
 // sees. Each is a rounded box drawn by shaders/contact.frag.hlsl into a target of half the screen's size, the darkest

@@ -5,6 +5,7 @@
 #include "app.hpp"
 #include "draw_scale.hpp"
 #include "friend_dot.hpp"
+#include "glow_lights.hpp"
 #include "light_receivers.hpp"
 #include "mode_ui.hpp"
 #include "name_plate.hpp"
@@ -971,7 +972,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         // anything frozen in one colour, blue and unlit; an invulnerable creature lit blue /
         // white by turns (not in solo games), an afraid one grey.
         std::optional<Rgb> light;
-        if (a->classes & nox::things::ObjectClass::Light) {
+        // (Most that can be picked up is one, to be found by: dynamic shadows light it as anything else.)
+        if ((a->classes & nox::things::ObjectClass::Light) && !(dynamicShadows && a->foundByWhite)) {
             light = kUnlit; // a light source, on: unlit, full bright
         }
         const bool creature = (a->classes & nox::things::ObjectClass::Monster) != 0;
@@ -1558,7 +1560,15 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
     app.effects->moveBeamLights(dynamicShadows, sight);
     app.effects->lights(out, app.light.perPixel(), dynamicShadows); // per-pixel: the glows light the ground too
     spells.fromEdge(out);
+    if (dynamicShadows) {
+        addGlowLights(out, *app.view, app.things, app.view->time(), lit);
+    }
     if (!app.live) {
+        for (const MapView::Unlit& u : dynamicShadows ? std::span(app.view->unlitGlows()) : std::span<const MapView::Unlit>()) {
+            out.push_back(generatorLight(u.x, u.y, u.extent));
+            out.back().owner = LightSource::mapOwner(u.extent);
+            out.back().live = false;
+        }
         return out;
     }
     for (auto& [id, ui] : app.modeUis) {
@@ -1649,6 +1659,13 @@ std::vector<LightSource> frameLights(App& app, const std::set<std::uint32_t>& li
             light.intensity = (a->subclasses & 1) ? 25.0f : (a->subclasses & 2) ? 35.0f : (a->subclasses & 4) ? 45.0f : 0.0f;
             light.glow = true;
             light.shadowless = true;
+        }
+        if (dynamicShadows && light.intensity == 0 && glowsUnlit(*a) && !lies(*a, d.animState, d.xStatus)) {
+            const std::uint32_t owner = light.owner;
+            const bool live = light.live;
+            light = generatorLight(p.x, p.y, netCode);
+            light.owner = owner;
+            light.live = live;
         }
         spells.change(light, netCode, d, *a, p.x, p.y, p.z);
         // A negative intensity is an anti-light: it darkens.

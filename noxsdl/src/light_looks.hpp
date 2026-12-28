@@ -1,6 +1,6 @@
 // Dynamic shadows' extra looks. Each has a switch here, files of its own and commits of its own, so any of them
-// can be turned off, or taken out, without the others. With all of them off, dynamic shadows look as they did
-// before any was made. Nothing here does anything with dynamic shadows off, or in the 3D view.
+// can be turned off, or taken out, without the others. Nothing here does anything with dynamic shadows off, or in the
+// 3D view. (Glowing lava and magic, coloured light and light on items have no switch: they're part of dynamic shadows.)
 //
 //   contact   soft shade on the floor along the walls and round what stands on it (contact_shade.hpp)
 //   mood      cool shade, warm flames, and strong lights that get brighter than the art (light_mood.hpp)

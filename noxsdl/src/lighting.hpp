@@ -198,14 +198,12 @@ public:
     /// `outlines` gives those of the casters that have one (null: they're all circles and boxes), and then
     /// has the masks to draw into outlineAtlas(). `sunWalls`: what's in the sun's way instead of `walls`.
     /// The ambient light comes from all round: each thing keeps some of it off the floor right round its foot, but where
-    /// there's a sun, whose shadows start there.
+    /// there's a sun, whose shadows start there. The white lights the game gives what can be picked up take the colour of the
+    /// light they're in, and fade where there's enough of it. In the dark or the shade they're nearly as they were: they're
+    /// there to be found by.
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                       ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
     /// What a thing takes of the ambient light and the glows at its foot, 0-1 each, after buildShadows.
-    struct FootShade {
-        float round = 1; ///< the soft shade round it: all where no light throws its shadow, none in the sun or right by a lamp
-        float sun = 0;   ///< an item's: as much in the shape of its shadow in the sun, which its own glow would fill
-    };
     FootShade footShade(const lightshadow::Caster& c) const;
     /// The outlines' mask atlas (ShadowOutlines::kWidth x kHeight), a render target; null with shadows off.
     SDL_Texture* outlineAtlas() const { return outlineAtlas_; }
@@ -216,6 +214,8 @@ public:
     SDL_Texture* shadowTable() const { return shadowTable_; }
     /// Which one it is, counting each made: turned off and on, the light has a new table, which may be at the old one's address.
     std::uint64_t shadowTableMade() const { return shadowTableMade_; }
+    /// The lights' sum as last drawn over the floor, how bright it is with the things' shadows in its alpha; null: there's none.
+    SDL_Texture* summed() const { return drawnSummed_ ? sum_ : nullptr; }
     /// (`glows`: the creatures' own (LightSource::glow) alone; else all the others.)
     void drawWays(SDL_Renderer* renderer, const Camera& camera, SDL_GPURenderState* state, bool glows) const;
     /// The light on a thing (light_receivers.hpp). sample(x, y)'s with no shadows.
@@ -287,6 +287,14 @@ private:
     };
     const Accum* at(int i, int j) const;
     Rgb sampleExact(float x, float y) const;
+    /// What there is at a place: the lights' sum without the things' shadows, and how much of it is left with them.
+    struct There {
+        Accum light;
+        float share = 1;
+    };
+    /// (`glows`: with what creatures and items give off themselves.)
+    template <class Shares, class Sky, class FromSun>
+    There lightsAt(float x, float y, bool everyLight, bool glows, Shares&& shares, Sky&& sky, FromSun&& sun) const;
     /// sampleExact's sum at (x, y), each light by `shares(light)` of it.
     /// (`sky`: how much of the sky's light gets there.)
     template <class Shares, class Sky, class FromSun>
@@ -361,6 +369,12 @@ private:
     void giveRows();
     /// The rows that aren't as they were, into the texture.
     bool uploadRows();
+    /// So many of halves_'s rows from `first` on, into the texture by a buffer that's kept (SDL_UpdateTexture makes one each
+    /// time, which takes longer than all the rest). False: it can't be done so.
+    bool copyRows(std::size_t first, std::size_t rows);
+    SDL_Renderer* shadowRenderer_ = nullptr;
+    SDL_GPUTransferBuffer* rowBuffer_ = nullptr;
+    std::size_t rowBufferRows_ = 0; ///< how many it has room for
     // The rows, kept from frame to frame: most lights stand still among things that do.
     std::vector<lightshadow::Ray> rays_;
     std::vector<std::uint16_t> halves_; ///< the rows as the texture has them
@@ -384,6 +398,8 @@ private:
     std::vector<Cut> cuts_;
     std::vector<std::uint32_t> glowing_; ///< buildShadows': the owners of the items' glows, in order
     void setLook();
+    /// The items' white lights coloured (buildShadows), with the lights' rows built.
+    void colourGlows();
     float hot_ = 0;
     BounceLight* bounce_ = nullptr;
     Sun* sun_ = nullptr;
