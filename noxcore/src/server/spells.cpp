@@ -2047,7 +2047,8 @@ int Spells::lastingStart(DurationSpell& s)
                 k->direction = static_cast<std::uint16_t>(d);
                 const auto [vx, vy] = directionVector(static_cast<std::uint8_t>(d));
                 k->vx = vx * 4.0f;
-                k->vy = vy * 4.0f; // (and its Float28, 0)
+                k->vy = vy * 4.0f;
+                k->drag = 0; // (Float28: no friction, so the ring goes out as far as it's seen to)
             }
         }
         pointFx(0xA0, fx, fy);
