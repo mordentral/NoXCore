@@ -25,7 +25,7 @@ namespace noxsdl {
 
 namespace {
 
-constexpr std::size_t kSegmentCache = 32;
+constexpr std::size_t kSegmentCache = 128; // (4 MB at most: one unpacks to 32 KB)
 
 // The atlas pages small images share: Direct3D 12 places every texture on 64 KB, so a 40 x 60
 // frame (9 KB) alone costs 64 KB, and a fight's thousands of frames most of a gigabyte. Each

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <utility>
@@ -47,14 +49,29 @@ constexpr BitsOffset kDistances[8] = {
 /// (descending count, then descending index) and the counts halved.
 void resortSymbols(std::array<std::int16_t, kSymbols>& counts, std::array<std::uint16_t, kSymbols>& symbols)
 {
-    std::array<std::pair<std::int16_t, std::uint16_t>, kSymbols> order;
+    // By one byte of the counts at a time, the low one first, what's equal in it kept in order: so from
+    // the last index down. (The counts are signed; the key's the smaller the higher the count.)
+    const auto key = [&](std::uint16_t symbol) { return static_cast<std::uint16_t>(counts[symbol]) ^ 0x7FFFu; };
+    std::array<std::uint16_t, kSymbols> order;
     for (int i = 0; i < kSymbols; ++i) {
-        order[i] = {counts[i], static_cast<std::uint16_t>(i)};
-        counts[i] = static_cast<std::int16_t>(counts[i] >> 1);
+        order[i] = static_cast<std::uint16_t>(kSymbols - 1 - i);
     }
-    std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a > b; });
-    for (int i = 0; i < kSymbols; ++i) {
-        symbols[i] = order[i].second;
+    for (const int shift : {0, 8}) {
+        std::array<std::uint16_t, 256> place{};
+        for (const std::uint16_t symbol : order) {
+            ++place[key(symbol) >> shift & 0xFF];
+        }
+        std::uint16_t before = 0;
+        for (auto& p : place) {
+            before = static_cast<std::uint16_t>(before + std::exchange(p, before));
+        }
+        for (const std::uint16_t symbol : order) {
+            symbols[place[key(symbol) >> shift & 0xFF]++] = symbol;
+        }
+        order = symbols;
+    }
+    for (auto& count : counts) {
+        count = static_cast<std::int16_t>(count >> 1);
     }
 }
 
@@ -78,26 +95,89 @@ constexpr std::array<std::uint16_t, kSymbols> makeInitialSymbols()
     return s;
 }
 
+/// The input's bits, MSB first, up to 63 of them ready at a time.
+struct Bits {
+    const std::uint8_t* next; // the first byte not in `ready` yet
+    const std::uint8_t* end;
+    std::uint64_t ready = 0; // from its top bit down (under `count` there may be the next byte's already)
+    int count = 0;
+
+    /// At least 56 ready, or all there are.
+    void fill()
+    {
+        if (end - next >= 8) {
+            ready |= load(next) >> count;
+            next += (63 - count) >> 3;
+            count |= 56;
+            return;
+        }
+        for (; count < 56 && next != end; count += 8) {
+            ready |= std::uint64_t{*next++} << (56 - count);
+        }
+    }
+
+    /// The next n (0 to 32) of those ready.
+    std::uint32_t take(int n)
+    {
+        if (n > count) {
+            ended();
+        }
+        const std::uint64_t v = ready >> 1 >> (63 - n);
+        ready <<= n;
+        count -= n;
+        return static_cast<std::uint32_t>(v);
+    }
+
+    [[noreturn]] static void ended() { throw FormatError("nxz: compressed data ended early"); }
+
+    static std::uint64_t load(const std::uint8_t* p)
+    {
+        std::uint64_t v = 0;
+        std::memcpy(&v, p, sizeof(v));
+        if constexpr (std::endian::native == std::endian::little) {
+#ifdef _MSC_VER
+            v = _byteswap_uint64(v);
+#else
+            v = __builtin_bswap64(v);
+#endif
+        }
+        return v;
+    }
+};
+
 // The decoder: each symbol is a 4-bit class, then that class's bits give an index into
 // symbols_, which is kept sorted by how often each symbol has been seen (rebuilt on kRebuild).
 class Decoder {
 public:
     Decoder(std::span<const std::uint8_t> in, std::size_t size)
-        : in_(in)
+        : in_{in.data(), in.data() + in.size()}
+        , size_(size)
     {
-        // (Room set aside for what the input can plausibly hold, not for whatever size the caller
+        // (Room for what the input can plausibly hold, not for whatever size the caller
         // read from the data: a .nxz map's u32 or a bag index's says gigabytes in a few bytes.
         // More grows as it's decoded.)
-        out_.reserve(std::min<std::size_t>(size, in.size() * 16 + 65536));
+        out_.resize(std::min<std::size_t>(size, in.size() * 16 + 65536) + kSpare);
         std::copy(std::begin(kInitialClasses), std::end(kInitialClasses), classes_.begin());
     }
 
-    std::vector<std::uint8_t> run(std::size_t size)
+    std::vector<std::uint8_t> run()
     {
-        while (out_.size() < size) {
-            // Decode one symbol: class, then its index within the class's range.
-            const BitsOffset cls = classes_[bits(4)];
-            const std::uint32_t index = cls.offset + (cls.bits ? bits(cls.bits) : 0);
+        // (All in variables of its own: a byte written through `out` might be any member's.)
+        Bits in = in_;
+        std::uint8_t* out = out_.data();
+        std::size_t room = out_.size() - kSpare;
+        std::size_t at = 0;
+        while (at < size_) {
+            if (at >= room) {
+                out_.resize(std::min(size_, room * 2) + kSpare);
+                out = out_.data();
+                room = out_.size() - kSpare;
+            }
+            // Decode one symbol: class, then its index within the class's range. What's ready is enough
+            // for the longest: 4 + 24 bits, then a match's 8 + 3 + 15.
+            in.fill();
+            const BitsOffset cls = classes_[in.ready >> 60];
+            const std::uint32_t index = (in.take(4 + cls.bits) & ((1u << cls.bits) - 1)) + cls.offset;
             if (index >= kSymbols) {
                 throw FormatError("nxz: invalid symbol index");
             }
@@ -105,100 +185,103 @@ public:
             counts_[sym] = static_cast<std::int16_t>(counts_[sym] + 1);
 
             if (sym < 0x100) {
-                put(static_cast<std::uint8_t>(sym));
+                out[at++] = static_cast<std::uint8_t>(sym);
             } else if (sym == kRebuild) {
-                rebuild();
+                in = rebuild(in);
             } else if (sym == kEnd) {
                 // End of a chunk, not of the data: the decoder's caller (the .nxz reader and
                 // the like) calls again while input remains, with the model and window kept and the
                 // bit accumulator cleared, so the next chunk
                 // starts at the next unconsumed byte.
-                if (out_.size() >= size || pos_ >= in_.size()) {
+                in.next -= in.count / 8;
+                in.ready = 0;
+                in.count = 0;
+                if (in.next == in.end) {
                     break;
                 }
-                acc_ = 0;
-                count_ = 0;
             } else {
-                copyMatch(sym, size);
+                // Lengths start at 4: 0x100-0x107 add 0-7; 0x108-0x10F add kLengths' offset plus extra bits.
+                std::size_t length = 4;
+                if (sym < 0x108) {
+                    length += sym - 0x100;
+                } else {
+                    const BitsOffset l = kLengths[sym - 0x108];
+                    length += l.offset + in.take(l.bits);
+                }
+                // Distance: a 3-bit class, then (class bits + 9) bits added to the class's offset * 512.
+                const BitsOffset d = kDistances[in.take(3)];
+                const std::size_t distance = in.take(d.bits + 9) + d.offset * std::size_t{0x200};
+                if (at + length > size_) {
+                    throw FormatError("nxz: match runs past the expected size");
+                }
+                copyMatch(out, at, distance, length);
+                at += length;
             }
         }
-        if (out_.size() != size) {
+        if (at != size_) {
             throw FormatError("nxz: data ended before the expected size");
         }
+        out_.resize(size_);
         return std::move(out_);
     }
 
 private:
-    /// MSB-first bits from a 32-bit accumulator refilled a byte at a time.
-    std::uint32_t bits(int n)
-    {
-        while (count_ < n) {
-            if (pos_ >= in_.size()) {
-                throw FormatError("nxz: compressed data ended early");
-            }
-            acc_ |= std::uint32_t{in_[pos_++]} << (24 - count_);
-            count_ += 8;
-        }
-        const std::uint32_t v = acc_ >> (32 - n);
-        acc_ <<= n;
-        count_ -= n;
-        return v;
-    }
-
-    void put(std::uint8_t b)
-    {
-        out_.push_back(b);
-        // The window keeps the last 64 KiB written, for matches.
-        window_[wpos_++ % kWindow] = b;
-    }
-
     /// Re-sorts symbols by frequency (descending count, then index), halves the counts and
     /// reads new code classes as cumulative unary bit counts.
-    void rebuild()
+    Bits rebuild(Bits in)
     {
         resortSymbols(counts_, symbols_);
         int width = 0;
-        int offset = 0;
+        std::uint32_t offset = 0;
         // Each class's width is the previous one's plus the number of 0 bits before the next 1.
         for (auto& cls : classes_) {
-            while (bits(1) == 0) {
-                ++width;
+            for (;; ++width) {
+                if (in.count == 0) {
+                    in.fill();
+                }
+                if (in.take(1) != 0) {
+                    break;
+                }
             }
-            cls = {width, offset};
-            offset += 1 << width;
+            if (width > 24) {
+                cls = {0, kSymbols}; // (no data has one so wide: an invalid index)
+                continue;
+            }
+            cls = {width, static_cast<int>(offset)};
+            offset += 1u << width;
         }
+        return in;
     }
 
-    void copyMatch(std::uint16_t sym, std::size_t size)
+    /// `length` bytes at `at` as they are `distance` back: over themselves too, so a short one repeats
+    /// as in the game. What's further back than the start is the game's empty window: zeros; and
+    /// distance 0 is its byte about to be written over, a whole window back.
+    static void copyMatch(std::uint8_t* out, std::size_t at, std::size_t distance, std::size_t length)
     {
-        // Lengths start at 4: 0x100-0x107 add 0-7; 0x108-0x10F add kLengths' offset plus extra bits.
-        std::uint32_t length = 4;
-        if (sym < 0x108) {
-            length += sym - 0x100;
+        if (distance == 0) {
+            distance = kWindow;
+        }
+        const std::size_t end = at + length;
+        while (at < distance && at < end) {
+            out[at++] = 0;
+        }
+        if (distance >= 16) {
+            for (; at < end; at += 16) { // (a little past the end: kSpare)
+                std::memcpy(out + at, out + at - distance, 16);
+            }
         } else {
-            const BitsOffset l = kLengths[sym - 0x108];
-            length += l.offset + bits(l.bits);
-        }
-        // Distance: a 3-bit class, then (class bits + 9) bits added to the class's offset * 512.
-        const BitsOffset d = kDistances[bits(3)];
-        const std::uint32_t distance = bits(d.bits + 9) + d.offset * 0x200u;
-        if (out_.size() + length > size) {
-            throw FormatError("nxz: match runs past the expected size");
-        }
-        // Byte by byte, so overlapping matches repeat as in the game.
-        for (std::uint32_t i = 0; i < length; ++i) {
-            put(window_[(wpos_ - distance) % kWindow]);
+            for (; at < end; ++at) {
+                out[at] = out[at - distance];
+            }
         }
     }
 
-    std::span<const std::uint8_t> in_;
-    std::size_t pos_ = 0;
-    std::uint32_t acc_ = 0;
-    int count_ = 0;
+    // Room past the end for the longest match and what copyMatch writes over.
+    static constexpr std::size_t kSpare = 544;
 
+    Bits in_;
+    std::size_t size_;
     std::vector<std::uint8_t> out_;
-    std::array<std::uint8_t, kWindow> window_{};
-    std::uint32_t wpos_ = 0;
 
     std::array<std::uint16_t, kSymbols> symbols_ = makeInitialSymbols();
     std::array<std::int16_t, kSymbols> counts_{};
@@ -517,7 +600,7 @@ private:
 
 std::vector<std::uint8_t> nxzDecompress(std::span<const std::uint8_t> data, std::size_t size)
 {
-    return Decoder(data, size).run(size);
+    return Decoder(data, size).run();
 }
 
 std::vector<std::uint8_t> nxzCompress(std::span<const std::uint8_t> data)
