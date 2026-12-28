@@ -192,6 +192,9 @@ public:
     /// The halo round an image's blue parts (mana_glow.hpp), to be added over it where it's drawn: its offset and size
     /// are the image's with the halo's reach round them. Made from the game's own picture. Nullptr: there's none.
     const Sprite* manaHalo(std::int32_t imageIndex);
+    /// How far down the original picture, without its painted shadow, there's something of it: its lowest such row's lower
+    /// edge, from its top. 0: there's nothing.
+    float lowest(std::int32_t imageIndex);
     /// `at` given an image's decoded pixels, which aren't kept for it.
     void lookAt(std::int32_t imageIndex, const std::function<void(const nox::video::DecodedImage&)>& at);
 
@@ -557,6 +560,7 @@ private:
     bool checkPictures_ = false;                            ///< and its check: of each image once,
     std::map<std::filesystem::path, HdMasks> hdShadowMasks_; ///< by pack (setHdShadowMasks)
     std::vector<const HdMasks*> fileMasks_;                 ///< by pack_'s files: their masks, or null
+    std::unordered_map<std::int32_t, float> lowest_;         ///< lowest's answers
     std::unordered_map<std::int32_t, bool> samePicture_;    ///< whether it's the picture its mask is for
     std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< askWithoutShadow's on their way, when last asked for
     std::map<std::string, std::int32_t> namedIndex_;

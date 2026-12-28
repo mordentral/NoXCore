@@ -605,8 +605,29 @@ void SpriteCache::lookAt(std::int32_t imageIndex, const std::function<void(const
     }
 }
 
+float SpriteCache::lowest(std::int32_t imageIndex)
+{
+    imageIndex = originalImage(imageIndex);
+    if (imageIndex < 0) {
+        return 0;
+    }
+    const auto [it, fresh] = lowest_.try_emplace(imageIndex, 0.0f);
+    if (fresh) {
+        lookAt(shadowMask(imageIndex) ? imageIndex + kWithoutShadow : imageIndex, [&](const nox::video::DecodedImage& d) {
+            for (std::size_t i = d.rgba.size(); i >= 4; i -= 4) {
+                if (d.rgba[i - 1] > 127) {
+                    it->second = static_cast<float>((i / 4 - 1) / static_cast<std::size_t>(d.width) + 1);
+                    return;
+                }
+            }
+        });
+    }
+    return it->second;
+}
+
 void SpriteCache::setShadowMasks(std::unique_ptr<nox::video::ShadowPack> masks, bool checkPictures)
 {
+    lowest_.clear();
     shadowMasks_ = std::move(masks);
     checkPictures_ = checkPictures;
     samePicture_.clear();

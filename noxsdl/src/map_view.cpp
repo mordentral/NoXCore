@@ -7,6 +7,7 @@
 #include "cursor.hpp"
 #include "draw_scale.hpp"
 #include "effects_draw.hpp"
+#include "glow_lights.hpp"
 #include "light_occluders.hpp"
 #include "light_receivers.hpp"
 #include "mana_glow.hpp"
@@ -272,6 +273,7 @@ void MapView::setObjects(const nox::map::MapFile& map)
     creatures_.clear();
     objectIndex_.clear();
     lights_.clear();
+    unlitGlows_.clear();
     sounds_.clear();
     doors_.clear();
     loadObjects(map);
@@ -343,6 +345,8 @@ void MapView::loadObjects(const nox::map::MapFile& map)
 
         if (a->classes & nox::things::ObjectClass::Light) {
             addMapLight(*a, xfers[root.record], records[root.record].data.size(), clientLoaded);
+        } else if (glowsUnlit(*a)) {
+            unlitGlows_.push_back({header.x, header.y, header.extent});
         }
 
         const bool plate = a->drawFn == DrawFn::PressurePlate;
@@ -637,6 +641,20 @@ const std::vector<LightSource>& MapView::crystalLights() const
         crystalLights_ = crystalFloorLights(crystal);
     }
     return *crystalLights_;
+}
+
+const std::vector<LightSource>& MapView::lavaGlow() const
+{
+    if (!lavaGlow_) {
+        std::vector<SDL_FPoint> lava;
+        for (const Tile& t : tiles_) {
+            if (t.floor < things_.floors.size() && isLava(things_.floors[t.floor].name)) {
+                lava.push_back({t.x + kHalf, t.y + kHalf});
+            }
+        }
+        lavaGlow_ = lavaLights(lava);
+    }
+    return *lavaGlow_;
 }
 
 const Lamplight& MapView::lamplight() const
@@ -1037,6 +1055,7 @@ void MapView::setTile(int gx, int gy, const nox::map::FloorTile* tile)
     const auto it = tileIndex_.find(key);
     tileGridStale_ = true; // (tiles_ changes below)
     crystalLights_.reset();
+    lavaGlow_.reset();
     openSky_.reset();
     lamplight_.reset();
     // HD water's look over the tiles (once scanned): this place's water taken out, and put back
@@ -1362,7 +1381,7 @@ public:
         : light_(light), shadowed_(light && light->shadowed()), receivers_(view, view.things_, sprites, eyeX, eyeY)
     {
     }
-    /// Whether it's dynamic shadows' light.
+    /// Whether it's dynamic shadows' light, in which what can be picked up is lit as anything else.
     bool shadowed() const { return shadowed_; }
     /// The light at (x, y); none: full bright.
     Rgb at(float x, float y) const { return light_ ? light_->sample(x, y) : Rgb{255, 255, 255}; }
@@ -1719,6 +1738,10 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
             if (relief_) {
                 std::tie(stand_, standRight_) = Relief::wallStand(w.x, w.y, dir);
                 standSplit_ = w.x * kWallCell + 11.5f;
+                stand_.embers = things_.walls[w.material].name == "Volcano";
+                if (standRight_) {
+                    standRight_->embers = stand_.embers;
+                }
             }
             drawSprite(renderer, sprites, camera, *s, x, y, lightOnIt, columns.first, columns.second,
                        translucent ? 0x80 : 255, false, 1e9f, look, look ? sprites.indexOf(image.image) : -1);
@@ -1909,7 +1932,8 @@ void MapView::drawSceneThing(SDL_Renderer* renderer, const Camera& camera, Sprit
         objectReach_ = std::max({objectReach_, -x0, x0 + s->width, -y0, y0 + s->height});
         // A light source that's on is drawn full bright, not lit (a white light); one drawn into
         // the floor is lit with it.
-        const bool selfLit = frozen || ((o.art->classes & nox::things::ObjectClass::Light) && o.enabled);
+        // (Most that can be picked up is one, to be found by: dynamic shadows light it as anything else.)
+        const bool selfLit = frozen || ((o.art->classes & nox::things::ObjectClass::Light) && o.enabled && !(o.art->foundByWhite && light.shadowed()));
         const auto status = frozen ? std::nullopt : statusLight(buffs, static_cast<std::uint32_t>(std::max(time_, 0.0)), soloGame_);
         if (selfLit || status) {
             stand_ = {};
@@ -2282,6 +2306,13 @@ void MapView::drawFloor(SDL_Renderer* renderer, const Camera& screen, SpriteCach
     // water: the floor as sharp as the screen shows it, the same on every map.
     if (relief_) {
         relief_->begin();
+        tilesNear(screen.left() - kCell - 1, screen.top() - kCell - 1, screen.right() + 1, screen.bottom() + 1);
+        for (const std::uint32_t index : near_) {
+            const Tile& t = tiles_[index];
+            if (t.floor < things_.floors.size() && isLava(things_.floors[t.floor].name)) {
+                relief_->lava(t.x, t.y);
+            }
+        }
     }
     const bool water = prepareWater(renderer, sprites);
     const float kTexelsPerUnit = std::clamp(std::ceil(screen.zoom), 1.0f, 4.0f);

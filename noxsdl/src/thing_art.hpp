@@ -66,6 +66,8 @@ struct TypeArt {
     bool flicker = false;        ///< FLAGS has FLICKER
     /// Its light is only there for it to be found by: what can be picked up, but for the lamps (candles, lanterns, a burning torch).
     bool foundByGlow = false;
+    /// And that light is white: armour, weapons, amulets. (A potion's, a wand's, gold's has its own colour, as if it shone.)
+    bool foundByWhite = false;
     bool editorOnly = false;     ///< FLAGS has EDIT_VISIBLE: markers such as PlayerStart
     bool visibleEnable = false;  ///< CLASS has VISIBLE_ENABLE: told when it's turned on or off (drawn off: hiddenWhileOff)
     /// The DRAW and CLIENTUPDATE function names: effects.hpp runs the ones that make effects.

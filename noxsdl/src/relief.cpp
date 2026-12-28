@@ -10,10 +10,16 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
+#include <utility>
 
 namespace noxsdl {
 
 namespace {
+
+constexpr float kFoot = 2.0f; // how much a light on the floor (lava) lights a wall's foot more than its top
+/// How strong coloured light's own colour is.
+constexpr float kTint = 1.0f;
 
 /// The ways are smooth: a third of the screen's size does.
 constexpr int kWayDivisor = 3;
@@ -45,6 +51,7 @@ Relief::Relief(SDL_Renderer* renderer, GpuShaders& shaders)
     , wayShader_(shaders.make("light_way", ShaderId::light_way, 2, 1))
     , whoShader_(shaders.make("relief_who", ShaderId::relief_who, 1, 0))
     , edgeShader_(shaders.make("relief_edge", ShaderId::relief_edge, 4, 1))
+    , shineShader_(shaders.make("shine", ShaderId::shine, 8, 1))
 {
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
@@ -57,7 +64,7 @@ Relief::Relief(SDL_Renderer* renderer, GpuShaders& shaders)
 
 Relief::~Relief()
 {
-    for (SDL_GPURenderState* state : {state_, wayState_, whoState_, edgeState_}) {
+    for (SDL_GPURenderState* state : {state_, wayState_, whoState_, edgeState_, shineState_}) {
         SDL_DestroyGPURenderState(state);
     }
     for (SDL_GPUSampler* sampler : {sampler_, tableSampler_}) {
@@ -65,7 +72,7 @@ Relief::~Relief()
             SDL_ReleaseGPUSampler(device_, sampler);
         }
     }
-    for (SDL_Texture* t : {ways_[0], ways_[1], ways_[2], target_, who_}) {
+    for (SDL_Texture* t : {ways_[0], ways_[1], ways_[2], target_, who_, molten_, dyed_}) {
         if (t) {
             SDL_DestroyTexture(t);
         }
@@ -105,7 +112,8 @@ Relief::Stand Relief::standOf(const TypeArt* art, float x, float y, std::uint8_t
         }
     }
     if (art->hanging) {
-        return {}; // (flat on its wall)
+        // (Flat on its wall. A torch there is a light itself.)
+        return {art->classes & (nox::things::ObjectClass::Light | nox::things::ObjectClass::Fire) ? Kind::Flat : Kind::Hangs, x, y};
     }
     Stand stand{lying || art->below ? Kind::Lies : Kind::Stands, x, y};
     if (art->extentBox && (art->classes & nox::things::ObjectClass::Immobile)) {
@@ -120,7 +128,14 @@ void Relief::begin()
     drawn_.clear();
     things_.clear();
     boxes_.clear();
+    lava_.clear();
+    pieces_ = false;
     floor_ = {};
+}
+
+void Relief::lava(float x, float y)
+{
+    lava_.push_back({x, y});
 }
 
 std::uint32_t Relief::firstPiece(std::uint32_t thing)
@@ -150,7 +165,7 @@ void Relief::add(const Sprite& sprite, const SDL_FRect& src, const SDL_FRect& ds
                 if (meet(things_[other].stand, stand)) {
                     const std::uint32_t first = firstPiece(other);
                     things_[firstPiece(thing)].partOf = first;
-                    things_[first].pieces = true;
+                    things_[first].pieces = pieces_ = true;
                 }
             }
             boxes_.push_back(thing);
@@ -198,7 +213,7 @@ bool Relief::targets(SDL_Renderer* renderer, const Camera& camera, const BounceL
     if (state_ && edgeState_ && whoState_ && width_ == camera.viewWidth && height_ == camera.viewHeight) {
         return bounced_ == bounced || makeState();
     }
-    for (SDL_GPURenderState** state : {&state_, &whoState_, &edgeState_}) {
+    for (SDL_GPURenderState** state : {&state_, &whoState_, &edgeState_, &shineState_}) {
         SDL_DestroyGPURenderState(*state);
         *state = nullptr;
     }
@@ -217,9 +232,11 @@ bool Relief::targets(SDL_Renderer* renderer, const Camera& camera, const BounceL
             return false;
         }
     }
-    if (!renderTarget(renderer, target_, width_, height_, true) || !renderTarget(renderer, who_, width_, height_, false)) {
+    if (!renderTarget(renderer, target_, width_, height_, true) || !renderTarget(renderer, who_, width_, height_, false) ||
+        !renderTarget(renderer, molten_, ways_[0]->w, ways_[0]->h, false) || !renderTarget(renderer, dyed_, width_, height_, false)) {
         return false;
     }
+    moltenBare_ = false;
     SDL_GPURenderStateCreateInfo create{};
     create.fragment_shader = edgeShader_;
     create.num_sampler_bindings = static_cast<Sint32>(bindings.size());
@@ -254,6 +271,7 @@ bool Relief::ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light)
     small.viewHeight = (height_ + kWayDivisor - 1) / kWayDivisor;
     small.x = camera.left() + static_cast<float>(small.viewWidth) / (2 * small.zoom);
     small.y = camera.top() + static_cast<float>(small.viewHeight) / (2 * small.zoom);
+    small_ = small;
     for (std::size_t i = 0; i < ways_.size(); ++i) {
         SDL_SetRenderTarget(renderer, ways_[i]);
         SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 0);
@@ -282,10 +300,12 @@ void Relief::quad(const Camera& camera, float tw, float th, const SDL_FRect& who
     // how high over the floor it is; and what the picture's of with its alpha (relief.frag.hlsl, relief_who.frag.hlsl).
     // (The whole parts are even numbers, and what's added is kept off their ends: a corner's rounding changes none.)
     const Stand& stand = drawn.stand;
-    const float extra = stand.kind >= Kind::Rising ? std::max(std::floor(stand.x / kCell + 0.5f), 0.0f) : static_cast<float>(drawn.light);
+    const bool wall = stand.kind >= Kind::Rising && stand.kind != Kind::Hangs;
+    const float extra = (wall ? std::max(std::floor(stand.x / kCell + 0.5f), 0.0f) : static_cast<float>(drawn.light)) +
+                        (!who && drawn.sprite && drawn.sprite->tint ? 256.0f : 0.0f);
     const bool stands = stand.kind == Kind::Stands;
     const std::uint32_t first = stands ? firstPiece(drawn.thing) : 0;
-    const bool piece = !who && stands && things_[first].pieces;
+    const bool piece = !who && (stands ? things_[first].pieces : stand.embers); // (a wall's: that it has embers)
     const float what = 2 * (static_cast<float>(stand.kind) + (piece ? 8.0f : 0.0f) + 16 * extra) + kOff + drawn.alpha;
     const float number = stands ? static_cast<float>(first % 255 + 1) / 255 : 0; // (0 is nothing that stands)
     const float wide = 2 * std::round(whole.w) + kOff;
@@ -308,9 +328,10 @@ void Relief::quad(const Camera& camera, float tw, float th, const SDL_FRect& who
 }
 
 // The scene's pictures again, in its order, for relief or for which thing is where.
-void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, bool who)
+void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, SDL_GPURenderState* state, Part part)
 {
-    SDL_SetGPURenderState(renderer, who ? whoState_ : state_);
+    const bool who = state == whoState_;
+    SDL_SetGPURenderState(renderer, state);
     // (Those that come one after another from the same page in one go.)
     SDL_Texture* page = nullptr;
     float tw = 0;
@@ -340,22 +361,22 @@ void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, bool who)
         }
         quad(camera, tw, th, whole, from, dst, drawn, who);
     };
-    if (floor_.texture && !who) {
+    if (floor_.texture && !who && part != Part::Things) {
         Drawn drawn;
         drawn.stand.kind = Kind::Floor;
         put(floor_.texture, floor_.src, floor_.src, floor_.dst, drawn);
     }
-    for (const Drawn& d : drawn_) {
+    for (const Drawn& d : part == Part::Floor ? std::span<const Drawn>() : std::span<const Drawn>(drawn_)) {
         if (d.sprite->ready()) {
-            const SpritePart part = spritePart(renderer, *d.sprite, d.src, d.dst);
-            put(part.texture, part.whole, part.from, d.dst, d);
+            const SpritePart picture = spritePart(renderer, *d.sprite, d.src, d.dst);
+            put(picture.texture, picture.whole, picture.from, d.dst, d);
         }
     }
     drawPage();
     SDL_SetGPURenderState(renderer, nullptr);
 }
 
-void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce)
+void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce, SDL_Texture* seen, SpriteCache& sprites)
 {
     if ((drawn_.empty() && !floor_.texture) || !light.shadowed() || !targets(renderer, camera, bounce)) {
         return;
@@ -370,20 +391,26 @@ void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light,
     const float wide = static_cast<float>(ways_[0]->w * kWayDivisor) / camera.zoom;
     const float high = static_cast<float>(ways_[0]->h * kWayDivisor) / camera.zoom;
     const SDL_FRect given = bounced_ ? bounce->world() : SDL_FRect{0, 0, 0, 0};
-    const float shapes[16] = {camera.left(), camera.top(), wide, high, own[0], own[1], own[2], camera.zoom, kStrength[0], kStrength[1], kStrength[2], kStrength[3],
-                              given.x, given.y, given.w, given.h};
+    const float shapes[20] = {camera.left(), camera.top(), wide, high, own[0], own[1], own[2], camera.zoom, kStrength[0], kStrength[1], kStrength[2], kStrength[3],
+                              given.x, given.y, given.w, given.h, kFoot, 0, 0, 0};
     const float edges[8] = {wide, high, 0, 0, own[0], own[1], own[2], camera.zoom};
     SDL_SetGPURenderStateFragmentUniforms(state_, 0, shapes, sizeof(shapes));
     SDL_SetGPURenderStateFragmentUniforms(edgeState_, 0, edges, sizeof(edges));
-    // (Which thing is where first: the pieces of one are rounded as one.)
-    SDL_SetRenderTarget(renderer, who_);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-    SDL_RenderClear(renderer);
-    pictures(renderer, camera, true);
+    // (Which thing is where first: the pieces of one are rounded as one. Without the edges only they look at it.)
+    if (shapes_ || pieces_) {
+        SDL_SetRenderTarget(renderer, who_);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+        SDL_RenderClear(renderer);
+        pictures(renderer, camera, whoState_);
+    }
+    if (!shapes_) {
+        shine(renderer, camera, light, previous, seen, sprites);
+        return;
+    }
     SDL_SetRenderTarget(renderer, target_);
     SDL_SetRenderDrawColorFloat(renderer, 0.5f, 0.5f, 0.5f, 1); // (as it is: the scene is multiplied by twice this)
     SDL_RenderClear(renderer);
-    pictures(renderer, camera, false);
+    pictures(renderer, camera, state_);
     SDL_SetRenderTarget(renderer, previous);
     drawOver(renderer, target_, twiceMultiplied());
     // The edges, worked out once and put on twice: as light on the thing's own colours, and a little as it is (screened,
@@ -399,6 +426,86 @@ void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light,
     SDL_SetTextureColorModFloat(target_, kPlainEdge, kPlainEdge, kPlainEdge);
     drawOver(renderer, target_, screened());
     SDL_SetTextureColorModFloat(target_, 1, 1, 1);
+    shine(renderer, camera, light, previous, seen, sprites);
+}
+
+void Relief::shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light, SDL_Texture* scene, SDL_Texture* seen, SpriteCache& sprites)
+{
+    const bool molten = !lava_.empty() || std::ranges::any_of(drawn_, [](const Drawn& d) { return d.stand.embers; });
+    SDL_GPUTexture* const sum = gpuTexture(light.summed());
+    if (shineShader_ && sum && (!shineState_ || shineSum_ != sum)) {
+        const std::array<SDL_Texture*, 7> textures{ways_[0], ways_[1], ways_[2], molten_, who_, light.summed(), dyed_};
+        std::array<SDL_GPUTextureSamplerBinding, 7> bindings{};
+        for (std::size_t i = 0; i < bindings.size(); ++i) {
+            bindings[i] = {gpuTexture(textures[i]), sampler_};
+        }
+        SDL_GPURenderStateCreateInfo create{};
+        create.fragment_shader = shineShader_;
+        create.num_sampler_bindings = static_cast<Sint32>(bindings.size());
+        create.sampler_bindings = bindings.data();
+        SDL_DestroyGPURenderState(shineState_);
+        shineState_ = SDL_CreateGPURenderState(renderer, &create);
+        shineSum_ = sum;
+    }
+    if (!shineState_ || !sum) {
+        SDL_SetRenderTarget(renderer, scene);
+        return;
+    }
+    if (!lava_.empty() || !moltenBare_) {
+        moltenBare_ = lava_.empty();
+        SDL_SetRenderTarget(renderer, molten_);
+        SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 0);
+        SDL_RenderClear(renderer);
+        vertices_.clear();
+        indices_.clear();
+        constexpr float kHalf = 23; // half a tile's diamond
+        for (const SDL_FPoint& t : lava_) {
+            const float x = (t.x + kHalf - small_.left()) * small_.zoom;
+            const float y = (t.y + kHalf - small_.top()) * small_.zoom;
+            const float r = kHalf * small_.zoom;
+            const int first = static_cast<int>(vertices_.size());
+            for (const SDL_FPoint& p : {SDL_FPoint{x, y - r}, SDL_FPoint{x + r, y}, SDL_FPoint{x, y + r}, SDL_FPoint{x - r, y}}) {
+                vertices_.push_back({p, {1, 0, 0, 1}, {0, 0}});
+            }
+            for (const int i : {0, 1, 2, 0, 2, 3}) {
+                indices_.push_back(first + i);
+            }
+        }
+        if (!indices_.empty()) {
+            SDL_RenderGeometry(renderer, nullptr, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(), static_cast<int>(indices_.size()));
+        }
+        vertices_.clear();
+        indices_.clear();
+    }
+    bool dyed = false; // (nothing looks at it where there's none)
+    for (const Drawn& d : drawn_) {
+        if (d.sprite->tint && d.stand.kind != Kind::Flat) {
+            if (!std::exchange(dyed, true)) {
+                SDL_SetRenderTarget(renderer, dyed_);
+                SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 0);
+                SDL_RenderClear(renderer);
+            }
+            SDL_SetTextureAlphaModFloat(d.sprite->texture, d.alpha);
+            sprites.render(*d.sprite, &d.src, d.dst);
+            SDL_SetTextureAlphaModFloat(d.sprite->texture, 1);
+        }
+    }
+    const Rgb ambient = light.ambient();
+    const float how[12] = {camera.left(), camera.top(), static_cast<float>(ways_[0]->w * kWayDivisor) / camera.zoom, static_cast<float>(ways_[0]->h * kWayDivisor) / camera.zoom,
+                           static_cast<float>(ambient[0]) / 255, static_cast<float>(ambient[1]) / 255, static_cast<float>(ambient[2]) / 255, camera.zoom,
+                           kTint, molten ? 1.0f : 0.0f, 0, 0};
+    SDL_SetGPURenderStateFragmentUniforms(shineState_, 0, how, sizeof(how));
+    SDL_SetRenderTarget(renderer, target_);
+    SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 1);
+    SDL_RenderClear(renderer);
+    // The floor's first, and none of it where the floor isn't seen: what's added would show in the dark.
+    pictures(renderer, camera, shineState_, Part::Floor);
+    if (seen) {
+        drawOver(renderer, seen, SDL_BLENDMODE_MUL);
+    }
+    pictures(renderer, camera, shineState_, Part::Things);
+    SDL_SetRenderTarget(renderer, scene);
+    drawOver(renderer, target_, screened());
 }
 
 } // namespace noxsdl

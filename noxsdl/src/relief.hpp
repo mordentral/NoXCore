@@ -31,20 +31,22 @@ namespace noxsdl {
 
 class GpuShaders;
 struct Sprite;
+class SpriteCache;
 struct TypeArt;
 
 class Relief {
 public:
     /// What a picture is of, as its light goes. (relief.frag.hlsl's numbers.)
-    enum class Kind { Flat, Stands, Lies, Floor, Rising, Falling, Facing };
+    enum class Kind { Flat, Stands, Lies, Floor, Rising, Falling, Facing, Hangs };
     /// How a picture stands: the line on the floor it stands on, through (x, y), `slope` down for each unit across.
     /// `Rising` and `Falling` are walls: / and \ on the screen.
     struct Stand {
-        Kind kind = Kind::Flat; ///< (Flat: lit by itself, no relief)
+        Kind kind = Kind::Flat; ///< (Flat: lit by itself, no relief; Hangs, on a wall: nor that, but coloured light)
         float x = 0, y = 0, slope = 0;
         /// A fixed thing's box: half its sides, along (1, 1) and (-1, 1). 0: it has none, or it moves. Where two meet
         /// they're pieces of one thing (a bar's counter, a row of bookcases), with no edge between them.
         float halfWide = 0, halfHigh = 0;
+        bool embers = false; ///< a wall with molten rock in its cracks, which is as bright in the dark
         bool operator==(const Stand&) const = default;
     };
 
@@ -59,6 +61,11 @@ public:
     Relief(const Relief&) = delete;
     Relief& operator=(const Relief&) = delete;
 
+    /// Whether relief itself is drawn (light_looks.hpp), or only coloured light and molten rock (shine.frag.hlsl).
+    void setShapes(bool on) { shapes_ = on; }
+    /// After begin: the tile whose top left corner is (x, y) is lava.
+    void lava(float x, float y);
+
     /// A new frame: nothing noted.
     void begin();
     /// The floor as it was drawn, unlit.
@@ -69,7 +76,9 @@ public:
              float split, const Camera& camera);
     /// Over the scene as it's drawn so far.
     /// (`bounce`: the bounced light, for the things and walls; null: none.)
-    void draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce);
+    /// `seen`: the sight mask over the floor (SightMap::mask), which hides what's added to it too; null: all's seen.
+    /// `sprites`: whose pictures they are.
+    void draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce, SDL_Texture* seen, SpriteCache& sprites);
 
 private:
     struct Drawn {
@@ -89,7 +98,10 @@ private:
     std::uint32_t firstPiece(std::uint32_t thing);
     bool targets(SDL_Renderer* renderer, const Camera& camera, const BounceLight* bounce);
     bool ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light);
-    void pictures(SDL_Renderer* renderer, const Camera& camera, bool who);
+    enum class Part { All, Floor, Things };
+    void pictures(SDL_Renderer* renderer, const Camera& camera, SDL_GPURenderState* state, Part part = Part::All);
+    /// Coloured light in its own colour, and that of lava and the embers in walls, over the scene.
+    void shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light, SDL_Texture* scene, SDL_Texture* seen, SpriteCache& sprites);
     /// One's corners into vertices_, its page `tw` x `th`.
     void quad(const Camera& camera, float tw, float th, const SDL_FRect& whole, const SDL_FRect& from, const SDL_FRect& dst, const Drawn& drawn, bool who);
 
@@ -104,6 +116,14 @@ private:
     SDL_GPURenderState* wayState_ = nullptr;
     SDL_GPURenderState* whoState_ = nullptr;
     SDL_GPURenderState* edgeState_ = nullptr;
+    SDL_GPUShader* shineShader_ = nullptr;
+    SDL_GPURenderState* shineState_ = nullptr;
+    SDL_GPUTexture* shineSum_ = nullptr; ///< the lights' sum it was made with
+    bool shapes_ = true;
+    SDL_Texture* molten_ = nullptr; ///< where the floor is lava
+    SDL_Texture* dyed_ = nullptr;   ///< the pictures coloured as they're drawn (Sprite::tint), in their colours: on their pages they're grey
+    std::vector<SDL_FPoint> lava_; ///< the lava's tiles in view, by their top left corners
+    Camera small_; ///< the camera ways_ are drawn with
     std::uint64_t wayTable_ = 0;                   ///< which shadow table wayState_ was made with (LightMap::shadowTableMade)
     std::array<SDL_Texture*, 3> ways_{};           ///< the light, and that times its way across and down
     SDL_Texture* target_ = nullptr;
@@ -115,6 +135,8 @@ private:
     std::vector<int> indices_;
     std::vector<Thing> things_;
     std::vector<std::uint32_t> boxes_; ///< those of them with a box
+    bool pieces_ = false;   ///< some thing has more pieces than one
+    bool moltenBare_ = false; ///< there's nothing in molten_
     struct {
         SDL_Texture* texture = nullptr;
         SDL_FRect src{}, dst{};

@@ -60,7 +60,8 @@ void ContactShade::draw(SDL_Renderer* renderer, const Camera& camera, std::span<
     }
     for (const lightshadow::Caster* c : things) {
         const float dark = c->foot < 0 ? 0 : kThingDark * light.footShade(*c).round;
-        if (!(dark > 0)) {
+        // (What throws its outline has its shade from that: SkyLight::gatherFeet.)
+        if (!(dark > 0) || c->outline >= 0) {
             continue;
         }
         // The bigger a thing is, the further it goes.

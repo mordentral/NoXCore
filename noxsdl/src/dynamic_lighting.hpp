@@ -93,7 +93,7 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
 /// Once a frame, with the line of sight worked out (null: all's seen) and before the scene's sorted: the patches under
 /// what casts a shadow go into it (`extra`).
 void beginDynamicLighting(App& app, const std::set<std::uint32_t>& liveCodes, const SightMap* sight, std::vector<MapView::SceneSprite>& extra);
-void drawRelief(App& app);
+void drawRelief(App& app, const SightMap* sight);
 /// `light` null: no lighting. `weather` null: none is ever drawn.
 void drawAir(App& app, LightMap* light, const SightMap* sight, WeatherFx* weather);
 

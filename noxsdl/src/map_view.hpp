@@ -585,6 +585,15 @@ public:
 
     /// With dynamic shadows: the lights of its floor's crystal tiles (mana_glow.hpp).
     const std::vector<LightSource>& crystalLights() const;
+    /// Those of its lava (lavaLights), likewise.
+    const std::vector<LightSource>& lavaGlow() const;
+    /// The monster generators it places that have no light in the game (glowsUnlit), as the map has them: in a live game
+    /// the server sends them.
+    struct Unlit {
+        float x = 0, y = 0;
+        std::uint32_t extent = 0;
+    };
+    const std::vector<Unlit>& unlitGlows() const { return unlitGlows_; }
     /// And where it's under the open sky (outdoors.hpp), with another serial each time it's worked out.
     const std::vector<std::uint8_t>& openSky() const;
     std::uint64_t openSkySerial() const { return openSkySerial_; }
@@ -776,6 +785,8 @@ private:
     mutable PointGrid tileGrid_;
     mutable bool tileGridStale_ = true;
     mutable std::optional<std::vector<LightSource>> crystalLights_; ///< crystalLights, till a tile changes
+    mutable std::optional<std::vector<LightSource>> lavaGlow_;      ///< lavaGlow, likewise
+    std::vector<Unlit> unlitGlows_;
     mutable std::optional<std::vector<std::uint8_t>> openSky_;      ///< openSky, likewise
     mutable std::uint64_t openSkySerial_ = 0;
     mutable std::optional<Lamplight> lamplight_; ///< lamplight, likewise

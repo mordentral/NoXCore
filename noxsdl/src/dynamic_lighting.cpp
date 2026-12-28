@@ -48,7 +48,10 @@ void DynamicLighting::keepLooks(App& app, bool on)
         }
     };
     keep(contactShade, on && looks.contact, white_);
-    keep(relief, on && looks.relief);
+    keep(relief, on); // (coloured light and molten rock are part of it)
+    if (relief) {
+        relief->setShapes(looks.relief);
+    }
     keep(bounceLight, on && looks.bounce);
     keep(groundMist, on && looks.mist);
     keep(sun, on && looks.sun);
@@ -158,7 +161,7 @@ void buildShadows(App& app, const std::set<std::uint32_t>& liveCodes, const Sigh
     ShadowOutlines& outlines = app.dynamic.outlines;
     occluders.gather(app, liveCodes, sight, area);
     app.light.buildShadows(occluders.walls(), occluders.casters(), &outlines, occluders.highWalls());
-    outlines.draw(app.renderer, app.light.outlineAtlas());
+    outlines.draw(app.renderer, app.light.outlineAtlas(), app.light.shadowTableMade());
     if (!contact) {
         return;
     }
@@ -193,11 +196,11 @@ void beginDynamicLighting(App& app, const std::set<std::uint32_t>& liveCodes, co
     app.view->setRelief(on ? d.relief.get() : nullptr);
 }
 
-void drawRelief(App& app)
+void drawRelief(App& app, const SightMap* sight)
 {
     DynamicLighting& d = app.dynamic;
     if (d.relief && dynamicShadowsOn(app)) {
-        d.relief->draw(app.renderer, app.camera, app.light, d.bounceLight.get());
+        d.relief->draw(app.renderer, app.camera, app.light, d.bounceLight.get(), sight ? sight->mask() : nullptr, *app.sprites);
     }
 }
 
