@@ -25,6 +25,7 @@
 #include "game_box.hpp"
 #include "gpu_atlas.hpp"
 #include "image_decoder.hpp"
+#include "image_map.hpp"
 #include "in_between.hpp"
 #include "thing_art.hpp"
 
@@ -101,9 +102,9 @@ struct Sprite {
     /// one is kept and tried again next frame).
     std::uint64_t gpuBatch = 0;
     /// A BC7 material sprite's material bytes: on a page of their own (at `labels`, its mips'
-    /// at theirs), which the material shader reads through the page's render state (2D) or
+    /// at theirs), which the material shader reads through the page's render states (2D) or
     /// texture (the 3D view). Unset, a material sprite has them beside its image.
-    SDL_GPURenderState* labelState = nullptr;
+    StateRing* labelState = nullptr;
     SDL_GPUTexture* labelTexture = nullptr;
     SDL_FRect labels{};
 
@@ -201,9 +202,9 @@ public:
     /// The GPU renderer's material shader (GpuShaders::material), or nullptr to shade on the CPU;
     /// `split` the one for BC7 images, their material bytes in a texture of their own
     /// (GpuShaders::materialSplit; null: BC7 material images go up as RGBA). Before setPack.
-    void setMaterialShader(SDL_GPURenderState* state, SDL_GPUShader* split = nullptr)
+    void setMaterialShader(StateRing* states, SDL_GPUShader* split = nullptr)
     {
-        materialState_ = state;
+        materialState_ = states;
         splitShader_ = split;
     }
     /// Draws a sprite (its whole image when `src` is null), through the material shader if it
@@ -283,6 +284,19 @@ public:
     };
     /// The composite a hint still stands for; null when it has to be asked for by its key.
     const Sprite* compositeAt(const CompositeHint& hint);
+    /// While there's one of these, all that's asked for counts as used at the time it was made: a frame asks for
+    /// thousands of images, and asking the clock for each takes longer than finding it.
+    class OneLook {
+    public:
+        explicit OneLook(SpriteCache& sprites) : sprites_(sprites), was_(std::exchange(sprites.lookMs_, SDL_GetTicks())) {}
+        ~OneLook() { sprites_.lookMs_ = was_; }
+        OneLook(const OneLook&) = delete;
+        OneLook& operator=(const OneLook&) = delete;
+
+    private:
+        SpriteCache& sprites_;
+        std::uint64_t was_;
+    };
     /// A texture built by the caller from RGBA pixels, cached under `key` (e.g. an edged tile).
     /// `pin`: one of the map's own (an HD floor tile), kept till the next map while the map's
     /// share of the preload cap lasts. `hint` (if given, kept with `key`): where it was last found.
@@ -353,7 +367,7 @@ public:
     std::size_t bagImages() const { return bag_.images().size(); }
     /// Whether get(index) would hand out what's made already (nothing read or made), and the same
     /// for composite(key): MapView's make budget (setFloorMakeBudget) skips what isn't.
-    bool cached(std::int32_t index) const { return sprites_.contains(index); }
+    bool cached(std::int32_t index) { return sprites_.look(index) != nullptr; }
     bool cachedComposite(const std::string& key) const { return composites_.contains(key); }
     /// video.bag's images the pack holds in HD (not floor tiles or edges), by index.
     std::vector<std::int32_t> hdImages() const;
@@ -372,6 +386,9 @@ public:
     void endFrame(std::uint64_t nowMs);
     /// Texture memory held: atlas pages and the textures of their own, in bytes.
     std::size_t textureBytes() const;
+    /// Another number once any texture has been let go (never the same in two caches). While it's the same, a sprite's
+    /// texture and its place there tell its pixels: a page is only ever added to till it goes whole.
+    std::uint64_t texturesLetGo() const { return texturesLetGo_; }
     /// Images made into textures so far (first uses and remakes after a let-go: --frame-stats).
     std::size_t made() const { return made_; }
     /// Images read and made in the frame that wanted them (no SD stand-in), the time that took,
@@ -531,6 +548,7 @@ private:
                                      float offsetY);
     /// Marks an entry (and its page) used now.
     void touch(Entry& entry);
+    std::uint64_t lookMs_ = 0; ///< OneLook's time (0: none, the clock is asked)
     /// An entry handed out: nullptr if it couldn't be made, else touched, a stand-in asking again
     /// for its HD image (`job`).
     const Sprite* serve(Entry& entry, const DecodeJob& job);
@@ -542,7 +560,7 @@ private:
     SDL_Renderer* renderer_;
     nox::video::VideoBag& bag_;
     std::shared_ptr<nox::video::VideoBag> modImages_; ///< (level 18: segments keyed kModSegment | its number)
-    std::map<std::int32_t, Entry> sprites_;
+    ImageMap<Entry> sprites_;
     std::map<std::pair<std::int32_t, std::uint32_t>, Entry> mono_; ///< (image, 0xRRGGBB)
     std::map<std::int32_t, std::optional<nox::video::DecodedImage>> decoded_;
     std::map<std::string, Entry> composites_; ///< composite()'s (floor tiles) and the CPU's tints
@@ -551,6 +569,7 @@ private:
     /// forgotten. compositesLetGo() after any erase from composites_ but of an entry just made.
     std::uint64_t compositeEpoch_ = 0;
     void compositesLetGo();
+    std::uint64_t texturesLetGo_ = 0;
     /// The image and the seven colours of a tint (the CPU's in composites_, the shader's in
     /// shaderTints_), its key there.
     using TintKey = std::pair<std::int32_t, MaterialColours>;
@@ -565,7 +584,7 @@ private:
     std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< askWithoutShadow's on their way, when last asked for
     std::map<std::string, std::int32_t> namedIndex_;
     std::map<std::string, std::optional<std::int32_t>> packNamed_; ///< packNamed()'s slots by name
-    SDL_GPURenderState* materialState_ = nullptr;
+    StateRing* materialState_ = nullptr;
     SDL_GPUShader* splitShader_ = nullptr;
     SDL_GPURenderState* pendingState_ = nullptr; ///< setPendingShader
     std::unique_ptr<nox::video::ImagePackReader> pack_;
@@ -591,7 +610,7 @@ private:
     LoadStats loadStats_;
     std::map<std::int32_t, TilePixels> hdTiles_; ///< hdTile()'s, by image
     int hdLoaded_ = 0; ///< upscaled images made into textures (the first few are logged)
-    std::map<std::int32_t, Entry> materials_; ///< image + material bytes side by side, by image
+    ImageMap<Entry> materials_; ///< image + material bytes side by side, by image
     /// The shader-tinted sprites (by image and colours), sharing their image's materials_ entry.
     std::map<TintKey, std::pair<std::int32_t, Sprite>> shaderTints_;
     std::vector<Page> pages_;

@@ -11,6 +11,10 @@ namespace noxsdl {
 /// replaces what it's drawn over.
 bool renderTarget(SDL_Renderer* renderer, SDL_Texture*& texture, int w, int h, bool precise);
 
+/// Whether what's drawn into a texture stays there from frame to frame: on SDL's GPU renderer. (Others may lose it,
+/// SDL_EVENT_RENDER_TARGETS_RESET.)
+bool keepsTargets(SDL_Renderer* renderer);
+
 /// A texture's blend mode for as long as this lives; then it has its own again.
 class BlendAs {
 public:

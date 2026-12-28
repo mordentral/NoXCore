@@ -25,7 +25,7 @@ namespace noxsdl {
 
 namespace {
 
-constexpr std::size_t kSegmentCache = 32;
+constexpr std::size_t kSegmentCache = 128; // (4 MB at most: one unpacks to 32 KB)
 
 // The atlas pages small images share: Direct3D 12 places every texture on 64 KB, so a 40 x 60
 // frame (9 KB) alone costs 64 KB, and a fight's thousands of frames most of a gigabyte. Each
@@ -205,8 +205,9 @@ SpritePart spritePart(SDL_Renderer* renderer, const Sprite& sprite, const SDL_FR
 
 namespace {
 
-/// The last composites' epoch any cache took (SpriteCache::compositeEpoch_).
+/// The last composites' epoch any cache took (SpriteCache::compositeEpoch_), and the last texturesLetGo_.
 std::uint64_t lastCompositeEpoch = 0;
+std::uint64_t lastLetGo = 0;
 
 } // namespace
 
@@ -214,6 +215,7 @@ SpriteCache::SpriteCache(SDL_Renderer* renderer, nox::video::VideoBag& bag)
     : renderer_(renderer)
     , bag_(bag)
     , compositeEpoch_(++lastCompositeEpoch)
+    , texturesLetGo_(++lastLetGo)
 {
 }
 
@@ -238,6 +240,7 @@ void SpriteCache::release(Entry& entry)
             SDL_DestroyTexture(l.texture);
         }
         ownBytes_ -= std::min(ownBytes_, entry.bytes);
+        texturesLetGo_ = ++lastLetGo;
     }
     entry.sprite.reset();
 }
@@ -266,6 +269,7 @@ void SpriteCache::clear()
     if (atlas_) {
         atlas_->clear();
     }
+    texturesLetGo_ = ++lastLetGo;
     openPage_ = -1;
     openPinnedPage_ = -1;
     ownBytes_ = 0;
@@ -301,7 +305,7 @@ void SpriteCache::clear()
 
 void SpriteCache::touch(Entry& entry)
 {
-    entry.usedMs = SDL_GetTicks();
+    entry.usedMs = lookMs_ != 0 ? lookMs_ : SDL_GetTicks();
     if (entry.page >= 0) {
         pages_[static_cast<std::size_t>(entry.page)].usedMs = entry.usedMs;
     }
@@ -316,16 +320,17 @@ void SpriteCache::touch(Entry& entry)
 void SpriteCache::dropGpuPage(int page)
 {
     const auto onPage = [page](const auto& kv) { return kv.second.gpuPage == page || kv.second.labelPage == page; };
-    std::erase_if(sprites_, onPage);
+    erase_if(sprites_, onPage);
     std::set<std::int32_t> gone;
     for (const auto& [index, e] : materials_) {
         if (e.gpuPage == page || e.labelPage == page) {
             gone.insert(index);
         }
     }
-    std::erase_if(materials_, onPage);
+    erase_if(materials_, onPage);
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     atlas_->release(page);
+    texturesLetGo_ = ++lastLetGo;
 }
 
 void SpriteCache::repinGpuPages()
@@ -374,7 +379,7 @@ std::string SpriteCache::textureSummary() const
 void SpriteCache::dropPage(int page)
 {
     const auto onPage = [page](const auto& kv) { return kv.second.page == page; };
-    std::erase_if(sprites_, onPage);
+    erase_if(sprites_, onPage);
     std::erase_if(mono_, onPage);
     if (std::erase_if(composites_, onPage) != 0) {
         compositesLetGo();
@@ -385,10 +390,11 @@ void SpriteCache::dropPage(int page)
             gone.insert(index);
         }
     }
-    std::erase_if(materials_, onPage);
+    erase_if(materials_, onPage);
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     Page& p = pages_[static_cast<std::size_t>(page)];
     SDL_DestroyTexture(p.texture);
+    texturesLetGo_ = ++lastLetGo;
     p = Page{};
     if (openPage_ == page) {
         openPage_ = -1;
@@ -727,14 +733,16 @@ std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
     // An HD one here and now, as any other: with its shadow meanwhile it would flash black the first
     // time it's drawn. One that couldn't be made stays the image it is.
     const bool material = tinted && materialState_ && (hd->planes & nox::video::kPlaneMaterial);
-    const auto [it, fresh] = (material ? materials_ : sprites_).try_emplace(without);
-    if (fresh) {
+    auto& images = material ? materials_ : sprites_;
+    Entry* e = images.look(without);
+    if (!e) {
+        e = &images.try_emplace(without).first->second;
         const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, without);
         withoutAskedMs_.erase(job.key());
-        it->second = makeNow(job);
-        touch(it->second);
+        *e = makeNow(job);
+        touch(*e);
     }
-    return it->second.sprite ? without : imageIndex;
+    return e->sprite ? without : imageIndex;
 }
 
 bool SpriteCache::askWithoutShadow(std::int32_t imageIndex, bool material)
@@ -1634,7 +1642,8 @@ void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
     // holds a sprite of the game's (a window's, the HUD's) holds it still.
     const auto modImage = [](std::int32_t index) { return originalImage(index) >= nox::things::kModImageBase; };
     const auto drop = [&](auto& map, const auto& indexOfKey) {
-        std::erase_if(map, [&](auto& kv) {
+        using std::erase_if;
+        erase_if(map, [&](auto& kv) {
             if (!modImage(indexOfKey(kv.first))) {
                 return false;
             }
@@ -1915,19 +1924,18 @@ const nox::video::DecodedImage* SpriteCache::decoded(std::int32_t imageIndex)
 
 const Sprite* SpriteCache::get(std::int32_t imageIndex)
 {
-    auto [it, created] = sprites_.try_emplace(imageIndex);
-    Entry& e = it->second;
-    if (!created) {
+    if (Entry* const made = sprites_.look(imageIndex)) {
         // (Made before: its decode job only wanted for a stand-in's ask.)
-        if (!e.sprite) {
+        if (!made->sprite) {
             return nullptr;
         }
-        if (e.placeholder) {
-            ask(e, jobFor(DecodeKind::Plain, imageIndex));
+        if (made->placeholder) {
+            ask(*made, jobFor(DecodeKind::Plain, imageIndex));
         }
-        touch(e);
-        return &*e.sprite;
+        touch(*made);
+        return &*made->sprite;
     }
+    Entry& e = sprites_.try_emplace(imageIndex).first->second;
     const DecodeJob job = jobFor(DecodeKind::Plain, imageIndex);
     {
         // Upscaled in the pack: its pack pixels in a texture of its own (not on a page), with
@@ -2299,9 +2307,9 @@ void SpriteCache::render(const Sprite& sprite, const SDL_FRect* src, const SDL_F
         return;
     }
     // A BC7 sprite's material bytes on a page of their own: the split shader through that page's
-    // render state; without one (it couldn't be made), as it is.
-    SDL_GPURenderState* const state = sprite.labelTexture ? sprite.labelState : materialState_;
-    if (!state) {
+    // render states; without them (they couldn't be made), as it is.
+    StateRing* const states = sprite.labelTexture ? sprite.labelState : materialState_;
+    if (!states) {
         drawSprite(renderer_, sprite, src, dst);
         return;
     }
@@ -2367,6 +2375,7 @@ void SpriteCache::render(const Sprite& sprite, const SDL_FRect* src, const SDL_F
     // (material.frag.hlsl's cbuffer is the first three: it's given just those.)
     const auto size = static_cast<Uint32>(sprite.labelTexture ? sizeof(uniforms) : offsetof(decltype(uniforms), labels));
     SDL_SetTextureScaleMode(texture, mode);
+    SDL_GPURenderState* const state = states->next();
     SDL_SetGPURenderStateFragmentUniforms(state, 0, &uniforms, size);
     SDL_SetGPURenderState(renderer_, state);
     SDL_RenderTexture(renderer_, texture, &from, &dst);
@@ -2455,11 +2464,9 @@ const Sprite* SpriteCache::compositeLater(const std::string& key, int width, int
 bool SpriteCache::awaitAsked(std::uint64_t maxMs)
 {
     // What's still on its way of what was asked for (the rest came meanwhile).
-    const auto outstanding = [&] {
-        std::erase_if(askedTiles_, [&](std::int32_t index) { return !tilePending_.contains(index); });
-        std::erase_if(askedComposites_, [&](const std::string& key) { return composites_.contains(key); });
-        return !askedTiles_.empty() || !askedComposites_.empty();
-    };
+    std::erase_if(askedTiles_, [&](std::int32_t index) { return !tilePending_.contains(index); });
+    std::erase_if(askedComposites_, [&](const std::string& key) { return composites_.contains(key); });
+    const auto outstanding = [&] { return !askedTiles_.empty() || !askedComposites_.empty(); };
     if (!decoder_ || !outstanding()) {
         askedTiles_.clear();
         askedComposites_.clear();
@@ -2483,7 +2490,15 @@ bool SpriteCache::awaitAsked(std::uint64_t maxMs)
         }
         ++taken;
         workMs += r.decodeMs;
+        const std::int32_t index = r.job.index;
+        const std::string key = r.job.cacheKey;
         install(std::move(r));
+        if (!tilePending_.contains(index)) {
+            askedTiles_.erase(index);
+        }
+        if (composites_.contains(key)) {
+            askedComposites_.erase(key);
+        }
     }
     askedTiles_.clear();
     askedComposites_.clear();

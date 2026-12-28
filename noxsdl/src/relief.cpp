@@ -1,5 +1,6 @@
 #include "relief.hpp"
 
+#include "draw_once.hpp"
 #include "gpu_shaders.hpp"
 #include "render_target.hpp"
 #include "sprite_cache.hpp"
@@ -61,6 +62,11 @@ Relief::Relief(SDL_Renderer* renderer, GpuShaders& shaders)
     tableSampler_ = device_ ? SDL_CreateGPUSampler(device_, &sampler) : nullptr;
     sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
     sampler_ = device_ ? SDL_CreateGPUSampler(device_, &sampler) : nullptr;
+    // (What coloured light and lava are drawn with, now and not when they first come into view: shine's shader takes
+    // the longest of all.)
+    drawOnce(renderer, wayShader_, sampler_, 1);
+    drawOnce(renderer, whoShader_, sampler_, 0);
+    drawOnce(renderer, shineShader_, sampler_, 7);
 }
 
 Relief::~Relief()

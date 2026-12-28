@@ -70,12 +70,6 @@ Blowfish::Blowfish(std::span<const std::uint8_t> key)
     }
 }
 
-// The round function: four S-box look-ups, one per byte of x.
-std::uint32_t Blowfish::f(std::uint32_t x) const noexcept
-{
-    return ((s_[0][x >> 24] + s_[1][(x >> 16) & 0xFF]) ^ s_[2][(x >> 8) & 0xFF]) + s_[3][x & 0xFF];
-}
-
 // 16 Feistel rounds, then undo the last swap and whiten with P[16], P[17].
 void Blowfish::encryptWords(std::uint32_t& l, std::uint32_t& r) const noexcept
 {
@@ -120,10 +114,52 @@ void Blowfish::decryptBlock(std::span<std::uint8_t, kBlockSize> block) const noe
     storeBE(block.data() + 4, r);
 }
 
+// In ECB mode no block needs another's, and one alone mostly waits for its own last look-up: some side by side take
+// little longer than one. (Two rounds a turn, so nothing is swapped.)
+template <bool kDecrypt>
+void Blowfish::together(std::uint8_t* blocks) const noexcept
+{
+    static_assert(kTogether == 4);
+    std::uint32_t l0 = loadBE(blocks), r0 = loadBE(blocks + 4);
+    std::uint32_t l1 = loadBE(blocks + 8), r1 = loadBE(blocks + 12);
+    std::uint32_t l2 = loadBE(blocks + 16), r2 = loadBE(blocks + 20);
+    std::uint32_t l3 = loadBE(blocks + 24), r3 = loadBE(blocks + 28);
+    for (std::size_t i = 0; i < 16; i += 2) {
+        const std::uint32_t a = p_[kDecrypt ? 17 - i : i];
+        const std::uint32_t b = p_[kDecrypt ? 16 - i : i + 1];
+        l0 ^= a;
+        l1 ^= a;
+        l2 ^= a;
+        l3 ^= a;
+        r0 ^= f(l0) ^ b;
+        r1 ^= f(l1) ^ b;
+        r2 ^= f(l2) ^ b;
+        r3 ^= f(l3) ^ b;
+        l0 ^= f(r0);
+        l1 ^= f(r1);
+        l2 ^= f(r2);
+        l3 ^= f(r3);
+    }
+    const std::uint32_t y = p_[kDecrypt ? 1 : 16];
+    const std::uint32_t z = p_[kDecrypt ? 0 : 17];
+    storeBE(blocks, r0 ^ z);
+    storeBE(blocks + 4, l0 ^ y);
+    storeBE(blocks + 8, r1 ^ z);
+    storeBE(blocks + 12, l1 ^ y);
+    storeBE(blocks + 16, r2 ^ z);
+    storeBE(blocks + 20, l2 ^ y);
+    storeBE(blocks + 24, r3 ^ z);
+    storeBE(blocks + 28, l3 ^ y);
+}
+
 void Blowfish::encrypt(std::span<std::uint8_t> data) const
 {
     requireWholeBlocks(data);
-    for (std::size_t i = 0; i < data.size(); i += kBlockSize) {
+    std::size_t i = 0;
+    for (; data.size() - i >= kTogether * kBlockSize; i += kTogether * kBlockSize) {
+        together<false>(data.data() + i);
+    }
+    for (; i < data.size(); i += kBlockSize) {
         encryptBlock(data.subspan(i).first<kBlockSize>());
     }
 }
@@ -131,7 +167,11 @@ void Blowfish::encrypt(std::span<std::uint8_t> data) const
 void Blowfish::decrypt(std::span<std::uint8_t> data) const
 {
     requireWholeBlocks(data);
-    for (std::size_t i = 0; i < data.size(); i += kBlockSize) {
+    std::size_t i = 0;
+    for (; data.size() - i >= kTogether * kBlockSize; i += kTogether * kBlockSize) {
+        together<true>(data.data() + i);
+    }
+    for (; i < data.size(); i += kBlockSize) {
         decryptBlock(data.subspan(i).first<kBlockSize>());
     }
 }

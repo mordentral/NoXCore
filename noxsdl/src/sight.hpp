@@ -153,10 +153,20 @@ private:
     std::vector<nox::client::SightRegion::Wall> cells_;
     std::vector<std::uint32_t> found_;
     std::vector<nox::client::SightRegion::Blocker> objects_;
+    /// What the regions were last worked out from.
+    bool built_ = false;
+    bool builtClassic_ = false;
+    nox::client::SightRegion::View builtView_;
+    std::vector<nox::client::SightRegion::Wall> builtCells_;
+    std::vector<nox::client::SightRegion::Blocker> builtObjects_;
     bool softEdges_ = true;
     SDL_Texture* mask_ = nullptr;
     int maskScale_ = 2; ///< its pixels to one of the target's, each way
     std::vector<SDL_Vertex> maskVerts_;
+    std::vector<SDL_Vertex> drawnVerts_; ///< what it was last drawn from: the fan, then the soft edges
+    std::size_t drawnFan_ = 0;
+    bool maskDrawn_ = false;
+    bool maskKept_ = false; ///< it stays as it was drawn (keepsTargets)
     int maskW_ = 0;     ///< the target's size it was made for
     int maskH_ = 0;
     std::uint64_t maskTried_ = 0; ///< when one was last asked for (SDL_GetTicks)

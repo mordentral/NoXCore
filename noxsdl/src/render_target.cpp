@@ -30,6 +30,11 @@ bool renderTarget(SDL_Renderer* renderer, SDL_Texture*& texture, int w, int h, b
     return true;
 }
 
+bool keepsTargets(SDL_Renderer* renderer)
+{
+    return SDL_GetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr) != nullptr;
+}
+
 void drawOver(SDL_Renderer* renderer, SDL_Texture* texture, SDL_BlendMode mode)
 {
     const BlendAs blend(texture, mode);

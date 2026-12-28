@@ -128,13 +128,13 @@ int GpuAtlas::newPage(Kind kind, Pool pool, int w, int h)
             SDL_SetTextureScaleMode(p.wrapper, SDL_SCALEMODE_LINEAR);
         }
     } else {
-        // The material shader's second texture, bound by a render state of the page's own.
+        // The material shader's second texture, bound by render states of the page's own.
         SDL_GPUTextureSamplerBinding binding{p.gpu, nearest_};
         SDL_GPURenderStateCreateInfo state{};
         state.fragment_shader = labelShader_;
         state.num_sampler_bindings = 1;
         state.sampler_bindings = &binding;
-        p.state = SDL_CreateGPURenderState(renderer_, &state);
+        p.state = StateRing::create(renderer_, state);
     }
     if ((kind == Kind::Bc7 && !p.wrapper) || (kind == Kind::Labels && !p.state)) {
         if (!std::exchange(failed_, true)) {
@@ -444,9 +444,7 @@ void GpuAtlas::release(int page)
     if (p.wrapper) {
         SDL_DestroyTexture(p.wrapper); // (SDL leaves a texture it was given alone)
     }
-    if (p.state) {
-        SDL_DestroyGPURenderState(p.state);
-    }
+    p.state.reset();
     SDL_ReleaseGPUTexture(device_, p.gpu);
     bytes_ -= std::min(bytes_, p.bytes);
     usedBytes_ -= std::min(usedBytes_, p.used);

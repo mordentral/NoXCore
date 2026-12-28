@@ -53,6 +53,7 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(NoxWarnings)
+include(NoxOptimize)
 # Development harnesses, when the tree has them (the published source has none): before the
 # dependencies, so a harness build compiles them with the same sanitizers.
 set(NOX_HAS_FUZZ OFF)

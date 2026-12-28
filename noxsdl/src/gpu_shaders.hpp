@@ -48,9 +48,11 @@
 #pragma once
 
 #include "gpu_shader_code.hpp"
+#include "state_ring.hpp"
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -67,7 +69,7 @@ public:
     GpuShaders(const GpuShaders&) = delete;
     GpuShaders& operator=(const GpuShaders&) = delete;
 
-    SDL_GPURenderState* material() const { return material_; }
+    StateRing* material() const { return material_.get(); }
     /// The material shader with the image and its material bytes in two textures
     /// (shaders/material_split.frag.hlsl): the image pack's BC7 images (GpuAtlas makes its render
     /// states). Null if it couldn't be made.
@@ -105,8 +107,18 @@ public:
     /// others go: asked for again, it's the same one. Null (logged) if it couldn't be made.
     SDL_GPUShader* make(const char* name, ShaderId id, std::uint32_t samplers, std::uint32_t uniformBuffers);
 
+    /// After each frame: drawOnce (draw_once.hpp) with the next of the render states above, till each
+    /// has had its turn. So a frame's held up by one shader at most, and in the menus or as a game
+    /// starts, not when a spell first needs it.
+    void drawNextOnce(SDL_Renderer* renderer);
+
 private:
     GpuShaders() = default;
+    /// Those above but for the material's (null: couldn't be made).
+    std::array<SDL_GPURenderState*, 14> states() const
+    {
+        return {disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_};
+    }
     bool add(SDL_Renderer* renderer, const char* name, ShaderId id, std::uint32_t uniformBuffers,
              SDL_GPURenderState*& state);
 
@@ -114,7 +126,7 @@ private:
     SDL_GPUShaderFormat format_ = SDL_GPU_SHADERFORMAT_INVALID; ///< DXIL or SPIR-V, as the device takes
     std::vector<SDL_GPUShader*> shaders_;
     std::vector<std::pair<ShaderId, SDL_GPUShader*>> made_; ///< make's, by which one
-    SDL_GPURenderState* material_ = nullptr;
+    std::unique_ptr<StateRing> material_;
     SDL_GPUShader* materialSplit_ = nullptr;
     SDL_GPURenderState* disc_ = nullptr;
     SDL_GPURenderState* rect_ = nullptr;
@@ -132,6 +144,7 @@ private:
     SDL_GPURenderState* haze_ = nullptr;
     SDL_GPUShader* water_ = nullptr;
     SDL_GPUShader* lightShadow_ = nullptr;
+    std::size_t drawnOnce_ = 0; ///< how many drawNextOnce has been through
 };
 
 } // namespace noxsdl

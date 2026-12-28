@@ -25,9 +25,17 @@ public:
     void decrypt(std::span<std::uint8_t> data) const;
 
 private:
-    std::uint32_t f(std::uint32_t x) const noexcept;
+    /// The round function: four S-box look-ups, one per byte of x.
+    std::uint32_t f(std::uint32_t x) const noexcept
+    {
+        return ((s_[0][x >> 24] + s_[1][(x >> 16) & 0xFF]) ^ s_[2][(x >> 8) & 0xFF]) + s_[3][x & 0xFF];
+    }
     void encryptWords(std::uint32_t& l, std::uint32_t& r) const noexcept;
     void decryptWords(std::uint32_t& l, std::uint32_t& r) const noexcept;
+    /// How many blocks, lying one after the other, together() takes through the rounds side by side.
+    static constexpr std::size_t kTogether = 4;
+    template <bool kDecrypt>
+    void together(std::uint8_t* blocks) const noexcept;
 
     std::array<std::uint32_t, 18> p_;
     std::array<std::array<std::uint32_t, 256>, 4> s_;

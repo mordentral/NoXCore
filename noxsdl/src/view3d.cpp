@@ -7,6 +7,7 @@
 
 #include "effects.hpp"
 #include "effects_draw.hpp"
+#include "flat_distance.hpp"
 #include "pad/gamepad_manager.hpp"
 #include "player_art.hpp"
 #include "seen_facing.hpp"
@@ -553,7 +554,7 @@ void View3D::addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, 
     if (ca.depth < kNear && cb.depth < kNear) {
         return;
     }
-    const float distance = std::hypot(midX - eyeX_, midY - eyeY_);
+    const float distance = flatDistance(midX - eyeX_, midY - eyeY_);
     if (distance > kDrawDistance + 40) {
         return;
     }
@@ -610,7 +611,7 @@ void View3D::addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, 
 
     // A grid fine enough that the affine mapping of each piece doesn't show.
     const float near = std::max(std::min(ca.depth, cb.depth), kNear);
-    const float length = std::hypot(bx - ax, by - ay) * (tB - tA);
+    const float length = flatDistance(bx - ax, by - ay) * (tB - tA);
     const int columns = std::clamp(static_cast<int>(length * focal_ / near / 40) + 1, 1, 10);
     const int rows = std::clamp(static_cast<int>((z1 - z0) * focal_ / near / 60) + 1, 1, 8);
 
@@ -623,7 +624,7 @@ void View3D::addFace(const Sprite& s, float sx0, float sy0, float ax, float ay, 
         const float x = ax + (bx - ax) * t;
         const float y = ay + (by - ay) * t;
         colours[static_cast<std::size_t>(i)] =
-            shade(light ? light->sample(x, y) : Rgb{255, 255, 255}, std::hypot(x - eyeX_, y - eyeY_));
+            shade(light ? light->sample(x, y) : Rgb{255, 255, 255}, flatDistance(x - eyeX_, y - eyeY_));
     }
     // Each column a stack of `rows` quads between its bottom and top heights.
     for (int i = 0; i < columns; ++i) {
@@ -726,7 +727,7 @@ void View3D::planFloor(const Frame& f)
         for (int i = i0; i <= i1; ++i) {
             const float x = static_cast<float>(i) * kFloorGrid;
             const float y = static_cast<float>(j) * kFloorGrid;
-            const float d = std::hypot(x + kFloorGrid / 2 - eyeX_, y + kFloorGrid / 2 - eyeY_);
+            const float d = flatDistance(x + kFloorGrid / 2 - eyeX_, y + kFloorGrid / 2 - eyeY_);
             if (d > kDrawDistance + kFloorGrid) {
                 continue;
             }
@@ -1007,7 +1008,7 @@ void View3D::addFloor(const Frame& f)
                     v.p = toCam(x, y, 0);
                     v.u = std::clamp((x - floorLeft_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
                     v.v = std::clamp((y - floorTop_) * floorTexelsPerUnit_ / size, 0.0f, 1.0f);
-                    const float f2 = fog(std::hypot(x - eyeX_, y - eyeY_));
+                    const float f2 = fog(flatDistance(x - eyeX_, y - eyeY_));
                     v.c = {white.r * f2, white.g * f2, white.b * f2, 1};
                     return v;
                 };
@@ -1493,7 +1494,7 @@ bool View3D::addOnWall(const Frame& f, const Sprite& s, float sx, float sy, cons
         }
         // The nearest point of the line (u clamped to the segment).
         const float u = std::clamp(((o.x - l.ax) * ex + (o.y - l.ay) * ey) / len2, 0.0f, 1.0f);
-        const float d = std::hypot(o.x - (l.ax + ex * u), o.y - (l.ay + ey * u));
+        const float d = flatDistance(o.x - (l.ax + ex * u), o.y - (l.ay + ey * u));
         if (d < bestDistance) {
             bestDistance = d;
             best = &l;
@@ -3624,7 +3625,7 @@ bool View3D::drawDepth(const Frame& f)
         const ClipVertex& v = tris_[i];
         // (The fog colour's share: what the distance took from the colour, the eye's way.)
         gpuVerts_[i] = {v.p.x * xs, v.p.depth * ya + v.p.up * yb, v.p.depth * za + zb, v.p.depth, v.u, v.v,
-                        1 - fog(std::hypot(v.p.x, v.p.depth - top_)), v.c.r, v.c.g, v.c.b, v.c.a};
+                        1 - fog(flatDistance(v.p.x, v.p.depth - top_)), v.c.r, v.c.g, v.c.b, v.c.a};
     }
     gpuDraws_.clear();
     for (const auto& item : items_) {

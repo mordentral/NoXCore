@@ -1,6 +1,7 @@
 // HD Spell FX's water (hd_water.hpp).
 #include "hd_water.hpp"
 
+#include "draw_once.hpp"
 #include "render_target.hpp"
 
 #include <algorithm>
@@ -69,6 +70,7 @@ std::unique_ptr<HdWater> HdWater::create(SDL_Renderer* renderer, SDL_GPUShader* 
         SDL_Log("hd water: render state: %s", SDL_GetError());
         return nullptr;
     }
+    drawOnce(renderer, out->state_); // (as the map starts, not when water first comes into view)
     return out;
 }
 

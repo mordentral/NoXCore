@@ -340,6 +340,7 @@ private:
     SDL_Texture* texture_ = nullptr;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    bool gridUp_ = false; ///< texture_ has build()'s grid_ (a floor in pieces is lit with it piece by piece)
     std::vector<Resolved> resolved_;
     /// resolved_ by where they can light (sampleExact): a grid of square cells over the view and a
     /// margin, each cell's lights (their indexes, in resolved_'s order) those whose circle (or
