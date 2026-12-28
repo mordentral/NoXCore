@@ -2706,3 +2706,13 @@ The engine's logic is the exe's; these are where the output differs.
 - **Why:** builds before 2026-12-25-5 aimed such sentries due east, and games were saved that way.
 - **Revert:** leave out the `switchToSolo` check in `readObject`. Meant to go by itself: only for a while,
   until those saves have been loaded once (from 2027-01-09 on).
+
+### VD-98: A chest puts nothing right at a wall (#137)
+
+- **Stock:** a chest lays what it holds on three spots on its side (a crypt chest, which has no facing: the
+  opener's side). It only asks whether a wall cuts off the way to a spot. One that ends right at a wall is
+  taken, and the item lies half in or behind it.
+- **Ours (`chestDrop`, collide.cpp):** a spot with less than an item's room (10) to a wall counts as cut off
+  too: the item is at the opener's feet, as the game does it for the others.
+- **Why:** a potion in War04b's crypt lay behind the wall.
+- **Revert:** leave out `room` in `chestDrop`.

@@ -3007,3 +3007,10 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   only a mod's whole thing.bin could.
 - **Ours:** a number missing reads 0 (ZSIZE's top then raised to its bottom): nox::things::thingZSize
   and noxsdl's pick::readExtent. The game's values are memory, nothing to match.
+
+### OB-452: A chest can lay an item half behind a wall
+- **Where:** the chest's drop picks three spots on its side and asks only whether a wall cuts off the way from
+  the chest to the middle of each. A spot that ends right at a wall passes.
+- **Effect:** the item lies half in the wall or behind it. Mostly seen with crypt chests: they have no facing, so
+  their spots turn with the opener and can end anywhere (War04b, the crypt with two chests in a nook).
+- **Ours:** fixed (vanilla_deviations.md, VD-98): such a spot counts as cut off.

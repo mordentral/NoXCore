@@ -363,8 +363,8 @@ void trapDoorCollide(Fight& fight, ServerObject& obj, ServerObject* other)
 
 /// chest: what a chest holds, out towards the one who opened it. Three spots
 /// on its side (by its facing, subclass 0x100-0x800; none: the opener's side), its size + 19
-/// out and 30 to either side, taken farthest from the opener first; one a wall cuts off is at
-/// the opener's feet. A lone item goes to the first, several in turn round the three, NO_COLLIDE;
+/// out and 30 to either side, taken farthest from the opener first; one a wall cuts off, or one
+/// right at a wall, is at the opener's feet. A lone item goes to the first, several in turn round the three, NO_COLLIDE;
 /// not those of weight 255 nor creatures (left for the spiral after, solid: dropAllItems), such as
 /// a chest's bones and skulls (no WEIGHT line: 255).
 void chestDrop(Fight& fight, ServerObject& chest, const ServerObject& opener)
@@ -425,9 +425,21 @@ void chestDrop(Fight& fight, ServerObject& chest, const ServerObject& opener)
         std::swap(a, b);
     }
     std::array<Spot, 3> spots{a, b, c};
-    // A spot a wall cuts off becomes the opener's feet.
+    // A spot a wall cuts off becomes the opener's feet, and so does one with less than an item's
+    // room to a wall (noxcpp: the game asks only for the way to the spot, and an item right at a
+    // wall lay half behind it: vanilla_deviations.md, VD-98). Walls run diagonally, so the ways
+    // to look are the diagonals.
+    const auto room = [&](const Spot& s) {
+        constexpr float kWay = 7.5f; // (10.6 along the diagonal; an item's radius is 10)
+        for (const auto& [wx, wy] : {std::pair{kWay, kWay}, {kWay, -kWay}, {-kWay, kWay}, {-kWay, -kWay}}) {
+            if (!world.traceRay(s.x, s.y, s.x + wx, s.y + wy, Trace::Doors)) {
+                return false;
+            }
+        }
+        return true;
+    };
     for (Spot& s : spots) {
-        if (!world.traceRay(chest.x, chest.y, s.x, s.y, Trace::Doors)) {
+        if (!world.traceRay(chest.x, chest.y, s.x, s.y, Trace::Doors) || !room(s)) {
             s.x = opener.x;
             s.y = opener.y;
         }
