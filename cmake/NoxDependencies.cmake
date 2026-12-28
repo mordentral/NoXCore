@@ -146,6 +146,7 @@ if(NOX_BUILD_SDL)
               COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_gpu_pipeline_binds.cmake
               COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_gpu_texture_uploads.cmake
               COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_object_checks.cmake
+              COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/sdl3_d3d12_one_device.cmake
     )
     FetchContent_MakeAvailable(SDL3)
 
