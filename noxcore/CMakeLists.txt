@@ -240,6 +240,7 @@ foreach(doc IN ITEMS script/builtin_docs.txt:kBuiltinDocsText script/builtin_usa
 endforeach()
 
 target_include_directories(noxcore PUBLIC include)
+nox_exact_maths(noxcore)
 target_compile_features(noxcore PUBLIC cxx_std_20)
 target_compile_definitions(noxcore PRIVATE NOXCORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(noxcore PRIVATE nox_warnings libzstd_static)

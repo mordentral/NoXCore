@@ -8,6 +8,7 @@ add_library(noxmodes)
 add_library(nox::modes ALIAS noxmodes)
 target_include_directories(noxmodes PUBLIC include)
 target_link_libraries(noxmodes PUBLIC nox::core PRIVATE nox_warnings)
+nox_exact_maths(noxmodes)
 
 # What the modes share (common/): the map generator (mapgen: a pure library, map files from
 # parameters), the records' file fields and class byte, mode_shared's helpers, and the generic

@@ -124,6 +124,7 @@ FetchContent_Declare(luau
     EXCLUDE_FROM_ALL
 )
 FetchContent_MakeAvailable(luau)
+nox_exact_maths(Luau.VM Luau.Compiler Luau.Bytecode Luau.Inliner Luau.Ast Luau.Common) # (scripts figure inside the server's frames)
 
 if(NOX_BUILD_SDL)
     # Static SDL so noxcore.exe runs without a DLL next to it.
