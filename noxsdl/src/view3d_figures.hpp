@@ -29,6 +29,8 @@ public:
     struct Piece {
         std::uint32_t mesh = 0;
         std::uint64_t parts = ~std::uint64_t{0}; ///< a bit each of its submeshes
+        std::span<const WornCuts::Run> runs; ///< in their place where what's under others is left out: those under none of `cut`
+        std::uint32_t cut = 0;
         float pull = 0, highlight = 0, power = 1;
         std::array<float, 3> tint{1, 1, 1}; ///< the highlight's own colour
         std::array<std::array<std::uint8_t, 3>, 8> dyes{};
@@ -42,6 +44,7 @@ public:
         std::optional<std::array<std::uint8_t, 3>> light; ///< instead of the map's
         std::optional<std::array<std::uint8_t, 3>> mono;  ///< all of it in this
         bool own = false;                                 ///< our own body, about the eye
+        float limbs = 0;                                  ///< how much nearer its arms and what they hold count (another's)
         float raised = 0;                                 ///< our own arms brought up in the view (0-1): the body they leave isn't drawn
         bool drawn = true;                                ///< (else only its shadow)
         bool sunk = false;                                ///< what of it is under the floor isn't drawn

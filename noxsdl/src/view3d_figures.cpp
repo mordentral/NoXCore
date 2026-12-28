@@ -208,21 +208,31 @@ void FigurePass::upload(SDL_GPUCommandBuffer* cmd)
 template <typename Fn>
 void FigurePass::eachRun(const Piece& piece, std::uint64_t parts, Fn&& fn) const
 {
-    const auto& all = store_.pack_.meshes()[piece.mesh].submeshes;
     std::uint32_t first = 0, count = 0;
-    for (std::size_t i = 0; i < all.size(); ++i) {
-        if (i < 64 && !(parts >> i & 1)) {
-            continue;
-        }
-        if (count && first + count == all[i].first) {
-            count += all[i].count;
-            continue;
+    const auto more = [&](std::uint32_t from, std::uint32_t many) {
+        if (count && first + count == from) {
+            count += many;
+            return;
         }
         if (count) {
             fn(first, count);
         }
-        first = all[i].first;
-        count = all[i].count;
+        first = from;
+        count = many;
+    };
+    if (piece.cut) {
+        for (const WornCuts::Run& run : piece.runs) {
+            if (!(run.under & piece.cut)) {
+                more(run.first, run.count);
+            }
+        }
+    } else {
+        const auto& all = store_.pack_.meshes()[piece.mesh].submeshes;
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            if (i >= 64 || (parts >> i & 1)) {
+                more(all[i].first, all[i].count);
+            }
+        }
     }
     if (count) {
         fn(first, count);
@@ -281,7 +291,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
             figure[12] = static_cast<float>(p.joints);
             figure[13] = piece.pull;
             figure[14] = p.own ? 1.0f : 0.0f;
-            figure[15] = p.own ? std::min(p.raised * 4, 1.0f) : 0.0f;
+            figure[15] = p.own ? std::min(p.raised * 4, 1.0f) : p.limbs;
             SDL_PushGPUVertexUniformData(cmd, 1, figure, sizeof(figure));
             float worn[44]{};
             for (std::size_t d = 0; d < 8; ++d) {

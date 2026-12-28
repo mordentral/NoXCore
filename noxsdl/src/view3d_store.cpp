@@ -244,6 +244,7 @@ std::unique_ptr<ModelStore> ModelStore::create(const DepthPass& pass, AssetPack&
         SDL_Log("view3d: model buffers: %s", SDL_GetError());
         return nullptr;
     }
+    out->cuts_ = WornCuts::create(pack);
     ModelStore* self = out.get();
     out->thread_ = std::jthread([self](std::stop_token stop) { self->run(std::move(stop)); });
     return out;
@@ -550,6 +551,9 @@ void ModelStore::run(std::stop_token stop)
             const auto& g = pack_.geometries()[job.id];
             read(g.vertexBlob);
             read(g.indexBlob);
+            if (load.ok && cuts_) {
+                cuts_->sort(job.id, load.parts[0], load.parts[1]);
+            }
         }
         // (Made here too: the driver takes its time over a large one.)
         if (load.ok) {

@@ -26,8 +26,6 @@ using Figure = AssetPack::Figure;
 using Matrix = ModelStore::Matrix;
 using Local = std::array<float, 7>; // a turn (x y z w) and a place
 
-constexpr float kLeggingsPull = 1.5f;
-constexpr float kTrousersPush = -5;
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr std::uint8_t kOneWay = 8; // who has one picture for all facings (one lying wounded) lies as it shows: to the south-east
 // A layer's colours by its zones' byte: 0 its own, 2 to 7 the materials' slots 1 to 6.
@@ -350,12 +348,24 @@ void View3D::beginPeople()
             return it != g.joints.end() ? static_cast<int>(it - g.joints.begin()) : -1;
         };
         figureNeck_ = joint("neck");
+        figureChest_ = joint("chest");
+        figureKinds_.clear();
+        for (const Figure::Layer& l : g.layers) {
+            figureKinds_.push_back(worn::kindOf(l.name));
+        }
         // The arms: all that hangs on the collar bones (what they hold too).
         figureArms_.assign(g.joints.size(), 0.0f);
         for (std::size_t i = 0; i < g.joints.size(); ++i) {
             const int up = g.joints[i].parent;
             const bool collar = g.joints[i].name.starts_with("clavicle");
             figureArms_[i] = collar || g.joints[i].name.starts_with("item") || (up >= 0 && figureArms_[static_cast<std::size_t>(up)] > 0) ? 1.0f : 0.0f;
+        }
+        for (const bool breastplate : {false, true}) {
+            auto& limbs = figureLimbs_[breastplate ? 1 : 0];
+            limbs.clear();
+            for (const Figure::Joint& j : g.joints) {
+                limbs.push_back(worn::limbShare(j.name, breastplate));
+            }
         }
         // How much each action's arms come up: by where its higher hand is, over the whole of it.
         armsUp_.assign(g.clips.size(), 0.0f);
@@ -378,10 +388,11 @@ void View3D::beginPeople()
             }
             armsUp_[c] = std::clamp(kHandsAt - sum / static_cast<float>(g.clips[c].samples), kArmsLeast, kArmsMost);
         }
-        figureHead_ = 0;
+        figureHead_ = figureFace_ = 0;
         for (std::size_t i = 0; i < g.parts.size(); ++i) {
             if (g.parts[i] == "head" || g.parts[i] == "neck") {
                 figureHead_ |= std::uint64_t{1} << i;
+                figureFace_ |= g.parts[i] == "head" ? std::uint64_t{1} << i : 0;
             }
         }
     }
@@ -472,19 +483,23 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             wornNow_.push_back({layer, &w.materials, w.source == LayerSource::Armor && w.bit >= kHeadBit && w.bit <= kHeadEnd});
         }
     }
-    const auto nameOf = [&](const WornNow& w) { return std::string_view(g.layers[static_cast<std::size_t>(w.layer)].name); };
-    const bool overTrousers = std::ranges::any_of(wornNow_, [&](const WornNow& w) { return nameOf(w).ends_with("_LEGGINGS"); });
-    if (overTrousers && std::ranges::any_of(wornNow_, [&](const WornNow& w) { return nameOf(w).ends_with("_BOOTS") || nameOf(w) == "CHAIN_LEGGINGS"; })) {
-        // Trousers under leggings, and the shins covered too: nothing of them is seen but what comes through.
-        std::erase_if(wornNow_, [&](const WornNow& w) { return nameOf(w).ends_with("_PANTS"); });
+    // What isn't drawn under something else, and which counts as nearer (view3d_worn.hpp).
+    dressed_.clear();
+    float headPull = 0;
+    for (const WornNow& w : wornNow_) {
+        dressed_.push_back({note.creature ? worn::Kind::Other : figureKinds_[static_cast<std::size_t>(w.layer)], g.layers[static_cast<std::size_t>(w.layer)].pull});
     }
-    // Shirts the same: the street shirt under any other body clothes, every shirt under the robe.
-    const bool robed = std::ranges::any_of(wornNow_, [&](const WornNow& w) { return nameOf(w) == "WIZARD_ROBE"; });
-    if (robed || std::ranges::any_of(wornNow_, [&](const WornNow& w) {
-            const std::string_view n = nameOf(w);
-            return n == "MEDIEVAL_SHIRT" || n.ends_with("_TUNIC") || n == "PLATE_BREAST";
-        })) {
-        std::erase_if(wornNow_, [&](const WornNow& w) { return nameOf(w) == "STREET_SHIRT" || (robed && nameOf(w) == "MEDIEVAL_SHIRT"); });
+    if (!note.creature) {
+        headPull = worn::dress(dressed_);
+        std::size_t kept = 0;
+        for (std::size_t i = 0; i < dressed_.size(); ++i) {
+            if (dressed_[i].drawn) {
+                wornNow_[kept] = wornNow_[i];
+                dressed_[kept++] = dressed_[i];
+            }
+        }
+        wornNow_.resize(kept);
+        dressed_.resize(kept);
     }
     for (const WornNow& w : wornNow_) {
         const Figure::Layer& l = g.layers[static_cast<std::size_t>(w.layer)];
@@ -493,17 +508,21 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             covered |= c < 64 ? std::uint64_t{1} << c : 0;
         }
     }
+    const auto isCovered = [&](int layer) { return layer < 64 && (covered >> layer & 1); };
+    const WornCuts* const cuts = note.creature ? nullptr : store_->cuts();
+    std::int32_t cloak = -1;
     bool ready = true;
-    for (const WornNow& w : wornNow_) {
+    for (std::size_t i = 0; i < wornNow_.size(); ++i) {
+        const WornNow& w = wornNow_[i];
         const Figure::Layer& l = g.layers[static_cast<std::size_t>(w.layer)];
-        if (w.layer < 64 && (covered >> w.layer & 1)) {
+        if (isCovered(w.layer)) {
             continue;
         }
-        ready = store_->ready(l.mesh) && ready;
+        const bool there = store_->ready(l.mesh);
+        ready = there && ready;
         FigurePass::Piece piece;
         piece.mesh = l.mesh;
-        // (Trousers seen under leggings, over bare shins or shoes, are wider than they are: the leggings' insides cover them too, as in the pictures.)
-        piece.pull = l.pull == 0 && l.name.ends_with("_LEGGINGS") ? kLeggingsPull : overTrousers && l.name.ends_with("_PANTS") ? kTrousersPush : l.pull;
+        piece.pull = dressed_[i].pull;
         piece.highlight = l.highlight;
         piece.power = l.power;
         piece.tint = l.tint;
@@ -512,9 +531,27 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             piece.parts = piece.castParts = ~hidden;
             if (own && !dead) {
                 piece.parts &= ~figureHead_;
+            } else if (headPull > 0 && !(hidden & figureFace_)) {
+                // The head by itself, as near as the clothes.
+                FigurePass::Piece head = piece;
+                head.parts = head.castParts = figureFace_;
+                head.pull += headPull;
+                pieces_.push_back(head);
+                piece.parts &= ~figureFace_;
+                piece.castParts &= ~figureFace_;
             }
         } else if (own && !dead) {
             piece.seen = !w.head;
+        }
+        if (there && cuts) {
+            for (const WornNow& over : wornNow_) {
+                piece.cut |= isCovered(over.layer) ? 0 : cuts->bitOf(static_cast<std::size_t>(w.layer), static_cast<std::size_t>(over.layer));
+            }
+            piece.runs = piece.cut ? cuts->runs(assets_->meshes()[l.mesh].geometry) : std::span<const WornCuts::Run>{};
+            piece.cut = piece.runs.empty() ? 0 : piece.cut; // (a layer that couldn't be cut is drawn whole)
+        }
+        if (dressed_[i].kind == worn::Kind::Cloak) {
+            cloak = static_cast<std::int32_t>(pieces_.size());
         }
         pieces_.push_back(piece);
     }
@@ -574,6 +611,17 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         const int up = g.joints[j].parent;
         globals_[j] = up >= 0 ? globals_[static_cast<std::size_t>(up)].after(here) : here;
     }
+    // The cloak over all on the back as far as we look at it from behind; the arms and what they hold as much nearer, so
+    // that it doesn't go over what's before it.
+    float limbs = 0;
+    const bool plated = std::ranges::any_of(dressed_, [](const worn::Item& i) { return i.kind == worn::Kind::Breastplate; });
+    if (cloak >= 0 && figureChest_ >= 0 && !(own && !dead)) {
+        const auto& chest = globals_[static_cast<std::size_t>(figureChest_)].m;
+        const float a = (state.yaw - 90) * kPi / 180, c = std::cos(a), s = std::sin(a);
+        limbs = worn::cloakPull({s * chest[10] - c * chest[2], -s * chest[2] - c * chest[10], -chest[6]},
+                                {camX() - e.lightX, camY() - e.lightY, eyeZ_ + top_ - e.sightZ - chest[7]});
+        pieces_[static_cast<std::size_t>(cloak)].pull += limbs;
+    }
     const float viewTurn = seenYaw() * 180 / kPi + 90; // (0 from above)
     const bool pictured = top_ > 0 && !own;
     if (pictured) {
@@ -613,11 +661,12 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             inverse.m = g.joints[j].inverse;
             out[j] = globals_[j].after(inverse);
         }
-        return figures_->addJoints(out, own ? std::span<const float>(figureArms_) : std::span<const float>{});
+        return figures_->addJoints(out, own && !dead ? std::span<const float>(figureArms_) : limbs > 0 ? std::span<const float>(figureLimbs_[plated ? 1 : 0]) : std::span<const float>{});
     };
 
     FigurePass::Person person;
     person.own = own && !dead;
+    person.limbs = limbs;
     person.castJoints = person.joints = place(skin_);
     const Over on = over(e.lightX, e.lightY);
     float x = e.lightX + on.x, y = e.lightY + on.y;

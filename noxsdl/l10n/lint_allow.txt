@@ -22,6 +22,7 @@ noxsdl/src/updater.cpp: "no newer pack"
 noxsdl/src/updater.cpp: "can't write "
 # the 3D view's model pack: an entry name it looks up, and the game's own flame thing name
 noxsdl/src/view3d_assets.cpp: "Wall_%s_%02u_v%u"
+noxsdl/src/view3d_worn.cpp: "Player"
 # the light of the game's missiles, by their thing names
 noxsdl/src/missile_lights.cpp: "Pixie"
 noxsdl/src/missile_lights.cpp: "Fireball"

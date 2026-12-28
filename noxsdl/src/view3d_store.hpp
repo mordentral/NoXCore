@@ -18,6 +18,7 @@
 
 #include "view3d_gpu.hpp"
 #include "view3d_pack.hpp"
+#include "view3d_worn.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -168,6 +169,8 @@ public:
     /// The characters drawn with the models (null: none).
     void setFigures(FigurePass* figures) { figures_ = figures; }
     FigurePass* figures() const { return figures_; }
+    /// What of a player's clothes lies under others, known for each once it's ready(); null: no player in the pack.
+    const WornCuts* cuts() const { return cuts_.get(); }
 
     void upload(SDL_GPUCommandBuffer* cmd) override;
     void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool blended) override;
@@ -269,6 +272,7 @@ private:
     bool shadowedTried_ = false;
     const ShadowMaps* shadows_ = nullptr;
     FigurePass* figures_ = nullptr;
+    std::unique_ptr<WornCuts> cuts_;
     SDL_GPUTextureFormat colourFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID, depthFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUSampler* smooth_ = nullptr;
     SDL_GPUSampler* nearest_ = nullptr;

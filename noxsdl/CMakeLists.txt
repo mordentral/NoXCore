@@ -243,6 +243,7 @@ add_executable(noxsdl WIN32
     src/view3d_sky_pass.cpp
     src/view3d_figures.cpp
     src/view3d_people.cpp
+    src/view3d_worn.cpp
     src/view3d_app.cpp
     src/sky_light.cpp
     src/contact_shade.cpp

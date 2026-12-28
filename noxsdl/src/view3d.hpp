@@ -992,13 +992,16 @@ private:
     bool ownDrawn_ = false; ///< our own body is (what we hold with it)
     bool debugPeople_ = SDL_getenv("NOXSDL_VIEW3D_PEOPLE") != nullptr;
     std::vector<int> figureClips_, figureLayers_; ///< by the player's state; by the armour's and weapons' bits
-    std::vector<float> figureArms_;
+    std::vector<worn::Kind> figureKinds_; ///< what each of its layers is
+    std::vector<float> figureArms_, figureLimbs_[2]; ///< by joint: the arms, with the collar bones; worn::limbShare
     std::vector<float> armsUp_; ///< by clip: degrees our own arms come up in it
     float armsNow_ = 0;
     int figureNeck_ = -1;
     std::array<int, 2> figureHands_{-1, -1};
-    std::uint64_t figureHead_ = 0;
+    int figureChest_ = -1;
+    std::uint64_t figureHead_ = 0, figureFace_ = 0; ///< the body's parts: head and neck; the head alone
     std::vector<WornNow> wornNow_;
+    std::vector<worn::Item> dressed_;
     std::vector<FigurePass::Piece> pieces_;
     std::vector<std::array<float, 7>> locals_;
     std::vector<ModelStore::Matrix> globals_, skin_;
