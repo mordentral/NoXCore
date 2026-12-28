@@ -63,8 +63,14 @@ float4 main(PSInput input) : SV_Target0
         falls *= saturate((float((shape.what >> 4) & 255) / 255.0 - own) / max(dot(falls, kBright), 0.03));
     }
     float lava = 0.0;
+    float beside = 0.0; // whether there's lava within half a tile
     [branch] if (shape.kind == 3) {
         lava = u_lava.SampleLevel(u_lavaSampler, where, 0.0).r;
+        [branch] if (u_how.y > 0.0) {
+            const float2 half_ = 23.0 / u_view.zw;
+            beside = max(max(u_lava.SampleLevel(u_lavaSampler, where + float2(half_.x, 0.0), 0.0).r, u_lava.SampleLevel(u_lavaSampler, where - float2(half_.x, 0.0), 0.0).r),
+                         max(u_lava.SampleLevel(u_lavaSampler, where + float2(0.0, half_.y), 0.0).r, u_lava.SampleLevel(u_lavaSampler, where - float2(0.0, half_.y), 0.0).r));
+        }
         // (A shadow stays dark, and has no colour of its own.)
         const float4 sum = u_sum.Load(int3((int2)input.v_position.xy, 0));
         falls *= saturate((sum.a - own) / max(dot(sum.rgb, kBright) - own, 0.02));
@@ -81,7 +87,7 @@ float4 main(PSInput input) : SV_Target0
     // (Molten rock, orange and bright: it has a light of its own, and any other's colour only takes from it.)
     // (Lava's edge lies on the tiles beside it too: there it's told by having next to no blue, for how red it is.)
     const float glowing = smoothstep(0.35, 0.55, art.r) * smoothstep(3.0, 4.5, art.r / (art.b + 0.02));
-    const float molten = shape.kind == 3 ? max(lava, glowing) : glowing * smoothstep(1.6, 2.4, art.r / (art.g + 0.02));
+    const float molten = shape.kind == 3 ? max(lava, glowing * beside) : glowing * smoothstep(1.6, 2.4, art.r / (art.g + 0.02));
     [branch] if (u_how.y > 0.0 && shape.kind == 3) {
         // (Lava shows its own colours in any light: maps have red ones over it, which left it flat red.)
         more += art.rgb * molten * (1.0 - min(shown(light.rgb), 1.0)) * u_how.y * 0.8;
@@ -94,8 +100,10 @@ float4 main(PSInput input) : SV_Target0
     [branch] if (u_how.x > 0.0 && molten < 1.0) {
         // (Only what's coloured of the light: what's as much of all three is white, which shows a thing in its own colours. Nor do
         // lamps and fire count: by them all is warm already, and what's red would turn pink.)
+        // (And exactly none where only such lights are, white ones among them: that's left out. LightMap::colouredIn has the same bound.)
         const float hi = max(max(falls.r, falls.g), max(falls.b, 1e-4));
-        const float3 colour = (falls - min(min(falls.r, falls.g), falls.b)) * saturate(1.0 - 2.5 * (falls.r - falls.b) / hi);
+        const float cold = max(light.b - light.g, light.g - light.r) / max(max(light.r, light.g), max(light.b, 1e-4));
+        const float3 colour = (falls - min(min(falls.r, falls.g), falls.b)) * saturate(1.0 - 2.5 * (falls.r - falls.b) / hi) * saturate(5.0 * (cold - 0.04));
         const float3 turned = shape.turned - shape.faces;
         const float3 gain = (lx * turned.x + ly * turned.y + lz * turned.z) / max(light.rgb + u_ambient.rgb, 0.03);
         // (Never past that grey: more would turn green light's green to blue. A thing's is a little brighter than the floor's.)

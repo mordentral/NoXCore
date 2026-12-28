@@ -193,7 +193,12 @@ void beginDynamicLighting(App& app, const std::set<std::uint32_t>& liveCodes, co
     }
     app.light.setBounce(bounce);
     app.view->setBounce(bounce);
-    app.view->setRelief(on ? d.relief.get() : nullptr);
+    // (Only where there's something for it to show: without its shapes most places have none.)
+    const bool shows = on && d.relief && (d.looks.relief || app.light.colouredIn(app.camera).w > 0 || app.view->moltenIn(app.camera));
+    if (d.relief && !shows) {
+        d.relief->begin();
+    }
+    app.view->setRelief(shows ? d.relief.get() : nullptr);
 }
 
 void drawRelief(App& app, const SightMap* sight)

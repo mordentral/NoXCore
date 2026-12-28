@@ -24,6 +24,7 @@ constexpr float kTint = 1.0f;
 /// The ways are smooth: a third of the screen's size does.
 constexpr int kWayDivisor = 3;
 constexpr float kCell = 23; // a wall's cell, world units
+constexpr float kLitFrom = 9; // a wall's lit from this far out of it (relief_shape.hlsli's kOut)
 /// How much of a creature's glow comes from above.
 constexpr float kGlowAbove = 0.25f;
 /// How strong it is, for what stands, for walls, for the floor and for what lies on it.
@@ -276,6 +277,7 @@ bool Relief::ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light)
         SDL_SetRenderTarget(renderer, ways_[i]);
         SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 0);
         SDL_RenderClear(renderer);
+        clip(renderer, kWayDivisor);
         const float which[4] = {static_cast<float>(i), 0, 0, 0};
         SDL_SetGPURenderStateFragmentUniforms(wayState_, 0, which, sizeof(which));
         light.drawWays(renderer, small, wayState_, false);
@@ -287,6 +289,7 @@ bool Relief::ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light)
             SDL_SetGPURenderStateFragmentUniforms(wayState_, 0, glow, sizeof(glow));
             light.drawWays(renderer, small, wayState_, true);
         }
+        SDL_SetRenderClipRect(renderer, nullptr);
     }
     return true;
 }
@@ -366,8 +369,9 @@ void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, SDL_GPURende
         drawn.stand.kind = Kind::Floor;
         put(floor_.texture, floor_.src, floor_.src, floor_.dst, drawn);
     }
+    const SDL_FRect area{static_cast<float>(area_.x), static_cast<float>(area_.y), static_cast<float>(area_.w), static_cast<float>(area_.h)};
     for (const Drawn& d : part == Part::Floor ? std::span<const Drawn>() : std::span<const Drawn>(drawn_)) {
-        if (d.sprite->ready()) {
+        if ((whole_ || SDL_HasRectIntersectionFloat(&d.dst, &area)) && d.sprite->ready()) {
             const SpritePart picture = spritePart(renderer, *d.sprite, d.src, d.dst);
             put(picture.texture, picture.whole, picture.from, d.dst, d);
         }
@@ -376,11 +380,61 @@ void Relief::pictures(SDL_Renderer* renderer, const Camera& camera, SDL_GPURende
     SDL_SetGPURenderState(renderer, nullptr);
 }
 
-void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce, SDL_Texture* seen, SpriteCache& sprites)
+SDL_Rect Relief::shining(const Camera& camera, const LightMap& light) const
 {
-    if ((drawn_.empty() && !floor_.texture) || !light.shadowed() || !targets(renderer, camera, bounce)) {
+    const SDL_FRect view{0, 0, static_cast<float>(camera.viewWidth), static_cast<float>(camera.viewHeight)};
+    SDL_FRect all{};
+    const auto also = [&](const SDL_FRect& r) {
+        SDL_FRect in;
+        if (SDL_GetRectIntersectionFloat(&r, &view, &in)) {
+            all = all.w > 0 ? [&] { SDL_FRect both; SDL_GetRectUnionFloat(&all, &in, &both); return both; }() : in;
+        }
+    };
+    const auto onScreen = [&](float x, float y, float w, float h, float out) {
+        return SDL_FRect{(x - out - camera.left()) * camera.zoom, (y - out - camera.top()) * camera.zoom, (w + 2 * out) * camera.zoom, (h + 2 * out) * camera.zoom};
+    };
+    SDL_FRect lit{};
+    if (const SDL_FRect world = light.colouredIn(camera); world.w > 0) {
+        lit = onScreen(world.x, world.y, world.w, world.h, kLitFrom);
+        also(lit);
+    }
+    for (const Drawn& d : drawn_) {
+        // (What stands is lit as the floor at its foot is, all the way up.)
+        if (d.stand.embers || (lit.w > 0 && d.stand.kind != Kind::Flat && d.stand.kind != Kind::Lies && SDL_HasRectIntersectionFloat(&d.dst, &lit))) {
+            also(d.dst);
+        }
+    }
+    for (const SDL_FPoint& t : lava_) {
+        also(onScreen(t.x, t.y, 2 * kCell, 2 * kCell, 2 * kCell)); // (and its edges, on the tiles beside it)
+    }
+    if (!(all.w > 0)) {
+        return {};
+    }
+    const int x = static_cast<int>(std::floor(all.x)), y = static_cast<int>(std::floor(all.y));
+    return {x, y, static_cast<int>(std::ceil(all.x + all.w)) - x, static_cast<int>(std::ceil(all.y + all.h)) - y};
+}
+
+void Relief::clip(SDL_Renderer* renderer, int divisor) const
+{
+    if (whole_) {
         return;
     }
+    // (A pixel more all round, for what's looked up between two.)
+    const int x = area_.x / divisor - 1, y = area_.y / divisor - 1;
+    const SDL_Rect r{x, y, (area_.x + area_.w + divisor - 1) / divisor + 1 - x, (area_.y + area_.h + divisor - 1) / divisor + 1 - y};
+    SDL_SetRenderClipRect(renderer, divisor == 1 ? &area_ : &r);
+}
+
+void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light, const BounceLight* bounce, SDL_Texture* seen, SpriteCache& sprites)
+{
+    if ((drawn_.empty() && !floor_.texture) || !light.shadowed()) {
+        return;
+    }
+    area_ = shining(camera, light);
+    if ((!shapes_ && area_.w <= 0) || !targets(renderer, camera, bounce)) {
+        return;
+    }
+    whole_ = shapes_;
     SDL_Texture* previous = SDL_GetRenderTarget(renderer);
     if (!ways(renderer, camera, light)) {
         SDL_SetRenderTarget(renderer, previous);
@@ -401,7 +455,9 @@ void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light,
         SDL_SetRenderTarget(renderer, who_);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
         SDL_RenderClear(renderer);
+        clip(renderer);
         pictures(renderer, camera, whoState_);
+        SDL_SetRenderClipRect(renderer, nullptr);
     }
     if (!shapes_) {
         shine(renderer, camera, light, previous, seen, sprites);
@@ -426,11 +482,14 @@ void Relief::draw(SDL_Renderer* renderer, const Camera& camera, LightMap& light,
     SDL_SetTextureColorModFloat(target_, kPlainEdge, kPlainEdge, kPlainEdge);
     drawOver(renderer, target_, screened());
     SDL_SetTextureColorModFloat(target_, 1, 1, 1);
-    shine(renderer, camera, light, previous, seen, sprites);
+    if (area_.w > 0) {
+        shine(renderer, camera, light, previous, seen, sprites);
+    }
 }
 
 void Relief::shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light, SDL_Texture* scene, SDL_Texture* seen, SpriteCache& sprites)
 {
+    whole_ = false;
     const bool molten = !lava_.empty() || std::ranges::any_of(drawn_, [](const Drawn& d) { return d.stand.embers; });
     SDL_GPUTexture* const sum = gpuTexture(light.summed());
     if (shineShader_ && sum && (!shineState_ || shineSum_ != sum)) {
@@ -478,8 +537,9 @@ void Relief::shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light
         indices_.clear();
     }
     bool dyed = false; // (nothing looks at it where there's none)
+    const SDL_FRect area{static_cast<float>(area_.x), static_cast<float>(area_.y), static_cast<float>(area_.w), static_cast<float>(area_.h)};
     for (const Drawn& d : drawn_) {
-        if (d.sprite->tint && d.stand.kind != Kind::Flat) {
+        if (d.sprite->tint && d.stand.kind != Kind::Flat && SDL_HasRectIntersectionFloat(&d.dst, &area)) {
             if (!std::exchange(dyed, true)) {
                 SDL_SetRenderTarget(renderer, dyed_);
                 SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 0);
@@ -498,14 +558,23 @@ void Relief::shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light
     SDL_SetRenderTarget(renderer, target_);
     SDL_SetRenderDrawColorFloat(renderer, 0, 0, 0, 1);
     SDL_RenderClear(renderer);
+    clip(renderer);
     // The floor's first, and none of it where the floor isn't seen: what's added would show in the dark.
     pictures(renderer, camera, shineState_, Part::Floor);
     if (seen) {
         drawOver(renderer, seen, SDL_BLENDMODE_MUL);
     }
     pictures(renderer, camera, shineState_, Part::Things);
+    SDL_SetRenderClipRect(renderer, nullptr);
     SDL_SetRenderTarget(renderer, scene);
-    drawOver(renderer, target_, screened());
+    SDL_Rect before{};
+    const bool clipped = SDL_RenderClipEnabled(renderer) && SDL_GetRenderClipRect(renderer, &before);
+    SDL_Rect in = area_;
+    if (!clipped || SDL_GetRectIntersection(&area_, &before, &in)) {
+        SDL_SetRenderClipRect(renderer, &in);
+        drawOver(renderer, target_, screened());
+        SDL_SetRenderClipRect(renderer, clipped ? &before : nullptr);
+    }
 }
 
 } // namespace noxsdl

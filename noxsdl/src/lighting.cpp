@@ -1040,6 +1040,33 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
     shadeFeet();
 }
 
+SDL_FRect LightMap::colouredIn(const Camera& view) const
+{
+    if (sun_) { // (as the map's light is coloured, and everywhere)
+        return {view.left(), view.top(), view.right() - view.left(), view.bottom() - view.top()};
+    }
+    float left = view.right(), top = view.bottom(), right = view.left(), bottom = view.top();
+    for (const Resolved& l : resolved_) {
+        const int r = l.color[0], g = l.color[1], b = l.color[2];
+        // (Lamps and fire have no more green than red, nor blue than green, and neither has any sum of them.)
+        if (l.anti || !(l.whole > 0) || std::max(b - g, g - r) * 25 <= std::max({r, g, b})) {
+            continue;
+        }
+        const float r1 = l.radius + 1;
+        const std::array<float, 4> box = l.coned ? std::array<float, 4>{l.soft.box()[0], l.soft.box()[1], l.soft.box()[2], l.soft.box()[3]}
+                                                 : std::array<float, 4>{-r1, -r1, r1, r1};
+        const float x0 = std::max(l.x + box[0], view.left()), x1 = std::min(l.x + box[2], view.right());
+        const float y0 = std::max(l.y + box[1], view.top()), y1 = std::min(l.y + box[3], view.bottom());
+        if (x0 < x1 && y0 < y1) {
+            left = std::min(left, x0);
+            top = std::min(top, y0);
+            right = std::max(right, x1);
+            bottom = std::max(bottom, y1);
+        }
+    }
+    return left < right ? SDL_FRect{left, top, right - left, bottom - top} : SDL_FRect{};
+}
+
 FootShade LightMap::footShade(const lightshadow::Caster& c) const
 {
     // The deepest shadow a light throws of it takes so much of the light at its foot: under the first none of the round

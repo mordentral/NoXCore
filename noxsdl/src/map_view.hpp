@@ -587,6 +587,8 @@ public:
     const std::vector<LightSource>& crystalLights() const;
     /// Those of its lava (lavaLights), likewise.
     const std::vector<LightSource>& lavaGlow() const;
+    /// Whether something with a light of its own that shine.frag.hlsl shows, lava or a wall with embers, is in `view`.
+    bool moltenIn(const Camera& view) const;
     /// The monster generators it places that have no light in the game (glowsUnlit), as the map has them: in a live game
     /// the server sends them.
     struct Unlit {

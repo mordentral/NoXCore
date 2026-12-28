@@ -39,6 +39,7 @@ std::optional<Rgb> magicWall(std::string_view material)
 } // namespace
 
 bool isLava(std::string_view floor) { return floor == "Lava"; }
+bool hasEmbers(std::string_view wall) { return wall == "Volcano"; }
 
 std::vector<LightSource> lavaLights(std::span<const SDL_FPoint> tiles)
 {

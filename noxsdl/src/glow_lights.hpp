@@ -23,6 +23,8 @@ struct TypeArt;
 
 /// Whether one of thing.bin's floors is lava, by its name.
 bool isLava(std::string_view floor);
+/// Whether one of its walls has molten rock in its cracks, by its material's name.
+bool hasEmbers(std::string_view wall);
 
 /// The lights of a map's lava, from the middles of its tiles: close together along its shore, where there's something to
 /// light, and few further in. Low ones, which throw no shadows: the glow comes from all of it.

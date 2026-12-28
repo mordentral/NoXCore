@@ -100,6 +100,11 @@ private:
     bool ways(SDL_Renderer* renderer, const Camera& camera, LightMap& light);
     enum class Part { All, Floor, Things };
     void pictures(SDL_Renderer* renderer, const Camera& camera, SDL_GPURenderState* state, Part part = Part::All);
+    /// Where on the screen there's something for shine() to do, whole pixels: what coloured lights reach, the things that stand there, the
+    /// lava and the walls with embers. Nothing (w 0): the rest of it is left out.
+    SDL_Rect shining(const Camera& camera, const LightMap& light) const;
+    /// The clip rectangle for a target `divisor` smaller than the screen, once it's set as the target; whole_: none.
+    void clip(SDL_Renderer* renderer, int divisor = 1) const;
     /// Coloured light in its own colour, and that of lava and the embers in walls, over the scene.
     void shine(SDL_Renderer* renderer, const Camera& camera, LightMap& light, SDL_Texture* scene, SDL_Texture* seen, SpriteCache& sprites);
     /// One's corners into vertices_, its page `tw` x `th`.
@@ -120,6 +125,8 @@ private:
     SDL_GPURenderState* shineState_ = nullptr;
     SDL_GPUTexture* shineSum_ = nullptr; ///< the lights' sum it was made with
     bool shapes_ = true;
+    SDL_Rect area_{};    ///< what's drawn now is wanted in there alone
+    bool whole_ = true;  ///< or all over the screen
     SDL_Texture* molten_ = nullptr; ///< where the floor is lava
     SDL_Texture* dyed_ = nullptr;   ///< the pictures coloured as they're drawn (Sprite::tint), in their colours: on their pages they're grey
     std::vector<SDL_FPoint> lava_; ///< the lava's tiles in view, by their top left corners

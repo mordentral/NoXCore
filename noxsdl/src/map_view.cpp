@@ -657,6 +657,23 @@ const std::vector<LightSource>& MapView::lavaGlow() const
     return *lavaGlow_;
 }
 
+bool MapView::moltenIn(const Camera& view) const
+{
+    constexpr float kRound = 160; // (a light of the lava's stands for tiles up to 100 off; and a tile's edges)
+    if (std::ranges::any_of(lavaGlow(), [&](const LightSource& l) {
+            return l.x > view.left() - kRound && l.x < view.right() + kRound && l.y > view.top() - kRound && l.y < view.bottom() + kRound;
+        })) {
+        return true;
+    }
+    static thread_local std::vector<std::uint32_t> walls;
+    walls.clear();
+    wallGrid_.findAround(view.left(), view.top(), view.right(), view.bottom(), kRound, walls);
+    return std::ranges::any_of(walls, [&](std::uint32_t index) {
+        const std::size_t material = walls_[index].material;
+        return material < things_.walls.size() && hasEmbers(things_.walls[material].name);
+    });
+}
+
 const Lamplight& MapView::lamplight() const
 {
     if (!lamplight_) {
@@ -1738,7 +1755,7 @@ void MapView::drawScene(SDL_Renderer* renderer, const Camera& camera, SpriteCach
             if (relief_) {
                 std::tie(stand_, standRight_) = Relief::wallStand(w.x, w.y, dir);
                 standSplit_ = w.x * kWallCell + 11.5f;
-                stand_.embers = things_.walls[w.material].name == "Volcano";
+                stand_.embers = hasEmbers(things_.walls[w.material].name);
                 if (standRight_) {
                     standRight_->embers = stand_.embers;
                 }

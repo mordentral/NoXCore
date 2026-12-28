@@ -203,6 +203,9 @@ public:
     /// there to be found by.
     void buildShadows(std::span<const lightshadow::Segment> walls, std::span<const lightshadow::Caster> casters,
                       ShadowOutlines* outlines = nullptr, std::span<const lightshadow::Segment> sunWalls = {});
+    /// What of `view` the lights reach that are neither white nor warm (coloured light: shine.frag.hlsl), world units, after
+    /// buildShadows. Nothing (w 0): there are none.
+    SDL_FRect colouredIn(const Camera& view) const;
     /// What a thing takes of the ambient light and the glows at its foot, 0-1 each, after buildShadows.
     FootShade footShade(const lightshadow::Caster& c) const;
     /// The outlines' mask atlas (ShadowOutlines::kWidth x kHeight), a render target; null with shadows off.
