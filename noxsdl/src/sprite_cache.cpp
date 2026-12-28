@@ -305,7 +305,7 @@ void SpriteCache::clear()
 
 void SpriteCache::touch(Entry& entry)
 {
-    entry.usedMs = SDL_GetTicks();
+    entry.usedMs = lookMs_ != 0 ? lookMs_ : SDL_GetTicks();
     if (entry.page >= 0) {
         pages_[static_cast<std::size_t>(entry.page)].usedMs = entry.usedMs;
     }
@@ -320,14 +320,14 @@ void SpriteCache::touch(Entry& entry)
 void SpriteCache::dropGpuPage(int page)
 {
     const auto onPage = [page](const auto& kv) { return kv.second.gpuPage == page || kv.second.labelPage == page; };
-    std::erase_if(sprites_, onPage);
+    erase_if(sprites_, onPage);
     std::set<std::int32_t> gone;
     for (const auto& [index, e] : materials_) {
         if (e.gpuPage == page || e.labelPage == page) {
             gone.insert(index);
         }
     }
-    std::erase_if(materials_, onPage);
+    erase_if(materials_, onPage);
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     atlas_->release(page);
     texturesLetGo_ = ++lastLetGo;
@@ -379,7 +379,7 @@ std::string SpriteCache::textureSummary() const
 void SpriteCache::dropPage(int page)
 {
     const auto onPage = [page](const auto& kv) { return kv.second.page == page; };
-    std::erase_if(sprites_, onPage);
+    erase_if(sprites_, onPage);
     std::erase_if(mono_, onPage);
     if (std::erase_if(composites_, onPage) != 0) {
         compositesLetGo();
@@ -390,7 +390,7 @@ void SpriteCache::dropPage(int page)
             gone.insert(index);
         }
     }
-    std::erase_if(materials_, onPage);
+    erase_if(materials_, onPage);
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     Page& p = pages_[static_cast<std::size_t>(page)];
     SDL_DestroyTexture(p.texture);
@@ -733,14 +733,16 @@ std::int32_t SpriteCache::withoutShadow(std::int32_t imageIndex, bool tinted)
     // An HD one here and now, as any other: with its shadow meanwhile it would flash black the first
     // time it's drawn. One that couldn't be made stays the image it is.
     const bool material = tinted && materialState_ && (hd->planes & nox::video::kPlaneMaterial);
-    const auto [it, fresh] = (material ? materials_ : sprites_).try_emplace(without);
-    if (fresh) {
+    auto& images = material ? materials_ : sprites_;
+    Entry* e = images.look(without);
+    if (!e) {
+        e = &images.try_emplace(without).first->second;
         const DecodeJob job = jobFor(material ? DecodeKind::Material : DecodeKind::Plain, without);
         withoutAskedMs_.erase(job.key());
-        it->second = makeNow(job);
-        touch(it->second);
+        *e = makeNow(job);
+        touch(*e);
     }
-    return it->second.sprite ? without : imageIndex;
+    return e->sprite ? without : imageIndex;
 }
 
 bool SpriteCache::askWithoutShadow(std::int32_t imageIndex, bool material)
@@ -1640,7 +1642,8 @@ void SpriteCache::setModImages(std::shared_ptr<nox::video::VideoBag> images)
     // holds a sprite of the game's (a window's, the HUD's) holds it still.
     const auto modImage = [](std::int32_t index) { return originalImage(index) >= nox::things::kModImageBase; };
     const auto drop = [&](auto& map, const auto& indexOfKey) {
-        std::erase_if(map, [&](auto& kv) {
+        using std::erase_if;
+        erase_if(map, [&](auto& kv) {
             if (!modImage(indexOfKey(kv.first))) {
                 return false;
             }
@@ -1921,19 +1924,18 @@ const nox::video::DecodedImage* SpriteCache::decoded(std::int32_t imageIndex)
 
 const Sprite* SpriteCache::get(std::int32_t imageIndex)
 {
-    auto [it, created] = sprites_.try_emplace(imageIndex);
-    Entry& e = it->second;
-    if (!created) {
+    if (Entry* const made = sprites_.look(imageIndex)) {
         // (Made before: its decode job only wanted for a stand-in's ask.)
-        if (!e.sprite) {
+        if (!made->sprite) {
             return nullptr;
         }
-        if (e.placeholder) {
-            ask(e, jobFor(DecodeKind::Plain, imageIndex));
+        if (made->placeholder) {
+            ask(*made, jobFor(DecodeKind::Plain, imageIndex));
         }
-        touch(e);
-        return &*e.sprite;
+        touch(*made);
+        return &*made->sprite;
     }
+    Entry& e = sprites_.try_emplace(imageIndex).first->second;
     const DecodeJob job = jobFor(DecodeKind::Plain, imageIndex);
     {
         // Upscaled in the pack: its pack pixels in a texture of its own (not on a page), with

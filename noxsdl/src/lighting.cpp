@@ -120,6 +120,7 @@ void LightMap::build(const Camera& camera, Rgb ambient, std::span<const LightSou
     width_ = latticeFloor(camera.right()) + 2 - originI_ + 1;
     height_ = latticeFloor(camera.bottom()) + 2 - originJ_ + 1;
     grid_.assign(static_cast<std::size_t>(width_) * height_, Accum{float(ambient[0]), float(ambient[1]), float(ambient[2])});
+    gridUp_ = false;
 
     // Lights within kMargin of the view count; each is kept resolved (resolved_) for sampleExact and
     // the per-pixel path.
@@ -1401,6 +1402,7 @@ void LightMap::drawOverlay(SDL_Renderer* renderer, const Camera& camera)
         }
         textureWidth_ = std::max(width_, 64);
         textureHeight_ = std::max(height_, 64);
+        gridUp_ = false;
         texture_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, textureWidth_,
                                      textureHeight_);
         if (!texture_) {
@@ -1409,23 +1411,26 @@ void LightMap::drawOverlay(SDL_Renderer* renderer, const Camera& camera)
         SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_MUL);
         SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_LINEAR);
     }
-    void* pixels = nullptr;
-    int pitch = 0;
-    if (!SDL_LockTexture(texture_, nullptr, &pixels, &pitch)) {
-        return;
-    }
-    // One texel per lattice point; the MUL blend multiplies the floor by it.
-    for (int y = 0; y < height_; ++y) {
-        auto* row = static_cast<std::uint8_t*>(pixels) + static_cast<std::size_t>(y) * pitch;
-        for (int x = 0; x < width_; ++x) {
-            const auto& p = grid_[static_cast<std::size_t>(y) * width_ + x];
-            row[x * 4 + 0] = static_cast<std::uint8_t>(p.r);
-            row[x * 4 + 1] = static_cast<std::uint8_t>(p.g);
-            row[x * 4 + 2] = static_cast<std::uint8_t>(p.b);
-            row[x * 4 + 3] = 255;
+    if (!gridUp_) {
+        void* pixels = nullptr;
+        int pitch = 0;
+        if (!SDL_LockTexture(texture_, nullptr, &pixels, &pitch)) {
+            return;
         }
+        // One texel per lattice point; the MUL blend multiplies the floor by it.
+        for (int y = 0; y < height_; ++y) {
+            auto* row = static_cast<std::uint8_t*>(pixels) + static_cast<std::size_t>(y) * pitch;
+            for (int x = 0; x < width_; ++x) {
+                const auto& p = grid_[static_cast<std::size_t>(y) * width_ + x];
+                row[x * 4 + 0] = static_cast<std::uint8_t>(p.r);
+                row[x * 4 + 1] = static_cast<std::uint8_t>(p.g);
+                row[x * 4 + 2] = static_cast<std::uint8_t>(p.b);
+                row[x * 4 + 3] = 255;
+            }
+        }
+        SDL_UnlockTexture(texture_);
+        gridUp_ = true;
     }
-    SDL_UnlockTexture(texture_);
 
     // Texel (x, y)'s centre is lattice point (originI + x, originJ + y); linear filtering then
     // interpolates between points exactly as the game's bilinear sample. The outer half texel

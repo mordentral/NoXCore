@@ -920,8 +920,19 @@ private:
     /// it, so drawScene draws it, lit as what stands is.
     bool decalStands(const SceneItem& item, SpriteCache& sprites) const;
     /// The sorted scene's other floor decals drawn on `camera` (drawFloor's target's), unlit: the floor's
-    /// light goes over them after.
-    void drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites) const;
+    /// light goes over them after. `piece`: which of the floor's pieces it is (drawFloor), -1 for a floor
+    /// that's whole. The first piece notes where each decal lies, the further ones get those that reach into them.
+    void drawFloorDecals(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, int piece = -1) const;
+    /// A part of the world, from nothing.
+    struct Reach {
+        float left = 1e9f;
+        float top = 1e9f;
+        float right = -1e9f;
+        float bottom = -1e9f;
+    };
+    mutable std::vector<Reach> decalReach_; ///< the decals' (drawFloorDecals)
+    mutable Reach drawnReach_;              ///< what drawSprite has drawn, while noteReach_
+    mutable bool noteReach_ = false;
     class SceneLight; ///< the light on what the scene draws, and where each is looked at for it (map_view.cpp)
     /// One of the scene's map objects or sprites (not a wall) drawn: lit at its base by `light`
     /// (of none: unlit); `inFloor`, drawn into the floor's target (no bloom: it's under everything).
