@@ -372,6 +372,9 @@ public:
     void endFrame(std::uint64_t nowMs);
     /// Texture memory held: atlas pages and the textures of their own, in bytes.
     std::size_t textureBytes() const;
+    /// Another number once any texture has been let go (never the same in two caches). While it's the same, a sprite's
+    /// texture and its place there tell its pixels: a page is only ever added to till it goes whole.
+    std::uint64_t texturesLetGo() const { return texturesLetGo_; }
     /// Images made into textures so far (first uses and remakes after a let-go: --frame-stats).
     std::size_t made() const { return made_; }
     /// Images read and made in the frame that wanted them (no SD stand-in), the time that took,
@@ -551,6 +554,7 @@ private:
     /// forgotten. compositesLetGo() after any erase from composites_ but of an entry just made.
     std::uint64_t compositeEpoch_ = 0;
     void compositesLetGo();
+    std::uint64_t texturesLetGo_ = 0;
     /// The image and the seven colours of a tint (the CPU's in composites_, the shader's in
     /// shaderTints_), its key there.
     using TintKey = std::pair<std::int32_t, MaterialColours>;

@@ -205,8 +205,9 @@ SpritePart spritePart(SDL_Renderer* renderer, const Sprite& sprite, const SDL_FR
 
 namespace {
 
-/// The last composites' epoch any cache took (SpriteCache::compositeEpoch_).
+/// The last composites' epoch any cache took (SpriteCache::compositeEpoch_), and the last texturesLetGo_.
 std::uint64_t lastCompositeEpoch = 0;
+std::uint64_t lastLetGo = 0;
 
 } // namespace
 
@@ -214,6 +215,7 @@ SpriteCache::SpriteCache(SDL_Renderer* renderer, nox::video::VideoBag& bag)
     : renderer_(renderer)
     , bag_(bag)
     , compositeEpoch_(++lastCompositeEpoch)
+    , texturesLetGo_(++lastLetGo)
 {
 }
 
@@ -238,6 +240,7 @@ void SpriteCache::release(Entry& entry)
             SDL_DestroyTexture(l.texture);
         }
         ownBytes_ -= std::min(ownBytes_, entry.bytes);
+        texturesLetGo_ = ++lastLetGo;
     }
     entry.sprite.reset();
 }
@@ -266,6 +269,7 @@ void SpriteCache::clear()
     if (atlas_) {
         atlas_->clear();
     }
+    texturesLetGo_ = ++lastLetGo;
     openPage_ = -1;
     openPinnedPage_ = -1;
     ownBytes_ = 0;
@@ -326,6 +330,7 @@ void SpriteCache::dropGpuPage(int page)
     std::erase_if(materials_, onPage);
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     atlas_->release(page);
+    texturesLetGo_ = ++lastLetGo;
 }
 
 void SpriteCache::repinGpuPages()
@@ -389,6 +394,7 @@ void SpriteCache::dropPage(int page)
     std::erase_if(shaderTints_, [&](const auto& kv) { return gone.contains(kv.second.first); });
     Page& p = pages_[static_cast<std::size_t>(page)];
     SDL_DestroyTexture(p.texture);
+    texturesLetGo_ = ++lastLetGo;
     p = Page{};
     if (openPage_ == page) {
         openPage_ = -1;

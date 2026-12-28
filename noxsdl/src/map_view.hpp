@@ -708,8 +708,16 @@ private:
 
     /// `hd`: the pack's upscaled tiles where it has them (drawFloor: not below sdFloorBelow_).
     /// `water`: HD water drawn over the water tiles in view (prepareWater said so).
+    /// `kept`: the world rectangle, in whole units, that the target holds from its corner on. With it the tiles are kept
+    /// (KeptFloor), and only those of what came into view since the last frame are drawn.
     void drawTiles(SDL_Renderer* renderer, const Camera& camera, SpriteCache& sprites, bool hd = true,
-                   bool water = false, const LightMap* light = nullptr) const;
+                   bool water = false, const LightMap* light = nullptr, const SDL_Rect* kept = nullptr) const;
+    /// The tiles laid_ lists, drawn on `camera`: HD water's first, each in the list's order. `area`: only those that
+    /// reach into it (world units).
+    void drawLaid(SDL_Renderer* renderer, const Camera& camera, const SDL_Rect* area = nullptr) const;
+    /// keptFloor_ brought up to `view` and copied to the render target, from its corner on; false: it can't be (nothing
+    /// is drawn).
+    bool drawKept(SDL_Renderer* renderer, const SpriteCache& sprites, int texelsPerUnit, const SDL_Rect& view) const;
 
     // HD Spell FX's water (hd_water.hpp): the Water floors drawn through fx_water over the floor
     // drawTiles has drawn, at the floor target's resolution. None of it runs with HD Spell FX off.
@@ -927,7 +935,20 @@ private:
     /// A map object's image made (imagesComing: made before any is drawn), nothing drawn.
     void prepareSceneObject(const Object& o, SpriteCache& sprites) const;
     // drawTiles' lists, likewise.
-    mutable std::vector<std::pair<const Tile*, const Sprite*>> deferredTiles_;
+    /// A tile in view, and what it's drawn from: the sprite's texture and its place there tell its pixels
+    /// (SpriteCache::texturesLetGo).
+    struct Laid {
+        const Tile* tile = nullptr;
+        const Sprite* sprite = nullptr; ///< (this frame's; null: it has none)
+        SDL_Texture* texture = nullptr;
+        float x = 0;
+        float y = 0;
+        SDL_ScaleMode scale = SDL_SCALEMODE_NEAREST;
+        bool wet = false; ///< HD water's: the tile without the water's colour
+
+        bool sameAs(const Laid& o) const { return texture == o.texture && x == o.x && y == o.y && scale == o.scale && wet == o.wet; }
+    };
+    mutable std::vector<Laid> laid_;
     mutable std::vector<const Tile*> missedTiles_;
     mutable std::vector<const Tile*> soonTiles_;
     /// The HD floor's edge masks as blend weights, made once a map (shared with the builds on the workers).
@@ -939,6 +960,26 @@ private:
     SDL_Texture* floorTarget_ = nullptr;
     int floorTargetWidth_ = 0;
     int floorTargetHeight_ = 0;
+    /// The floor's tiles alone, as the last frame had them in view, for the next to draw only the strips that come into
+    /// view (nothing while we stand still). A tile is always drawn on whole texels, so it's the same wherever the view
+    /// is. The texture goes round: a world unit is always at the same place in it, past its right edge on at its left
+    /// again, so what stays in view stays where it is. As big as floorTarget_, and to its right and below it there's room
+    /// for the ends of the tiles that reach past the view (the relief's shader takes in a texel of them now and then).
+    /// Only where targets keep what's in them.
+    struct KeptFloor {
+        SDL_Texture* texture = nullptr; ///< (null with a size: there was no making it)
+        int width = 0;                  ///< floorTarget_'s, in texels
+        int height = 0;
+        SDL_Rect view{};     ///< the world rectangle in it (empty: nothing yet)
+        SDL_Point corner{};  ///< the world unit at its corner
+        int texelsPerUnit = 0;
+        std::vector<Laid> laid; ///< the tiles in it, as they were drawn
+        // What those go by: the map's tiles, and the textures that were there.
+        std::uint64_t tiles = 0;
+        std::uint64_t letGo = 0;
+    };
+    mutable KeptFloor keptFloor_;
+    mutable std::uint64_t tileGridBuilds_ = 0; ///< how often tileGrid_ was made: another number, other tiles
     // HD water (prepareWater): the floors that are water (by FLOR index; empty till looked), the
     // FLOR whose tiles make the base, whether the map has any, the base's offset for the map's
     // anchor, and the frame's water tiles and geometry (kept for their memory).
