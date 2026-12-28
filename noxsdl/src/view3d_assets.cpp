@@ -175,6 +175,7 @@ void View3D::planAssets(const Frame& f)
     }
     assetMap_ = f.view.serial();
     assetOf_.clear();
+    bridges_.clear();
     flameOf_.clear();
     std::unordered_map<std::uint32_t, float> nearest; // mesh: how far its first is
     const auto want = [&](std::uint32_t mesh, float x, float y) {
@@ -190,6 +191,10 @@ void View3D::planAssets(const Frame& f)
             for (const Variant& v : thing->variants) {
                 want(v.mesh, o.x, o.y);
                 want(v.farMesh, o.x, o.y);
+            }
+            if (const auto slope = o.art->nameShadowOrBridge && !thing->variants.empty() ? bridges::slopeOf(o.art->name) : std::nullopt) {
+                const Variant& v = thing->variants.front();
+                bridges_.push_back({{o.x + v.dx, o.y + v.dy, std::cos(v.yaw * kPi / 180), std::sin(v.yaw * kPi / 180), *slope}, v.mesh});
             }
         }
     }
@@ -480,7 +485,8 @@ float View3D::placementReach(const AssetPack::Placement& p) const
 void View3D::addStand(const Frame& f, Stand& on)
 {
     Stand s = on;
-    const Over o = s.door || (s.thing->flags & AssetPack::Hung) ? Over{} : over(s.x, s.y);
+    const bool bridge = !bridges_.empty() && s.art->nameShadowOrBridge;
+    const Over o = s.door || bridge || (s.thing->flags & AssetPack::Hung) ? Over{} : over(s.x, s.y);
     s.x += o.x;
     s.y += o.y;
     s.z += o.up;
@@ -721,6 +727,16 @@ View3D::Over View3D::over(float x, float y) const
         };
         return {at(0), at(1), at(2)};
     }
+    if (!bridges_.empty() && above_ < 1 && modelsUp()) {
+        float high = 0;
+        for (const Bridge& b : bridges_) {
+            if (store_->ready(b.mesh)) {
+                high = std::max(high, b.deck.under(x, y));
+            }
+        }
+        high *= 1 - above_;
+        return {0, high, high};
+    }
     return {};
 }
 
@@ -738,7 +754,7 @@ View3D::Over View3D::overThing(float x, float y) const
 
 std::optional<float> View3D::stairsAhead() const
 {
-    if (stairs_.empty()) {
+    if (stairs_.empty() && (bridges_.empty() || above_ >= 1)) {
         return std::nullopt;
     }
     const float tanPitch = std::tan(pitch_);

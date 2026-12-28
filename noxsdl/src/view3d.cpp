@@ -3978,8 +3978,8 @@ void View3D::draw(const Frame& f)
     moveView(f, dt);
     outside_ = top_ > kOwnHead;
     outsideTurn_ = 0;
-    // On a building's stairs, higher by a little at a time (the mean of a step about us).
-    if (!stairs_.empty() && above_ < 1) {
+    // On a building's stairs or a bridge, higher by a little at a time (the mean of a step about us).
+    if ((!stairs_.empty() || !bridges_.empty()) && above_ < 1) {
         constexpr float kAbout = 11;
         for (const auto& [dx, dy] : {SDL_FPoint{0, 0}, {kAbout, 0}, {-kAbout, 0}, {0, kAbout}, {0, -kAbout}}) {
             const Over o = over(mapX_ + dx, mapY_ + dy);

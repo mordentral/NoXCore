@@ -54,6 +54,7 @@
 #include "sight.hpp"
 #include "sprite_cache.hpp"
 #include "thing_art.hpp"
+#include "view3d_bridges.hpp"
 #include "view3d_fire.hpp"
 #include "view3d_gpu.hpp"
 #include "view3d_keys.hpp"
@@ -844,6 +845,11 @@ private:
     std::vector<const AssetPack::Placement*> placed_; ///< the map's
     bool facadePlaced_ = false;
     std::vector<const AssetPack::Placement*> stairs_; ///< those of placed_ that have them
+    struct Bridge {
+        bridges::Deck deck;
+        std::uint32_t mesh = 0;
+    };
+    std::vector<Bridge> bridges_; ///< the map's bridges with a road that goes up and over
     /// The ground where a building's painted front lay: a part of a tile's diamond, drawn with another
     /// tile's picture (planGround, drawGround).
     struct Ground {
