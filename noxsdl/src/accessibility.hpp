@@ -2,10 +2,11 @@
 // noxcore.cfg, read only by what this client draws, never sent (other players see nothing of them).
 //
 //   Interface Size   the in-game HUD and its windows (the meters, the quickbar, the inventory, the
-//                    book, the shop, dialog and trade windows, Server Settings...) larger: Hud::scale
-//                    times it, as far as the original's smallest screen (640 x 480 game pixels)
-//                    still fits the window, so every window the game lays out on such a screen
-//                    still fits (interfaceScale). The menus fill the window already.
+//                    book, the shop, dialog and trade windows, Server Settings...) smaller or
+//                    larger: Hud::scale times it, larger as far as the original's smallest screen
+//                    (640 x 480 game pixels) still fits the window, so every window the game lays
+//                    out on such a screen still fits (interfaceScale). The menus fill the window
+//                    already.
 //   Text Size        the free text larger: names and chat bubbles over the world, the centred
 //                    messages, the kill feed, the console, tooltips and the subtitles (textScale).
 //                    The windows' own text, in its boxes, goes with Interface Size.
@@ -26,7 +27,7 @@
 
 namespace noxsdl::a11y {
 
-inline constexpr int kInterfaceMin = 100, kInterfaceMax = 125, kInterfaceStep = 5; ///< percent
+inline constexpr int kInterfaceMin = 50, kInterfaceMax = 125, kInterfaceStep = 5; ///< percent
 inline constexpr int kTextMin = 100, kTextMax = 200, kTextStep = 10;              ///< percent
 
 struct Settings {
@@ -67,13 +68,13 @@ inline float textScale()
 }
 
 /// The HUD's scale `base` (screen pixels a game pixel on a w x h screen) at Interface Size
-/// `percent`: never smaller than `base`, never larger than shows the original's smallest screen,
-/// 640 x 480 game pixels, in the window (the scale the in-game windows' 640 x 480 layout fills it
-/// at), so everything laid out for that screen keeps its room.
+/// `percent`: never larger than shows the original's smallest screen, 640 x 480 game pixels, in the
+/// window (the scale the in-game windows' 640 x 480 layout fills it at), so everything laid out for
+/// that screen keeps its room.
 inline float interfaceScale(float base, int w, int h, int percent)
 {
     if (percent <= 100) {
-        return base;
+        return base * static_cast<float>(percent) / 100.0f;
     }
     const float fit = std::min(static_cast<float>(w) / 640.0f, static_cast<float>(h) / 480.0f);
     return std::max(base, std::min(base * static_cast<float>(percent) / 100.0f, fit));

@@ -442,8 +442,8 @@ std::string_view extraTooltip(std::int32_t id)
     case kInterfaceLabel:
     case kInterfaceSlider:
         return NOX_TR("options.tip.interface_size",
-                      "The game's HUD and windows larger (the bars, the inventory,\n"
-                      "the book, shops and dialogs), as far as the original's\n"
+                      "The size of the game's HUD and windows (the bars, the inventory,\n"
+                      "the book, shops and dialogs). They grow as far as the original's\n"
                       "smallest screen still fits your window, so nothing is cut off.\n"
                       "The menus fill the window already.");
     case kTextLabel:
