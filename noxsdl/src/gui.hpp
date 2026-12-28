@@ -206,6 +206,9 @@ public:
     /// draws the game's list-box down arrow (UIScrollDn, lit while the mouse is on it) at its
     /// right end, its text centred in the rest.
     bool dropArrow = false;
+    /// (noxsdl's) A choice of an open drop-down list: drawn over the rows below it, so the mouse
+    /// finds it before them (hitWindow), whatever they are.
+    bool listChoice = false;
     /// (noxsdl's) A static text that is one line: drawn in the small font when it's too long for
     /// the large one, never wrapped (the Options panel's labels, whatever the face).
     bool oneLine = false;

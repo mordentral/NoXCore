@@ -227,15 +227,21 @@ Window* hitWindow(Window& w, int x, int y, bool press)
 {
     // A press goes only to ENABLED windows (and what's in them); the hover finds the others too
     // (their tooltips). The last child in the file first (the drawing walks the same list, so the
-    // file's first child is drawn on top yet is the last to get the mouse).
+    // file's first child is drawn on top yet is the last to get the mouse); an open drop-down
+    // list's choices before them all.
     if (w.hidden() || (press && !w.enabled())) {
         return nullptr;
     }
     const SDL_Point pos = w.screenPos();
     const bool inside = x >= pos.x && y >= pos.y && x < pos.x + w.rect.w && y < pos.y + w.rect.h;
-    for (auto it = w.children.rbegin(); it != w.children.rend(); ++it) {
-        if (Window* h = hitWindow(**it, x, y, press)) {
-            return h;
+    for (const bool choices : {true, false}) {
+        for (auto it = w.children.rbegin(); it != w.children.rend(); ++it) {
+            if ((*it)->listChoice != choices) {
+                continue;
+            }
+            if (Window* h = hitWindow(**it, x, y, press)) {
+                return h;
+            }
         }
     }
     if (inside && !(w.status & st::NoInput)) {

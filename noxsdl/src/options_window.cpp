@@ -725,11 +725,10 @@ void OptionsWindow::showResolutions(int inUse, bool open)
     if (gui::Window* box = window_ ? window_->find(kResBox) : nullptr) {
         box->text = inUse >= 0 ? kResolutions[static_cast<std::size_t>(inUse)].name : "";
     }
-    // ((noxcpp) The Language row under the open list: its button off, as showDrop does, its list shut.)
+    // ((noxcpp) The Language row under the open list: its own list shut.)
     if (open) {
         showLanguages(false);
     }
-    gui::setEnabled(window_ ? window_->find(kLangBox) : nullptr, !open);
 }
 
 void OptionsWindow::showLanguages(bool open)
@@ -945,6 +944,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         if (gui::Window* w = window_->find(kResItem + i)) {
             w->text = kResolutions[static_cast<std::size_t>(i)].name;
             w->largeFont = false;
+            w->listChoice = true;
         }
     }
     // (noxcpp) The Language row: the languages each in its own name and script (all the faces
@@ -957,6 +957,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
         if (gui::Window* w = window_->find(kLangItem + i)) {
             w->text = std::string(nox::l10n::languageName(languageCodes_[static_cast<std::size_t>(i)]));
             w->largeFont = false;
+            w->listChoice = true;
         }
     }
     for (const auto& [id, text] : {std::pair{kLangLabel, NOX_TRC("options.language", "Language")},
