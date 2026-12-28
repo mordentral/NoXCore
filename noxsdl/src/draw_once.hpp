@@ -1,11 +1,15 @@
-// A graphics driver compiles a shader when something's first drawn with it, 5 to 50 ms, and the
+// A graphics driver compiles a shader when something's first drawn with it, 5 to 90 ms, and the
 // frame that needs it waits: a spell's first glow stopped the fight. (It remembers it for the next
 // time, but by the program's folder: a new version in a new folder starts anew.)
 #pragma once
 
+#include "render_target.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <cstddef>
+#include <vector>
 
 namespace noxsdl {
 
@@ -31,6 +35,25 @@ inline void drawOnce(SDL_Renderer* renderer, SDL_GPURenderState* state)
         SDL_DestroyTexture(target);
     }
     SDL_DestroyTexture(image);
+}
+
+/// As above, for a shader whose render state can't be made yet as what it reads isn't there: `textures` of them
+/// besides the image that's drawn.
+inline void drawOnce(SDL_Renderer* renderer, SDL_GPUShader* shader, SDL_GPUSampler* sampler, std::size_t textures)
+{
+    SDL_Texture* const any = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 1, 1);
+    if (any && shader && sampler) {
+        const std::vector<SDL_GPUTextureSamplerBinding> bindings(textures, {gpuTexture(any), sampler});
+        SDL_GPURenderStateCreateInfo create{};
+        create.fragment_shader = shader;
+        create.num_sampler_bindings = static_cast<Sint32>(bindings.size());
+        create.sampler_bindings = bindings.data();
+        if (SDL_GPURenderState* const state = SDL_CreateGPURenderState(renderer, &create)) {
+            drawOnce(renderer, state);
+            SDL_DestroyGPURenderState(state); // (SDL sends off what's drawn with it first)
+        }
+    }
+    SDL_DestroyTexture(any);
 }
 
 } // namespace noxsdl
