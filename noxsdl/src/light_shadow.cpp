@@ -2,6 +2,8 @@
 // light that gets past them.
 #include "light_shadow.hpp"
 
+#include "flat_distance.hpp"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -264,7 +266,7 @@ void Builder::outlined(const Light& light, ConstRow row, std::vector<std::uint32
     if (!(light.whole > 0 && light.radius > 0)) {
         return;
     }
-    const auto away = [&](std::uint32_t i) { return std::hypot(casters_[i].x - light.x, casters_[i].y - light.y); };
+    const auto away = [&](std::uint32_t i) { return flatDistance(casters_[i].x - light.x, casters_[i].y - light.y); };
     casterCells_.around(light.x, light.y, light.radius, [&](std::uint32_t i) {
         const Caster& c = casters_[i];
         const float distance = away(i);

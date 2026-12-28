@@ -79,8 +79,17 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
     out->device_ = device;
     out->format_ = format;
     // Every shader or none: one missing and the renderer draws without our shaders.
-    if (!out->add(renderer, "material", ShaderId::material, 1, out->material_) ||  // (each one's number: its uniform buffers)
-        !out->add(renderer, "fx_disc", ShaderId::fx_disc, 0, out->disc_) ||
+    SDL_GPURenderStateCreateInfo material{};
+    material.fragment_shader = out->make("material", ShaderId::material, 1, 1);
+    if (!material.fragment_shader) {
+        return nullptr;
+    }
+    out->material_ = StateRing::create(renderer, material);
+    if (!out->material_) {
+        SDL_Log("gpu: material render state: %s", SDL_GetError());
+        return nullptr;
+    }
+    if (!out->add(renderer, "fx_disc", ShaderId::fx_disc, 0, out->disc_) ||  // (each one's number: its uniform buffers)
         !out->add(renderer, "fx_rect", ShaderId::fx_rect, 0, out->rect_) ||
         !out->add(renderer, "fx_glow", ShaderId::fx_glow, 0, out->glow_) ||
         !out->add(renderer, "fx_glowline", ShaderId::fx_glowline, 1, out->glowLine_) ||
@@ -154,7 +163,8 @@ std::unique_ptr<GpuShaders> GpuShaders::create(SDL_Renderer* renderer)
 
 GpuShaders::~GpuShaders()
 {
-    for (SDL_GPURenderState* state : {material_, disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_}) {
+    material_.reset(); // (the states before their shaders)
+    for (SDL_GPURenderState* state : {disc_, rect_, glow_, glowLine_, puff_, barrier_, ripple_, blur_, bright_, light_, gamma_, pending_, weather_, haze_}) {
         if (state) {
             SDL_DestroyGPURenderState(state);
         }

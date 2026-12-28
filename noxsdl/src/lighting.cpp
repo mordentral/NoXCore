@@ -3,6 +3,7 @@
 #include "lighting.hpp"
 
 #include "bounce_light.hpp"
+#include "flat_distance.hpp"
 #include "render_target.hpp"
 #include "shadow_outlines.hpp"
 #include "sun.hpp"
@@ -918,7 +919,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
             // In a crowd the furthest throw none, and those next to them only some of one: a shadow never changes its kind.
             shadowBuilder_.outlined(light, row, outlined_);
             const std::size_t most = static_cast<std::size_t>(lightshadow::kOutlines - (l.carried ? lightshadow::kCuts : 0));
-            const auto away = [&](std::uint32_t i) { return std::hypot(casters[i].x - l.x, casters[i].y - l.y); };
+            const auto away = [&](std::uint32_t i) { return flatDistance(casters[i].x - l.x, casters[i].y - l.y); };
             float slightOver = std::numeric_limits<float>::max();
             if (outlined_.size() > most) {
                 // (Crops and what lies about give way to the rest.)
@@ -1009,7 +1010,7 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
             const float y = t.y + t.dirY * t.distance - l.y;
             const float along = std::clamp(-(x * t.dirX + y * t.dirY), 0.0f, t.length);
             const float wider = 1 + (lightshadow::kWidest - 1) * along / std::max(t.length, 1.0f);
-            return std::hypot(x + t.dirX * along, y + t.dirY * along) < l.radius + std::max(c.outline.left, c.outline.right) * wider;
+            return flatDistance(x + t.dirX * along, y + t.dirY * along) < l.radius + std::max(c.outline.left, c.outline.right) * wider;
         });
         const std::span<Cut> here(cuts_.begin(), others.begin());
         const std::size_t most = std::min<std::size_t>(here.size(), lightshadow::kCuts);

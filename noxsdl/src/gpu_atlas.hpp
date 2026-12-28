@@ -23,6 +23,7 @@
 #pragma once
 
 #include "gpu_row_pitch.hpp"
+#include "state_ring.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -76,8 +77,8 @@ public:
 
     SDL_Texture* texture(int page) const { return pages_[static_cast<std::size_t>(page)].wrapper; }
     SDL_GPUTexture* gpuTexture(int page) const { return pages_[static_cast<std::size_t>(page)].gpu; }
-    /// A Labels page's render state for the 2D material shader (its texture bound second).
-    SDL_GPURenderState* labelState(int page) const { return pages_[static_cast<std::size_t>(page)].state; }
+    /// A Labels page's render states for the 2D material shader (its texture bound second).
+    StateRing* labelState(int page) const { return pages_[static_cast<std::size_t>(page)].state.get(); }
     int pageCount() const { return static_cast<int>(pages_.size()); }
     bool live(int page) const { return pages_[static_cast<std::size_t>(page)].gpu != nullptr; }
     Kind kind(int page) const { return pages_[static_cast<std::size_t>(page)].kind; }
@@ -151,7 +152,7 @@ private:
         Pool pool = Pool::Demand;
         SDL_GPUTexture* gpu = nullptr;
         SDL_Texture* wrapper = nullptr;
-        SDL_GPURenderState* state = nullptr;
+        std::unique_ptr<StateRing> state;
         int width = 0;
         int height = 0;
         /// The skyline: left to right, where each run starts (x) and how far down it's filled

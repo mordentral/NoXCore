@@ -48,6 +48,7 @@
 #pragma once
 
 #include "gpu_shader_code.hpp"
+#include "state_ring.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -67,7 +68,7 @@ public:
     GpuShaders(const GpuShaders&) = delete;
     GpuShaders& operator=(const GpuShaders&) = delete;
 
-    SDL_GPURenderState* material() const { return material_; }
+    StateRing* material() const { return material_.get(); }
     /// The material shader with the image and its material bytes in two textures
     /// (shaders/material_split.frag.hlsl): the image pack's BC7 images (GpuAtlas makes its render
     /// states). Null if it couldn't be made.
@@ -114,7 +115,7 @@ private:
     SDL_GPUShaderFormat format_ = SDL_GPU_SHADERFORMAT_INVALID; ///< DXIL or SPIR-V, as the device takes
     std::vector<SDL_GPUShader*> shaders_;
     std::vector<std::pair<ShaderId, SDL_GPUShader*>> made_; ///< make's, by which one
-    SDL_GPURenderState* material_ = nullptr;
+    std::unique_ptr<StateRing> material_;
     SDL_GPUShader* materialSplit_ = nullptr;
     SDL_GPURenderState* disc_ = nullptr;
     SDL_GPURenderState* rect_ = nullptr;

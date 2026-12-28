@@ -2305,9 +2305,9 @@ void SpriteCache::render(const Sprite& sprite, const SDL_FRect* src, const SDL_F
         return;
     }
     // A BC7 sprite's material bytes on a page of their own: the split shader through that page's
-    // render state; without one (it couldn't be made), as it is.
-    SDL_GPURenderState* const state = sprite.labelTexture ? sprite.labelState : materialState_;
-    if (!state) {
+    // render states; without them (they couldn't be made), as it is.
+    StateRing* const states = sprite.labelTexture ? sprite.labelState : materialState_;
+    if (!states) {
         drawSprite(renderer_, sprite, src, dst);
         return;
     }
@@ -2373,6 +2373,7 @@ void SpriteCache::render(const Sprite& sprite, const SDL_FRect* src, const SDL_F
     // (material.frag.hlsl's cbuffer is the first three: it's given just those.)
     const auto size = static_cast<Uint32>(sprite.labelTexture ? sizeof(uniforms) : offsetof(decltype(uniforms), labels));
     SDL_SetTextureScaleMode(texture, mode);
+    SDL_GPURenderState* const state = states->next();
     SDL_SetGPURenderStateFragmentUniforms(state, 0, &uniforms, size);
     SDL_SetGPURenderState(renderer_, state);
     SDL_RenderTexture(renderer_, texture, &from, &dst);
@@ -2461,11 +2462,9 @@ const Sprite* SpriteCache::compositeLater(const std::string& key, int width, int
 bool SpriteCache::awaitAsked(std::uint64_t maxMs)
 {
     // What's still on its way of what was asked for (the rest came meanwhile).
-    const auto outstanding = [&] {
-        std::erase_if(askedTiles_, [&](std::int32_t index) { return !tilePending_.contains(index); });
-        std::erase_if(askedComposites_, [&](const std::string& key) { return composites_.contains(key); });
-        return !askedTiles_.empty() || !askedComposites_.empty();
-    };
+    std::erase_if(askedTiles_, [&](std::int32_t index) { return !tilePending_.contains(index); });
+    std::erase_if(askedComposites_, [&](const std::string& key) { return composites_.contains(key); });
+    const auto outstanding = [&] { return !askedTiles_.empty() || !askedComposites_.empty(); };
     if (!decoder_ || !outstanding()) {
         askedTiles_.clear();
         askedComposites_.clear();
@@ -2489,7 +2488,15 @@ bool SpriteCache::awaitAsked(std::uint64_t maxMs)
         }
         ++taken;
         workMs += r.decodeMs;
+        const std::int32_t index = r.job.index;
+        const std::string key = r.job.cacheKey;
         install(std::move(r));
+        if (!tilePending_.contains(index)) {
+            askedTiles_.erase(index);
+        }
+        if (composites_.contains(key)) {
+            askedComposites_.erase(key);
+        }
     }
     askedTiles_.clear();
     askedComposites_.clear();

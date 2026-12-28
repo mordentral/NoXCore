@@ -101,9 +101,9 @@ struct Sprite {
     /// one is kept and tried again next frame).
     std::uint64_t gpuBatch = 0;
     /// A BC7 material sprite's material bytes: on a page of their own (at `labels`, its mips'
-    /// at theirs), which the material shader reads through the page's render state (2D) or
+    /// at theirs), which the material shader reads through the page's render states (2D) or
     /// texture (the 3D view). Unset, a material sprite has them beside its image.
-    SDL_GPURenderState* labelState = nullptr;
+    StateRing* labelState = nullptr;
     SDL_GPUTexture* labelTexture = nullptr;
     SDL_FRect labels{};
 
@@ -201,9 +201,9 @@ public:
     /// The GPU renderer's material shader (GpuShaders::material), or nullptr to shade on the CPU;
     /// `split` the one for BC7 images, their material bytes in a texture of their own
     /// (GpuShaders::materialSplit; null: BC7 material images go up as RGBA). Before setPack.
-    void setMaterialShader(SDL_GPURenderState* state, SDL_GPUShader* split = nullptr)
+    void setMaterialShader(StateRing* states, SDL_GPUShader* split = nullptr)
     {
-        materialState_ = state;
+        materialState_ = states;
         splitShader_ = split;
     }
     /// Draws a sprite (its whole image when `src` is null), through the material shader if it
@@ -569,7 +569,7 @@ private:
     std::map<DecodeJob::Key, std::uint64_t> withoutAskedMs_; ///< askWithoutShadow's on their way, when last asked for
     std::map<std::string, std::int32_t> namedIndex_;
     std::map<std::string, std::optional<std::int32_t>> packNamed_; ///< packNamed()'s slots by name
-    SDL_GPURenderState* materialState_ = nullptr;
+    StateRing* materialState_ = nullptr;
     SDL_GPUShader* splitShader_ = nullptr;
     SDL_GPURenderState* pendingState_ = nullptr; ///< setPendingShader
     std::unique_ptr<nox::video::ImagePackReader> pack_;
