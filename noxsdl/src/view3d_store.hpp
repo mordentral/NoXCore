@@ -109,9 +109,9 @@ public:
     void wantLight(float x, float y, float reach);
     /// How far the lava has flowed (each frame, before upload): the game's time in seconds.
     void flow(double seconds);
-    /// What the depth pass draws the lava floor with: its mask's corner at (x, y) on the map and `side` units large. False
-    /// while the lava's picture isn't there.
-    bool lava(DepthPass::Lava& out, float x, float y, float side);
+    /// What the depth pass draws the lava floor with: the floor's picture and the lava's mask both start at (x, y) on the
+    /// map, `side` and `maskSide` units large. False while the lava's picture isn't there.
+    bool lava(DepthPass::Lava& out, float x, float y, float side, float maskSide);
     /// The map's light at a point (0-255 each), asked for by upload() where models stand; null: full light.
     void setLight(std::function<std::array<std::uint8_t, 3>(float x, float y)> light) { light_ = std::move(light); }
 

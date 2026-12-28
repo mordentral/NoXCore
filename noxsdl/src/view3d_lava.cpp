@@ -232,7 +232,9 @@ void View3D::addLava(const Batch& floor)
         return;
     }
     DepthPass::Lava lava;
-    if (!store_->lava(lava, floorLeft_, floorTop_, 2 * kFloorRadius)) {
+    // (The floor's picture is finer the closer the view, and then holds less of the map than the mask.)
+    const float side = static_cast<float>(floorTextureSize_) / floorTexelsPerUnit_;
+    if (!store_->lava(lava, floorLeft_, floorTop_, side, 2 * kFloorRadius)) {
         return; // (its picture isn't in yet: the floor's still one)
     }
     depth_->setLava(lava);

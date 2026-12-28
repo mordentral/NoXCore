@@ -4,7 +4,7 @@
 cbuffer Params : register(b0, space3)
 {
     float4 u_fog;   // the fog's colour
-    float4 u_place; // the mask's corner on the map; z: its side in units
+    float4 u_place; // the floor picture's corner on the map (the mask's too); z: its side in units, w: the mask's
     float4 u_light; // the light texture's corner, z: its side in texels
     float4 u_drift; // the layers' (view3d_lava_common.hlsli)
     float4 u_more;
@@ -31,8 +31,9 @@ struct PSOutput {
 
 PSOutput main(PSInput input)
 {
-    const float share = u_mask.Sample(u_sampler, input.v_uv.xy).a;
-    const float2 world = u_place.xy + input.v_uv.xy * u_place.z;
+    const float2 across = input.v_uv.xy * u_place.z;
+    const float share = u_mask.Sample(u_sampler, across / u_place.w).a;
+    const float2 world = u_place.xy + across;
     float shine;
     const float3 lava = lavaAt(u_lava, u_lava_sampler, world, u_drift, u_more, shine);
     if (share < 0.004) {

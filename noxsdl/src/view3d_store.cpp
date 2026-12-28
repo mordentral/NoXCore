@@ -646,7 +646,7 @@ void ModelStore::flow(double seconds)
     more_ = {1 / pack_.lava().units, kLavaShines, gone(113), gone(-131)};
 }
 
-bool ModelStore::lava(DepthPass::Lava& out, float x, float y, float side)
+bool ModelStore::lava(DepthPass::Lava& out, float x, float y, float side, float maskSide)
 {
     if (pack_.lava().texture == AssetPack::kNone || !ready(nullptr)) {
         return false;
@@ -655,7 +655,7 @@ bool ModelStore::lava(DepthPass::Lava& out, float x, float y, float side)
     out.light = lightTexture_;
     out.repeated = repeated_;
     out.smooth = lightSampler_;
-    const float params[20] = {fog_.r, fog_.g, fog_.b, 0, x, y, side, 0,
+    const float params[20] = {fog_.r, fog_.g, fog_.b, 0, x, y, side, maskSide,
                               static_cast<float>(lightU_), static_cast<float>(lightV_), static_cast<float>(kLightSide), 0,
                               drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3]};
     std::ranges::copy(params, out.params);
