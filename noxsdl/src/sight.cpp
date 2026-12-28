@@ -2,12 +2,16 @@
 // out the rest of the floor.
 #include "sight.hpp"
 
+#include "render_target.hpp"
+
 #include "noxcore/things/object_class.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 namespace noxsdl {
 
@@ -107,6 +111,16 @@ void SightMap::build(const Camera& camera, std::span<const nox::map::Wall> walls
         objects.push_back(o);
     }
     std::sort(keys_.begin(), keys_.end());
+    // The regions are made of these alone, all in whole units: while we and what's in the way stand still, they are as
+    // the last frame's work left them.
+    if (built_ && view == builtView_ && classicWalls_ == builtClassic_ && cells == builtCells_ && objects == builtObjects_) {
+        return;
+    }
+    built_ = true;
+    builtView_ = view;
+    builtClassic_ = classicWalls_;
+    builtCells_ = cells;
+    builtObjects_ = objects;
     region_.build(view, cells, objects);
     if (!classicWalls_) {
         // The improved wall culling (a deliberate deviation): the same sight over the grown view,
@@ -290,6 +304,8 @@ void SightMap::drawMask(SDL_Renderer* renderer, const Camera& camera)
             }
             SDL_Log("sight: no %d x %d mask: %s", w * maskScale_, h * maskScale_, SDL_GetError());
         }
+        maskDrawn_ = false;
+        maskKept_ = keepsTargets(renderer);
         if (mask_) {
             SDL_SetTextureBlendMode(mask_, SDL_BLENDMODE_MUL);  // multiplied in: black hides, white leaves what's there
             SDL_SetTextureScaleMode(mask_, SDL_SCALEMODE_LINEAR);
@@ -319,26 +335,10 @@ void SightMap::drawMask(SDL_Renderer* renderer, const Camera& camera)
         verts.push_back({a, white, {0, 0}});
         verts.push_back({b, white, {0, 0}});
     }
-    SDL_SetRenderTarget(renderer, mask_);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
-    SDL_BlendMode previousMode = SDL_BLENDMODE_NONE;
-    SDL_GetRenderDrawBlendMode(renderer, &previousMode);
-    static const SDL_BlendMode kToggle =
-        SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
-                                   SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-    if (!SDL_SetRenderDrawBlendMode(renderer, kToggle)) {
-        // (A renderer without custom blending: the plain fan, right wherever the polygon is
-        // star-shaped round the eye.)
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    }
-    SDL_RenderGeometry(renderer, nullptr, verts.data(), static_cast<int>(verts.size()), nullptr, 0);
-    SDL_SetRenderDrawBlendMode(renderer, previousMode);
-
+    const std::size_t fan = verts.size();
     if (softEdges_) {
         // Soft Shadow Edge: along each shadow edge, ten one-unit black lines, each a unit further
         // into the seen side and fainter (alpha 0xD0 down by 0x14), blended over what's there.
-        verts.clear();
         for (const auto& e : region_.softEdges()) {
             const auto sx = static_cast<float>(e.stepX);
             const auto sy = static_cast<float>(e.stepY);
@@ -358,15 +358,35 @@ void SightMap::drawMask(SDL_Renderer* renderer, const Camera& camera)
                 verts.push_back({a1, black, {0, 0}});
             }
         }
-        if (!verts.empty()) {
-            SDL_BlendMode mode = SDL_BLENDMODE_NONE;
-            SDL_GetRenderDrawBlendMode(renderer, &mode);
-            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-            SDL_RenderGeometry(renderer, nullptr, verts.data(), static_cast<int>(verts.size()), nullptr, 0);
-            SDL_SetRenderDrawBlendMode(renderer, mode);
-        }
     }
-    SDL_SetRenderTarget(renderer, target);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    // (Drawn again only when it comes out another: not while we stand still.)
+    const bool same = maskKept_ && maskDrawn_ && fan == drawnFan_ && verts.size() == drawnVerts_.size() &&
+                      std::memcmp(verts.data(), drawnVerts_.data(), verts.size() * sizeof(SDL_Vertex)) == 0;
+    if (!same) {
+        SDL_SetRenderTarget(renderer, mask_);
+        SDL_RenderClear(renderer);
+        SDL_BlendMode previousMode = SDL_BLENDMODE_NONE;
+        SDL_GetRenderDrawBlendMode(renderer, &previousMode);
+        static const SDL_BlendMode kToggle =
+            SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
+                                       SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+        if (!SDL_SetRenderDrawBlendMode(renderer, kToggle)) {
+            // (A renderer without custom blending: the plain fan, right wherever the polygon is
+            // star-shaped round the eye.)
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        }
+        SDL_RenderGeometry(renderer, nullptr, verts.data(), static_cast<int>(fan), nullptr, 0);
+        if (verts.size() > fan) {
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_RenderGeometry(renderer, nullptr, verts.data() + fan, static_cast<int>(verts.size() - fan), nullptr, 0);
+        }
+        SDL_SetRenderDrawBlendMode(renderer, previousMode);
+        SDL_SetRenderTarget(renderer, target);
+        std::swap(verts, drawnVerts_);
+        drawnFan_ = fan;
+        maskDrawn_ = true;
+    }
     SDL_RenderTexture(renderer, mask_, nullptr, nullptr);
 }
 

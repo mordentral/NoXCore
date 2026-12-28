@@ -82,6 +82,8 @@ public:
         /// while the view (whose top already holds the shake the camera took) stays put. The eye
         /// so stays within a unit of the player through a shake.
         int eyeShiftY = 0;
+
+        bool operator==(const View&) const = default;
     };
 
     /// A wall cell as the sight sees it.
@@ -94,6 +96,8 @@ public:
         /// Holds a door's leaf (wall flag 0x10: doorWallCell): the wall test skips it, so it is
         /// never swept nor seen, and never drawn.
         bool door = false;
+
+        bool operator==(const Wall&) const = default;
     };
 
     /// A sight-blocking object: a door along its leaf from (x0, y0) to (x1, y1), a circle of
@@ -111,6 +115,8 @@ public:
         /// Its place in the whole list when the list given is part of one (the points it casts
         /// are told apart by it); < 0: its place in the list given.
         int id = -1;
+
+        bool operator==(const Blocker&) const = default;
     };
     /// The corners of a box `width` along (1, 1) and `height` along (-1, 1), as Blocker holds them.
     static std::array<float, 8> boxCorners(float width, float height);
