@@ -146,7 +146,8 @@ sdl3_d3d12_descriptor_overflow.cmake and sdl3_d3d12_heap_switch.cmake: D3D12 des
 sdl3_gpu_vertex_buffers.cmake: the GPU renderer keeps a vertex buffer per size;
 sdl3_gpu_command_buffer.cmake: it says where it keeps its command buffer;
 sdl3_gpu_pipeline_binds.cmake: it doesn't bind a pipeline that's bound already;
-sdl3_gpu_texture_uploads.cmake: it keeps a buffer for texture updates.
+sdl3_gpu_texture_uploads.cmake: it keeps a buffer for texture updates;
+sdl3_object_checks.cmake: each thread remembers the objects it found last.
 
 SDL 3 also carries, compiled into it (each from SDL 3.4.16's own source):
 
