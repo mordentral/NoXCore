@@ -2,32 +2,36 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-28-2
+build = 2026-12-29
 
 [en]
 title = NoX Core 1.0.3
-- The game runs faster and starts sooner. Thanks to smacks
-- Fixed: things from a chest could land behind a wall where nobody could reach them. Thanks to Devouring-One
-- 3D view: cloaks and robes cover what's worn under them better, and you see the legs when someone in a robe runs or jumps
-- 3D view: creatures that look around turn smoothly instead of in jerks
+- 3D view: you can see much farther, and walls and castles stand at their full height
+- 3D view: spells, explosions, fire, fog and dust fill the space around you instead of being flat pictures, and water has depth
+- 3D view: arms come out of armor and clothes the right way, and metal shines instead of turning black in the shade
+- 3D view: in solo games, creatures and things come into sight much earlier
+- New 3D models and HD animations are on the website: far more detailed gear and creatures, and hundreds of new objects in 3D
 
 [ru]
 title = NoX Core 1.0.3
-- Игра работает быстрее и быстрее запускается. Спасибо smacks
-- Исправлено: вещи из сундука могли упасть за стену, откуда их было не достать. Спасибо Devouring-One
-- 3D-вид: плащи и мантии лучше закрывают то, что надето под ними, а когда персонаж в мантии бежит или прыгает, видны ноги
-- 3D-вид: существа, которые осматриваются, поворачиваются плавно, а не рывками
+- 3D-вид: теперь видно гораздо дальше, а стены и замки стоят в полную высоту
+- 3D-вид: заклинания, взрывы, огонь, туман и пыль теперь объёмные, а не плоские картинки, и у воды есть глубина
+- 3D-вид: руки правильно выходят из доспехов и одежды, а металл блестит и не чернеет в тени
+- 3D-вид: в одиночной игре существа и предметы появляются гораздо раньше
+- На сайте есть новые 3D-модели и HD-анимации: снаряжение и существа намного подробнее, и сотни новых предметов в 3D
 
 [ko]
 title = NoX Core 1.0.3
-- 게임이 더 빠르게 실행되고 더 빨리 시작됩니다. smacks 님께 감사드립니다
-- 수정: 상자에서 나온 물건이 벽 너머에 떨어져 아무도 주울 수 없던 문제. Devouring-One 님께 감사드립니다
-- 3D 시점: 망토와 로브가 안에 입은 것을 더 잘 덮고, 로브를 입은 캐릭터가 달리거나 점프할 때 다리가 보입니다
-- 3D 시점: 주위를 둘러보는 몬스터가 뚝뚝 끊기지 않고 부드럽게 고개를 돌립니다
+- 3D 시점: 훨씬 더 멀리까지 보이고, 벽과 성이 제 높이로 서 있습니다
+- 3D 시점: 주문, 폭발, 불, 안개, 먼지가 납작한 그림이 아니라 공간을 채우고, 물에 깊이가 생겼습니다
+- 3D 시점: 팔이 갑옷과 옷에서 제대로 나오고, 금속이 그늘에서 검게 변하지 않고 빛납니다
+- 3D 시점: 솔로 게임에서 몬스터와 물건이 훨씬 일찍 보입니다
+- 웹사이트에 새 3D 모델과 HD 애니메이션이 있습니다. 장비와 몬스터가 훨씬 세밀해졌고 수백 개의 물건이 새로 3D가 되었습니다
 
 [zh]
 title = NoX Core 1.0.3
-- 游戏运行得更快，启动也更快。感谢 smacks
-- 修复：箱子里的物品可能会掉到墙后面，谁也拿不到。感谢 Devouring-One
-- 3D 视角：斗篷和长袍能更好地遮住里面穿的衣物，穿长袍的角色奔跑或跳跃时能看到双腿
-- 3D 视角：四处张望的怪物转动时更加流畅，不再一顿一顿
+- 3D 视角：能看到更远的地方，墙壁和城堡也有了完整的高度
+- 3D 视角：法术、爆炸、火焰、雾和尘土不再是平面图片，而是充满周围的空间，水也有了深度
+- 3D 视角：手臂能正确地从盔甲和衣服里伸出来，金属会反光，在阴影里不再发黑
+- 3D 视角：在单人游戏中，生物和物品会更早进入视野
+- 网站上有新的 3D 模型和高清动画：装备和生物精细得多，还有数百种物品有了 3D 模型
