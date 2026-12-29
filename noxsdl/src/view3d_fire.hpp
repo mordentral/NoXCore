@@ -38,7 +38,8 @@ public:
         float depth = 0;                                           ///< for the order (the shader doesn't read it)
     };
     /// A frame begun: none yet.
-    void begin(const ModelStore::View& view, double seconds);
+    /// `fogged`: how much of what's far each unit of the way hides (fog::hides).
+    void begin(const ModelStore::View& view, double seconds, float fogged);
     /// `particles` by how large it is in the view.
     void add(Flame flame, float distance, float focal);
     bool any() const { return !flames_.empty(); }
@@ -62,6 +63,7 @@ private:
     std::uint32_t bytes_ = 0;
     ModelStore::View view_;
     float clock_ = 0;
+    float fogged_ = 0;
     std::vector<Flame> flames_; ///< the frame's,
     std::vector<Flame> there_;  ///< and what's in the buffer
     std::uint32_t far_ = 0;     ///< the first so many have few particles

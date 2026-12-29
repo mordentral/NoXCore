@@ -245,6 +245,8 @@ public:
     /// A closure for the server's side (a fade's `done`) at its next pump (either thread).
     void post(std::function<void()> job);
 
+    bool soloSightTold = false; ///< the main thread's: GameHost::setSoloSight as last asked for (view3d_app.hpp, sightCamera)
+
     /// The server's game flags as its last pump left them (World::gameFlags).
     std::uint32_t gameFlags() const noexcept { return gameFlags_.load(std::memory_order_acquire); }
     /// A solo game's saved map the client reads at its map change (World::soloPath while

@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <optional>
-#include <ranges>
 #include <utility>
 
 namespace noxsdl {
@@ -113,12 +112,6 @@ void dynamicLights(App& app, std::vector<LightSource>& lights, Rgb mapAmbient, R
     const double time = app.view->time();
     if (on) {
         burnEvenly(lights, time);
-        if (app.view3d.drawsWorld()) {
-            // (Its shadow maps are kept while a flame stays where it is.)
-            for (LightSource& l : lights | std::views::filter([](const LightSource& l) { return l.waver.has_value(); })) {
-                l.waver->x = l.waver->y = 0;
-            }
-        }
         d.fireLights.add(lights, time, app.camera, [&app](lightshadow::Point a, lightshadow::Point b) { return wallBetween(*app.view, app.things, a, b); });
         d.manaLights.update(lights, app.view->crystalLights(), time, app.camera);
     } else {

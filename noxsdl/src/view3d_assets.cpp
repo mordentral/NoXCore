@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace noxsdl {
 
@@ -18,8 +20,7 @@ namespace {
 namespace oc = nox::things::ObjectClass;
 
 constexpr float kPi = std::numbers::pi_v<float>;
-constexpr float kDrawDistance = 760;   // (view3d.cpp's)
-constexpr float kFogStart = 340;
+constexpr float kDrawDistance = far3d::kNearby;
 constexpr float kNear = 2;
 constexpr float kCell = 23;
 constexpr float kFarWall = 280;        // past this a wall's cheap version, where it has one
@@ -128,30 +129,45 @@ const View3D::WallAsset* View3D::wallAsset(const Frame& f, const nox::map::Wall&
     // As wallImage picks the picture: the windowed piece (11, 12) for a window in 0 or 1.
     const unsigned dir = w.direction & 0x7F;
     const bool window = dir <= 1 && f.view.windows_.contains(MapView::wallKey(w.x, w.y));
-    const std::uint32_t key = (std::uint32_t{w.material} << 16) | ((dir + (window ? 11 : 0)) << 8) | w.variant;
+    const bool breakable = f.view.breakableStanding_.contains(MapView::wallKey(w.x, w.y));
+    const std::uint32_t key = (breakable ? 1u << 24 : 0u) | (std::uint32_t{w.material} << 16) | ((dir + (window ? 11 : 0)) << 8) | w.variant;
     if (const auto it = wallAssets_.find(key); it != wallAssets_.end()) {
         return it->second.piece ? &it->second : nullptr;
     }
     const std::string& set = walls[w.material].name;
-    // Its own variant, else the set's first; the plain piece where there's no windowed one.
-    const auto find = [&](unsigned d) -> const Variant* {
-        char name[96];
-        for (const unsigned variant : {static_cast<unsigned>(w.variant), 0u}) {
-            std::snprintf(name, sizeof name, "Wall_%s_%02u_v%u", set.c_str(), d, variant);
-            if (const auto* thing = assets_->find(name)) {
-                return thing->find(Picture::Any, 0, -1);
+    WallAsset out;
+    const auto named = [&](const std::string& name) -> const Variant* {
+        const auto* thing = assets_->find(name);
+        return thing ? thing->find(Picture::Any, 0, -1) : nullptr;
+    };
+    // Its own variant, else the set's first, each with the cracks of one that can be broken where there's such a picture; the
+    // plain piece where there's no windowed one.
+    const auto find = [&](const char* high) -> const Variant* {
+        for (const unsigned d : {dir + (window ? 11u : 0u), dir}) {
+            for (const unsigned variant : {static_cast<unsigned>(w.variant), 0u}) {
+                char name[96];
+                std::snprintf(name, sizeof name, "Wall_%s_%02u_v%u", set.c_str(), d, variant);
+                if (const Variant* cracked = breakable ? named(std::string(name) + "_cracked" + high) : nullptr) {
+                    out.cracked = true;
+                    return cracked;
+                }
+                if (const Variant* whole = named(std::string(name) + high)) {
+                    return whole;
+                }
             }
         }
         return nullptr;
     };
-    WallAsset out;
-    out.piece = window ? find(dir + 11) : nullptr;
+    out.high = find("_tall");
+    out.cracked = false; // (it's said of the piece)
+    out.piece = find("");
     if (!out.piece) {
-        out.piece = find(dir);
+        out.high = nullptr;
     }
     for (std::size_t i = 0; i < 4; ++i) {
-        const auto* thing = assets_->find("Wall_" + set + "_end_" + kArms[i].end);
-        out.ends[i] = thing ? thing->find(Picture::Any, 0, -1) : nullptr;
+        const std::string end = "Wall_" + set + "_end_" + kArms[i].end;
+        out.ends[i] = named(end);
+        out.highEnds[i] = out.high ? named(end + "_tall") : nullptr;
     }
     out.half = assets_->wallHalf(set);
     if (out.piece) {
@@ -202,13 +218,18 @@ void View3D::planAssets(const Frame& f)
         if (const auto* wall = wallAsset(f, w)) {
             const float x = static_cast<float>(w.x) * kCell + 11.5f;
             const float y = static_cast<float>(w.y) * kCell + 11.5f;
-            want(wall->piece->mesh, x, y);
-            want(wall->piece->farMesh, x, y);
-            for (const Variant* end : wall->ends) {
-                if (end) {
-                    want(end->mesh, x, y);
-                    want(end->farMesh, x, y);
+            // (The lower ones too where they're ever seen: from above, or where there are no higher.)
+            const auto both = [&](const Variant* v) {
+                if (v) {
+                    want(v->mesh, x, y);
+                    want(v->farMesh, x, y);
                 }
+            };
+            both(wall->high);
+            std::ranges::for_each(wall->highEnds, both);
+            if (!wall->high || fromAbove_) {
+                both(wall->piece);
+                std::ranges::for_each(wall->ends, both);
             }
         }
     }
@@ -247,6 +268,7 @@ void View3D::planAssets(const Frame& f)
         }
     }
     planLava(f);
+    planWater(f);
     std::vector<std::pair<float, std::uint32_t>> order;
     order.reserve(nearest.size());
     for (const auto& [mesh, d] : nearest) {
@@ -262,13 +284,19 @@ void View3D::planAssets(const Frame& f)
     assetsAskedMs_ = SDL_GetTicks();
 }
 
-bool View3D::pickStand(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image, const FrameBlend& blend)
+bool View3D::pickVariant(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image) const
 {
     s.thing = &thing;
     s.variant = variantOf(thing, *s.art, image);
-    if (!s.variant || !store_->ready(s.variant->mesh)) {
+    return s.variant && s.variant->mesh != AssetPack::kNone;
+}
+
+bool View3D::pickStand(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image, const FrameBlend& blend)
+{
+    if (!pickVariant(s, thing, image) || !store_->ready(s.variant->mesh)) {
         return false;
     }
+    s.laps = blend.laps;
     if (blend.next && blend.phase > 0 && !s.variant->poses.empty()) {
         const Variant* next = variantOf(thing, *s.art, blend.next);
         if (next && next != s.variant && next->mesh == s.variant->mesh) {
@@ -351,7 +379,7 @@ void View3D::gatherAssets(const Frame& f)
         }
         if (lies) {
             if (liesReady(e)) {
-                lying_.emplace_back(&e, e.alpha);
+                lying_.emplace_back(&e, alphaOf(e));
                 stoodExtra_[i] = 1;
                 stoodKeys_.push_back(e.sightKey);
             }
@@ -366,7 +394,7 @@ void View3D::gatherAssets(const Frame& f)
         s.seed = e.sightKey & 0xFFFF;
         s.lit = (s.art->classes & oc::Light) != 0;
         s.live = true;
-        s.alpha = e.alpha;
+        s.alpha = alphaOf(e);
         s.light = s.lit ? std::nullopt : e.light;
         s.dyes = e.dyes;
         if (thing->flags & AssetPack::Door) {
@@ -388,7 +416,7 @@ bool View3D::inSight(float x, float y, float reach) const
         return x + reach > seenLeft_ && x - reach < seenRight_ && y + reach > seenTop_ && y - reach - kTallest < seenBottom_;
     }
     const float distance = std::hypot(x - eyeX_, y - eyeY_);
-    if (distance - reach > kDrawDistance) {
+    if (distance - reach > seen()) {
         return false;
     }
     const Cam centre = toCam(x, y, 0);
@@ -437,8 +465,10 @@ void View3D::addPlaced()
     for (const AssetPack::Placement* p : placed_) {
         const AssetPack::Mesh& m = assets_->meshes()[p->mesh];
         const float reach = reachOf(m);
-        if (inSight(p->x, p->y, reach) && store_->ready(p->mesh)) {
-            store_->add(p->mesh, ModelStore::Matrix::stood(p->x, p->y, 0, p->yaw), {}, false, p->x, p->y, reach);
+        if (inSight(p->x, p->y, reach) && store_->ready(p->mesh) && !hidden(p->x, p->y, reach, m.hi[1])) {
+            const bool far = p->farMesh != AssetPack::kNone && top_ == 0 && std::hypot(p->x - eyeX_, p->y - eyeY_) - reach > kDrawDistance &&
+                             store_->ready(p->farMesh);
+            store_->add(far ? p->farMesh : p->mesh, ModelStore::Matrix::stood(p->x, p->y, 0, p->yaw), {}, false, p->x, p->y, reach);
         }
     }
 }
@@ -467,6 +497,50 @@ void View3D::posesOf(const Stand& s)
             mix(standPoses_, s.next->poses, s.phase);
         }
     }
+    if (s.laps > 0 && !v.poses.empty()) {
+        // What has turned on a little by the end of its pictures (a wheel whose spokes look alike in them) goes on from
+        // there: its model's spokes aren't alike, and it would jump back at every round.
+        const Variant *first = nullptr, *last = nullptr, *before = nullptr;
+        for (const Variant& at : s.thing->variants) {
+            if (at.picture != v.picture || at.group != v.group || at.frame < 0) {
+                continue;
+            }
+            if (!first || at.frame < first->frame) {
+                first = &at;
+            }
+            if (!last || at.frame > last->frame) {
+                before = std::exchange(last, &at);
+            } else if (at.frame < last->frame && (!before || at.frame > before->frame)) {
+                before = &at;
+            }
+        }
+        if (!first || !before || before->frame + 1 != last->frame) {
+            return;
+        }
+        for (AssetPack::Pose& p : standPoses_) {
+            const auto of = [&](const Variant& w) -> std::optional<Quaternion> {
+                const auto it = std::ranges::find(w.poses, p.node, &AssetPack::Pose::node);
+                return it != w.poses.end() ? std::optional(Quaternion{it->q[0], it->q[1], it->q[2], it->q[3]}) : std::nullopt;
+            };
+            const auto a = of(*first), y = of(*before), z = of(*last);
+            if (!a || !y || !z) {
+                continue;
+            }
+            const auto back = [](const Quaternion& q) { return Quaternion{-q[0], -q[1], -q[2], q[3]}; };
+            Quaternion round = times(times(times(*z, back(*y)), *z), back(*a)); // (one step past the last, from the first)
+            if (round[3] < 0) {
+                round = {-round[0], -round[1], -round[2], -round[3]};
+            }
+            const float sine = std::hypot(round[0], round[1], round[2]);
+            if (sine < 0.01f) {
+                continue; // (it comes round by itself)
+            }
+            const double turn = std::fmod(2 * std::atan2(static_cast<double>(sine), static_cast<double>(round[3])) * s.laps, 2 * std::numbers::pi);
+            const auto k = static_cast<float>(std::sin(turn / 2)) / sine;
+            const Quaternion on = times({round[0] * k, round[1] * k, round[2] * k, static_cast<float>(std::cos(turn / 2))}, {p.q[0], p.q[1], p.q[2], p.q[3]});
+            std::ranges::copy(on, p.q);
+        }
+    }
 }
 
 // Whether a type's pictures go on by themselves, its model's parts or the whole of it with them.
@@ -482,33 +556,48 @@ float View3D::placementReach(const AssetPack::Placement& p) const
     return reachOf(assets_->meshes()[p.mesh]);
 }
 
+float View3D::meshReach(const AssetPack::Mesh& mesh)
+{
+    return reachOf(mesh);
+}
+
+View3D::StandPlace View3D::placeOf(const Stand& s) const
+{
+    StandPlace out;
+    const bool bridge = !bridges_.empty() && s.art->nameShadowOrBridge;
+    out.over = s.door || bridge || (s.thing->flags & AssetPack::Hung) ? Over{} : over(s.x, s.y);
+    const Variant& v = *s.variant;
+    const float ownX = s.x + out.over.x, ownY = s.y + out.over.y;
+    out.x = ownX + v.dx;
+    out.y = ownY + v.dy;
+    out.z = s.z + out.over.up + v.up;
+    out.yaw = v.yaw;
+    if (s.thing->flags & AssetPack::Hung) {
+        SDL_FPoint foot[4];
+        footprint(assets_->meshes()[v.mesh], v, out.x, out.y, v.yaw, 0, foot);
+        hangOnWall({ownX, ownY}, out.x, out.y, out.z, foot); // (no wall by it: where the 2D view draws it)
+    }
+    if (s.door) {
+        out.leaf = doorLeaf(*s.door);
+        out.yaw += std::atan2(static_cast<float>(out.leaf.y), static_cast<float>(out.leaf.x)) * 180 / kPi;
+        out.tall = 1 + raised(); // (as the walls about it)
+    }
+    return out;
+}
+
 void View3D::addStand(const Frame& f, Stand& on)
 {
     Stand s = on;
-    const bool bridge = !bridges_.empty() && s.art->nameShadowOrBridge;
-    const Over o = s.door || bridge || (s.thing->flags & AssetPack::Hung) ? Over{} : over(s.x, s.y);
+    const StandPlace at = placeOf(s);
+    const Over o = at.over;
     s.x += o.x;
     s.y += o.y;
     s.z += o.up;
     const Variant& v = *s.variant;
     const AssetPack::Mesh& mesh = assets_->meshes()[v.mesh];
     const float reach = reachOf(mesh) * v.size;
-    float x = s.x + v.dx;
-    float y = s.y + v.dy;
-    float height = s.z + v.up;
-    if (s.thing->flags & AssetPack::Hung) {
-        SDL_FPoint foot[4];
-        footprint(mesh, v, x, y, v.yaw, 0, foot);
-        hangOnWall({s.x, s.y}, x, y, height, foot); // (no wall by it: where the 2D view draws it)
-    }
-    float yaw = v.yaw;
-    float tall = 1;
-    SDL_Point leaf{0, 0};
-    if (s.door) {
-        leaf = doorLeaf(*s.door);
-        yaw += std::atan2(static_cast<float>(leaf.y), static_cast<float>(leaf.x)) * 180 / kPi;
-        tall = 1 + raised(); // (as the walls about it)
-    }
+    const float x = at.x, y = at.y, height = at.z, yaw = at.yaw, tall = at.tall;
+    const SDL_Point leaf = at.leaf;
     if (shadowsOn_) {
         on.place = ModelStore::Matrix::stood(x, y, height, yaw, v.size, tall, v.mirror);
         on.reach = reach;
@@ -516,19 +605,26 @@ void View3D::addStand(const Frame& f, Stand& on)
     }
     const float distance = std::hypot(x - eyeX_, y - eyeY_);
     const bool drawn = inSight(x, y, reach + 40); // (with room for its shadow at the edge)
-    if (!drawn) {
+    if (!drawn || (distance > 150 && hidden(x, y, eyeZ_ > far3d::kLooks + 25 ? reach : reach + 40, height + mesh.hi[1] * v.size * tall))) {
         return;
     }
     if (inSight(x, y, reach)) {
         posesOf(s);
         const bool far = v.farMesh != AssetPack::kNone && distance > kFarThing && top_ == 0 && store_->ready(v.farMesh);
+        if (!flat() && s.live && s.alpha < 255) {
+            store_->setWhere({.fades = true}); // (coming in, or going)
+        }
         store_->add(far ? v.farMesh : v.mesh, ModelStore::Matrix::stood(x, y, height, yaw, v.size, tall, v.mirror),
                     far ? std::span<const AssetPack::Pose>{} : std::span<const AssetPack::Pose>(standPoses_), v.mirror, x, y, reach,
                     static_cast<float>(s.alpha) / 255, (s.thing->flags & AssetPack::SelfLit) ? std::optional<Rgb>(Rgb{255, 255, 255}) : s.light,
                     v.shine * shimmer(f.time, s.seed), s.dyes);
+        if (!flat()) {
+            store_->setWhere({});
+        }
         if (s.lit || !(s.thing->flags & AssetPack::FiresIfLit)) {
             addFires(s, ModelStore::Matrix::stood(x, y, height, yaw, v.size, tall, v.mirror));
         }
+        addField(s, ModelStore::Matrix::stood(x, y, height, yaw, v.size, tall, v.mirror));
     }
     if (s.door) {
         // The crosshair on the leaf: like a wall, a ground point there, not a thing.
@@ -558,7 +654,8 @@ void View3D::addStand(const Frame& f, Stand& on)
                 casters_.pop_back();
             }
         }
-        if (casters_.size() == before && !o.raised() && solidType(*s.art)) {
+        // (A lift's plate lies in its pit: a box round it would be a dark square on the ground.)
+        if (casters_.size() == before && !o.raised() && solidType(*s.art) && !(s.art->classes & nox::things::ObjectClass::Elevator)) {
             Caster caster;
             footprint(mesh, v, x, y, yaw, 0, caster.corners);
             caster.height = mesh.hi[1] * v.size;
@@ -655,30 +752,32 @@ bool View3D::hangOnWall(SDL_FPoint own, float& x, float& y, float& height, const
 }
 
 template <class Fn>
-void View3D::eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, Fn&& fn) const
+void View3D::eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, bool high, Fn&& fn) const
 {
     const float x = static_cast<float>(w.x) * kCell + 11.5f;
     const float y = static_cast<float>(w.y) * kCell + 11.5f;
-    fn(*wall.piece);
+    const auto& ends = high ? wall.highEnds : wall.ends;
+    fn(high ? *wall.high : *wall.piece);
     // Its arms no other wall of its kind meets, closed.
     const std::size_t dir = w.direction & 0x7F;
     for (std::size_t i = 0; dir < std::size(kEdgeFlags) && i < 4; ++i) {
         const Arm& arm = kArms[i];
-        if (!(kEdgeFlags[dir] & arm.flag) || !wall.ends[i]) {
+        if (!(kEdgeFlags[dir] & arm.flag) || !ends[i]) {
             continue;
         }
         if (wallPoints_.find(WallPoints::point(x + static_cast<float>(arm.dx) * 11.5f, y + static_cast<float>(arm.dy) * 11.5f, w.material)).ends == 1) {
-            fn(*wall.ends[i]);
+            fn(*ends[i]);
         }
     }
 }
 
 void View3D::castWall(ModelStore::Cast& out, const ShadowWall& w, bool far)
 {
-    const float tall = assets_->first() ? 1 : 1 + raised();
+    const bool high = wallHigh(*w.asset);
+    const float tall = wallScale(*w.asset, high, above_);
     const float x = static_cast<float>(w.wall->x) * kCell + 11.5f;
     const float y = static_cast<float>(w.wall->y) * kCell + 11.5f;
-    eachWallPiece(*w.wall, *w.asset, [&](const Variant& v) {
+    eachWallPiece(*w.wall, *w.asset, high, [&](const Variant& v) {
         const std::uint32_t mesh = far && v.farMesh != AssetPack::kNone && store_->ready(v.farMesh) ? v.farMesh : v.mesh;
         if (store_->ready(mesh)) {
             store_->cast(out, mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {});
@@ -686,15 +785,26 @@ void View3D::castWall(ModelStore::Cast& out, const ShadowWall& w, bool far)
     });
 }
 
+float View3D::wallScale(const WallAsset& wall, bool high, float above) const
+{
+    if (high) {
+        // (As it stands in first person; from the other's height on the way.)
+        const float low = assets_->meshes()[wall.piece->mesh].hi[1] * wall.fit, top = assets_->meshes()[wall.high->mesh].hi[1];
+        return 1 + (low / top - 1) * above;
+    }
+    // As tall as the walls drawn from their pictures are made (a version 1 pack's are as they should be).
+    return (assets_->first() ? 1 : 1 + wallRaise_ * (1 - above)) * (1 + (wall.fit - 1) * above);
+}
+
 float View3D::addWallAsset(const nox::map::Wall& w, const WallAsset& wall)
 {
-    // As tall as the walls drawn from their pictures are made (a version 1 pack's are as they should be).
-    const float tall = (assets_->first() ? 1 : 1 + raised()) * (1 + (wall.fit - 1) * above());
-    const float height = assets_->meshes()[wall.piece->mesh].hi[1] * tall;
+    const bool high = wallHigh(wall);
+    const float tall = wallScale(wall, high, above_);
+    const float height = wallTop(wall, high, above_);
     const float x = static_cast<float>(w.x) * kCell + 11.5f;
     const float y = static_cast<float>(w.y) * kCell + 11.5f;
     constexpr float kReach = 30;
-    if (!inSight(x, y, kReach)) {
+    if (!inSight(x, y, kReach) || hidden(x, y, kReach, height)) {
         return height;
     }
     const bool far = top_ == 0 && std::hypot(x - eyeX_, y - eyeY_) > kFarWall;
@@ -704,7 +814,7 @@ float View3D::addWallAsset(const nox::map::Wall& w, const WallAsset& wall)
             store_->add(mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {}, v.mirror, x, y, kReach);
         }
     };
-    eachWallPiece(w, wall, add);
+    eachWallPiece(w, wall, high, add);
     return height;
 }
 
@@ -986,7 +1096,7 @@ void View3D::openFloor(const Frame& f)
 ModelStore::View View3D::viewNumbers(const Frame& f) const
 {
     // (View3D::drawDepth's numbers.)
-    const float kFar = std::max(4000.0f, top_ + 2000);
+    const float kFar = std::max(4000.0f, top_ + (above_ >= 1 ? 2000.0f : 3200.0f));
     const float nearest = std::max(kNear, top_ - 2000);
     ModelStore::View view;
     view.eyeX = camX_;
@@ -1002,8 +1112,8 @@ ModelStore::View View3D::viewNumbers(const Frame& f) const
     view.zDepth = kFar / (kFar - nearest);
     view.zNear = -nearest * kFar / (kFar - nearest);
     view.high = static_cast<float>(viewH_);
-    view.fogEnd = above_ >= 1 ? 1e9f : kDrawDistance + clearer() + top_;
-    view.fogLength = kDrawDistance - kFogStart;
+    view.fogEnd = above_ >= 1 ? 1e9f : seen() + clearer() + top_;
+    view.fogLength = seen() - fadeFrom();
     view.clock = static_cast<float>(std::fmod(f.time / 30, static_cast<double>(FirePass::kRound)));
     return view;
 }
@@ -1016,6 +1126,7 @@ void View3D::beginAssets(const Frame& f)
     }
     if (!modelsUp()) {
         gatherAssets(f);
+        beyond_.on = false;
         return;
     }
     const ModelStore::View view = viewNumbers(f);
@@ -1026,7 +1137,7 @@ void View3D::beginAssets(const Frame& f)
         fires_ = FirePass::create(*depth_);
     }
     if (fires_) {
-        fires_->begin(view, f.time / 30);
+        fires_->begin(view, f.time / 30, fog::hides(f.air.haze, above()));
         depth_->setFires(fires_.get());
         stirFires(f);
     }
@@ -1038,6 +1149,7 @@ void View3D::beginAssets(const Frame& f)
     store_->setFine(shadowsOn_);
     store_->flow(f.time / 30);
     gatherAssets(f);
+    lookBeyond(f);
 }
 
 // NOXSDL_VIEW3D_DEBUG's lines: how long a map's models took to come, and what a frame draws.
@@ -1058,6 +1170,7 @@ void View3D::logAssets(int frames)
                 static_cast<double>(s.limit) / kMb);
         assetsAskedMs_ = 0;
     }
+    SDL_Log("view3d: %d far things drawn", beyond_.drawn);
     store_->countAfresh();
 }
 

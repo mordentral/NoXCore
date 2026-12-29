@@ -38,6 +38,8 @@ namespace noxsdl {
 
 class ShadowMaps;
 class FigurePass;
+class FarFloor;
+class FarLight;
 
 class ModelStore final : public DepthPass::Layer {
     friend class FigurePass; // (what it draws is here)
@@ -79,7 +81,7 @@ public:
         float yDepth = 0, yUp = 1;                ///< depth and up to clip y
         float zDepth = 1, zNear = 0;              ///< depth to clip z: times, plus
         float high = 1;                           ///< in pixels
-        float fogEnd = 760, fogLength = 420;      ///< the distance all is fog at, and the fade's length
+        float fogEnd = 3000, fogLength = 1200;    ///< the distance all is fog at, and the fade's length
         float clock = 0;                          ///< seconds, round again every FirePass::kRound: cloth waves by it
     };
     void begin(const View& view);
@@ -94,6 +96,9 @@ public:
     void add(std::uint32_t mesh, const Matrix& at, std::span<const AssetPack::Pose> poses, bool mirrored, float x, float y,
              float reach, float alpha = 1, const std::optional<std::array<std::uint8_t, 3>>& light = std::nullopt, float shine = 1,
              const std::array<std::array<std::uint8_t, 3>, 2>& dyes = {{{255, 255, 255}, {255, 255, 255}}});
+    /// One past the near world: the light on it is the map's own there (setFarLight).
+    void addFar(std::uint32_t mesh, const Matrix& at, bool mirrored, bool selfLit, float shine,
+                const std::array<std::array<std::uint8_t, 3>, 2>& dyes);
     /// `shine` above: how strongly what glows of it does; `dyes`: the colours of what waves of it and of the rest.
     /// Where what's added from now on belongs in an ordered frame (DepthPass::Place), between which places on the map
     /// from west to east it's drawn at all, and whether one with an alpha under 1 is seen through (else only its
@@ -108,6 +113,14 @@ public:
     void setOrdered(bool on) { ordered_ = on; }
     /// The map's light wanted within `reach` of a point (add() asks for its own): the lava floor's.
     void wantLight(float x, float y, float reach);
+    /// The map's own light, and its ambient light now: what's lit further than kLit from what the view's about is lit by it.
+    void setFarLight(const FarLight* light, const std::array<std::uint8_t, 3>& ambient)
+    {
+        farLight_ = light;
+        farAmbient_ = ambient;
+    }
+    /// The ground past the near one (null: none).
+    void setFarFloor(FarFloor* floor) { farFloor_ = floor; }
     /// How far the lava has flowed (each frame, before upload): the game's time in seconds.
     void flow(double seconds);
     /// What the depth pass draws the lava floor with: the floor's picture and the lava's mask both start at (x, y) on the
@@ -262,7 +275,9 @@ private:
     void placeLight(SDL_GPUCopyPass* copy);
 
     static constexpr std::uint32_t kStaging = 4u << 20; ///< copied up a frame, at most
-    static constexpr int kLightSide = 128;              ///< diamonds of 23 units
+    static constexpr int kLightSide = 128;              ///< diamonds of 23 units, round what the view's about
+    static constexpr int kMapSide = 512, kMapLeft = -256; ///< and of the whole map's texture (FarLight's)
+    static constexpr float kLit = 760, kLitOver = 180;  ///< the frame's light goes over into the map's over this much before
 
     SDL_GPUDevice* device_ = nullptr;
     AssetPack& pack_;
@@ -306,6 +321,7 @@ private:
     std::vector<std::uint32_t> keys_; ///< an instance's submesh, twice, plus 1 mirrored (and as many again for each place)
     Where where_;
     bool ordered_ = false;
+    bool fading_ = false; ///< something of it fades as a whole
     std::vector<Instance> list_;
     std::vector<std::uint32_t> starts_;
     std::vector<DrawCall> calls_;
@@ -316,7 +332,14 @@ private:
     std::vector<std::uint8_t> lightWanted_;
     std::array<float, 4> drift_{}; ///< the lava's layers: how far each has gone, in pictures
     std::array<float, 4> more_{};  ///< its pictures a unit, how strongly it shines, the third layer
-    int lightU_ = 0, lightV_ = 0; ///< the light texture's corner, in diamonds
+    int lightU_ = 0, lightV_ = 0; ///< the corner of the light round it, in diamonds
+    const FarLight* farLight_ = nullptr;
+    std::array<std::uint8_t, 3> farAmbient_{255, 255, 255};
+    std::uint32_t farVersion_ = 0;       ///< what the texture has (0: nothing)
+    std::array<std::uint8_t, 3> farHad_{};
+    int hadU_ = 0, hadV_ = 0;            ///< where the frame's light was put last
+    SDL_GPUTransferBuffer* farStaging_ = nullptr;
+    FarFloor* farFloor_ = nullptr;
     Stats stats_;
 
     // The thread's.

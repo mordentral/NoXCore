@@ -45,6 +45,10 @@ View3D::Frame::Air airOf(const App& app)
     w.windX = std::sin(way) * speed;
     w.windY = -std::cos(way) * speed;
     w.still = app.weatherEffects == static_cast<int>(WeatherFx::Level::Reduced);
+    if (app.weather) {
+        air.haze = app.weather->air(dynamicLightOn(app));
+        air.dust = app.weather->dust();
+    }
     if (app.weather && app.lighting) {
         air.fair = app.weather->fair();
         const float falls = app.weather->lightningWay();
@@ -96,6 +100,23 @@ void fromAbove(App& app, View3D::Frame& frame, LightMap* light, SightMap* sight)
 
 } // namespace
 
+Camera sightCamera(App& app)
+{
+    static constexpr float kSoloReach = 1000; // units each way
+    Camera camera = app.camera;
+    const bool wide = app.live && !app.replay && app.view3d.active() && app.view3d.above() == 0 && soloGame(app);
+    if (wide) {
+        const int least = static_cast<int>(2 * kSoloReach * camera.zoom);
+        camera.viewWidth = std::max(camera.viewWidth, least);
+        camera.viewHeight = std::max(camera.viewHeight, least);
+    }
+    if (app.host && app.host->soloSightTold != wide) {
+        app.host->soloSightTold = wide;
+        app.host->post([wide](nox::server::GameHost& g) { g.setSoloSight(wide ? kSoloReach : 0.0f); });
+    }
+    return camera;
+}
+
 void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite> extra,
                  const std::set<std::uint32_t>& liveCodes, SightMap* sight)
 {
@@ -135,6 +156,8 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
                           !ours || app.live->client().exactPlaces() ? 0.0f : app.live->extended() ? 0.5f : 1.0f, app.smoothing == 1 || app.smoothing == 2,
                           app.input && app.input->held(kActionControl), app.effects.get(), sight3d};
     frame3d.bloom = app.bloom.get();
+    const Camera seen = sightCamera(app);
+    frame3d.seen = &seen;
     if (app.live) {
         // Our own player, for the eye's height: its height, its type, and its animation as
         // they're drawn.

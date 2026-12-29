@@ -825,6 +825,7 @@ void MapView::setStatics(const std::map<std::uint16_t, nox::client::StaticObject
         const auto it = objectIndex_.find(extent);
         Object* o = it == objectIndex_.end() ? nullptr : &objects_[it->second];
         if (o) {
+            touch(*o);
             o->enabled = s.enabled.value_or(o->enabled);
             o->frame = s.frame ? s.frame : o->frame;
             o->lockMark = s.lockMark.value_or(o->lockMark);
@@ -925,6 +926,7 @@ void MapView::setDoorAngles(const std::map<std::uint16_t, std::uint8_t>& angles,
     const auto turn = [&](Object& o, std::uint8_t value) {
         const auto angle = static_cast<std::uint8_t>(value & 31);
         turned = turned || *o.doorAngle != angle;
+        touch(o);
         o.doorAngle = angle;
     };
     const std::size_t from = doorAnglesSeen_.count;
@@ -1059,6 +1061,7 @@ void MapView::setWallState(const std::set<std::uint16_t>& destroyed, const std::
     }
     // (The only place walls_ changes: a map loaded, setWalls, and every change the server sends.)
     wallGrid_.build(walls_);
+    ++wallsBuilt_;
 }
 
 void MapView::setTile(int gx, int gy, const nox::map::FloorTile* tile)

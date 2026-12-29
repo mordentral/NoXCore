@@ -72,6 +72,8 @@ public:
     float cover() const;
     /// What hangs in the air: fog, and with dynamic shadows what snow and rain show of the lights.
     AirLight::Haze air(bool shadows) const;
+    /// How much dust the wind drives over the ground just now, 0-1.2.
+    float dust() const;
     /// Over the world and under the HUD, in `camera`'s space. `lit`: the light pass took
     /// ambient() (else the storm's dark and the flashes are laid over the view here). `sight`
     /// (null: everything seen): weather only over the ground that's seen. `airLight`: the softened light over

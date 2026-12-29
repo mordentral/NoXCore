@@ -1108,6 +1108,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                                         {.mono = caged.count(netCode) || (d.buffs & kFrozen) ? std::optional<std::array<std::uint8_t, 3>>{{0, 0xA0, 0xFF}} : std::nullopt});
             } else if (a->classes & nox::things::ObjectClass::Pickup) {
                 app.view3d.noteItem(out, bodyAt, d.typeId, *a, colours ? &*colours : nullptr);
+            } else if (a->draw.kind == nox::things::DrawKind::Animate) {
+                app.view3d.noteActor(out, bodyAt, netCode, d.typeId, *a, image, blend);
             }
         }
         // MonsterDraw's (and so MaidenDraw's) last, once its state has frames, even for a far

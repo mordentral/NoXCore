@@ -7,7 +7,8 @@
 //                    shadows fade first, so none come or go at once
 //
 // Each has two layers: what stands still, drawn again only when something of it changed (or the eye went a
-// step), and what moves, drawn when it did. A flicker is a lamp's brightness alone: its maps stay.
+// step), and what moves, drawn when it did. A flame's flicker is its lamp's brightness, and how it sways moves the shadows
+// as they're looked up (view3d_shadows.hlsli's swayedShare): its maps stay.
 //
 // How bright it is before them is the 2D view's own sum of the lights, walls in their way, laid on the map
 // (LightMap::summed; view3d_light.cpp).
@@ -91,6 +92,7 @@ public:
         std::uint32_t owner = 0;
         float distance = 0; ///< from the eye, more for one whose light is nearly out of the view
         float homeX = 0, homeY = 0; ///< where it is on the map; x and y: where its map is drawn from (out of a wall)
+        float swayX = 0, swayY = 0; ///< how far its flame has swayed from there just now
         float lift = 0, size = 1;   ///< the sum's: how much brighter where it's weak, and floor(I)
         std::uint16_t row = 0;      ///< its row of the walls' table
     };

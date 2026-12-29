@@ -208,6 +208,8 @@ public:
     /// The lights' whole sum as drawPerPixel last drew it (a float target: its colour without the things' shadows, its alpha
     /// how bright it is with them); null: there's none.
     SDL_Texture* summed() const { return drawnSummed_ ? sum_ : nullptr; }
+    /// The light as drawPerPixel last drew it, summed or not; null: there's none.
+    SDL_Texture* drawn() const { return !perPixel() ? nullptr : drawnSummed_ ? sum_ : target_; }
     /// What drawAsIs shows from then on: this part of it, 0-1 (the 3D view's is of the floor, not of the screen).
     void setShownPart(const SDL_FRect& part) { shown_ = part; }
     float hot() const { return hot_; }
@@ -282,6 +284,7 @@ private:
         lightcone::SoftKite soft;   ///< (a cone's)
         lightcone::Cone cone;
         float swayX = 0, swayY = 0; ///< its Waver's, which buildShadows moves it by, as far as there's room
+        float stillX = 0, stillY = 0; ///< and where it would be without (after buildShadows, one with a row)
         float height = 0; ///< LightSource's, likewise its owner and whether it's live
         std::uint32_t owner = 0;
         bool live = false;

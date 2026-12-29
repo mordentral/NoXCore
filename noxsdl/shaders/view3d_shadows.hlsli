@@ -27,6 +27,7 @@ cbuffer Shadows : register(b1, space3)
     float4 s_lampMap[SHADOW_LAMPS];    // x: how much its shadows count, y: which of its faces have something still, a bit each, then moving; z: its map's far
                                        // end, w: its row of the walls' table
     float4 s_lampHome[SHADOW_LAMPS];   // its place in the sum; z: how much brighter where it's weak, w: 1 over its size
+    float4 s_lampSway[SHADOW_LAMPS];   // how far its flame has swayed from where its map is drawn from; z: that way's length
 };
 
 Texture2DArray s_sun : register(t4, space2);   // [what stands still, what moves]
@@ -93,9 +94,100 @@ float litShare(Texture2DArray map, SamplerComparisonState how, Texture2DArray pl
     return lit / 12.0;
 }
 
+// Where on a lamp's map a way from it is.
+struct LampPlace {
+    float2 at, low, high;
+    float w;    // how far along the side's own way
+    float face;
+};
+LampPlace lampPlace(float3 v)
+{
+    LampPlace o;
+    const float3 a = abs(v);
+    float2 t;
+    if (a.x >= a.y && a.x >= a.z) {
+        o.w = a.x;
+        t = v.yz;
+        o.face = v.x > 0.0 ? 0.0 : 1.0;
+    } else if (a.y >= a.z) {
+        o.w = a.y;
+        t = v.zx;
+        o.face = v.y > 0.0 ? 2.0 : 3.0;
+    } else {
+        o.w = a.z;
+        t = v.xy;
+        o.face = v.z > 0.0 ? 4.0 : 5.0;
+    }
+    const float2 square = float2(fmod(o.face, 3.0), floor(o.face / 3.0));
+    const float2 texel = 1.0 / kLampSides;
+    o.at = (t / max(o.w, 1e-3) * kLampInside * float2(0.5, -0.5) + 0.5 + square) / float2(3.0, 2.0);
+    o.low = square / float2(3.0, 2.0) + 1.5 * texel;
+    o.high = (square + 1.0) / float2(3.0, 2.0) - 1.5 * texel;
+    return o;
+}
+
+// How much of a flame's light gets to a place, `v` from where its map is drawn from, the flame having swayed from there.
+// What's in the way `d` along of the `w` to the place then throws its shadow `w / d - 1` times the sway the other way: the
+// map's looked at so far on, `d` being what's found in the way. So the maps needn't be drawn again.
+float swayedShare(int i, float3 v, uint in_, float layer)
+{
+    static const float kNearest = 30.0, kMost = 8.0; // (what's nearer to the flame sways as if it were so far; texels)
+    const float3 sway = float3(s_lampSway[i].xy, 0.0);
+    const LampPlace here = lampPlace(v);
+    const float most = clamp(min(here.w / kNearest - 1.0, kMost * here.w / (kLampSides.y * 0.25 * s_lampSway[i].z)), 0.0, 50.0);
+    const LampPlace places[3] = {here, lampPlace(v + sway * most * 0.5), lampPlace(v + sway * most)};
+    const float far = s_lampMap[i].z;
+    const float2 back = float2(kLampNear * far / (far - kLampNear), far / (far - kLampNear));
+    const float2 texel = 1.0 / kLampSides;
+    const float depth = back.y * (1.0 - kLampNear / here.w);
+    float sum = 0.0, count = 0.0;
+    [unroll] for (int k = 0; k < 5; ++k) {
+        const int which = k == 0 ? 1 : k == 1 || k == 4 ? 0 : 2;
+        [branch] if (in_ >> (uint)places[which].face & 1u) {
+            const float2 off = k == 0 ? float2(0.0, 0.0) : float2(k & 1 ? 2.2 : -2.2, k > 2 ? 2.2 : -2.2);
+            const float4 d = s_lampsDepth.GatherRed(s_lampsDepth_sampler, float3(clamp(places[which].at + off * texel, places[which].low, places[which].high), layer));
+            const float4 nearer = step(d, depth);
+            sum += dot(nearer, d);
+            count += dot(nearer, 1.0);
+        }
+    }
+    [branch] if (count < 0.5) {
+        return 1.0;
+    }
+    [branch] if (count > 19.5) {
+        return 0.0;
+    }
+    const float before = back.x / max(back.y - sum / count, 1e-5);
+    const LampPlace on = lampPlace(v + sway * clamp(here.w / max(before, 1.0) - 1.0, 0.0, most));
+    [branch] if (!(in_ >> (uint)on.face & 1u)) {
+        return 1.0;
+    }
+    const float blur = clamp(kFlameWide * 0.125 * kLampSides.y * (here.w - before) / max(before * here.w, 1e-3), 0.9, 4.0);
+    // (Moved aside, a place on the same wall may be nearer to the flame than this one: it's not in the way.)
+    const float to = back.y * (1.0 - kLampNear / max(lerp(on.w, before, 0.35), kLampNear));
+    float lit = 0.0;
+    [unroll] for (int j = 0; j < 12; ++j) {
+        lit += s_lamps.SampleCmpLevelZero(s_lamps_sampler, float3(clamp(on.at + kDisc[j] * blur * texel, on.low, on.high), layer), to);
+    }
+    return lit / 12.0;
+}
+
 float lampShare(int i, float3 p)
 {
     const float3 v = p - s_lampAt[i].xyz;
+    [branch] if (s_lampSway[i].z > 0.01) {
+        const uint both = (uint)s_lampMap[i].y;
+        float left = 1.0;
+        [branch] if (max(abs(v.x), max(abs(v.y), abs(v.z))) > kLampNear) {
+            [branch] if (both & 63u) {
+                left = swayedShare(i, v, both & 63u, float(i));
+            }
+            [branch] if ((both >> 6 & 63u) && left > 0.0) {
+                left = min(left, swayedShare(i, v, both >> 6 & 63u, float(i + SHADOW_LAMPS)));
+            }
+        }
+        return left;
+    }
     const float3 a = abs(v);
     float w, face;
     float2 t;
@@ -250,6 +342,25 @@ float3 shadowed(float3 p, float3 n, float kind, float2 at, out float3 before)
         lit *= clamp(factor, faces ? 0.55 : 0.78, 1.5);
     }
     return lit;
+}
+
+// The same past the near world, where neither the sum nor the shadows reach: `light` the map's own there (view3d_farlight.hpp),
+// the sun with it, as each surface is turned to it.
+float3 farLit(float2 at, float3 n, float kind, float3 light)
+{
+    float3 sum = light, ambient = s_ambient.rgb;
+    float lost = 0.0;
+    float least = dot(ambient, kBrightness);
+    [branch] if (s_sunWay.w > 0.5) {
+        const float open = s_open.SampleLevel(s_open_sampler, (at + (kind < 1.5 ? n.xy * 8.13 : 0.0)) / 5888.0, 0.0).r;
+        const float3 more = (s_sunLit.rgb - s_sunLess.rgb) * open;
+        sum += more;
+        ambient += more;
+        least = max(least - dot(s_sunLess.rgb, kBrightness) * open, 0.0);
+        lost = kind < 1.5 ? dot(s_sunLit.rgb, kBrightness) * open * (1.0 - saturate(dot(n, s_sunWay.xyz) * 2.5 + 1.0)) : 0.0;
+    }
+    const float whole = max(dot(sum, kBrightness), 1e-3);
+    return min(easedSum(sum, min(ambient, 1.0)), 1.0) * pow(clamp(max(whole - lost, min(least, whole)) / whole, 1e-4, 1.0), s_eye.w);
 }
 
 // Where a point of the view is in the world, from its place in clip space (View3D::drawDepth's).

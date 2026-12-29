@@ -27,6 +27,18 @@ using Matrix = ModelStore::Matrix;
 using Local = std::array<float, 7>; // a turn (x y z w) and a place
 
 constexpr float kPi = std::numbers::pi_v<float>;
+// Things that show somebody in an action of theirs: whose figure does it, how, and which way (an AnimDir).
+struct Act {
+    std::string_view thing, who, clip;
+    std::uint8_t direction, then; ///< then: from picture `turns` on
+    float turns, pictures;        ///< pictures: how many of them its action takes
+};
+constexpr Act kActs[] = {
+    {"WhiteWizardTalk1", "WizardWhite", "IDLE", 6, 6, 0, 8},
+    {"WhiteWizardTalk2", "WizardWhite", "IDLE", 7, 7, 0, 8},
+    {"WhiteWizardTalk3", "WizardWhite", "IDLE", 5, 5, 0, 8},
+    {"HorrendousDying", "Horrendous", "DIE", 7, 5, 14, 30}, // (he turns as he goes down, and lies with his head to the west)
+};
 constexpr std::uint8_t kOneWay = 8; // who has one picture for all facings (one lying wounded) lies as it shows: to the south-east
 // A layer's colours by its zones' byte: 0 its own, 2 to 7 the materials' slots 1 to 6.
 decltype(FigurePass::Piece::dyes) dyesOf(const SpriteCache::Materials& m)
@@ -116,6 +128,15 @@ At sampleAt(float key, const Figure::Clip& c, std::size_t samples)
     return {whole, std::min(whole + 1, samples - 1), at - static_cast<float>(whole)};
 }
 
+/// Where a loop at its own pace stands at a time (seconds), each creature a little further on than the next.
+At paceAt(double time, std::uint32_t whose, const Figure::Clip& c, std::size_t samples)
+{
+    const double turns = time / c.seconds + (whose * 7 % 16) / 16.0;
+    const float at = static_cast<float>(turns - std::floor(turns)) * static_cast<float>(samples - 1);
+    const auto whole = std::min(static_cast<std::size_t>(at), samples - 1);
+    return {whole, std::min(whole + 1, samples - 1), at - static_cast<float>(whole)};
+}
+
 /// The map's angle (degrees, 0 east, clockwise) of an AnimDir.
 float angleOf(std::uint8_t direction)
 {
@@ -175,6 +196,20 @@ const View3D::Cast& View3D::castOf(std::uint16_t type, const TypeArt& art)
     std::int16_t& at = castOfType_[type];
     if (at < 0) {
         at = 0;
+        const auto acts = std::ranges::find(kActs, art.name, &Act::thing);
+        if (acts != std::end(kActs)) {
+            const int who = assets_->figure(acts->who);
+            const int clip = who >= 0 ? assets_->figures()[static_cast<std::size_t>(who)].clip(acts->clip) : -1;
+            if (clip >= 0) {
+                at = static_cast<std::int16_t>(casts_.size());
+                Cast& cast = casts_.emplace_back();
+                cast.who = static_cast<std::int16_t>(who);
+                cast.clips.fill(-1);
+                cast.clips[0] = static_cast<std::int16_t>(clip);
+                cast.acts = static_cast<std::int8_t>(acts - std::begin(kActs));
+            }
+            return casts_[static_cast<std::size_t>(at)];
+        }
         // (Its name, or the player's: no creature has that.)
         if (const int who = assets_->figure(art.name); who >= 0) {
             at = static_cast<std::int16_t>(casts_.size());
@@ -237,6 +272,34 @@ void View3D::noteCreature(std::vector<MapView::SceneSprite>& out, std::size_t at
         const bool round = state->animation.playback == nox::things::AnimPlayback::Loop && step < 0;
         note.key += round ? blend.phase : static_cast<float>(step) * blend.phase;
     }
+    out[at].person = static_cast<std::int32_t>(people_.size() - 1);
+}
+
+void View3D::noteActor(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, const TypeArt& art,
+                       const nox::things::ImageRef* image, const FrameBlend& blend)
+{
+    if (art.draw.animations.empty() || !drawsWorld() || !assets_ || assets_->figures().empty() || at >= out.size()) {
+        return;
+    }
+    const Cast& cast = castOf(type, art);
+    if (cast.acts < 0) {
+        return;
+    }
+    const auto& pictures = art.draw.animations.front().frames;
+    if (image < pictures.data() || image >= pictures.data() + pictures.size()) {
+        return;
+    }
+    const Act& act = kActs[static_cast<std::size_t>(cast.acts)];
+    const Figure::Clip& clip = assets_->figures()[static_cast<std::size_t>(cast.who)].clips[static_cast<std::size_t>(cast.clips[0])];
+    const auto frame = static_cast<float>(image - pictures.data()) + (blend.next && blend.next > image ? blend.phase : 0.0f);
+    PersonNote& note = people_.emplace_back();
+    note.netCode = netCode;
+    note.who = cast.who;
+    note.creature = true;
+    note.clip = cast.clips[0];
+    note.direction = frame < act.turns ? act.direction : act.then;
+    note.key = std::min(frame / act.pictures, 1.0f) * static_cast<float>(std::max<int>(clip.keys, 1) - 1);
+    note.dyes.fill({255, 255, 255});
     out[at].person = static_cast<std::int32_t>(people_.size() - 1);
 }
 
@@ -439,7 +502,7 @@ void View3D::expectPerson(const MapView::SceneSprite& e)
 bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
 {
     PersonNote& note = people_[static_cast<std::size_t>(e.person)];
-    const std::uint8_t opacity = alpha >= 0 ? static_cast<std::uint8_t>(alpha) : e.alpha;
+    const std::uint8_t opacity = alpha >= 0 ? static_cast<std::uint8_t>(alpha) : alphaOf(e);
     if (note.drawn != 0) {
         return note.drawn == 1;
     }
@@ -571,7 +634,10 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     PersonState& state = personStates_[note.netCode];
     const std::size_t joints = g.joints.size();
     locals_.resize(joints);
-    const At at = sampleAt(note.key, clip, clip.samples);
+    const auto when = [&](std::size_t samples) {
+        return clip.seconds > 0 ? paceAt(f.time / 30, note.netCode, clip, samples) : sampleAt(note.key, clip, samples);
+    };
+    const At at = when(clip.samples);
     const auto* const track = g.samples.data() + clip.track;
     for (std::size_t j = 0; j < joints; ++j) {
         locals_[j] = between(track[at.a * joints + j], track[at.b * joints + j], at.t);
@@ -582,7 +648,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         if (move == l.moves.end()) {
             continue;
         }
-        const At m = sampleAt(note.key, clip, move->samples);
+        const At m = when(move->samples);
         const std::size_t n = move->joints.size();
         const auto* const own_ = g.samples.data() + move->track;
         for (std::size_t j = 0; j < n; ++j) {
@@ -631,6 +697,15 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         limbs = share * worn::kCloakPull;
         pieces_[static_cast<std::size_t>(cloak)].pull += worn::cloakPull(share, cloakBack);
     }
+    // The arms count as near as the clothes on the chest do: one hanging at the side is before them, not inside.
+    limbsNow_.clear();
+    if ((limbs > 0 || headPull > 0) && !(own && !dead)) {
+        const float most = std::max(limbs, headPull);
+        for (std::size_t j = 0; j < joints; ++j) {
+            limbsNow_.push_back(std::max(limbs * figureLimbs_[plated ? 1 : 0][j], headPull * figureLimbs_[0][j]) / most);
+        }
+        limbs = most;
+    }
     const float viewTurn = seenYaw() * 180 / kPi + 90; // (0 from above)
     const bool pictured = top_ > 0 && !own;
     if (pictured) {
@@ -670,7 +745,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             inverse.m = g.joints[j].inverse;
             out[j] = globals_[j].after(inverse);
         }
-        return figures_->addJoints(out, own && !dead ? std::span<const float>(figureArms_) : limbs > 0 ? std::span<const float>(figureLimbs_[plated ? 1 : 0]) : std::span<const float>{});
+        return figures_->addJoints(out, own && !dead ? std::span<const float>(figureArms_) : std::span<const float>(limbsNow_));
     };
 
     FigurePass::Person person;
@@ -714,7 +789,8 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         }
     }
     const float size = e.scale;
-    person.at = pictured ? Matrix::stood(x, y, e.sightZ + on.up, viewTurn, 1) : Matrix::stood(x, y, e.sightZ + on.up, yaw, size);
+    const float under = e.sightArt ? swims(*e.sightArt, e.lightX, e.lightY) : 0;
+    person.at = pictured ? Matrix::stood(x, y, e.sightZ + on.up - under, viewTurn, 1) : Matrix::stood(x, y, e.sightZ + on.up - under, yaw, size);
     person.alpha = static_cast<float>(opacity) / 255;
     person.sunk = flat() && e.clipBottom < 1e8f; // (going down a shaft)
     if (note.is.mono) {

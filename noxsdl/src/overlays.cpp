@@ -56,6 +56,13 @@ void drawFps(App& app)
         app.fpsFrames = 0;
         app.fpsSince = now;
     }
+    if (app.font && !app.view3d.named().empty()) { // (tests: what the 3D view's crosshair is on)
+        const float scale = Hud::scale(app.camera.viewWidth, app.camera.viewHeight);
+        const int size = static_cast<int>(std::lround(18 * scale));
+        const std::string& name = app.view3d.named();
+        drawShadowed(*app.font, name.c_str(), (static_cast<float>(app.camera.viewWidth) - app.font->measure(name.c_str(), size)) / 2,
+                     static_cast<float>(app.camera.viewHeight) * 0.56f, size, {255, 230, 120, 255}, scale);
+    }
     if (!app.showFps || !app.font || app.fps <= 0) {
         return;
     }

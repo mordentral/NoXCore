@@ -27,7 +27,7 @@ namespace noxsdl {
 
 namespace {
 
-constexpr float kDrawDistance = 760;
+constexpr float kDrawDistance = far3d::kNearby;
 constexpr int kTile = 46; // (a floor tile's side: its picture's pixels, a unit each)
 
 /// Only the alpha changes: what's drawn added to it.
@@ -63,7 +63,6 @@ void View3D::releaseLava()
 
 void View3D::planLava(const Frame& f)
 {
-    lavaTiles_.clear();
     const auto& lava = assets_->lava();
     const auto& floors = f.view.things_.floors;
     std::vector<bool> molten(floors.size());
@@ -73,6 +72,16 @@ void View3D::planLava(const Frame& f)
         any = any || molten[i];
     }
     if (!any) {
+        molten.clear();
+    }
+    planShares(f, molten, lavaTiles_, lavaShares_);
+}
+
+// The tiles with one of these kinds of floor in them (`molten`, by floor; empty: none), and each one's share of it.
+void View3D::planShares(const Frame& f, const std::vector<bool>& molten, std::vector<LavaTile>& tiles, SDL_Texture*& shares)
+{
+    tiles.clear();
+    if (std::ranges::find(molten, true) == molten.end()) {
         return;
     }
     const auto isLava = [&](std::uint8_t floor) { return floor < molten.size() && molten[floor]; };
@@ -131,22 +140,22 @@ void View3D::planLava(const Frame& f)
             known = cellOfKey.emplace(key, cell).first;
         }
         if (known->second != AssetPack::kNone) {
-            lavaTiles_.push_back({t.x, t.y, known->second});
+            tiles.push_back({t.x, t.y, known->second});
         }
     }
-    if (lavaTiles_.empty()) {
+    if (tiles.empty()) {
         return;
     }
-    std::ranges::sort(lavaTiles_, {}, &LavaTile::y);
-    if (!lavaShares_) {
-        lavaShares_ = SDL_CreateTexture(f.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, side, side);
+    std::ranges::sort(tiles, {}, &LavaTile::y);
+    if (!shares) {
+        shares = SDL_CreateTexture(f.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, side, side);
     }
-    if (!lavaShares_ || !SDL_UpdateTexture(lavaShares_, nullptr, pixels.data(), side * 4)) {
-        SDL_Log("view3d: no lava: %s", SDL_GetError());
-        lavaTiles_.clear();
+    if (!shares || !SDL_UpdateTexture(shares, nullptr, pixels.data(), side * 4)) {
+        SDL_Log("view3d: no lava, no water: %s", SDL_GetError());
+        tiles.clear();
         return;
     }
-    SDL_SetTextureScaleMode(lavaShares_, SDL_SCALEMODE_NEAREST);
+    SDL_SetTextureScaleMode(shares, SDL_SCALEMODE_NEAREST);
 }
 
 void View3D::placeLava(const Frame& f)
@@ -191,6 +200,45 @@ void View3D::placeLava(const Frame& f)
         }
     }
     lavaUp_ = true;
+}
+
+void View3D::shareLava(const Frame& f, float x, float y, float side, float texels)
+{
+    if (lavaTiles_.empty()) {
+        return;
+    }
+    lavaVerts_.clear();
+    layShares(lavaTiles_, x, y, side, side, texels);
+    if (!lavaVerts_.empty()) {
+        cutShares(f, lavaShares_);
+    }
+}
+
+void View3D::cutShares(const Frame& f, SDL_Texture* shares)
+{
+    SDL_SetTextureBlendMode(shares, cutAlpha());
+    SDL_RenderGeometry(f.renderer, shares, lavaVerts_.data(), static_cast<int>(lavaVerts_.size()), nullptr, 0);
+}
+
+// Those tiles in a part of the map, as triangles (lavaVerts_).
+void View3D::layShares(const std::vector<LavaTile>& tiles, float x, float y, float wideOf, float highOf, float texels)
+{
+    constexpr float kAtlas = static_cast<float>(kLavaCells * kLavaCell);
+    const SDL_FColor white{1, 1, 1, 1};
+    for (auto t = std::ranges::lower_bound(tiles, y - kTile, {}, &LavaTile::y); t != tiles.end() && t->y < y + highOf; ++t) {
+        if (t->x < x - kTile || t->x >= x + wideOf) {
+            continue;
+        }
+        const float left = (t->x - x) * texels, top = (t->y - y) * texels, wide = kTile * texels;
+        const float u = static_cast<float>(t->cell % kLavaCells * kLavaCell + 1) / kAtlas, v = static_cast<float>(t->cell / kLavaCells * kLavaCell + 1) / kAtlas;
+        const SDL_Vertex corner[4] = {{{left, top}, white, {u, v}},
+                                      {{left + wide, top}, white, {u + kTile / kAtlas, v}},
+                                      {{left + wide, top + wide}, white, {u + kTile / kAtlas, v + kTile / kAtlas}},
+                                      {{left, top + wide}, white, {u, v + kTile / kAtlas}}};
+        for (const int i : {0, 1, 2, 0, 2, 3}) {
+            lavaVerts_.push_back(corner[i]);
+        }
+    }
 }
 
 void View3D::coverLava(const Sprite& s, const SDL_FRect& on, std::uint8_t alpha)

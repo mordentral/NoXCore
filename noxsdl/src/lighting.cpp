@@ -864,8 +864,8 @@ void LightMap::buildShadows(std::span<const lightshadow::Segment> walls, std::sp
         const float way = static_cast<float>(l.cone.direction) * kRadians;
         const lightshadow::Point shines{std::cos(way), std::sin(way)};
         const lightshadow::Point at = shadowBuilder_.offWalls(shadowLight(l), l.coned ? &shines : nullptr);
-        l.x = at.x;
-        l.y = at.y;
+        l.x = l.stillX = at.x;
+        l.y = l.stillY = at.y;
         if (l.swayX != 0 || l.swayY != 0) {
             const float room = shadowBuilder_.room(shadowLight(l));
             l.x += l.swayX * room;

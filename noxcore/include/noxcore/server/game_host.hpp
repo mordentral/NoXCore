@@ -978,6 +978,9 @@ public:
     /// (noxcpp) The host's own player's screen changed size in the game (Options): what it's sent,
     /// and all else that goes by its view, by the new one from now on. A guest's is its join's.
     void setHostView(int width, int height);
+    /// (noxcpp) In a solo game: how far the host's own player is sent what's about it, where that's further than its view
+    /// (the 3D view looks further than a screen). 0, as at the start: the game's own area. A network game's never changes.
+    void setSoloSight(float reach) { soloSight_ = reach; }
     /// rateUpdate: the net rate (1 at the start; nox.cfg's, the General
     /// page's connection type and slider, all yet to come), a change told to every player but the
     /// host's own (MSG_RATE_CHANGE 0xEC, SrvNet_SendRateChange(0x9F)) while the server is up (game
@@ -1516,6 +1519,7 @@ private:
     std::uint32_t kickAfterSave_ = 0; ///< out once its client has its save
     std::vector<std::uint8_t> dropAfterFrame_; ///< (Plr_DisconnectByIndex from the frame's update)
     std::map<std::uint8_t, HostedPlayer> players_;
+    float soloSight_ = 0; ///< setSoloSight
     std::uint32_t joinSerials_ = 0; ///< (the last HostedPlayer::joinSerial given)
     std::vector<std::pair<std::string, std::vector<std::uint8_t>>> chat_;
     std::uint32_t startMs_ = 0;

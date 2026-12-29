@@ -98,7 +98,10 @@ PSOutput main(PSInput input)
     } else {
         c *= dye;
     }
-    c *= 0.35 + 0.89 * saturate(dot(n, way) + 0.09);
+    // (Metal mirrors what's round it, the sky more than the ground: its side away from the light isn't black.)
+    const float mirrors = saturate((u_shine.x - 0.2) * 5.0);
+    const float about = mirrors * lerp(0.68, 1.0, saturate(0.5 - 0.5 * reflect(view, n).z));
+    c *= max(0.35 + 0.89 * saturate(dot(n, way) + 0.09), about);
     c += u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
     c *= bent.b;
 

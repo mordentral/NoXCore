@@ -84,7 +84,10 @@ PSOutput main(PSInput input)
         // (Seen along each of the map's ways, by how far the surface turns there.)
         const float a = brightness(lavaAt(u_lava, u_lava_sampler, float2(input.world.y, down), u_drift, u_more, bright));
         const float b = brightness(lavaAt(u_lava, u_lava_sampler, float2(input.world.x, down), u_drift, u_more, bright));
-        shining *= 0.35 + 1.3 * smoothstep(0.3, 0.75, lerp(a, b, smoothstep(0.2, 0.8, n.y * n.y / max(dot(n.xy, n.xy), 1e-4))));
+        const float upright = lerp(a, b, smoothstep(0.2, 0.8, n.y * n.y / max(dot(n.xy, n.xy), 1e-4)));
+        // (What lies flat, a pool, is seen from above, as the lava floor is, and only creeps.)
+        const float flat = brightness(lavaAt(u_lava, u_lava_sampler, input.world.xy, u_drift, u_more, bright));
+        shining *= 0.35 + 1.3 * smoothstep(0.3, 0.75, lerp(upright, flat, smoothstep(0.6, 0.85, abs(n.z))));
     }
     if (u_colour.w < 0.5) {
         float3 n = normalize(input.normal + float3(0.0, 0.0, 1e-6));
@@ -102,7 +105,16 @@ PSOutput main(PSInput input)
 #ifdef SHADOWS
         float3 before;
         [branch] if (input.look.y < 0.0) {
-            light = shadowed(input.world, n, u_sides.x > 0.5 ? 4.0 : 1.0, at, before);
+            // (Past the near world the map's own light: view3d_far.hpp's kNearby less kOver, of its kSeen. Never from above.)
+            const float away = smoothstep(0.0, 1.0, (length(toEye.xy) - (u_eye.w - 3000.0) - 620.0) / 140.0);
+            const float kind = u_sides.x > 0.5 ? 4.0 : 1.0;
+            const float3 own = light;
+            [branch] if (away < 1.0) {
+                light = shadowed(input.world, n, kind, at, before);
+            }
+            [branch] if (away > 0.0) {
+                light = lerp(light, farLit(at - n.xy * 8.13, n, kind, own), away);
+            }
         }
         c.rgb *= light * turn;
 #else

@@ -197,7 +197,9 @@ std::unique_ptr<LocalHost> makeHost(App& app, const HostSettings& settings)
     // Maths, noxcore.cfg's ExactMaths.)
     HostSettings s = settings;
     s.exactMaths = app.exactMaths;
-    if (!app.privateTestRun && !s.solo && !s.quest && !s.editSession && s.modeId.empty() && s.mapsDir.empty() &&
+    // (A solo game's maps are the game's own; one it hasn't got may be of ours: the campaign never asks for such.)
+    const bool ours = !s.solo || !fs::exists(nox::resolveNoCase(app.gameDir / "maps" / s.map / (s.map + ".map")));
+    if (!app.privateTestRun && ours && !s.quest && !s.editSession && s.modeId.empty() && s.mapsDir.empty() &&
         nox::isPlainFileName(s.map) && fs::path(s.map).extension().empty()) {
         s.authoredMapsDir = app.editorMapsDir;
     }

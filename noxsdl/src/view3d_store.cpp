@@ -1,6 +1,9 @@
 // The 3D view's asset pack on the GPU (view3d_store.hpp): the reading thread, the copying up, the
 // memory limit, and a frame's instances.
 #include "view3d_store.hpp"
+
+#include "view3d_far.hpp"
+#include "view3d_farlight.hpp"
 #include "view3d_figures.hpp"
 
 #include <algorithm>
@@ -19,7 +22,7 @@ namespace noxsdl {
 
 namespace {
 
-constexpr std::uint64_t kLimit = 512ull << 20;      // on the GPU at most (NOXSDL_VIEW3D_MODEL_MB: another)
+constexpr std::uint64_t kLimit = 1536ull << 20;     // on the GPU at most (NOXSDL_VIEW3D_MODEL_MB: another)
 constexpr std::uint64_t kReadAhead = 64ull << 20;   // read and not yet copied up, at most
 constexpr float kCell = 23;                         // the wall grid: a light diamond's step
 constexpr std::uint32_t kRowPitch = 256;            // what Direct3D 12 takes a copy's rows and starts at
@@ -230,7 +233,7 @@ std::unique_ptr<ModelStore> ModelStore::create(const DepthPass& pass, AssetPack&
     };
     out->white_ = texture(1);
     out->black_ = texture(1);
-    out->lightTexture_ = texture(kLightSide);
+    out->lightTexture_ = texture(kMapSide);
     const auto staging = [&](Uint32 bytes) {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -239,7 +242,8 @@ std::unique_ptr<ModelStore> ModelStore::create(const DepthPass& pass, AssetPack&
     };
     out->staging_ = staging(kStaging);
     out->lightStaging_ = staging(up(kLightSide * 4, kRowPitch) * kLightSide + 2 * kStart);
-    if (!out->smooth_ || !out->nearest_ || !out->lightSampler_ || !out->repeated_ || !out->white_ || !out->black_ || !out->lightTexture_ || !out->staging_ ||
+    out->farStaging_ = staging(kMapSide * kMapSide * 4);
+    if (!out->farStaging_ || !out->smooth_ || !out->nearest_ || !out->lightSampler_ || !out->repeated_ || !out->white_ || !out->black_ || !out->lightTexture_ || !out->staging_ ||
         !out->lightStaging_) {
         SDL_Log("view3d: model buffers: %s", SDL_GetError());
         return nullptr;
@@ -297,6 +301,7 @@ ModelStore::~ModelStore()
     let(lightTexture_, SDL_ReleaseGPUTexture);
     let(staging_, SDL_ReleaseGPUTransferBuffer);
     let(lightStaging_, SDL_ReleaseGPUTransferBuffer);
+    let(farStaging_, SDL_ReleaseGPUTransferBuffer);
     let(instanceStaging_, SDL_ReleaseGPUTransferBuffer);
     let(instances_, SDL_ReleaseGPUBuffer);
 }
@@ -572,9 +577,10 @@ void ModelStore::begin(const View& view)
     where_ = {};
     keys_.clear();
     list_.clear();
-    // The light texture's corner: the eye in its middle, on whole diamonds.
-    lightU_ = static_cast<int>(std::floor((view.aboutX - view.aboutY) / kCell)) - kLightSide / 2;
-    lightV_ = static_cast<int>(std::floor((view.aboutX + view.aboutY) / kCell)) - kLightSide / 2;
+    fading_ = false;
+    // The corner of the light round the eye, which is in its middle, on whole diamonds of the map's.
+    lightU_ = std::clamp(static_cast<int>(std::floor((view.aboutX - view.aboutY) / kCell)) - kLightSide / 2, kMapLeft, kMapLeft + kMapSide - kLightSide);
+    lightV_ = std::clamp(static_cast<int>(std::floor((view.aboutX + view.aboutY) / kCell)) - kLightSide / 2, 0, kMapSide - kLightSide);
     std::ranges::fill(lightWanted_, std::uint8_t{0});
 }
 
@@ -628,8 +634,10 @@ void ModelStore::add(std::uint32_t mesh, const Matrix& at, std::span<const Asset
     const float look[4] = {alpha, own[0], own[1], own[2]};
     const std::size_t before = keys_.size();
     place(keys_, list_, mesh, at, poses, mirrored, look, shine, dyes);
-    if (ordered_) {
-        const auto place = static_cast<std::uint32_t>(where_.fades && alpha < 1 ? kFading : static_cast<std::uint8_t>(where_.place));
+    const bool fades = where_.fades && alpha < 1;
+    fading_ = fading_ || fades;
+    if (ordered_ || fades) {
+        const auto place = static_cast<std::uint32_t>(fades ? kFading : static_cast<std::uint8_t>(where_.place));
         for (std::size_t i = before; i < keys_.size(); ++i) {
             keys_[i] += place * static_cast<std::uint32_t>(submeshes_.size()) * 2;
         }
@@ -639,6 +647,16 @@ void ModelStore::add(std::uint32_t mesh, const Matrix& at, std::span<const Asset
     }
     if (!light && !fine_) {
         wantLight(x, y, reach);
+    }
+}
+
+void ModelStore::addFar(std::uint32_t mesh, const Matrix& at, bool mirrored, bool selfLit, float shine,
+                        const std::array<std::array<std::uint8_t, 3>, 2>& dyes)
+{
+    const float own = selfLit ? 1.0f : -1.0f;
+    place(keys_, list_, mesh, at, {}, mirrored, {1, own, own, own}, shine, dyes);
+    for (const auto& s : pack_.meshes()[mesh].submeshes) {
+        stats_.triangles += s.count / 3;
     }
 }
 
@@ -660,7 +678,7 @@ bool ModelStore::lava(DepthPass::Lava& out, float x, float y, float side, float 
     out.repeated = repeated_;
     out.smooth = lightSampler_;
     const float params[20] = {fog_.r, fog_.g, fog_.b, 0, x, y, side, maskSide,
-                              static_cast<float>(lightU_), static_cast<float>(lightV_), static_cast<float>(kLightSide), 0,
+                              static_cast<float>(kMapLeft), 0, static_cast<float>(kMapSide), 0,
                               drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3]};
     std::ranges::copy(params, out.params);
     return true;
@@ -892,6 +910,9 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
         std::ranges::move(done_, std::back_inserter(arriving_));
         done_.clear();
     }
+    if (farFloor_) {
+        farFloor_->upload(cmd);
+    }
     // What the thread has read, as much of it as goes in the staging buffer.
     copies_.clear();
     std::uint64_t through = 0;
@@ -933,7 +954,7 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
         wake_.notify_one();
     }
 
-    const std::uint32_t bytes = sortInstances(keys_, list_, calls_, instances_, instanceStaging_, instanceRoom_, ordered_);
+    const std::uint32_t bytes = sortInstances(keys_, list_, calls_, instances_, instanceStaging_, instanceRoom_, ordered_ || fading_);
 
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
@@ -972,6 +993,36 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
 // of which nothing shines).
 void ModelStore::placeLight(SDL_GPUCopyPass* copy)
 {
+    // The whole map's own first, when it's another; and when the eye has gone too far for the frame's to cover what it lit
+    // last of it.
+    const std::uint32_t version = farLight_ ? farLight_->version() + 1 : 1;
+    const bool jumped = std::abs(lightU_ - hadU_) + std::abs(lightV_ - hadV_) > 12;
+    const std::array<std::uint8_t, 3> ambient = farLight_ ? farAmbient_ : std::array<std::uint8_t, 3>{255, 255, 255};
+    if (version != farVersion_ || ambient != farHad_ || (jumped && !fine_)) {
+        auto* all = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, farStaging_, true));
+        if (!all) {
+            return;
+        }
+        if (farLight_) {
+            farLight_->fill(ambient, all);
+        } else {
+            std::memset(all, 255, std::size_t{kMapSide} * kMapSide * 4);
+        }
+        SDL_UnmapGPUTransferBuffer(device_, farStaging_);
+        const SDL_GPUTextureTransferInfo from{farStaging_, 0, kMapSide, kMapSide};
+        SDL_GPUTextureRegion to{};
+        to.texture = lightTexture_;
+        to.w = to.h = kMapSide;
+        to.d = 1;
+        SDL_UploadToGPUTexture(copy, &from, &to, true);
+        farVersion_ = version;
+        farHad_ = ambient;
+    }
+    hadU_ = lightU_;
+    hadV_ = lightV_;
+    if (fine_ && whiteUp_) {
+        return; // (nothing's lit by the frame's here)
+    }
     auto* mapped = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, lightStaging_, true));
     if (!mapped) {
         return;
@@ -984,12 +1035,20 @@ void ModelStore::placeLight(SDL_GPUCopyPass* copy)
     for (int v = 0; v < kLightSide; ++v) {
         for (int u = 0; u < kLightSide; ++u) {
             const std::size_t i = static_cast<std::size_t>(v) * kLightSide + static_cast<std::size_t>(u);
-            std::array<std::uint8_t, 3> c{255, 255, 255};
+            const std::size_t onMap = static_cast<std::size_t>(lightV_ + v) * kMapSide + static_cast<std::size_t>(lightU_ - kMapLeft + u);
+            std::array<std::uint8_t, 3> c = farLight_ ? farLight_->at(onMap, ambient) : ambient;
             if (lightWanted_[i] && light_) {
                 const float a = (static_cast<float>(lightU_ + u) + 0.5f) * kCell; // x - y
                 const float b = (static_cast<float>(lightV_ + v) + 0.5f) * kCell; // x + y
-                c = light_((a + b) / 2, (b - a) / 2);
-                ++stats_.lightSamples;
+                const float x = (a + b) / 2, y = (b - a) / 2;
+                const float own = ordered_ ? 1.0f : std::clamp((kLit - std::hypot(x - view_.aboutX, y - view_.aboutY)) / kLitOver, 0.0f, 1.0f);
+                if (own > 0) {
+                    const std::array<std::uint8_t, 3> live = light_(x, y);
+                    for (std::size_t k = 0; k < 3; ++k) {
+                        c[k] = static_cast<std::uint8_t>(std::lround(static_cast<float>(c[k]) + (static_cast<float>(live[k]) - static_cast<float>(c[k])) * own));
+                    }
+                    ++stats_.lightSamples;
+                }
             }
             light[i * 4] = c[0];
             light[i * 4 + 1] = c[1];
@@ -1012,9 +1071,11 @@ void ModelStore::placeLight(SDL_GPUCopyPass* copy)
     const SDL_GPUTextureTransferInfo from{lightStaging_, 2 * kStart, kLightSide, kLightSide};
     SDL_GPUTextureRegion to{};
     to.texture = lightTexture_;
+    to.x = static_cast<Uint32>(lightU_ - kMapLeft);
+    to.y = static_cast<Uint32>(lightV_);
     to.w = to.h = kLightSide;
     to.d = 1;
-    SDL_UploadToGPUTexture(copy, &from, &to, true);
+    SDL_UploadToGPUTexture(copy, &from, &to, false);
 }
 
 void ModelStore::drawOnFloor(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass)
@@ -1034,7 +1095,18 @@ void ModelStore::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
     if (figures_) {
         figures_->draw(cmd, pass, blended);
     }
-    drawCalls(cmd, pass, ~0u, blended);
+    const FarFloor::Look ground{view_, fog_, lightTexture_, lightSampler_, shadows_};
+    if (farFloor_ && blended) {
+        farFloor_->draw(cmd, pass, ground, true);
+    }
+    if (blended && fading_) {
+        drawCalls(cmd, pass, 1u << kFading, false);
+        drawCalls(cmd, pass, 1u << kFading, true);
+    }
+    drawCalls(cmd, pass, ~(1u << kFading), blended);
+    if (farFloor_ && !blended) {
+        farFloor_->draw(cmd, pass, ground, false); // (behind the most of it)
+    }
 }
 
 void ModelStore::drawPlace(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, DepthPass::Place place, bool blended)
@@ -1115,7 +1187,7 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
         const float params[32] = {fog_.r, fog_.g, fog_.b, cut,
                                   s->colour[0], s->colour[1], s->colour[2], (s->flags & AssetPack::Unlit) ? 1.0f : 0.0f,
                                   view_.eyeX, view_.eyeY, view_.eyeZ, view_.fogEnd,
-                                  static_cast<float>(lightU_), static_cast<float>(lightV_), static_cast<float>(kLightSide), view_.fogLength,
+                                  static_cast<float>(kMapLeft), 0, static_cast<float>(kMapSide), view_.fogLength,
                                   both ? 1.0f : 0.0f, blended ? 1.0f : fading ? 2.0f : 0.0f, view_.cos, view_.sin,
                                   sky_.r, sky_.g, sky_.b, (s->flags & AssetPack::Molten) ? 1.0f : 0.0f,
                                   drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3]};

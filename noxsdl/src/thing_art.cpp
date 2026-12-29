@@ -54,6 +54,9 @@ const nox::things::ImageRef* frameAt(const std::vector<nox::things::ImageRef>& f
     if (blend && step.phase > 0) {
         *blend = {&frames[step.next], step.phase};
     }
+    if (blend) {
+        blend->laps = step.laps;
+    }
     return &frames[step.frame];
 }
 
@@ -149,7 +152,8 @@ AnimationStep animationStep(nox::things::AnimPlayback kind, std::size_t frames, 
         if (!round && whole >= frames - 1) {
             return AnimationStep{frames - 1, frames - 1, 0};
         }
-        return AnimationStep{whole % frames, (whole + 1) % frames, static_cast<float>(at - static_cast<double>(whole))};
+        return AnimationStep{whole % frames, (whole + 1) % frames, static_cast<float>(at - static_cast<double>(whole)),
+                             static_cast<std::uint32_t>(whole / frames)};
     };
     if (frames == 0) {
         return {};

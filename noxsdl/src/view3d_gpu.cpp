@@ -13,6 +13,9 @@
 #include "view3d_weather.hpp"
 #include "view3d_laps.hpp"
 #include "view3d_mist.hpp"
+#include "view3d_fog.hpp"
+#include "view3d_spells.hpp"
+#include "view3d_water.hpp"
 #include "view3d_shadows.hpp"
 #include "view3d_sky_pass.hpp"
 
@@ -534,7 +537,12 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
     if (fires_) {
         fires_->upload(cmd);
     }
+    if (spells_) {
+        spells_->upload(cmd);
+    }
     const bool burning = fires_ && fires_->any(), misty = mist_ && mist_->any(), falling = falls_ && falls_->any();
+    const bool wet = water_ && std::ranges::any_of(draws, [](const Draw& d) { return d.kind == Kind::Water && d.count > 0; });
+    const bool cast = spells_ && spells_->any(), after = burning || misty || falling || haze_ || cast || (wet && !ordered_);
     const bool shadowed = shadows_ && shadowed_[0][0] && shadowed_[0][1] && shadowed_[1][0] && shadowed_[1][1];
     SDL_GPUColorTargetInfo targets[2]{};
     targets[0].texture = colour;
@@ -548,7 +556,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
     depth.texture = depth_;
     depth.clear_depth = 1;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth.store_op = burning || misty || falling ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // (after the pass only the mist, the flames and the rain ask)
+    depth.store_op = after ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // (after the pass only the mist, the flames and the weather ask)
     depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     depth.cycle = true;
@@ -575,6 +583,16 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
             SDL_BindGPUFragmentSamplers(pass, 0, samplers, 3);
             SDL_PushGPUFragmentUniformData(cmd, 0, lava_.params, sizeof(lava_.params));
             SDL_DrawGPUPrimitives(pass, static_cast<Uint32>(d.count), 1, static_cast<Uint32>(d.first), 0);
+            return;
+        }
+        if (d.kind == Kind::Water) {
+            SDL_GPUTexture* const floor = wet ? gpuTexture(d.texture) : nullptr;
+            if (floor && ordered_) {
+                water_->drawSurface(cmd, pass, floor, nullptr, shadowed, d.first, d.count);
+            } else if (floor) {
+                water_->drawBed(cmd, pass, floor, shadowed, d.first, d.count);
+            }
+            bound = nullptr;
             return;
         }
         // Particles: no texture, their look comes from their coordinates (view3d_particle).
@@ -675,6 +693,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         const auto rank = [](const Draw& d) {
             switch (d.kind) {
             case Kind::Lava:
+            case Kind::Water:
                 return 1;
             case Kind::ParticlesBlended:
                 return 3;
@@ -701,10 +720,40 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         }
         // The layer's opaque go first, its blended after everything opaque; it binds its own. The sky's between the two.
         int layerDrawn = 0;
+        // The water's surface, over all that's solid and by its depth: in a pass between, that can read it.
+        const auto waterOver = [&] {
+            SDL_EndGPURenderPass(pass);
+            SDL_GPUColorTargetInfo on[2] = {targets[0], targets[1]};
+            on[0].load_op = on[1].load_op = SDL_GPU_LOADOP_LOAD;
+            if ((pass = SDL_BeginGPURenderPass(cmd, on, 2, nullptr))) {
+                if (shadowed) {
+                    shadows_->bind(cmd, pass);
+                }
+                SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+                for (const Draw& d : draws) {
+                    if (SDL_GPUTexture* const floor = d.kind == Kind::Water && d.count > 0 ? gpuTexture(d.texture) : nullptr) {
+                        water_->drawSurface(cmd, pass, floor, depth_, shadowed, d.first, d.count);
+                    }
+                }
+                SDL_EndGPURenderPass(pass);
+            }
+            SDL_GPUDepthStencilTargetInfo kept = depth;
+            kept.load_op = SDL_GPU_LOADOP_LOAD;
+            kept.cycle = false;
+            pass = SDL_BeginGPURenderPass(cmd, on, 2, &kept);
+            if (shadowed) {
+                shadows_->bind(cmd, pass);
+            }
+            SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+            bound = nullptr;
+        };
         const auto layerUpTo = [&](int stage) {
             for (; layerDrawn < stage; ++layerDrawn) {
                 if (layerDrawn == 1 && sky_) {
                     sky_->draw(cmd, pass);
+                }
+                if (layerDrawn == 1 && wet) {
+                    waterOver();
                 }
                 if (layer && layerDrawn == 2) {
                     layer->drawOnFloor(cmd, pass);
@@ -768,14 +817,20 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
         }
     }
     SDL_EndGPURenderPass(pass);
-    if (burning || misty || falling) {
+    if (after) {
         targets[0].load_op = targets[1].load_op = SDL_GPU_LOADOP_LOAD;
         if (SDL_GPURenderPass* const over = SDL_BeginGPURenderPass(cmd, targets, 2, nullptr)) {
             if (misty) {
                 mist_->draw(cmd, over, depth_);
             }
+            if (haze_) {
+                haze_->draw(cmd, over, depth_);
+            }
             if (burning) {
                 fires_->draw(cmd, over, depth_, ordered_ ? depthRange(Place::Things) : std::array<float, 2>{0, 1});
+            }
+            if (cast) {
+                spells_->draw(cmd, over, depth_);
             }
             if (falling) {
                 falls_->draw(cmd, over, depth_);

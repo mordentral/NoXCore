@@ -239,6 +239,7 @@ struct AnimationStep {
     std::size_t frame = 0;
     std::size_t next = 0;
     float phase = 0;
+    std::uint32_t laps = 0; ///< a loop's: how often it has gone round
 };
 
 /// The image after the one picked and how far on its way there the animation is (AnimationStep),
@@ -246,6 +247,7 @@ struct AnimationStep {
 struct FrameBlend {
     const nox::things::ImageRef* next = nullptr;
     float phase = 0;
+    std::uint32_t laps = 0; ///< AnimationStep's, set where the image is held too
 };
 
 /// How long past its due time a Slave animation's next frame is still expected (game frames; the

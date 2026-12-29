@@ -85,10 +85,11 @@ FirePass::~FirePass()
     }
 }
 
-void FirePass::begin(const ModelStore::View& view, double seconds)
+void FirePass::begin(const ModelStore::View& view, double seconds, float fogged)
 {
     view_ = view;
     clock_ = static_cast<float>(seconds - std::floor(seconds / kRound) * kRound);
+    fogged_ = fogged;
     flames_.clear();
     particles_ = 0;
 }
@@ -180,7 +181,7 @@ void FirePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUT
         const float params[16] = {view_.eyeX, view_.eyeY, view_.eyeZ, clock_,
                                   view_.cos, view_.sin, view_.across, view_.yDepth,
                                   view_.yUp, view_.zDepth, view_.zNear, view_.fogEnd,
-                                  view_.fogLength, static_cast<float>(particles), 0, 0};
+                                  view_.fogLength, static_cast<float>(particles), fogged_, 0};
         SDL_PushGPUVertexUniformData(cmd, 0, params, sizeof(params));
         SDL_DrawGPUPrimitives(pass, particles * 6, count, 0, first);
     };
@@ -217,7 +218,7 @@ void View3D::stirFires(const Frame& f)
 void View3D::addFire(const AssetPack::Flame& look, std::uint32_t owner, std::uint32_t seed, float x, float y, float z, float width, float height)
 {
     constexpr float kStirs = 1.4f; // (the light's an eighth up and down at the most)
-    if (!inSight(x, y, std::max(width, height))) {
+    if (!inSight(x, y, std::max(width, height)) || hidden(x, y, width, z + height)) {
         return;
     }
     FirePass::Flame flame;
@@ -262,11 +263,20 @@ void View3D::addFires(const Stand& stand, const ModelStore::Matrix& at)
     }
 }
 
+// The flame a thing's is the same as, by name: a cleansing flame's is a plain one's, and burning powder's a small one.
+static std::string_view sameFlame(std::string_view name)
+{
+    if (name.ends_with("Cleanse")) {
+        name.remove_suffix(7);
+    }
+    return name == "BlackPowderBurning" ? "SmallFlame" : name;
+}
+
 const AssetPack::Flame& View3D::flameOf(const TypeArt& art)
 {
     static const AssetPack::Flame plain; // (a pack that doesn't say)
     const auto it = flameOf_.find(&art);
-    const AssetPack::Flame* const look = it != flameOf_.end() ? it->second : flameOf_.emplace(&art, assets_->flame(art.name)).first->second;
+    const AssetPack::Flame* const look = it != flameOf_.end() ? it->second : flameOf_.emplace(&art, assets_->flame(sameFlame(art.name))).first->second;
     return look ? *look : plain;
 }
 

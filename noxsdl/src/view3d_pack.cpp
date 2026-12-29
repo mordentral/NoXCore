@@ -440,7 +440,9 @@ bool AssetPack::parse(std::span<const std::uint8_t> index)
                 for (Figure::Clip& c : g.clips) {
                     c.name = r.str();
                     c.keys = r.get<std::uint16_t>();
-                    c.loop = r.get<std::uint8_t>() != 0;
+                    const auto loop = r.get<std::uint8_t>(); // (2 and more: its own pace, a quarter of a second each past the first)
+                    c.loop = loop != 0;
+                    c.seconds = loop > 1 ? static_cast<float>(loop - 1) * 0.25f : 0.0f;
                     c.perKey = std::max<std::uint8_t>(r.get<std::uint8_t>(), 1);
                     c.layer = r.get<std::int16_t>();
                     c.samples = r.get<std::uint16_t>();

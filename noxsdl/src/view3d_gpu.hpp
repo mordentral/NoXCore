@@ -38,6 +38,9 @@ class FirePass;
 class WeatherPass;
 class SkyPass;
 class MistPass;
+class FogPass;
+class SpellPass;
+class WaterPass;
 
 class DepthPass {
 public:
@@ -56,8 +59,9 @@ public:
     /// What a draw is: the world's textured triangles, or particles (view3d_particle: no
     /// texture, after everything else, testing depth without writing it), or lava
     /// (over the floor's own triangles, `texture` its mask: setLava), or in an ordered frame the dark (laid
-    /// over the finished floor and what shines in it: how much of it, by `texture`, stays black).
-    enum class Kind : std::uint8_t { Scene, ParticlesAdded, ParticlesBlended, Lava, Dark };
+    /// over the finished floor and what shines in it: how much of it, by `texture`, stays black). Water: its bed and
+    /// its surface, the floor's own triangles again.
+    enum class Kind : std::uint8_t { Scene, ParticlesAdded, ParticlesBlended, Lava, Dark, Water };
     /// Seen from above the world is drawn in the 2D view's order: the floor, the walls behind, what hangs on them, then all that stands,
     /// by its depth among its own kind, and last the walls in front, into a picture of their own (front()). In
     /// first person everything is a Thing, and the depth alone says.
@@ -109,6 +113,9 @@ public:
     };
     void setLava(const Lava& lava) { lava_ = lava; }
 
+    /// This frame's water (view3d_water.hpp), over the floor's own triangles, `texture` the floor's (Kind::Water); null: none.
+    void setWater(const WaterPass* water) { water_ = water; }
+
     /// Something else in the pass, with buffers and pipelines of its own (the models:
     /// view3d_store.hpp), on the same colour and depth.
     class Layer {
@@ -144,6 +151,10 @@ public:
     void setSky(const SkyPass* sky) { sky_ = sky; }
     /// The mist in the exits, over the world and under the flames (null: none).
     void setMist(const MistPass* mist) { mist_ = mist; }
+    /// The weather's haze, over the world and that mist (null: none).
+    void setFog(const FogPass* fog) { haze_ = fog; }
+    /// The spells and blasts, after the flames (null: none).
+    void setSpells(SpellPass* spells) { spells_ = spells; }
     /// The rain and the snow, over all of it (null: none).
     void setFalls(const WeatherPass* falls) { falls_ = falls; }
     /// Whether a pass after the world's can read its depth.
@@ -172,6 +183,9 @@ private:
     FirePass* fires_ = nullptr;
     const SkyPass* sky_ = nullptr;
     const MistPass* mist_ = nullptr;
+    const FogPass* haze_ = nullptr;
+    SpellPass* spells_ = nullptr;
+    const WaterPass* water_ = nullptr;
     const WeatherPass* falls_ = nullptr;
     bool depthReadable_ = false;
     /// A pipeline of the scene's: `added` light, else blended.

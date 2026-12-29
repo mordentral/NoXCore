@@ -58,7 +58,11 @@
 #include "view3d_fire.hpp"
 #include "view3d_gpu.hpp"
 #include "view3d_keys.hpp"
+#include "view3d_far.hpp"
+#include "view3d_fog.hpp"
 #include "view3d_mist.hpp"
+#include "view3d_spells.hpp"
+#include "view3d_water.hpp"
 #include "view3d_weather.hpp"
 #include "view3d_points.hpp"
 #include "view3d_shadows.hpp"
@@ -201,6 +205,8 @@ public:
     std::optional<SDL_FPoint> cursorMouse(const Camera& camera, bool running = false) const;
     /// In mouse look with the crosshair on a thing (cursorMouse is its foot), not the ground.
     bool onThing() const { return looking() && target_ && targetThing_; }
+    /// Tests (NOXSDL_VIEW3D_NAMES): the type of what's nearest on the crosshair, whether it can be used or not.
+    const std::string& named() const { return named_; }
     /// While the 3D view is up: the camera's flat forward as a Nox facing (0 east, 64 south).
     std::optional<std::uint8_t> facing() const;
     /// A movement key held (with no window having the keys). The game moves a player only the
@@ -242,6 +248,9 @@ public:
     /// in. Its figure in the pack goes by the type's name; one with none, or with no such move, keeps its picture.
     void noteCreature(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, std::uint8_t direction, const TypeArt& art,
                       const Pose& pose, const nox::things::ImageRef* image, const FrameBlend& blend, const SpriteCache::Materials* dyes, PersonIs is);
+    /// The same of a thing's picture that shows somebody doing something (Horvath talking).
+    void noteActor(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, const TypeArt& art, const nox::things::ImageRef* image,
+                   const FrameBlend& blend);
     /// The same of a thing's picture that may lie on the ground as the piece of a player's figure it is (a sword, a shirt).
     void noteItem(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t type, const TypeArt& art, const SpriteCache::Materials* dyes);
 
@@ -289,6 +298,8 @@ public:
         /// (camera) and seen by its sight test. Release builds always give it, so the 3D view never
         /// shows what the 2D view hides (behind sight blockers, past the screen's edge).
         const SightMap* sight = nullptr;
+        /// That rectangle, where it isn't the camera's (view3d_app.hpp's sightCamera).
+        const Camera* seen = nullptr;
         /// The same from above, for the dark it lays over the floor (SightMap::drawMask).
         SightMap* mask = nullptr;
         /// From above: what's drawn on the floor under everything that lies or stands on it (the ring under the cursor's
@@ -334,6 +345,8 @@ public:
             std::uint32_t serial = 0;
             std::optional<Rgb> fair;          ///< the ambient light without the weather's dark (the sky has its own)
             std::optional<sky::Flash> flash; ///< the lightning that lights the ground
+            AirLight::Haze haze;             ///< what hangs in the air (WeatherFx::air),
+            float dust = 0;                  ///< and the dust the wind drives (WeatherFx::dust)
         } air;
     };
     /// Whether the sight lets a live drawable's sprite be seen (this frame's, once drawn).
@@ -405,6 +418,14 @@ private:
     bool offView(float x, float y) const;
     /// Frame::sight's test for this frame (false without one): a point the 2D view doesn't show.
     bool unseen(float x, float y) const;
+    /// How much there is of something the server sent that's in sight, 0-255: in first person it doesn't stand there at once
+    /// when it comes into sight far off. (It's never there before the 2D view would show it, nor after.)
+    std::uint8_t alphaOf(const MapView::SceneSprite& e);
+    struct Arrival {
+        double first = -1e9, last = -1e9;
+    };
+    std::unordered_map<std::uint32_t, Arrival> arrivals_; ///< by its sight key: in sight since, and last (arrivalClock_)
+    double arrivalClock_ = 0; ///< seconds seen: a long frame counts as a short one
     /// And for a live drawable's sprite, as the 2D scene tests it (SightMap::drawableSeen).
     bool unseen(const MapView::SceneSprite& e) const;
 
@@ -478,7 +499,19 @@ private:
     void intoArch(const Frame& f, exits::Exit& e);
     /// The mist in the map's exits that are in view (view3d_mist.hpp).
     void addMist(const Frame& f);
-    /// The rain and the snow (view3d_weather.hpp).
+    /// The weather's haze (view3d_fog.hpp).
+    void addFog(const Frame& f);
+    /// The spells, blasts and the like that aren't pictures (view3d_spells.hpp).
+    void beginSpells(const Frame& f);
+    void addSpells(const Frame& f);
+    const looks::Look* spellLook(const TypeArt& art);
+    bool addSpell(const Frame& f, const TypeArt& art, float x, float y, float z, float age, std::uint32_t seed, float much = 1,
+                  const std::array<float, 4>& way = {}, float size = 1);
+    struct Stand;
+    void addField(const Stand& stand, const ModelStore::Matrix& at);
+    bool addLiveSpell(const Frame& f, const MapView::SceneSprite& e);
+    float ageOf(const Frame& f, const TypeArt& art, std::int32_t image);
+    /// The rain, the snow and what the wind carries (view3d_weather.hpp).
     void addWeather(const Frame& f);
     /// The view's numbers for the shaders.
     ModelStore::View viewNumbers(const Frame& f) const;
@@ -561,6 +594,7 @@ private:
         const AssetPack::Variant* variant = nullptr; ///< its picture's
         const AssetPack::Variant* next = nullptr;    ///< the picture's after it, `phase` of the way there (its parts' poses)
         float phase = 0;
+        std::uint32_t laps = 0; ///< how often its pictures have gone round: a wheel goes on from where they left it
         const nox::things::ImageRef* image = nullptr;
         float x = 0, y = 0, z = 0;
         std::uint32_t seed = 0;                      ///< staggers its flames
@@ -580,6 +614,9 @@ private:
     struct WallAsset {
         const AssetPack::Variant* piece = nullptr;
         const AssetPack::Variant* ends[4]{};         ///< closing the arm to the NE, SE, SW and NW corner
+        const AssetPack::Variant* high = nullptr;    ///< the same for first person, a wall nobody sees over (null: the pack has none)
+        const AssetPack::Variant* highEnds[4]{};
+        bool cracked = false;                        ///< its piece shows that it can be broken
         float half = 0;                              ///< half its thickness
         float fit = 1;                               ///< from above as much taller, to end where its picture does
     };
@@ -594,15 +631,42 @@ private:
     const AssetPack::Thing* assetOf(const TypeArt& art);
     /// A wall's models, or null: kept a kind.
     const WallAsset* wallAsset(const Frame& f, const nox::map::Wall& w);
+    /// Whether a wall is drawn as its higher piece now (on the way up and down too, brought down to the other's height).
+    bool wallHigh(const WallAsset& wall) const { return wall.high && above_ < 1 && store_->ready(wall.high->mesh); }
+    /// How many times as tall as it is a wall's piece is drawn, that much from above; and how high it then is.
+    float wallScale(const WallAsset& wall, bool high, float above) const;
+    float wallTop(const WallAsset& wall, bool high, float above) const
+    {
+        return assets_->meshes()[(high ? wall.high : wall.piece)->mesh].hi[1] * wallScale(wall, high, above);
+    }
+    /// The walls over the map's doors, between walls that have higher pieces: found again with the walls.
+    struct Lintel {
+        float x = 0, y = 0;
+        const AssetPack::Variant* piece = nullptr;
+        const WallAsset* wall = nullptr; ///< one it goes on from
+    };
+    std::vector<Lintel> lintels_;
+    void findLintels(const Frame& f);
+    void addLintels();
     /// A wall's model drawn, its open arms closed (`ends`: how many arms of its wall set meet at each point); its height.
     float addWallAsset(const nox::map::Wall& w, const WallAsset& wall);
-    /// And each of the pieces that make it up (its variant given to `fn`).
+    /// And each of the pieces that make it up (its variant given to `fn`), the higher ones or the others.
     template <class Fn>
-    void eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, Fn&& fn) const;
+    void eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, bool high, Fn&& fn) const;
     /// A stand's parts now, into standPoses_.
     void posesOf(const Stand& s);
     /// The variant of a type's picture, its model there to draw; and the picture after it (`blend`), for its parts' way there.
     bool pickStand(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image, const FrameBlend& blend);
+    /// Its variant alone, there or not.
+    bool pickVariant(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image) const;
+    /// Where a stand's model goes.
+    struct StandPlace {
+        float x = 0, y = 0, z = 0, yaw = 0, tall = 1;
+        SDL_Point leaf{0, 0}; ///< a door's
+        Over over;
+    };
+    StandPlace placeOf(const Stand& s) const;
+    static float meshReach(const AssetPack::Mesh& mesh);
     /// How much darker a plant's model has to be to be as its picture is (whose leaves lie in each other's shade): 1 for
     /// what isn't one. Worked out once a variant.
     float shadeOf(const Frame& f, const Stand& s);
@@ -639,6 +703,16 @@ private:
     void finishLava(const Frame& f);
     void addLava(const Batch& floor);
     void releaseLava();
+    struct LavaTile;
+    void planShares(const Frame& f, const std::vector<bool>& molten, std::vector<LavaTile>& tiles, SDL_Texture*& shares);
+    void layShares(const std::vector<LavaTile>& tiles, float x, float y, float wide, float high, float texels);
+    void cutShares(const Frame& f, SDL_Texture* shares);
+    // The water (view3d_water.cpp).
+    void planWater(const Frame& f);
+    void cutWater(const Frame& f);
+    void addWater(const Frame& f, const Batch& floor);
+    void releaseWater();
+    float swims(const TypeArt& art, float x, float y) const;
     /// What shines in the picture just drawn, through the bloom.
     void addHalo(const Frame& f);
     void logAssets(int frames);
@@ -838,6 +912,29 @@ private:
         float half; ///< its thickness, half
         bool modelled = false;
     };
+    // Past the near world (view3d_beyond.cpp).
+    struct Further : Beyond {
+        std::vector<WallLine> lines; ///< a block's, reused
+    } beyond_;
+    /// How far off the last is drawn, and from where on it fades.
+    float seen() const { return modelsUp() ? far3d::kSeen : far3d::kNearby; }
+    float fadeFrom() const { return modelsUp() ? far3d::kFadeFrom : far3d::kFadeNearby; }
+    void lookBeyond(const Frame& f);
+    void fillBlock(const Frame& f, int column, int row);
+    void lightBeyond(const Frame& f);
+    void addBeyond();
+    void paintBeyond(const Frame& f);
+    void paintPiece(const Frame& f, SDL_FPoint corner);
+    /// Whether all within `reach` of a place on the map, up to `top`, is behind walls.
+    bool hidden(float x, float y, float reach, float top) const;
+    /// Seen from high up (a building's stairs, a jump), the ground behind walls dark.
+    void addBehind(const Frame& f);
+    static bool wallGoesOn(const Frame& f, const nox::map::Wall& w, std::size_t arm);
+    /// Whether nothing's seen through a wall.
+    bool wallCloses(const Frame& f, const nox::map::Wall& w) const;
+    /// The tiles' shares of lava taken off the render target's alpha, whose corner's at (x, y) on the map.
+    void shareLava(const Frame& f, float x, float y, float side, float texels);
+
     std::vector<WallLine> wallLines_;
     std::vector<std::uint32_t> wallsNear_; ///< addWalls' walls near the eye (MapView::wallGrid), reused
     std::vector<std::uint32_t> objectsNear_; ///< the floor's and addThings' map objects near the eye (MapView's object grid), reused
@@ -888,6 +985,10 @@ private:
     SDL_Texture* lavaMask_ = nullptr;     ///< round the eye, over floorTexture_'s place: how much of the floor is lava
     std::vector<SDL_Vertex> lavaVerts_;
     bool lavaUp_ = false;
+    std::vector<LavaTile> waterTiles_;    ///< the water's likewise
+    SDL_Texture* waterShares_ = nullptr;
+    std::unique_ptr<WaterPass> water_;
+    bool waterTried_ = false, waterUp_ = false;
     struct LavaCover {
         const Sprite* sprite = nullptr;
         SDL_FRect on{};
@@ -1006,6 +1107,7 @@ private:
         std::int16_t who = -1;
         std::array<std::int16_t, nox::things::kMonsterStates.size()> clips{};
         std::uint16_t oneWay = 0; ///< a bit each of the states whose pictures are the same whichever way it faces
+        std::int8_t acts = -1;    ///< a thing that shows somebody in an action: which (kActs), its clip the first
     };
     const Cast& castOf(std::uint16_t type, const TypeArt& art);
     /// A thing on the ground: the pack's "Ground" has one lying down by each one's name.
@@ -1025,6 +1127,7 @@ private:
     std::vector<int> figureClips_, figureLayers_; ///< by the player's state; by the armour's and weapons' bits
     std::vector<worn::Kind> figureKinds_; ///< what each of its layers is
     std::vector<float> figureArms_, figureLimbs_[2]; ///< by joint: the arms, with the collar bones; worn::limbShare
+    std::vector<float> limbsNow_; ///< by joint: how much nearer this character's arms count, of Person::limbs
     std::vector<float> armsUp_; ///< by clip: degrees our own arms come up in it
     float armsNow_ = 0;
     int figureNeck_ = -1;
@@ -1051,6 +1154,11 @@ private:
     bool skyTried_ = false;
     std::unique_ptr<MistPass> mist_;
     bool mistTried_ = false;
+    std::unique_ptr<FogPass> fog_;
+    bool fogTried_ = false;
+    std::unique_ptr<SpellPass> spells_;
+    bool spellsTried_ = false, spellsOn_ = false;
+    std::unordered_map<const TypeArt*, const looks::Look*> spellLooks_;
     std::vector<exits::Exit> exits_;                 ///< the map's (findExits),
     std::vector<std::array<float, 3>> mistColours_;  ///< the colour each one's mist has come to,
     std::pair<std::uint64_t, std::size_t> exitsOf_{}; ///< and which map's they are: its serial, how many buildings' models it has
@@ -1070,6 +1178,8 @@ private:
     float pickDepth_ = 0;
     std::optional<SDL_FPoint> pick_;
     bool pickThing_ = false;           ///< the pick is a thing's foot
+    void nameTarget(const Frame& f);
+    std::string named_;
     std::optional<SDL_FPoint> target_; ///< last frame's pick, for the mouse
     bool targetThing_ = false;
     std::array<std::optional<Ring>, 2> rings_; ///< setRings'

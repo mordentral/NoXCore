@@ -309,12 +309,12 @@ void View3D::addWallAbove(const Frame& f, const nox::map::Wall& w, DepthPass::Pl
         variant = 0;
     }
     const auto* const slots = image < directions.size() && variant < directions[image].size() ? &directions[image][variant] : nullptr;
-    // (One that can be broken has cracks in its picture alone.)
+    // (One that can be broken has cracks: in its picture alone, where the pack has no model with them.)
     const bool breakable = f.view.breakableStanding_.contains(key);
     const std::size_t slot = slots ? wallSlot(*slots, front, breakable) : 0;
     const bool cracked = slots && slot != wallSlot(*slots, front, false);
-    const WallAsset* const model = cracked ? nullptr : wallAsset(f, seen);
-    if (model && store_->ready(model->piece->mesh)) {
+    const WallAsset* const model = wallAsset(f, seen);
+    if (model && (!cracked || model->cracked) && store_->ready(model->piece->mesh)) {
         store_->setWhere({place, piece.left, piece.right});
         addWallAsset(seen, *model);
         store_->setWhere({});

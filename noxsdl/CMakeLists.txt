@@ -240,12 +240,20 @@ add_executable(noxsdl WIN32
     src/view3d_above.cpp
     src/view3d_exits.cpp
     src/view3d_mist.cpp
+    src/view3d_fog.cpp
+    src/view3d_water.cpp
+    src/view3d_spells.cpp
+    src/view3d_spell_looks.cpp
     src/view3d_weather.cpp
     src/view3d_sky.cpp
     src/view3d_sky_pass.cpp
     src/view3d_figures.cpp
     src/view3d_people.cpp
     src/view3d_worn.cpp
+    src/view3d_skyline.cpp
+    src/view3d_farlight.cpp
+    src/view3d_far.cpp
+    src/view3d_beyond.cpp
     src/view3d_bridges.cpp
     src/view3d_app.cpp
     src/sky_light.cpp
@@ -359,11 +367,12 @@ set(NOXSDL_SHADERS
     # Dynamic shadows' extra looks (src/light_looks.hpp).
     contact.frag relief.frag relief_who.frag relief_edge.frag light_way.frag shine.frag bounce.frag mist.frag sun.frag
     view3d_scene.frag view3d_material.frag view3d_particle.frag view3d_model.frag view3d_sight.frag
-    view3d_lava.frag view3d_fire.frag view3d_sky.frag view3d_mist.frag view3d_weather.frag view3d_figure.frag view3d_figure_shadowed.frag view3d_figure_flat.frag
+    view3d_lava.frag view3d_fire.frag view3d_sky.frag view3d_mist.frag view3d_fog.frag view3d_spell.frag view3d_weather.frag view3d_figure.frag view3d_figure_shadowed.frag view3d_figure_flat.frag
+    view3d_far.frag view3d_far_shadowed.frag view3d_water.frag view3d_water_shadowed.frag view3d_water_bed.frag view3d_water_bed_shadowed.frag view3d_far.vert
     # And its shadows (view3d_shadows.cpp).
     view3d_way.frag view3d_scene_shadowed.frag view3d_material_shadowed.frag view3d_model_shadowed.frag view3d_shadow_solid.frag view3d_shadow_cut.frag
     # The 3D view's vertex shaders (view3d_gpu.cpp and view3d_store.cpp draw with their own pipelines, not SDL's).
-    view3d_scene.vert view3d_model.vert view3d_fire.vert view3d_sky.vert view3d_mist.vert view3d_weather.vert view3d_scene_shadowed.vert view3d_shadow_model.vert view3d_shadow_flat.vert
+    view3d_scene.vert view3d_model.vert view3d_fire.vert view3d_sky.vert view3d_mist.vert view3d_spell.vert view3d_weather.vert view3d_scene_shadowed.vert view3d_shadow_model.vert view3d_shadow_flat.vert
     view3d_figure.vert view3d_figure_flat.vert view3d_shadow_figure.vert)
 
 # shaders/<shader>.hlsl compiled to <format> (dxil, spv) by `compiler` and embedded as

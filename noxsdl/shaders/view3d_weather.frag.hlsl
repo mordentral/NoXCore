@@ -32,6 +32,15 @@ PSOutput main(VSOutput input)
         a *= (1.0 - smoothstep(0.1, 0.24, abs(from - 0.74))) * (1.0 - input.more.z);
         // (Only where there's ground right under it.)
         a *= abs(world - input.depth) < 4.0 + 0.06 * input.depth ? 1.0 : 0.0;
+    } else if (input.more.x > 3.5) {
+        // A gust: weather.frag's, faded at both ends.
+        a *= (1.0 - smoothstep(0.35, 1.0, abs(input.at.x))) * pow(saturate(sin(saturate(input.at.y * 0.5 + 0.5) * 3.14159265)), 1.5);
+        a *= saturate((world - input.depth) / 3.0);
+    } else if (input.more.x > 2.5) {
+        // A mote of dust: a soft edge and a brighter core.
+        const float from = length(input.at);
+        a *= saturate((1.0 - smoothstep(0.55, 1.0, from)) * 0.75 + (1.0 - smoothstep(0.0, 0.45, from)) * 0.35);
+        a *= saturate((world - input.depth) / 3.0);
     } else {
         a *= smoothstep(0.0, 0.7, 1.0 - dot(input.at, input.at));
         a *= saturate((world - input.depth) / 3.0);

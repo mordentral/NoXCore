@@ -5,7 +5,7 @@ cbuffer Params : register(b0, space1)
     float4 u_eye;  // the eye: x, y, height; w: the clock, seconds
     float4 u_view; // its cosine and sine; across to clip x; depth to clip y
     float4 u_clip; // up to clip y; depth to clip z: times, plus; w: the fog's end
-    float4 u_more; // x: the fog's length; y: the most particles a flame of this draw has
+    float4 u_more; // x: the fog's length; y: the most particles a flame of this draw has; z: how much of it the fog hides, for each unit of the way
 };
 
 struct VSInput {
@@ -91,7 +91,8 @@ VSOutput main(VSInput input)
     const float2 d = place.xy - u_eye.xy;
     const float depth = d.x * u_view.x + d.y * u_view.y;
     const float across = d.y * u_view.x - d.x * u_view.y + at.x * radius.x;
-    const float left = saturate((u_clip.w - length(d)) / u_more.x);
+    const float foggy = 1.0 - exp(-u_more.z * min(length(d), 900.0)); // (from high above the way through it is short)
+    const float left = saturate((u_clip.w - length(d)) / u_more.x) * (1.0 - foggy * smoothstep(0.5, 0.95, foggy)); // (view3d_fog.frag's)
     // (Right before the eye it goes, or one would fill the view.)
     o.thin = kind < 0.5 ? input.tip.w : 0.0;
     shown *= there * smoothstep(4.0, 4.0 + 1.5 * radius.x, depth);

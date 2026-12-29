@@ -12,7 +12,6 @@ namespace noxsdl {
 
 namespace {
 
-constexpr float kDrawDistance = 760; // (view3d.cpp's)
 
 // The ways in that a building's model has, by the floor it stands for: on the model, how far across from its middle, where
 // the mist begins and ends (south of its middle: more), and how high it is there.
@@ -20,7 +19,7 @@ struct Gate {
     std::string_view floor;
     float left, right, mouth, end, high;
 };
-constexpr std::array<Gate, 2> kGates{{{"DunMirFacade", -142, 142, 6, -92, 230}, {"GalavaGateFacade", -60, 40, -112, -236, 180}}};
+constexpr std::array<Gate, 2> kGates{{{"DunMirFacade", -142, 142, 6, -92, 230}, {"GalavaGateFacade", -50, 50, -112, -236, 180}}};
 constexpr float kToGate = 190; // units: what takes one away is no further from its mouth
 
 } // namespace
@@ -233,7 +232,7 @@ void View3D::addMist(const Frame& f)
         const float wide = e.before + e.after, middle = (e.after - e.before) / 2;
         const float x = e.x - e.outY * middle + e.outX * e.deep / 2, y = e.y + e.outX * middle + e.outY * e.deep / 2;
         const float reach = std::hypot(wide, e.deep) / 2;
-        if (std::hypot(x - eyeX_, y - eyeY_) > kDrawDistance + reach || !inSight(x, y, reach)) {
+        if (std::hypot(x - eyeX_, y - eyeY_) > seen() + reach || !inSight(x, y, reach)) {
             continue;
         }
         // The light where one stands before it, and of the place.

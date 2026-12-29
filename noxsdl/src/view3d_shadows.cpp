@@ -588,7 +588,7 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
     // (view3d_shadows.hlsli's.)
     struct {
         float eye[4], view[4], floor[4], more[4], sunX[4], sunY[4], sunZ[4], sunWay[4], sunLit[4], sunLess[4], sunMoves[4], ambient[4];
-        float lampAt[kLamps][4], lampColour[kLamps][4], lampMap[kLamps][4], lampHome[kLamps][4];
+        float lampAt[kLamps][4], lampColour[kLamps][4], lampMap[kLamps][4], lampHome[kLamps][4], lampSway[kLamps][4];
     } u{};
     const auto set = [](float (&out)[4], float a, float b, float c, float d) {
         out[0] = a;
@@ -632,7 +632,8 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
         set(u.lampAt[i], s.lamp.x, s.lamp.y, s.lamp.z, s.lamp.strength);
         set(u.lampColour[i], s.lamp.colour[0], s.lamp.colour[1], s.lamp.colour[2], s.lamp.falloff);
         set(u.lampMap[i], s.weight, static_cast<float>(s.still.faces | s.moving.faces << 6), s.lamp.reach, static_cast<float>(s.lamp.row));
-        set(u.lampHome[i], s.lamp.homeX, s.lamp.homeY, s.lamp.lift, 1 / s.lamp.size);
+        set(u.lampHome[i], s.lamp.homeX + s.lamp.swayX, s.lamp.homeY + s.lamp.swayY, s.lamp.lift, 1 / s.lamp.size);
+        set(u.lampSway[i], s.lamp.swayX, s.lamp.swayY, std::hypot(s.lamp.swayX, s.lamp.swayY), 0);
     }
     SDL_PushGPUFragmentUniformData(cmd, 1, &u, sizeof(u));
 }
@@ -839,7 +840,7 @@ void View3D::castShadows(const Frame& f)
                     castWall(out->models, w, sun && !near(wx, wy, x, y, kFarWall));
                 } else {
                     mix(h, (std::uint64_t{w.wall->x} << 40) | (std::uint64_t{w.wall->y} << 32) | (std::uint64_t{w.wall->direction} << 24) | w.wall->variant);
-                    mix(h, reinterpret_cast<std::uintptr_t>(w.asset));
+                    mix(h, reinterpret_cast<std::uintptr_t>(w.asset) + (wallHigh(*w.asset) ? 1 : 0));
                 }
             }
         }
@@ -978,14 +979,16 @@ void View3D::castShadows(const Frame& f)
             return;
         }
         ShadowMaps::Lamp lamp;
-        const float dx = l.x - eyeX_, dy = l.y - eyeY_;
+        const float dx = l.stillX - eyeX_, dy = l.stillY - eyeY_;
         lamp.distance = std::hypot(dx, dy);
         if (lamp.distance >= lampsFar) {
             return;
         }
         constexpr float kFalloff = 961.0f * 66.0f / 65536.0f; // (lighting.cpp's)
-        lamp.x = lamp.homeX = l.x;
-        lamp.y = lamp.homeY = l.y;
+        lamp.x = lamp.homeX = l.stillX;
+        lamp.y = lamp.homeY = l.stillY;
+        lamp.swayX = l.x - l.stillX;
+        lamp.swayY = l.y - l.stillY;
         lamp.z = std::max(l.height, 8.0f);
         lamp.strength = l.numerator;
         lamp.falloff = kFalloff / (l.whole * l.whole);

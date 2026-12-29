@@ -16,6 +16,7 @@ namespace noxsdl {
 struct App;
 class LightMap;
 class SightMap;
+struct Camera;
 
 /// The world in first person (or with models from above), in the 2D view's place: the frame for app.view3d made from the
 /// app (our player's height and animation, the ring, the light for a ride's old place) and drawn.
@@ -26,6 +27,10 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
 /// The frame's lights made ready for that (view3d_light.cpp): the walls in their way, and what bounces off the floor.
 /// False: they're not dynamic shadows'.
 bool light3D(App& app, const std::set<std::uint32_t>& liveCodes, const SightMap* sight);
+
+/// What's in sight this frame is worked out for this camera's area: the view's own; in first person in a solo game wider
+/// (the eye looks further than a screen, and nobody else is there to have less), and the host is told to send that much.
+Camera sightCamera(App& app);
 
 /// Input Config's "3D View" section: first person's own keys, a row each.
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows);

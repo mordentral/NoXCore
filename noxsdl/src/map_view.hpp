@@ -52,6 +52,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <algorithm>
 #include <bitset>
 #include <functional>
 #include <limits>
@@ -282,6 +283,8 @@ public:
     /// walls() by where they stand (wall_grid.hpp), built again with them (setWallState), for a
     /// frame's sight, scene draw and 3D view to visit only those near the view.
     const WallGrid& wallGrid() const { return wallGrid_; }
+    /// Another each time walls() are made again.
+    std::uint32_t wallsBuilt() const { return wallsBuilt_; }
 
     /// Applies the server's wall state:
     /// - `destroyed` indexes the map's DestructableWalls; broken walls are gone (flag 0x20);
@@ -809,6 +812,14 @@ private:
     std::vector<std::int32_t> wallByKey_;
     WallGrid wallGrid_;                     ///< walls_ by block, with them
     mutable std::vector<std::uint32_t> wallsNear_; ///< drawScene's walls near the view (wallGrid_), reused
+    std::uint32_t wallsBuilt_ = 0;
+    /// Where the server changed something of the map's objects, in blocks of 16 cells: the 3D view's, which clears them.
+    std::bitset<256> touched_;
+    void touch(const Object& o)
+    {
+        const auto block = [](float at) { return static_cast<std::size_t>(std::clamp(at / (16 * 23.0f), 0.0f, 15.0f)); };
+        touched_.set(block(o.y) * 16 + block(o.x));
+    }
     std::vector<nox::map::Wall> mapWalls_;  ///< as the map places them
     std::vector<std::uint16_t> breakable_;  ///< DestructableWalls cells (wallKey), by wall id
     std::set<std::uint16_t> breakableStanding_; ///< breakable_'s cells whose map wall stands (setWallState)

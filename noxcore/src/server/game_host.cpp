@@ -1164,17 +1164,21 @@ void GameHost::updatePlayer(HostedPlayer& p)
     using util::X87;
     const auto edge = [](float cam, float half, float margin) { return (X87(cam) + X87::fromDouble(half) + margin).f(); };
     constexpr float kViewMargin = 100;
-    const float left = edge(camX, -p.viewHalfWidth, -kViewMargin);
-    const float right = edge(camX, p.viewHalfWidth, kViewMargin);
-    const float top = edge(camY, -p.viewHalfHeight, -kViewMargin);
-    const float bottom = edge(camY, p.viewHalfHeight, kViewMargin);
+    // (noxcpp: setSoloSight's further than that.)
+    const bool further = soloSight_ > 0 && options_.solo && isHostPlayer(p);
+    const float moreX = further ? std::max(soloSight_ - p.viewHalfWidth - kViewMargin, 0.0f) : 0.0f;
+    const float moreY = further ? std::max(soloSight_ - p.viewHalfHeight - kViewMargin, 0.0f) : 0.0f;
+    const float left = edge(camX, -p.viewHalfWidth, -kViewMargin - moreX);
+    const float right = edge(camX, p.viewHalfWidth, kViewMargin + moreX);
+    const float top = edge(camY, -p.viewHalfHeight, -kViewMargin - moreY);
+    const float bottom = edge(camY, p.viewHalfHeight, kViewMargin + moreY);
     // The second, 128 more each way: what's out of it is out of sight; a mark out of it
     // goes now and then all the same.
     constexpr float kSightMargin = 128;
-    const float farLeft = edge(camX, -p.viewHalfWidth, -kSightMargin);
-    const float farRight = edge(camX, p.viewHalfWidth, kSightMargin);
-    const float farTop = edge(camY, -p.viewHalfHeight, -kSightMargin);
-    const float farBottom = edge(camY, p.viewHalfHeight, kSightMargin);
+    const float farLeft = edge(camX, -p.viewHalfWidth, -kSightMargin - moreX);
+    const float farRight = edge(camX, p.viewHalfWidth, kSightMargin + moreX);
+    const float farTop = edge(camY, -p.viewHalfHeight, -kSightMargin - moreY);
+    const float farBottom = edge(camY, p.viewHalfHeight, kSightMargin + moreY);
     // (Its collide box as the grid has it: CollideP1 / P2 as last linked.)
     const auto boxOf = [&](const ServerObject& o) {
         const MapGrid::Rect* b = world.grid().box(o);

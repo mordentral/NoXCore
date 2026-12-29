@@ -218,6 +218,7 @@ public:
             std::string name;
             std::uint16_t keys = 0;
             bool loop = false;
+            float seconds = 0; ///< a loop at its own pace, not its pictures': so long (its last sample is its first); 0: the pictures'
             std::uint8_t perKey = 1;
             int layer = -1; ///< drawn alone in it
             std::uint16_t samples = 0;

@@ -44,3 +44,11 @@ noxcore/src/lobby/xwis_host.cpp: "; the game logs in by itself"
 # the hosting window's tab pictures
 noxsdl/src/server_options.cpp: "UITabs3"
 noxsdl/src/server_options.cpp: "UITabs2"
+# the 3D view's names of the game's things and wall pieces
+noxsdl/src/view3d_assets.cpp: "Wall_"
+noxsdl/src/view3d_people.cpp: "Horrendous"
+noxsdl/src/view3d_spell_looks.cpp: "Explosion"
+noxsdl/src/view3d_spell_looks.cpp: "Meteor"
+noxsdl/src/view3d_spell_looks.cpp: "Fireball"
+noxsdl/src/view3d_spell_looks.cpp: "Smoke"
+noxsdl/src/view3d_spell_looks.cpp: "Puff"
