@@ -531,7 +531,7 @@ void View3D::posesOf(const Stand& s)
             if (round[3] < 0) {
                 round = {-round[0], -round[1], -round[2], -round[3]};
             }
-            const float sine = std::hypot(round[0], round[1], round[2]);
+            const float sine = std::sqrt(round[0] * round[0] + round[1] * round[1] + round[2] * round[2]);
             if (sine < 0.01f) {
                 continue; // (it comes round by itself)
             }
