@@ -2,40 +2,32 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-28
+build = 2026-12-28-2
 
 [en]
 title = NoX Core 1.0.3
-- Rain and snow fall in the 3D view too. Want some? Open the console with F1 and type weather rain, snow, storm or fog. Only you see it, and weather off ends it
-- The 3D view has the light and shadows of the normal view now, from above and in first person: lamps, spells, missiles and lightning light the place up
-- In first person you walk over the lava bridges instead of through them, and boots, sleeves and cloaks poke through each other less
-- Dynamic shadows: the soft shade under creatures and items has their own shape instead of a circle, colored lights color what they fall on, and lava and magic walls glow. Thanks to smacks
-- The HUD can be made smaller, down to half size, with the HUD slider in Options
-- Fixed: armor values shown one too high, Dispel Undead missing undead inside its ring, and lists in Options that were hard to click. Thanks to Devouring-One
+- The game runs faster and starts sooner. Thanks to smacks
+- Fixed: things from a chest could land behind a wall where nobody could reach them. Thanks to Devouring-One
+- 3D view: cloaks and robes cover what's worn under them better, and you see the legs when someone in a robe runs or jumps
+- 3D view: creatures that look around turn smoothly instead of in jerks
 
 [ru]
 title = NoX Core 1.0.3
-- Дождь и снег теперь идут и в 3D-виде. Хотите посмотреть? Откройте консоль клавишей F1 и введите weather rain, snow, storm или fog. Погоду видите только вы, а weather off её убирает
-- В 3D-виде теперь такой же свет и такие же тени, как в обычном, и сверху, и от первого лица: лампы, заклинания, снаряды и молнии освещают всё вокруг
-- От первого лица вы идёте по мостам над лавой, а не сквозь них, а сапоги, рукава и плащи меньше проходят друг сквозь друга
-- Динамические тени: мягкая тень под существами и предметами повторяет их форму, а не круг, цветной свет окрашивает всё, на что падает, а лава и магические стены светятся. Спасибо smacks
-- Интерфейс игры можно уменьшить, вплоть до половины размера: ползунок HUD в настройках
-- Исправлено: броня показывалась на единицу больше, «Изгнание нежити» не задевало нежить внутри своего кольца, а по спискам в настройках было трудно попасть. Спасибо Devouring-One
+- Игра работает быстрее и быстрее запускается. Спасибо smacks
+- Исправлено: вещи из сундука могли упасть за стену, откуда их было не достать. Спасибо Devouring-One
+- 3D-вид: плащи и мантии лучше закрывают то, что надето под ними, а когда персонаж в мантии бежит или прыгает, видны ноги
+- 3D-вид: существа, которые осматриваются, поворачиваются плавно, а не рывками
 
 [ko]
 title = NoX Core 1.0.3
-- 이제 3D 시점에서도 비와 눈이 내립니다. 보고 싶다면 F1으로 콘솔을 열고 weather rain, snow, storm, fog 중 하나를 입력하세요. 날씨는 자신에게만 보이며 weather off로 끌 수 있습니다
-- 3D 시점의 빛과 그림자가 일반 시점과 같아졌습니다. 위에서 볼 때도 1인칭에서도 등불, 주문, 투사체, 번개가 주변을 밝힙니다
-- 1인칭에서 용암 다리를 뚫고 지나가지 않고 다리 위로 걸어가며, 장화와 소매, 망토가 서로 뚫고 나오는 일이 줄었습니다
-- 동적 그림자: 몬스터와 아이템 아래의 부드러운 그림자가 원이 아니라 실제 모양을 따르고, 색이 있는 빛은 닿는 것을 물들이며, 용암과 마법 벽이 빛납니다. smacks 님께 감사드립니다
-- 게임 화면의 인터페이스를 절반 크기까지 줄일 수 있습니다: 옵션의 HUD 슬라이더
-- 수정: 방어력이 1 높게 표시되던 문제, 언데드 퇴치가 고리 안의 언데드를 맞히지 못하던 문제, 옵션의 목록을 클릭하기 어렵던 문제. Devouring-One 님께 감사드립니다
+- 게임이 더 빠르게 실행되고 더 빨리 시작됩니다. smacks 님께 감사드립니다
+- 수정: 상자에서 나온 물건이 벽 너머에 떨어져 아무도 주울 수 없던 문제. Devouring-One 님께 감사드립니다
+- 3D 시점: 망토와 로브가 안에 입은 것을 더 잘 덮고, 로브를 입은 캐릭터가 달리거나 점프할 때 다리가 보입니다
+- 3D 시점: 주위를 둘러보는 몬스터가 뚝뚝 끊기지 않고 부드럽게 고개를 돌립니다
 
 [zh]
 title = NoX Core 1.0.3
-- 3D 视角中也会下雨和下雪了。想看看吗？按 F1 打开控制台，输入 weather rain、snow、storm 或 fog。天气只有你自己看得到，输入 weather off 即可关闭
-- 3D 视角的光照和阴影现在与普通视角一致，俯视和第一人称都是如此：灯火、法术、飞弹和闪电都会照亮四周
-- 第一人称中会从熔岩桥上走过，而不是从桥中穿过；靴子、袖子和斗篷互相穿透的情况也减少了
-- 动态阴影：怪物和物品下方的柔和阴影不再是圆形，而是与它们自身的形状一致；彩色的光会给照到的东西染上颜色；熔岩和魔法墙会发光。感谢 smacks
-- 游戏界面可以缩小了，最小为一半：使用选项中的 HUD 滑块
-- 修复：护甲数值显示多 1，驱散亡灵打不到光环内的亡灵，以及选项中的列表很难点中。感谢 Devouring-One
+- 游戏运行得更快，启动也更快。感谢 smacks
+- 修复：箱子里的物品可能会掉到墙后面，谁也拿不到。感谢 Devouring-One
+- 3D 视角：斗篷和长袍能更好地遮住里面穿的衣物，穿长袍的角色奔跑或跳跃时能看到双腿
+- 3D 视角：四处张望的怪物转动时更加流畅，不再一顿一顿
