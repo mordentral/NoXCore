@@ -770,10 +770,12 @@ struct App {
     };
     std::unordered_map<std::uint16_t, BoulderPick> boulderRolls;
     /// Live: how each creature that looks around as it stands holds its head, stepped once every
-    /// kLookAroundStep game frames (`step`: the last it stepped in).
+    /// kLookAroundStep game frames (`step`: the last it stepped in). `next` is what the step after
+    /// makes of it, picked one ahead: what's drawn between two frames is on its way there.
     struct LookPick {
         std::uint32_t step = 0;
         nox::client::LookAround look;
+        nox::client::LookAround next;
     };
     std::unordered_map<std::uint16_t, LookPick> looks;
     /// Live: where each thrown chakram and shuriken was these last game frames, its after-images

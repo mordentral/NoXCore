@@ -226,6 +226,7 @@ struct Pose {
     /// seen (anim_track_rules.hpp's FrameSteps). For what's drawn between two frames only.
     std::int8_t frameWay = 0;
     double frameSince = 0;
+    double frameTime = 0; ///< how many game frames each of its frames takes; 0: its animation's own
     /// A script mode's animation's share gone (nox.playAnim: 0-1): the frame at that share of the
     /// animation's frames, whatever its playback. Negative: none (by its playback).
     float share = -1;

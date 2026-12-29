@@ -166,15 +166,16 @@ AnimationStep animationStep(nox::things::AnimPlayback kind, std::size_t frames, 
         return running((pose.netCode + std::max(0.0, pose.time)) / step, true);
     case nox::things::AnimPlayback::Slave: {
         // The server steps it, a frame each `step`: on its way to the next one till that's overdue.
+        const double each = pose.frameTime > 0 ? pose.frameTime : step;
         const std::size_t frame = pose.variant % frames;
         const double gone = pose.time - pose.frameSince;
         const bool last = pose.frameWay > 0 ? frame + 1 == frames : frame == 0;
-        if (pose.frameWay == 0 || last || gone <= 0 || gone >= step + kFrameLate) {
+        if (pose.frameWay == 0 || last || gone <= 0 || gone >= each + kFrameLate) {
             return held(frame);
         }
         // (Overdue: at the last moment before it.)
         constexpr double kAlmost = 1.0 - 1.0 / 1024;
-        return {frame, pose.frameWay > 0 ? frame + 1 : frame - 1, static_cast<float>(std::min(gone / step, kAlmost))};
+        return {frame, pose.frameWay > 0 ? frame + 1 : frame - 1, static_cast<float>(std::min(gone / each, kAlmost))};
     }
     case nox::things::AnimPlayback::Random: {
         // A new random frame every game frame in the game; a fixed hash here, so it only changes

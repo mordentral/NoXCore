@@ -32,6 +32,7 @@ struct Item {
     Kind kind = Kind::Other;
     float pull = 0;
     bool drawn = true;
+    float back = 0; ///< the cloak's: how much of its pull is only for straight from the front (cloakPull)
 };
 /// How much nearer the head counts than the rest of the body (its item's pull): as near as the clothes, whose collar else
 /// covers a face it doesn't reach.
@@ -39,9 +40,11 @@ float dress(std::span<Item> items);
 
 /// The cloak from behind counts this much nearer than it is, over all that's on the back.
 constexpr float kCloakPull = 4.5f;
-/// How much of that from here: `back` the way the wearer's back faces, `eye` from the wearer to the eye (any length).
-/// From the front the cloak is behind everything.
-float cloakPull(const std::array<float, 3>& back, const std::array<float, 3>& eye);
+/// How much of that from here, 0 to 1: `back` the way the wearer's back faces, `eye` from the wearer to the eye (any
+/// length). From the front the cloak is behind everything.
+float cloakShare(const std::array<float, 3>& back, const std::array<float, 3>& eye);
+/// What a cloak's pull gets at that share: `back` its item's.
+float cloakPull(float share, float back);
 
 /// The arms count that much nearer too, so that the cloak goes over none of what's before it: a joint's share. The upper
 /// arms hardly under a breastplate, whose shoulder plates hang on the chest: they stay over the arms.
@@ -50,6 +53,9 @@ float limbShare(std::string_view joint, bool breastplate);
 /// How a layer of one kind is cut where another covers it: none (below 0), or by how much sooner before the outer one's
 /// edge for each unit it stands off there (one looks in under it).
 float cutUnder(Kind inner, Kind outer);
+/// Trousers and leggings: under a robe's skirt only from the knees down, and behind it, in the moves in which it bares them.
+bool onLegs(Kind kind);
+bool baresShins(std::string_view clip);
 
 /// A layer's mesh as it's worked with.
 struct Skin {
@@ -60,6 +66,8 @@ struct Skin {
 };
 using Matrix = std::array<float, 12>; ///< a row each
 
+/// Which of its triangles lie above `height` at rest.
+std::vector<std::uint8_t> above(const Skin& inner, float height);
 /// The triangles of `inner` (a byte each, 1: covered) that lie under `outer` in most of the poses: each pose the joints'
 /// matrices from rest. `rest`: where the joints are at rest, `parents` what each hangs on; `slope` cutUnder's.
 std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::span<const std::vector<Matrix>> poses,
@@ -102,6 +110,7 @@ private:
     std::vector<std::vector<worn::Matrix>> poses_;
     std::vector<std::array<float, 3>> rest_;
     std::vector<int> parents_;
+    float shins_ = 0; ///< how high the shins are bare under a robe
 };
 
 } // namespace noxsdl

@@ -503,16 +503,21 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         wornNow_.resize(kept);
         dressed_.resize(kept);
     }
+    const bool shins = !note.creature && store_->cuts() && worn::baresShins(clip.name);
     for (const WornNow& w : wornNow_) {
         const Figure::Layer& l = g.layers[static_cast<std::size_t>(w.layer)];
         hidden |= l.hides;
         for (const std::uint16_t c : l.covers) {
+            if (shins && c < figureKinds_.size() && worn::onLegs(figureKinds_[c])) {
+                continue; // (behind it and cut instead)
+            }
             covered |= c < 64 ? std::uint64_t{1} << c : 0;
         }
     }
     const auto isCovered = [&](int layer) { return layer < 64 && (covered >> layer & 1); };
     const WornCuts* const cuts = note.creature ? nullptr : store_->cuts();
     std::int32_t cloak = -1;
+    float cloakBack = 0;
     bool ready = true;
     for (std::size_t i = 0; i < wornNow_.size(); ++i) {
         const WornNow& w = wornNow_[i];
@@ -554,6 +559,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         }
         if (dressed_[i].kind == worn::Kind::Cloak) {
             cloak = static_cast<std::int32_t>(pieces_.size());
+            cloakBack = dressed_[i].back;
         }
         pieces_.push_back(piece);
     }
@@ -620,9 +626,10 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     if (cloak >= 0 && figureChest_ >= 0 && !(own && !dead)) {
         const auto& chest = globals_[static_cast<std::size_t>(figureChest_)].m;
         const float a = (state.yaw - 90) * kPi / 180, c = std::cos(a), s = std::sin(a);
-        limbs = worn::cloakPull({s * chest[10] - c * chest[2], -s * chest[2] - c * chest[10], -chest[6]},
-                                {camX() - e.lightX, camY() - e.lightY, eyeZ_ + top_ - e.sightZ - chest[7]});
-        pieces_[static_cast<std::size_t>(cloak)].pull += limbs;
+        const float share = worn::cloakShare({s * chest[10] - c * chest[2], -s * chest[2] - c * chest[10], -chest[6]},
+                                             {camX() - e.lightX, camY() - e.lightY, eyeZ_ + top_ - e.sightZ - chest[7]});
+        limbs = share * worn::kCloakPull;
+        pieces_[static_cast<std::size_t>(cloak)].pull += worn::cloakPull(share, cloakBack);
     }
     const float viewTurn = seenYaw() * 180 / kPi + 90; // (0 from above)
     const bool pictured = top_ > 0 && !own;

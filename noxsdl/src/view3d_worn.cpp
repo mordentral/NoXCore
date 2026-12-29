@@ -291,6 +291,10 @@ Kind kindOf(std::string_view n)
 float dress(std::span<Item> items)
 {
     constexpr float kLeggingsPull = 1.5f, kTrousersPush = -5, kOver = 0.5f;
+    // In a robe all but the boots comes this much nearer, which else come through its skirt; less with a cloak, nearer still, over it.
+    constexpr float kOverBoots = 2.5f, kOverBootsCloak = 1.5f;
+    // From the front the cloak goes this much further back than it is, or its hood comes through the clothes at the shoulders.
+    constexpr float kCloakBack = 1.5f;
     const auto any = [&](auto... kinds) { return std::ranges::any_of(items, [&](const Item& i) { return ((i.kind == kinds) || ...); }); };
     const auto leave = [&](Kind kind) {
         for (Item& i : items) {
@@ -307,6 +311,9 @@ float dress(std::span<Item> items)
     }
     if (any(Kind::Robe)) {
         leave(Kind::Shirt);
+        if (leggings) {
+            leave(Kind::Trousers);
+        }
     }
     if (any(Kind::Cloak)) {
         leave(Kind::Quiver); // (it hangs on the back, and the cloak over it)
@@ -338,19 +345,39 @@ float dress(std::span<Item> items)
         }
     }
     const float head = collar ? std::max(clothes - skin, 0.0f) : 0;
+    const bool forward = collar && clothes >= kLeggingsPull; // (a shirt by itself isn't: the hood lies on it)
+    const bool cloaked = any(Kind::Cloak), robed = any(Kind::Robe);
+    const float overBoots = !robed ? 0.0f : cloaked ? kOverBootsCloak : kOverBoots;
     for (Item& i : items) {
         if ((i.kind == Kind::Armbands || i.kind == Kind::PlateArms) && shirted && !body) {
             i.pull = std::max(i.pull, shirt + kOver);
         } else if (i.kind == Kind::Helm) {
             i.pull += head;
+        } else if (i.kind == Kind::Cloak) {
+            i.back = forward ? kCloakBack : 0;
+            i.pull -= i.back;
         }
+        i.pull = robed && onLegs(i.kind) ? kTrousersPush : i.pull + (i.kind == Kind::Boots ? 0 : overBoots); // (behind its skirt: seen where that doesn't reach)
     }
     return head;
 }
 
-float cloakPull(const Point& back, const Point& eye)
+bool onLegs(Kind kind) { return kind == Kind::Trousers || kind == Kind::Leggings || kind == Kind::LongLeggings; }
+
+bool baresShins(std::string_view clip)
 {
-    return kCloakPull * std::clamp(0.5f + dot(unit(back), unit(eye)), 0.0f, 1.0f);
+    static constexpr std::string_view kMoves[] = {"RUN", "JUMP", "SNEAK", "DIE", "DEAD"};
+    return std::ranges::find(kMoves, clip) != std::end(kMoves);
+}
+
+float cloakShare(const Point& back, const Point& eye)
+{
+    return std::clamp(0.5f + dot(unit(back), unit(eye)), 0.0f, 1.0f);
+}
+
+float cloakPull(float share, float back)
+{
+    return share * kCloakPull + std::min(share * 2, 1.0f) * back; // (someone leaning forward, seen from above: his back too)
 }
 
 float limbShare(std::string_view joint, bool breastplate)
@@ -370,9 +397,12 @@ float cutUnder(Kind inner, Kind outer)
 {
     constexpr float kHem = 0.8f, kSleeve = 0.4f;
     const bool shirt = outer == Kind::StreetShirt || outer == Kind::Shirt;
+    if (outer == Kind::Robe && onLegs(inner)) {
+        return kHem;
+    }
     switch (inner) {
     case Kind::Trousers: return outer == Kind::Boots || shirt || outer == Kind::Tunic ? kHem : -1;
-    // (Not under the breastplate: its lower edge stands off, and the leggings' skirt shows under it.)
+    // (Not under the breastplate: its lower edge stands off, and the leggings' skirt shows under it. Nor further back: the lining under that edge would show in their place.)
     case Kind::Leggings:
     case Kind::LongLeggings: return shirt || outer == Kind::Tunic ? kHem : -1;
     // (Nor under armbands: a wide sleeve hangs over them.)
@@ -381,6 +411,16 @@ float cutUnder(Kind inner, Kind outer)
     case Kind::Shirt: return outer == Kind::PlateArms || outer == Kind::Tunic || outer == Kind::Breastplate ? kSleeve : -1;
     default: return -1;
     }
+}
+
+std::vector<std::uint8_t> above(const Skin& inner, float height)
+{
+    std::vector<std::uint8_t> out(inner.triangles.size() / 3);
+    const auto up = [&](std::size_t i) { return inner.at[inner.triangles[i]][1] > height; };
+    for (std::size_t t = 0; t < out.size(); ++t) {
+        out[t] = up(t * 3) && up(t * 3 + 1) && up(t * 3 + 2) ? 1 : 0;
+    }
+    return out;
 }
 
 std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::span<const std::vector<Matrix>> poses, std::span<const Point> rest,
@@ -494,12 +534,19 @@ std::unique_ptr<WornCuts> WornCuts::create(AssetPack& pack)
         return nullptr;
     }
     const std::size_t joints = g.joints.size();
+    float knee = 0, foot = 0;
     for (const auto& j : g.joints) {
         // (The inverse of a turn and a place: where the joint is at rest.)
         const auto& m = j.inverse;
         out->rest_.push_back({-(m[0] * m[3] + m[4] * m[7] + m[8] * m[11]), -(m[1] * m[3] + m[5] * m[7] + m[9] * m[11]), -(m[2] * m[3] + m[6] * m[7] + m[10] * m[11])});
         out->parents_.push_back(j.parent);
+        if (j.name == "shin.L") {
+            knee = out->rest_.back()[1];
+        } else if (j.name == "foot.L") {
+            foot = out->rest_.back()[1];
+        }
     }
+    out->shins_ = knee + 0.1f * (knee - foot);
     // Poses unlike each other: what's covered in most of them stays covered.
     static constexpr std::pair<std::string_view, int> kPoses[] = {{"IDLE", 0}, {"WALK", 0}, {"WALK", 6}, {"JUMP", 4},
                                                                  {"SWORD_STRIKE", 3}, {"CAST_SPELL", 4}, {"BERSERKER_CHARGE", 4}, {"PUNCH_RIGHT_HOOK", 3}};
@@ -598,7 +645,9 @@ void WornCuts::sort(std::uint32_t geometry, std::span<const std::uint8_t> vertic
             if (h.skinBlob == AssetPack::kNone || !pack_.read(h.vertexBlob, outerVertices) || !pack_.read(h.indexBlob, outerIndices)) {
                 continue;
             }
-            const auto cut = worn::covered(inner, skinOf(other, outerVertices, outerIndices), poses_, rest_, parents_, layer.slopes[o]);
+            // (A robe's skirt is over the legs down to the knees, however they stand; under that they're seen in a jump.)
+            const bool robed = worn::kindOf(figure_->layers[layer.outer[o]].name) == worn::Kind::Robe;
+            const auto cut = robed ? worn::above(inner, shins_) : worn::covered(inner, skinOf(other, outerVertices, outerIndices), poses_, rest_, parents_, layer.slopes[o]);
             for (std::size_t t = 0; t < triangles; ++t) {
                 under[t] |= cut[t] ? 1u << o : 0;
             }

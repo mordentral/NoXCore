@@ -557,18 +557,26 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             // A creature that looks around as it stands: its head is the client's to turn, from
             // the server's frame as it came to stand (client/state_draw.hpp).
             const auto step = static_cast<std::uint32_t>(std::max(time, 0.0)) / nox::client::kLookAroundStep;
-            App::LookPick pick{step, {.frame = d.frame.value_or(0)}};
+            const auto stepped = [&app](nox::client::LookAround look) {
+                nox::client::lookAroundStep(look, look.waits() ? nox::util::uniform_int_distribution<int>(0, 100)(app.rng) : 0);
+                return look;
+            };
+            App::LookPick pick;
             if (const auto it = app.looks.find(netCode); it != app.looks.end()) {
                 pick = it->second;
-            }
-            if (pick.step != step) {
-                pick.step = step;
-                nox::client::lookAroundStep(
-                    pick.look, pick.look.waits() ? nox::util::uniform_int_distribution<int>(0, 100)(app.rng) : 0);
+                if (pick.step != step) {
+                    pick = {step, pick.next, stepped(pick.next)};
+                }
+            } else {
+                const nox::client::LookAround look{.frame = d.frame.value_or(0)};
+                pick = {step, look, stepped(look)};
             }
             looks[netCode] = pick;
             pose.variant = static_cast<std::uint8_t>(pick.look.frame);
-            pose.frameWay = 0; // (held: the server's timing isn't its)
+            // (Its own timing, not the server's.)
+            pose.frameWay = static_cast<std::int8_t>(static_cast<int>(pick.next.frame) - static_cast<int>(pick.look.frame));
+            pose.frameSince = static_cast<double>(step) * nox::client::kLookAroundStep;
+            pose.frameTime = nox::client::kLookAroundStep;
         }
         auto p = app.interpolator.position(netCode, d);
         // A script mode's draw scale on it (App::modeDrawScales: nox.setDrawScale), for its body's
