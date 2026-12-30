@@ -5,29 +5,37 @@
 build = 2026-12-30
 
 [en]
-title = NoX Core 1.0.3
-- New 3D models are on the website: armor, clothes, weapons, staves, creatures and statues are far smoother and sharper, with clean enchantment colors
-- 3D view: walls no longer show holes in the distance
-- 3D view: a shirt no longer sticks out from under a breastplate, and boots fit over leggings
-- 3D view: wall torches hang at eye height, and barrels are no longer squat
+title = NoX Core 1.1
+- New Match Stats page on the scoreboard (F9): kills, assists, damage, healing, captures and more, for every game mode. Needs a NoX Core server
+- New 3D models for creatures, people, weapons and armor, with far less clipping
+- The HD animations are redone from the same new models
+- The quiver now shows on your back
+- The 3D view uses much less memory and loads faster
+- You can set a key to switch the 3D view on and off (Options, Input Config)
 
 [ru]
-title = NoX Core 1.0.3
-- На сайте есть новые 3D-модели: доспехи, одежда, оружие, посохи, существа и статуи стали гораздо глаже и чётче, а цвета зачарований лежат ровно
-- 3D-вид: в стенах вдалеке больше не видно дыр
-- 3D-вид: рубашка больше не торчит из-под нагрудника, а сапоги сидят поверх поножей
-- 3D-вид: настенные факелы висят на уровне глаз, а бочки больше не приплюснутые
+title = NoX Core 1.1
+- Новая страница «Статистика матча» в таблице счёта (F9): убийства, помощь, урон, лечение, захваты и другое, для всех режимов игры. Нужен сервер NoX Core
+- Новые 3D-модели существ, людей, оружия и доспехов, которые гораздо меньше проходят друг сквозь друга
+- HD-анимации сделаны заново по этим же моделям
+- Колчан теперь виден на спине
+- 3D-вид занимает намного меньше памяти и загружается быстрее
+- Можно назначить клавишу, которая включает и выключает 3D-вид (Параметры, Настройка управления)
 
 [ko]
-title = NoX Core 1.0.3
-- 웹사이트에 새 3D 모델이 있습니다. 갑옷, 옷, 무기, 지팡이, 몬스터, 석상이 훨씬 매끄럽고 선명해졌고 마법 부여 색이 깔끔해졌습니다
-- 3D 시점: 멀리 있는 벽에 더 이상 구멍이 보이지 않습니다
-- 3D 시점: 셔츠가 흉갑 아래로 삐져나오지 않고, 부츠가 각반 위로 제대로 맞습니다
-- 3D 시점: 벽 횃불이 눈높이에 걸리고, 통이 더 이상 납작하지 않습니다
+title = NoX Core 1.1
+- 점수판(F9)에 새 경기 통계 페이지가 생겼습니다. 처치, 도움, 피해, 치유, 깃발 점령 등을 모든 게임 모드에서 볼 수 있습니다. NoX Core 서버가 필요합니다
+- 몬스터, 사람, 무기, 갑옷의 새 3D 모델: 서로 뚫고 나오는 부분이 훨씬 줄었습니다
+- HD 애니메이션을 같은 새 모델로 다시 만들었습니다
+- 이제 화살통이 등에 보입니다
+- 3D 시점이 메모리를 훨씬 적게 쓰고 더 빨리 불러옵니다
+- 3D 시점을 켜고 끄는 키를 지정할 수 있습니다 (옵션, 입력 설정)
 
 [zh]
-title = NoX Core 1.0.3
-- 网站上有新的 3D 模型：盔甲、衣服、武器、法杖、生物和雕像更平滑、更清晰，附魔颜色也更干净
-- 3D 视角：远处的墙壁不再出现破洞
-- 3D 视角：衬衫不再从胸甲下面露出来，靴子能正确套在护腿外面
-- 3D 视角：墙上的火把挂在与视线齐平的高度，木桶不再显得矮胖
+title = NoX Core 1.1
+- 记分板（F9）新增比赛统计页面：击杀、助攻、伤害、治疗、夺旗等，适用于所有游戏模式。需要 NoX Core 服务器
+- 生物、人物、武器和盔甲的全新 3D 模型，互相穿插的情况大大减少
+- HD 动画用同样的新模型重新制作
+- 箭袋现在会显示在背上
+- 3D 视角占用的内存少了很多，加载也更快
+- 可以设置一个按键来开关 3D 视角（选项，输入设置）

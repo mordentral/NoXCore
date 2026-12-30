@@ -5509,6 +5509,7 @@ view3d_forward = Walk Forward
 view3d_left = Walk Left
 view3d_right = Walk Right
 view3d_section = 3D View
+view3d_toggle = 3D View On/Off
 
 [input_mode]
 controller = Controller

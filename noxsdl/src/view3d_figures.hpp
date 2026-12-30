@@ -33,6 +33,7 @@ public:
         std::uint32_t cut = 0;
         float pull = 0, highlight = 0, power = 1;
         std::array<float, 3> tint{1, 1, 1}; ///< the highlight's own colour
+        bool gear = true; ///< a thing worn or lying about (its metal shines less than a creature's)
         std::array<std::array<std::uint8_t, 3>, 8> dyes{};
         bool seen = true;  ///< in the view (else only in the shadow)
         std::uint64_t castParts = ~std::uint64_t{0};
@@ -58,6 +59,8 @@ public:
     std::span<const Person> people() const { return people_; }
     /// The matrices on their way to the GPU, once a frame (whichever pass comes first).
     void upload(SDL_GPUCommandBuffer* cmd);
+    /// How fine the pictures of what's drawn of them have to be, to the store.
+    void noteNeeds() const;
     void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool blended);
     /// Their flat shadows, once the floor is all drawn; setFlat: which way they fall, by a unit's height, and how dark.
     void drawFlat(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass);

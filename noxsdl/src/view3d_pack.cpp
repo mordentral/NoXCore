@@ -380,6 +380,17 @@ bool AssetPack::parse(std::span<const std::uint8_t> index)
                 }
                 things_[thing].variants[variant].shine = std::clamp(strength, 0.0f, 4.0f);
             }
+        } else if (is("CUTS")) {
+            for (std::size_t n = r.count<std::uint32_t>(10); n > 0; --n) {
+                const int g = figure(r.str());
+                const auto layer = r.get<std::uint16_t>(), under = r.get<std::uint16_t>();
+                const auto blob = r.get<std::uint32_t>();
+                if (g < 0 || blob >= blobs_.size() || std::max(layer, under) >= figures_[static_cast<std::size_t>(g)].layers.size()) {
+                    r.fail();
+                    break;
+                }
+                figures_[static_cast<std::size_t>(g)].layers[layer].cuts.push_back({under, blob});
+            }
         } else if (is("VIEW")) {
             for (std::size_t n = r.count<std::uint32_t>(14); n > 0; --n) {
                 const int g = figure(r.str());

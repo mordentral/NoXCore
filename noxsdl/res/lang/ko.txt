@@ -5464,6 +5464,7 @@ view3d_forward = 앞으로 걷기
 view3d_left = 왼쪽으로 걷기
 view3d_right = 오른쪽으로 걷기
 view3d_section = 3D 시점
+view3d_toggle = 3D 시점 켜기/끄기
 
 [input_mode]
 controller = 컨트롤러

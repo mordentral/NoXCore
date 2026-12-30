@@ -4,10 +4,11 @@
 // dress() has the rules of what isn't drawn at all under something else, and how much nearer a layer's depth counts than
 // where it is, so that what's worn over something is seen over it, as in the pictures of the 2D view.
 //
-// WornCuts finds what of a layer lies under another one that can be worn over it: by the joints, away from the bone each
-// place hangs on, in several poses of the figure's own moves. It's worked out once from the pack's own models, by the
-// thread that reads them in, and the layer's triangles are sorted by it: what's covered is then left out by drawing fewer
-// runs of them, with nothing to look for in a frame.
+// WornCuts has what of a layer lies under another one that can be worn over it. The pack says it, the body's too (looked at in
+// all its moves when it was made: Figure::Layer::Cut); for one that doesn't it's worked out once from the pack's own models,
+// by the thread that reads them in: by the joints, away from the bone each place hangs on, in several poses of the figure's
+// own moves. The layer's triangles are sorted by it: what's covered is then left out by drawing fewer runs of them, with
+// nothing to look for in a frame.
 #pragma once
 
 #include "view3d_pack.hpp"
@@ -90,6 +91,7 @@ public:
     struct Run {
         std::uint32_t first = 0, count = 0; ///< indices
         std::uint32_t under = 0;
+        std::uint8_t part = 0; ///< its submesh (the body's: a part of it)
     };
     /// A layer's index data just read, sorted (any other mesh's: left alone). The reading thread's.
     void sort(std::uint32_t geometry, std::span<const std::uint8_t> vertices, std::vector<std::uint8_t>& indices);
@@ -104,6 +106,7 @@ private:
         std::uint32_t geometry = 0;
         std::vector<std::uint16_t> outer; ///< the layers it's cut under, by their bit
         std::vector<float> slopes;
+        std::vector<std::uint32_t> blobs; ///< the pack's own cuts, by their bit (none: worked out)
         std::vector<std::uint32_t> order; ///< its triangles, sorted (kept: it may be read in again)
         std::vector<Run> runs;
     };

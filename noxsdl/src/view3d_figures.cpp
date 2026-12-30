@@ -205,6 +205,17 @@ void FigurePass::upload(SDL_GPUCommandBuffer* cmd)
     }
 }
 
+void FigurePass::noteNeeds() const
+{
+    for (const Person& p : people_) {
+        for (std::uint32_t i = 0; p.drawn && i < p.pieces; ++i) {
+            if (const Piece& piece = pieces_[p.firstPiece + i]; piece.seen) {
+                store_.noteNeed(piece.mesh, p.at, 20); // (an arm or a weapon held out nearer than its place)
+            }
+        }
+    }
+}
+
 template <typename Fn>
 void FigurePass::eachRun(const Piece& piece, std::uint64_t parts, Fn&& fn) const
 {
@@ -222,7 +233,7 @@ void FigurePass::eachRun(const Piece& piece, std::uint64_t parts, Fn&& fn) const
     };
     if (piece.cut) {
         for (const WornCuts::Run& run : piece.runs) {
-            if (!(run.under & piece.cut)) {
+            if (!(run.under & piece.cut) && (run.part >= 64 || (parts >> run.part & 1))) {
                 more(run.first, run.count);
             }
         }
@@ -312,6 +323,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
             worn[38] = p.mono ? 1.0f : 0.0f;
             worn[39] = p.sunk ? 1.0f : 0.0f;
             std::ranges::copy(piece.tint, worn + 40);
+            worn[43] = piece.gear ? 1.0f : 0.0f;
             SDL_PushGPUFragmentUniformData(cmd, 2, worn, sizeof(worn));
             const auto texture = [&](std::uint32_t id) { return store_.textures_[id].texture; };
             const SDL_GPUTextureSamplerBinding samplers[4] = {{texture(s.texture), store_.smooth_},

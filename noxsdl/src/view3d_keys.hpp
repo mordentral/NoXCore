@@ -1,6 +1,7 @@
 // (noxcpp) The 3D view's own keys in first person: walking, the spell bar's five slots and the spell
 // sets. They come before the game's bindings while first person has the mouse, and those keep
-// their keys everywhere else, so one key may do one thing here and another there. No SDL here.
+// their keys everywhere else, so one key may do one thing here and another there. The one that turns the
+// view on and off is the other way: it has one key everywhere, which nothing else may have. No SDL here.
 //
 //   where kept   noxcore.cfg ("View3DForwardKey = W", "View3DForwardKey2 = UP_ARROW"; None: no
 //                key), a line only for a key that isn't the default.
@@ -17,8 +18,8 @@
 namespace noxsdl::view3dkeys {
 
 /// The walks first: read while held; the rest act on the press.
-enum class Control : std::uint8_t { Forward, Back, Left, Right, Slot1, Slot2, Slot3, Slot4, Slot5, PreviousSet, NextSet };
-inline constexpr std::size_t kCount = 11;
+enum class Control : std::uint8_t { Forward, Back, Left, Right, Slot1, Slot2, Slot3, Slot4, Slot5, PreviousSet, NextSet, Toggle };
+inline constexpr std::size_t kCount = 12;
 inline constexpr std::size_t kWalks = 4;
 inline constexpr std::size_t kSlots = 5;
 inline constexpr std::size_t kFirstSlot = static_cast<std::size_t>(Control::Slot1);
@@ -27,10 +28,10 @@ inline constexpr std::size_t kFirstSlot = static_cast<std::size_t>(Control::Slot
 using Cells = std::array<std::optional<std::uint32_t>, 2>;
 using Keys = std::array<Cells, kCount>;
 
-/// W A S D and the arrows, 1-5, E and R.
+/// W A S D and the arrows, 1-5, E and R; the toggle has none.
 const Keys& defaults();
 
-/// The game's control a press runs ("InvokeSlot1", "NextSpellSet"); empty for a walk.
+/// The game's control a press runs ("InvokeSlot1", "NextSpellSet"); empty for a walk and the toggle.
 std::string_view gameControl(std::size_t control);
 
 /// A key's place: its control and cell.
@@ -38,7 +39,7 @@ struct Place {
     std::size_t control = 0;
     std::size_t cell = 0;
 };
-/// The place `code` is a key of; none: not one of these.
+/// The place `code` is a key of in first person; none: not one of these (nor the toggle's).
 std::optional<Place> find(const Keys& keys, std::uint32_t code);
 
 /// noxcore.cfg's setting for a place ("View3DForwardKey2"), and back.

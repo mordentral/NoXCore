@@ -1726,7 +1726,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                     }
                 }
                 // (noxcpp) Select Spell Set 1-5's keys (noxcore.cfg's: no binding has them).
-                if (spellSetKey(*app, *code)) {
+                if (spellSetKey(*app, *code) || view3dToggleKey(*app, *code)) {
                     break;
                 }
             }
@@ -1824,7 +1824,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
                 const std::uint32_t code = event->wheel.y > 0 ? nox::config::kWheelUp : nox::config::kWheelDown;
                 const auto controls = app->input->press(code);
                 app->input->release(code);
-                if (controls.empty() && spellSetKey(*app, code)) {
+                if (controls.empty() && (spellSetKey(*app, code) || view3dToggleKey(*app, code))) {
                     break; // ((noxcpp) a wheel step given to Select Spell Set N)
                 }
                 liveControls(*app, controls);
@@ -1895,7 +1895,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         }
         // Its bindings: MoveForward and Action act while held (SDL_AppIterate), others now.
         const auto controls = app->input->press(*code);
-        if (controls.empty() && spellSetKey(*app, *code)) {
+        if (controls.empty() && (spellSetKey(*app, *code) || view3dToggleKey(*app, *code))) {
             break; // ((noxcpp) a button given to Select Spell Set N)
         }
         liveControls(*app, controls);

@@ -2716,3 +2716,14 @@ The engine's logic is the exe's; these are where the output differs.
   too: the item is at the opener's feet, as the game does it for the others.
 - **Why:** a potion in War04b's crypt lay behind the wall.
 - **Revert:** leave out `room` in `chestDrop`.
+
+### VD-99: The quiver is seen on the back
+
+- **Stock:** a player's or NPC's worn quiver has pictures, but the draw of the worn weapons starts after it: it's
+  never seen.
+- **Ours (`playerLayers`, player_art.cpp):** it's drawn, over the clothes when the back or a side is seen, else
+  right after the body. Under a cloak it isn't. In the 3D view it hangs on the back in every action; in 2D it's
+  missing in the actions the game has no picture of it for, unless the HD animations' pack has one by name
+  (`packQuiver`; pack_export.hpp says how they go in).
+- **Why:** one sees who is out with a bow, and the pictures are the game's own.
+- **Revert:** leave out the two `showsQuiver` parts in `playerLayers` and `quiverMaterials`.

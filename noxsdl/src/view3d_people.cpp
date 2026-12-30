@@ -41,12 +41,14 @@ constexpr Act kActs[] = {
 };
 constexpr std::uint8_t kOneWay = 8; // who has one picture for all facings (one lying wounded) lies as it shows: to the south-east
 // A layer's colours by its zones' byte: 0 its own, 2 to 7 the materials' slots 1 to 6.
+// Steel is one steel here, on the body, in the hand and on the floor: the greyer of the game's two metals as the bluer.
+constexpr std::array<std::uint8_t, 3> kWarmSteel{191, 191, 172}, kSteel{172, 182, 191};
 decltype(FigurePass::Piece::dyes) dyesOf(const SpriteCache::Materials& m)
 {
-    return {{{255, 255, 255}, {255, 255, 255}, m[1], m[2], m[3], m[4], m[5], m[6]}};
+    decltype(FigurePass::Piece::dyes) out{{{255, 255, 255}, {255, 255, 255}, m[1], m[2], m[3], m[4], m[5], m[6]}};
+    std::ranges::replace(out, kWarmSteel, kSteel);
+    return out;
 }
-// Plate armour is one steel here, whatever a helm and the rest are made of: the greyer of the game's two metals as the bluer.
-constexpr std::array<std::uint8_t, 3> kWarmSteel{191, 191, 172}, kHelmSteel{172, 182, 191};
 constexpr double kBlend = 2;        // game frames from one action's pose into the next's
 constexpr float kNeckBehind = 4.5f; // our own neck behind the eye
 constexpr float kHandsAt = -20;     // our arms come up till the higher hand is so many degrees from the neck, over an action
@@ -179,6 +181,9 @@ void View3D::notePerson(std::vector<MapView::SceneSprite>& out, std::size_t from
         const PlayerLayer& l = layers[i];
         const int bit = l.bit ? std::countr_zero(l.bit) : 0;
         note.worn.push_back({l.source, static_cast<std::uint8_t>(bit), materials[i]});
+    }
+    if (is.quiver && std::ranges::none_of(layers, [](const PlayerLayer& l) { return l.source == LayerSource::Weapon && l.bit == kQuiverBit; })) {
+        note.worn.push_back({LayerSource::Weapon, static_cast<std::uint8_t>(std::countr_zero(kQuiverBit)), *is.quiver});
     }
     const auto index = static_cast<std::int32_t>(people_.size());
     people_.push_back(std::move(note));
@@ -568,10 +573,13 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         wornNow_.resize(kept);
         dressed_.resize(kept);
     }
-    const bool shins = !note.creature && store_->cuts() && worn::baresShins(clip.name);
+    const WornCuts* const cuts = note.creature ? nullptr : store_->cuts();
+    const bool shins = cuts && worn::baresShins(clip.name);
     for (const WornNow& w : wornNow_) {
         const Figure::Layer& l = g.layers[static_cast<std::size_t>(w.layer)];
-        hidden |= l.hides;
+        if (!cuts || !cuts->bitOf(0, static_cast<std::size_t>(w.layer))) { // (else cut exactly, below)
+            hidden |= l.hides;
+        }
         for (const std::uint16_t c : l.covers) {
             if (shins && c < figureKinds_.size() && worn::onLegs(figureKinds_[c])) {
                 continue; // (behind it and cut instead)
@@ -580,7 +588,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         }
     }
     const auto isCovered = [&](int layer) { return layer < 64 && (covered >> layer & 1); };
-    const WornCuts* const cuts = note.creature ? nullptr : store_->cuts();
+    const bool bodied = std::ranges::any_of(dressed_, [](const worn::Item& i) { return i.drawn && (i.kind == worn::Kind::Breastplate || i.kind == worn::Kind::Tunic); });
     const bool plated = std::ranges::any_of(dressed_, [](const worn::Item& i) { return i.kind == worn::Kind::Breastplate; });
     std::int32_t cloak = -1;
     float cloakBack = 0;
@@ -599,10 +607,8 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         piece.highlight = l.highlight;
         piece.power = l.power;
         piece.tint = l.tint;
+        piece.gear = !note.creature;
         piece.dyes = dyesOf(*w.materials);
-        if (l.name.starts_with("PLATE_") && piece.dyes[2] == kWarmSteel) {
-            piece.dyes[2] = kHelmSteel;
-        }
         if (w.layer == 0) {
             piece.parts = piece.castParts = ~hidden;
             if (own && !dead) {
@@ -621,8 +627,8 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         }
         if (there && cuts) {
             for (std::size_t o = 0; o < wornNow_.size(); ++o) {
-                // (The shirt under a breastplate ends above its edge: the leggings' waist is seen there.)
-                if (isCovered(wornNow_[o].layer) || (plated && dressed_[o].kind == worn::Kind::Shirt && worn::onLegs(dressed_[i].kind))) {
+                // (The shirt under a breastplate or a tunic ends above its edge: the leggings' waist is seen there.)
+                if (isCovered(wornNow_[o].layer) || (bodied && dressed_[o].kind == worn::Kind::Shirt && worn::onLegs(dressed_[i].kind))) {
                     continue;
                 }
                 piece.cut |= cuts->bitOf(static_cast<std::size_t>(w.layer), static_cast<std::size_t>(wornNow_[o].layer));

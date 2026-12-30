@@ -26,6 +26,7 @@ constexpr std::array<Entry, kCount> kEntries{{
     {"View3DSlot5Key", "InvokeSlot5", {"5", ""}},
     {"View3DPreviousSetKey", "PreviousSpellSet", {"E", ""}},
     {"View3DNextSetKey", "NextSpellSet", {"R", ""}},
+    {"View3DToggleKey", "", {"", ""}},
 }};
 
 } // namespace
@@ -36,7 +37,7 @@ const Keys& defaults()
         Keys out;
         for (std::size_t i = 0; i < kCount; ++i) {
             for (std::size_t c = 0; c < out[i].size(); ++c) {
-                if (const auto* key = nox::config::findKey(kEntries[i].keys[c])) {
+                if (const auto* key = kEntries[i].keys[c].empty() ? nullptr : nox::config::findKey(kEntries[i].keys[c])) {
                     out[i][c] = key->code;
                 }
             }
@@ -53,7 +54,7 @@ std::string_view gameControl(std::size_t control)
 
 std::optional<Place> find(const Keys& keys, std::uint32_t code)
 {
-    for (std::size_t i = 0; i < kCount; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(Control::Toggle); ++i) {
         for (std::size_t c = 0; c < keys[i].size(); ++c) {
             if (keys[i][c] == code) {
                 return Place{i, c};

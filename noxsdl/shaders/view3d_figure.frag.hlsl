@@ -19,7 +19,7 @@ cbuffer Worn : register(b2, space3)
     float4 u_dyes[8]; // by the zone picture's byte
     float4 u_look;    // x: alpha, yzw: its light instead of the map's (under 0: the map's)
     float4 u_shine;   // the highlight's strength and power; z: 1 all of it in one colour (the first dye); w: 1 what's under the floor not drawn
-    float4 u_tint;    // the highlight's own colour
+    float4 u_tint;    // the highlight's own colour; w: 1 gear, its metal a little dull
 };
 
 Texture2D u_texture : register(t0, space2);
@@ -101,8 +101,10 @@ PSOutput main(PSInput input)
     // (Metal mirrors what's round it, the sky more than the ground: its side away from the light isn't black.)
     const float mirrors = saturate((u_shine.x - 0.2) * 5.0);
     const float about = mirrors * lerp(0.68, 1.0, saturate(0.5 - 0.5 * reflect(view, n).z));
-    c *= max(0.35 + 0.89 * saturate(dot(n, way) + 0.09), about);
-    c += u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
+    // (Metal that's lit fully, and its highlight, a little dull, as the game's own figures are.)
+    const float lit = 0.35 + 0.89 * saturate(dot(n, way) + 0.09);
+    c *= max(lerp(lit, min(lit, 1.0 + (lit - 1.0) * 0.6), mirrors * u_tint.w), about);
+    c += lerp(1.0, 0.78, mirrors * u_tint.w) * u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
     c *= bent.b;
 
     const float3 out_ = normalize(input.normal + float3(0.0, 0.0, 1e-6));

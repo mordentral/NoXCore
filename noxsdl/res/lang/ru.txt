@@ -5556,6 +5556,7 @@ view3d_forward = Идти вперёд
 view3d_left = Идти влево
 view3d_right = Идти вправо
 view3d_section = 3D-вид
+view3d_toggle = 3D-вид вкл./выкл.
 
 [input_mode]
 controller = Контроллер

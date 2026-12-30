@@ -6,9 +6,10 @@
 // few megabytes at a time. Until a mesh is all there ready() says no and the view draws the thing
 // as it does without a pack, so nothing ever waits for the disk.
 //
-// Memory: what a map uses is planned as it starts, within a limit; over it, the largest textures
-// come without their top levels. What other maps left stays while there's room, and goes longest
-// unused first.
+// Memory: a texture comes without its top levels first (a sixteenth of it, so all of a map is there
+// soon), and with them once something it's on is near enough to show them: how fine, by the texels
+// a unit of the mesh has and the pixels a unit covers. What nobody has looked at for a while gives
+// its top levels back when the room is wanted, and what no map uses goes, longest unused first.
 //
 // A frame: begin(), add() for each model in view, then the depth pass calls
 // upload() and draw().
@@ -209,9 +210,12 @@ private:
     struct Asset {
         State state = State::None;
         bool wanted = false;          ///< the map uses it
+        bool changing = false;        ///< another version of the texture is on its way, this one drawn till then
         std::uint8_t dropped = 0;     ///< a texture's mip groups left out (the largest)
-        std::uint8_t planned = 0;     ///< and the map's plan for it
+        std::uint8_t need = 0;        ///< at most this many may be, by what was drawn at `needAt`
+        std::uint64_t needAt = 0;
         std::uint32_t bytes = 0;      ///< held (0: not there)
+        std::uint32_t coming = 0;     ///< and the other version's
         std::uint64_t used = 0;       ///< the frame it was last asked for
         SDL_GPUTexture* texture = nullptr;
         SDL_GPUBuffer* vertices = nullptr;
@@ -221,7 +225,7 @@ private:
         bool texture = false;
         std::uint32_t id = 0;
         std::uint8_t drop = 0;
-        std::uint32_t serial = 0; ///< wantForMap's; older ones not begun are dropped
+        bool change = false;      ///< the texture is there, this is another version of it
     };
     /// What the thread has read, going up in the frames.
     struct Load {
@@ -236,6 +240,7 @@ private:
         std::size_t at = 0;       ///< bytes into the part (a level's start, a buffer's place)
         std::uint32_t row = 0;    ///< block rows of the level done
         std::uint32_t mip = 0;    ///< the texture's level
+        bool packed = false;      ///< a zone picture, made BC4 (packZones)
     };
     /// A piece of a load on its way from the staging buffer.
     struct Copy {
@@ -262,6 +267,16 @@ private:
     bool ready(const AssetPack::Mesh* mesh); ///< (null: the lava's picture)
     Asset& asset(bool texture, std::uint32_t id) { return (texture ? textures_ : geometries_)[id]; }
     void send(bool texture, std::uint32_t id, std::uint8_t drop, bool first);
+    /// The texture without all the levels it can do without.
+    std::uint8_t least(std::uint32_t id) const { return static_cast<std::uint8_t>(pack_.textures()[id].groups.size() - 1); }
+    /// A mesh drawn there this frame: how fine its textures have to be. `reach`: how far on the map it gets from its place.
+    void noteNeed(std::uint32_t mesh, const Matrix& at, float reach);
+    void need(std::uint32_t texture, std::uint8_t drop);
+    /// The textures drawn this frame that are too coarse sent for, those that are finer than they need be given up for them.
+    void refine();
+    void change(std::uint32_t id, std::uint8_t drop);
+    /// A geometry's submeshes' texels (the thread's, as it's read).
+    void measure(std::uint32_t geometry, const Load& load);
     /// Room for `bytes` more: what's longest unused let go, never what the map uses.
     bool makeRoom(std::uint64_t bytes);
     void release(Asset& a);
@@ -274,7 +289,7 @@ private:
     bool stage(Load& load, std::uint8_t* staging, std::uint32_t& used);
     void placeLight(SDL_GPUCopyPass* copy);
 
-    static constexpr std::uint32_t kStaging = 4u << 20; ///< copied up a frame, at most
+    static constexpr std::uint32_t kStaging = 16u << 20; ///< copied up a frame, at most (budget_: this frame's)
     static constexpr int kLightSide = 128;              ///< diamonds of 23 units, round what the view's about
     static constexpr int kMapSide = 512, kMapLeft = -256; ///< and of the whole map's texture (FarLight's)
     static constexpr float kLit = 760, kLitOver = 180;  ///< the frame's light goes over into the map's over this much before
@@ -313,6 +328,13 @@ private:
     std::uint64_t frame_ = 0;
     std::uint32_t waiting_ = 0;   ///< sent for and not there
     std::vector<Load> arriving_;  ///< the frame's: read, being copied up
+    std::vector<float> fineness_; ///< a submesh's: how much of its picture's side a unit of it takes (0: nothing)
+    std::vector<std::vector<std::uint32_t>> partsOf_; ///< a geometry's submeshes
+    std::vector<std::uint32_t> noted_;  ///< this frame's textures with a need
+    std::uint32_t budget_ = 4u << 20;
+    std::uint64_t uploadedNs_ = 0;      ///< the last upload()
+    std::uint64_t changing_ = 0;        ///< bytes of other versions on their way
+    std::uint64_t shortAt_ = 0;         ///< the frame there was no room at
 
     // This frame's.
     View view_;
@@ -348,7 +370,6 @@ private:
     std::deque<Job> jobs_;
     std::vector<Load> done_;
     std::uint64_t readAhead_ = 0; ///< bytes read and not yet copied up
-    std::uint32_t serial_ = 0;
     std::jthread thread_;
 };
 

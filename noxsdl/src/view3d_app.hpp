@@ -32,6 +32,10 @@ bool light3D(App& app, const std::set<std::uint32_t>& liveCodes, const SightMap*
 /// (the eye looks further than a screen, and nobody else is there to have less), and the host is told to send that much.
 Camera sightCamera(App& app);
 
+/// A key, mouse button or wheel step no binding has: turns the 3D view on or off when it's the one for that (none unless the
+/// player gave it one), as the console's view3d does. False: not that.
+bool view3dToggleKey(App& app, std::uint32_t code);
+
 /// Input Config's "3D View" section: first person's own keys, a row each.
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows);
 

@@ -704,6 +704,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             const auto frame = static_cast<std::uint32_t>(time);
             std::vector<PlayerLayer> layers;
             std::vector<SpriteCache::Materials> materials;
+            std::optional<SpriteCache::Materials> quiver;
             if (npc && body) {
                 // Its player state, worked out once a game frame as the game draws it.
                 auto& pick = picks[netCode];
@@ -734,11 +735,13 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 PlayerLook look{npc->armorEquip, npc->weaponEquip, d.buffs};
                 look.drawableState = drawableState;
                 look.hdArt = app.hdPlayerArt;
+                look.packQuiver = &app.packQuiver;
                 layers = playerLayers(body->draw, npcPose, look);
                 if (dynamicShadows) {
                     app.dynamic.outlines.look(netCode, {a, &body->draw, npcPose, look, drawScale});
                 }
                 materials = layerMaterials(layers, npcWearer(*npc), app.modifiers, d.buffs, frame);
+                quiver = quiverMaterials(look, npcWearer(*npc), app.modifiers);
             }
             Anchor anchor{p.x, p.y, x, y, std::nullopt, d.typeId, p.z, d.direction, d.buffs, d.animState, false,
                           effectsShown(client, netCode, d)};
@@ -785,7 +788,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     }
                 }
                 app.view3d.notePerson(out, from, netCode, mapDirection, layers, materials,
-                                      {.mono = blue ? std::optional<std::array<std::uint8_t, 3>>{{0, 0xA0, 0xFF}} : std::nullopt});
+                                      {.mono = blue ? std::optional<std::array<std::uint8_t, 3>>{{0, 0xA0, 0xFF}} : std::nullopt, .quiver = quiver});
             }
             // Over it, as over a player but always (drawn apart from the drawable draw, so even unseen):
             // the skull (enchantment 16) and crown (30), and the column of a creature we watch;
@@ -806,6 +809,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
         if (a->draw.kind == nox::things::DrawKind::Player) {
             PlayerLook look{d.armorEquip, d.weaponEquip, d.buffs};
             look.hdArt = app.hdPlayerArt;
+            look.packQuiver = &app.packQuiver;
             const nox::client::PlayerEntry* player = nullptr;
             std::optional<NamePlate> plateHere;
             const auto frame = static_cast<std::uint32_t>(time);
@@ -917,7 +921,8 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                 }
             }
             app.view3d.notePerson(out, bodyFrom, netCode, mapDirection, layers, materials,
-                                  {.own = netCode == client.netCode(), .observer = player && (player->status & 1)});
+                                  {.own = netCode == client.netCode(), .observer = player && (player->status & 1),
+                                   .quiver = quiverMaterials(drawn, playerWearer(player), app.modifiers)});
             if (layers.empty()) {
                 unsprited.push_back({p.x, p.y - p.z});
             }

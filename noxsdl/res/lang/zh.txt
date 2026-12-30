@@ -5464,6 +5464,7 @@ view3d_forward = 向前走
 view3d_left = 向左走
 view3d_right = 向右走
 view3d_section = 3D 视角
+view3d_toggle = 3D 视角开/关
 
 [input_mode]
 controller = 手柄

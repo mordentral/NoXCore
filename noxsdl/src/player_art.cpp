@@ -6,6 +6,7 @@
 #include "noxcore/things/object_class.hpp"
 
 #include <algorithm>
+#include <charconv>
 
 namespace noxsdl {
 
@@ -45,6 +46,38 @@ bool dirIn(std::uint8_t dir, std::initializer_list<std::uint8_t> set)
 }
 
 } // namespace
+
+bool showsQuiver(const PlayerLook& look) { return (look.weaponEquip & kQuiverBit) && !(look.armorEquip & kCloak); }
+
+PackQuiver packQuiver(const nox::video::ImagePackReader& pack)
+{
+    constexpr std::array<std::string_view, 8> kDirections = {"NW", "N", "NE", "W", "E", "SW", "S", "SE"}; // (GridDirection)
+    constexpr std::string_view kEntry = "NewPlayer/", kLayer = "/QUIVER/";
+    PackQuiver out;
+    for (std::size_t i = pack.sourceImages(); i < pack.size(); ++i) {
+        std::string_view name = pack.name(i);
+        const std::size_t layer = name.find(kLayer);
+        if (!name.starts_with(kEntry) || layer == std::string_view::npos || !pack.entry(i).present()) {
+            continue;
+        }
+        const auto state = std::ranges::find(nox::things::kPlayerStates, name.substr(kEntry.size(), layer - kEntry.size()));
+        name.remove_prefix(layer + kLayer.size());
+        const std::size_t slash = std::min(name.find('/'), name.size());
+        const auto direction = std::ranges::find(kDirections, name.substr(0, slash));
+        std::size_t frame = 0;
+        const std::string_view number = name.substr(std::min(slash + 1, name.size()));
+        const auto read = std::from_chars(number.data(), number.data() + number.size(), frame);
+        if (state == nox::things::kPlayerStates.end() || direction == kDirections.end() || number.empty() || read.ec != std::errc{} ||
+            read.ptr != number.data() + number.size() || frame > 255) {
+            continue; // (an in-between's: g000)
+        }
+        auto& part = out.states[static_cast<std::size_t>(state - nox::things::kPlayerStates.begin())];
+        auto& frames = (part ? *part : part.emplace())[static_cast<std::size_t>(direction - kDirections.begin())];
+        frames.resize(std::max(frames.size(), frame + 1));
+        frames[frame].index = static_cast<std::int32_t>(i);
+    }
+    return out;
+}
 
 std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const Pose& pose, const PlayerLook& look)
 {
@@ -145,6 +178,13 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
             }
         }
     };
+    // (noxcpp) The quiver: its pictures have the body in front of it cut out.
+    const bool quiver = showsQuiver(look);
+    const bool quiverOver = !dirIn(dir, {6, 7, 8});
+    const auto& quiverPart = !state.weapons[1] && look.hdArt && look.packQuiver ? look.packQuiver->states[stateIndex] : state.weapons[1];
+    if (quiver && !quiverOver) {
+        add(quiverPart, LayerSource::Weapon, kQuiverBit);
+    }
     // Facing AnimDirs 0-3 or 6 (not in a great sword strike) the weapons go under the armour; else over.
     // (noxcpp) But the HD animations' bow, held on the side toward the eye (PlayerLook::hdArt), goes over it.
     const bool bowOver = look.hdArt && (look.weaponEquip & kBow) && dirIn(dir, {0, 3, 6});
@@ -154,6 +194,9 @@ std::vector<PlayerLayer> playerLayers(const nox::things::DrawSpec& draw, const P
     } else {
         armour();
         weapons();
+    }
+    if (quiver && quiverOver) {
+        add(quiverPart, LayerSource::Weapon, kQuiverBit);
     }
     return out;
 }
@@ -258,6 +301,18 @@ Wearer npcWearer(const nox::client::NpcEntry& npc)
     w.armorModifiers = &npc.armorModifiers;
     w.weaponModifiers = &npc.weaponModifiers;
     return w;
+}
+
+std::optional<SpriteCache::Materials> quiverMaterials(const PlayerLook& look, const Wearer& wearer, const nox::things::ModifierDb& modifiers)
+{
+    if (!showsQuiver(look)) {
+        return std::nullopt;
+    }
+    PlayerLayer quiver{};
+    quiver.source = LayerSource::Weapon;
+    quiver.bit = kQuiverBit;
+    quiver.lent = true; // (without a record of it: its item's own)
+    return layerMaterials({quiver}, wearer, modifiers).front();
 }
 
 std::vector<SpriteCache::Materials> layerMaterials(const std::vector<PlayerLayer>& layers,

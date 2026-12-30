@@ -241,6 +241,8 @@ public:
     struct PersonIs {
         bool own = false, observer = false;
         std::optional<std::array<std::uint8_t, 3>> mono; ///< all of it in this colour
+        /// A quiver on the back, in these colours: `layers` have it in some states only (it has pictures for no others).
+        std::optional<SpriteCache::Materials> quiver;
     };
     void notePerson(std::vector<MapView::SceneSprite>& out, std::size_t from, std::uint16_t netCode, std::uint8_t direction, const std::vector<PlayerLayer>& layers,
                     const std::vector<SpriteCache::Materials>& materials, PersonIs is);

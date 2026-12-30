@@ -41,6 +41,7 @@
 //           u8 held {u8 joint}}} (characters: Figure; the player's body is "Player", a creature's its thing's name). A track is where in the moves its samples begin; a sample is f32[7] for each joint, a turn
 //           (x y z w) and a place, from its parent's
 //     VIEW  u32 n, {str one of FIGR's before it, f32 how far off its pictures were taken from, in its size in them, f32 that size, f32 how far its foot is under their middle} (Figure::from; where it isn't said 120, 1, 20)
+//     CUTS  u32 n, {str one of FIGR's before it, u16 its layer, u16 the one over it, u32 blob} (Figure::Layer::Cut)
 //     LIFT  u32 n, {u32 of the PLAC before it, f32 x, y, cell, u16 across, down, i16[3] a place} (the
 //           building's stairs: Placement::Stairs)
 //   vertex: f32 x y z, s8 normal[4], f32 u v (24 bytes); str: u16 bytes, UTF-8
@@ -244,6 +245,12 @@ public:
             std::vector<std::uint16_t> covers;
             std::vector<Move> moves;
             std::vector<std::uint8_t> held; ///< the joints it hangs on
+            /// What of it isn't drawn under another layer: a bit for each of its mesh's triangles, in their order.
+            struct Cut {
+                std::uint16_t under = 0;
+                std::uint32_t blob = kNone;
+            };
+            std::vector<Cut> cuts;
         };
         std::string name;
         float height = 0;

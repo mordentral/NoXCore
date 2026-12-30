@@ -735,6 +735,7 @@ struct App {
     artchoice::Packs artWished;
     artchoice::Packs artTried; ///< those of them the pictures were last made by (a pack that can't be read isn't tried again)
     bool hdPlayerArt = false; ///< it's in use (remakePictures): PlayerLook::hdArt
+    PackQuiver packQuiver;    ///< its quivers the game has no images of (PlayerLook::packQuiver)
     ShadowSetup shadowSetup; ///< the masks dynamic shadows take the painted shadows out by
     std::uint64_t fpsSince = 0; ///< SDL_GetTicks() when the current count started
     int fpsFrames = 0;

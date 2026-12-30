@@ -347,8 +347,10 @@ Kind kindOf(std::string_view n)
 
 float dress(std::span<Item> items)
 {
-    constexpr float kLeggingsPull = 1.5f, kTrousersPush = -5, kOver = 0.5f;
-    // In a robe all but the boots comes this much nearer, which else come through its skirt; less with a cloak, nearer still, over it.
+    constexpr float kLeggingsPull = 1.5f, kTrousersPush = -5, kOver = 1.2f;
+    // A shirt's folds stand out further than the tunic or the armour over them: those are this much nearer than it. And a boot's top than plate leggings.
+    constexpr float kBodyOver = 2.4f, kArmsOver = 1.6f, kBootsUnder = 0;
+    // In a robe all but the boots and the bare legs comes this much nearer, which else come through its skirt; less with a cloak, nearer still, over it.
     constexpr float kOverBoots = 2.5f, kOverBootsCloak = 1.5f;
     // From the front the cloak goes this much further back than it is, or its hood comes through the clothes at the shoulders.
     constexpr float kCloakBack = 1.5f;
@@ -396,15 +398,25 @@ float dress(std::span<Item> items)
             shirt = shirted ? std::max(shirt, i.pull) : i.pull;
             shirted = true;
         }
+    }
+    for (Item& i : items) {
+        if (shirted && (i.kind == Kind::Tunic || i.kind == Kind::Breastplate)) {
+            i.pull = std::max(i.pull, shirt + kBodyOver);
+        }
         if (i.drawn && (i.kind == Kind::Shirt || i.kind == Kind::StreetShirt || i.kind == Kind::Tunic || i.kind == Kind::Breastplate || i.kind == Kind::Robe)) {
             clothes = collar ? std::max(clothes, i.pull) : i.pull;
             collar = true;
         }
     }
-    // Boots over leather and chain leggings, as the game has them; the plate ones go over the boots.
+    // Boots over trousers and over leather and chain leggings, as the game has them; the plate ones go over the boots.
     if (any(Kind::Leggings, Kind::LongLeggings) && !any(Kind::Robe)) {
         for (Item& i : items) {
             i.pull = i.kind == Kind::Boots ? std::max(i.pull, legs + kOver) : i.pull;
+        }
+    } else if (!any(Kind::Robe)) {
+        const bool plate = any(Kind::PlateLeggings);
+        for (Item& i : items) {
+            i.pull = i.kind != Kind::Boots ? i.pull : plate ? kBootsUnder : std::max(i.pull, kOver);
         }
     }
     const float head = collar ? std::max(clothes - skin, 0.0f) : 0;
@@ -412,17 +424,17 @@ float dress(std::span<Item> items)
     const bool cloaked = any(Kind::Cloak), robed = any(Kind::Robe);
     const float overBoots = !robed ? 0.0f : cloaked ? kOverBootsCloak : kOverBoots;
     for (Item& i : items) {
-        if ((i.kind == Kind::Armbands || i.kind == Kind::PlateArms) && shirted && !body) {
-            i.pull = std::max(i.pull, shirt + kOver);
+        if ((i.kind == Kind::Armbands || i.kind == Kind::PlateArms) && shirted) {
+            i.pull = std::max(i.pull, shirt + kArmsOver);
         } else if (i.kind == Kind::Helm) {
             i.pull += head;
         } else if (i.kind == Kind::Cloak) {
             i.back = forward ? kCloakBack : 0;
             i.pull -= i.back;
         }
-        i.pull = robed && onLegs(i.kind) ? kTrousersPush : i.pull + (i.kind == Kind::Boots ? 0 : overBoots); // (behind its skirt: seen where that doesn't reach)
+        i.pull = robed && onLegs(i.kind) ? kTrousersPush : i.pull + (i.kind == Kind::Boots || i.kind == Kind::Body ? 0 : overBoots); // (behind its skirt: seen where that doesn't reach)
     }
-    return head;
+    return collar ? head + overBoots : 0;
 }
 
 bool onLegs(Kind kind) { return kind == Kind::Trousers || kind == Kind::Leggings || kind == Kind::LongLeggings || kind == Kind::PlateLeggings; }
@@ -600,9 +612,19 @@ std::unique_ptr<WornCuts> WornCuts::create(AssetPack& pack)
     out->figure_ = &g;
     out->layers_.resize(g.layers.size());
     bool any = false;
+    const bool given = std::ranges::any_of(g.layers, [](const auto& l) { return !l.cuts.empty(); });
     for (std::size_t i = 0; i < g.layers.size(); ++i) {
         Layer& layer = out->layers_[i];
         layer.geometry = pack.meshes()[g.layers[i].mesh].geometry;
+        if (given) {
+            for (const auto& cut : g.layers[i].cuts) {
+                if (layer.outer.size() < 32) {
+                    layer.outer.push_back(cut.under);
+                    layer.blobs.push_back(cut.blob);
+                }
+            }
+            continue;
+        }
         for (std::size_t o = 0; o < g.layers.size() && layer.outer.size() < 32; ++o) {
             const float slope = worn::cutUnder(worn::kindOf(g.layers[i].name), worn::kindOf(g.layers[o].name));
             if (slope >= 0) {
@@ -611,6 +633,9 @@ std::unique_ptr<WornCuts> WornCuts::create(AssetPack& pack)
                 any = true;
             }
         }
+    }
+    if (given) {
+        return out;
     }
     if (!any) {
         return nullptr;
@@ -719,10 +744,17 @@ void WornCuts::sort(std::uint32_t geometry, std::span<const std::uint8_t> vertic
     Layer& layer = *found;
     const std::size_t triangles = g.indices / 3;
     if (layer.order.empty()) {
-        const worn::Skin inner = skinOf(geometry, vertices, indices);
         std::vector<std::uint32_t> under(triangles);
         std::vector<std::uint8_t> outerVertices, outerIndices;
-        for (std::size_t o = 0; o < layer.outer.size(); ++o) {
+        for (std::size_t o = 0; o < layer.blobs.size(); ++o) {
+            if (pack_.read(layer.blobs[o], outerIndices) && outerIndices.size() * 8 >= triangles) {
+                for (std::size_t t = 0; t < triangles; ++t) {
+                    under[t] |= static_cast<std::uint32_t>(outerIndices[t / 8] >> (t % 8) & 1) << o;
+                }
+            }
+        }
+        const worn::Skin inner = layer.blobs.empty() ? skinOf(geometry, vertices, indices) : worn::Skin{};
+        for (std::size_t o = 0; layer.blobs.empty() && o < layer.outer.size(); ++o) {
             const std::uint32_t other = layers_[layer.outer[o]].geometry;
             const AssetPack::Geometry& h = pack_.geometries()[other];
             if (h.skinBlob == AssetPack::kNone || !pack_.read(h.vertexBlob, outerVertices) || !pack_.read(h.indexBlob, outerIndices)) {
@@ -740,11 +772,20 @@ void WornCuts::sort(std::uint32_t geometry, std::span<const std::uint8_t> vertic
         }
         layer.order.resize(triangles);
         std::iota(layer.order.begin(), layer.order.end(), 0u);
-        std::ranges::stable_sort(layer.order, {}, [&](std::uint32_t t) { return under[t]; });
+        // (Within each submesh: the body's are its parts, drawn or not by themselves.)
+        std::vector<std::uint8_t> part(triangles);
+        const auto& submeshes = pack_.meshes()[figure_->layers[static_cast<std::size_t>(found - layers_.begin())].mesh].submeshes;
+        for (std::size_t s = 1; s < submeshes.size() && s < 256; ++s) {
+            for (std::size_t t = submeshes[s].first / 3; t < std::min<std::size_t>((submeshes[s].first + submeshes[s].count) / 3, triangles); ++t) {
+                part[t] = static_cast<std::uint8_t>(s);
+            }
+        }
+        std::ranges::stable_sort(layer.order, {}, [&](std::uint32_t t) { return std::pair(part[t], under[t]); });
         for (std::size_t i = 0; i < triangles; ++i) {
             const std::uint32_t bits = under[layer.order[i]];
-            if (layer.runs.empty() || layer.runs.back().under != bits) {
-                layer.runs.push_back({static_cast<std::uint32_t>(i * 3), 0, bits});
+            const std::uint8_t in = part[layer.order[i]];
+            if (layer.runs.empty() || layer.runs.back().under != bits || layer.runs.back().part != in) {
+                layer.runs.push_back({static_cast<std::uint32_t>(i * 3), 0, bits, in});
             }
             layer.runs.back().count += 3;
         }

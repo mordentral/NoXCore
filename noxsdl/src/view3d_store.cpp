@@ -24,6 +24,9 @@ namespace {
 
 constexpr std::uint64_t kLimit = 1536ull << 20;     // on the GPU at most (NOXSDL_VIEW3D_MODEL_MB: another)
 constexpr std::uint64_t kReadAhead = 64ull << 20;   // read and not yet copied up, at most
+constexpr double kStagingASecond = 256.0 * (1 << 20);
+constexpr std::uint64_t kChanging = 96ull << 20;    // finer (or coarser) versions of textures on their way at a time
+constexpr std::uint64_t kStale = 90;                // frames after which a texture's fineness isn't needed any more
 constexpr float kCell = 23;                         // the wall grid: a light diamond's step
 constexpr std::uint32_t kRowPitch = 256;            // what Direct3D 12 takes a copy's rows and starts at
 constexpr std::uint32_t kStart = 512;
@@ -48,6 +51,36 @@ Level levelOf(const AssetPack::Texture& t, std::uint32_t mip)
         return {w, h, (h + 3) / 4, (w + 3) / 4 * 16, 4};
     }
     return {w, h, h, w * (t.format == AssetPack::Format::R8 ? 1 : 4), 1};
+}
+
+// A zone picture (a byte 0-7 each) as BC4, half as large and the same: between the ends 7 and 0 lie just the other six.
+// False (and as it was) with any other byte in it.
+bool packZones(const AssetPack::Texture& t, std::uint32_t mip, std::uint32_t levels, std::vector<std::uint8_t>& bytes)
+{
+    if (std::ranges::any_of(bytes, [](std::uint8_t v) { return v > 7; })) {
+        return false;
+    }
+    std::vector<std::uint8_t> out;
+    out.reserve(bytes.size() / 2 + 64);
+    std::size_t from = 0;
+    for (std::uint32_t l = 0; l < levels; ++l) {
+        const std::uint32_t w = std::max(t.width >> (mip + l), 1u), h = std::max(t.height >> (mip + l), 1u);
+        for (std::uint32_t y = 0; y < h; y += 4) {
+            for (std::uint32_t x = 0; x < w; x += 4) {
+                std::uint64_t block = 7; // (the ends: 7, 0)
+                for (std::uint32_t k = 0; k < 16; ++k) {
+                    const std::uint8_t v = bytes[from + static_cast<std::size_t>(std::min(y + k / 4, h - 1)) * w + std::min(x + k % 4, w - 1)];
+                    block |= static_cast<std::uint64_t>(v == 7 ? 0 : v == 0 ? 1 : 8 - v) << (16 + 3 * k);
+                }
+                for (int i = 0; i < 8; ++i) {
+                    out.push_back(static_cast<std::uint8_t>(block >> (8 * i)));
+                }
+            }
+        }
+        from += static_cast<std::size_t>(w) * h;
+    }
+    bytes = std::move(out);
+    return true;
 }
 
 } // namespace
@@ -97,11 +130,14 @@ ModelStore::ModelStore(SDL_GPUDevice* device, AssetPack& pack) : device_(device)
     geometries_.resize(pack.geometries().size());
     textures_.resize(pack.textures().size());
     submeshes_.reserve(pack.submeshes());
+    partsOf_.resize(pack.geometries().size());
     for (const AssetPack::Mesh& m : pack.meshes()) {
         for (const AssetPack::Submesh& s : m.submeshes) {
+            partsOf_[m.geometry].push_back(static_cast<std::uint32_t>(submeshes_.size()));
             submeshes_.emplace_back(&m, &s);
         }
     }
+    fineness_.resize(submeshes_.size());
     starts_.resize(submeshes_.size() * 2 * (kFading + 1) + 1);
     lightWanted_.assign(static_cast<std::size_t>(kLightSide) * kLightSide, 0);
     limit_ = kLimit;
@@ -266,7 +302,14 @@ ModelStore::~ModelStore()
         wake_.notify_all();
         thread_.join();
     }
+    std::ranges::move(arriving_, std::back_inserter(done_));
     for (Load& load : done_) {
+        if (load.job.change || (!load.surface && !load.vertices && !load.indices)) {
+            if (load.surface) {
+                SDL_ReleaseGPUTexture(device_, load.surface);
+            }
+            continue;
+        }
         Asset& a = asset(load.job.texture, load.job.id);
         a.texture = load.surface;
         a.vertices = load.vertices;
@@ -324,6 +367,7 @@ void ModelStore::release(Asset& a)
     a.state = State::None;
 }
 
+// (The zone pictures counted as they're there: packZones.)
 std::uint32_t ModelStore::textureBytes(std::uint32_t id, std::uint8_t drop) const
 {
     std::uint32_t bytes = 0;
@@ -331,7 +375,7 @@ std::uint32_t ModelStore::textureBytes(std::uint32_t id, std::uint8_t drop) cons
     for (std::size_t g = drop; g < groups.size(); ++g) {
         bytes += groups[g].bytes;
     }
-    return bytes;
+    return pack_.textures()[id].format == AssetPack::Format::R8 ? bytes / 2 : bytes;
 }
 
 void ModelStore::send(bool texture, std::uint32_t id, std::uint8_t drop, bool first)
@@ -343,7 +387,7 @@ void ModelStore::send(bool texture, std::uint32_t id, std::uint8_t drop, bool fi
     bytes_ += a.bytes;
     ++waiting_;
     const std::scoped_lock lock(mutex_);
-    const Job job{texture, id, drop, serial_};
+    const Job job{texture, id, drop};
     first ? jobs_.push_front(job) : jobs_.push_back(job);
     wake_.notify_one();
 }
@@ -354,7 +398,7 @@ bool ModelStore::makeRoom(std::uint64_t bytes)
         Asset* oldest = nullptr;
         for (auto* all : {&textures_, &geometries_}) {
             for (Asset& a : *all) {
-                if (a.state == State::Resident && !a.wanted && a.used + 2 < frame_ && (!oldest || a.used < oldest->used)) {
+                if (a.state == State::Resident && !a.wanted && !a.changing && a.used + 2 < frame_ && (!oldest || a.used < oldest->used)) {
                     oldest = &a;
                 }
             }
@@ -372,9 +416,15 @@ void ModelStore::wantForMap(std::span<const std::uint32_t> meshes, bool lava)
     // What hasn't been begun is taken back; it's asked for again below if it's still wanted.
     {
         const std::scoped_lock lock(mutex_);
-        ++serial_;
         for (const Job& job : jobs_) {
             Asset& a = asset(job.texture, job.id);
+            if (job.change) {
+                bytes_ -= a.coming;
+                changing_ -= a.coming;
+                a.coming = 0;
+                a.changing = false;
+                continue;
+            }
             bytes_ -= a.bytes;
             a.bytes = 0;
             a.state = State::None;
@@ -385,7 +435,6 @@ void ModelStore::wantForMap(std::span<const std::uint32_t> meshes, bool lava)
     for (auto* all : {&textures_, &geometries_}) {
         for (Asset& a : *all) {
             a.wanted = false;
-            a.planned = 0;
             if (a.state == State::Failed) {
                 a.state = State::None; // (tried again)
             }
@@ -398,7 +447,7 @@ void ModelStore::wantForMap(std::span<const std::uint32_t> meshes, bool lava)
         if (!a.wanted) {
             a.wanted = true;
             order.emplace_back(texture, id);
-            total += texture ? textureBytes(id, 0) : pack_.geometries()[id].bytes;
+            total += texture ? textureBytes(id, least(id)) : pack_.geometries()[id].bytes;
         }
     };
     if (lava && pack_.lava().texture != AssetPack::kNone) {
@@ -415,37 +464,12 @@ void ModelStore::wantForMap(std::span<const std::uint32_t> meshes, bool lava)
             }
         }
     }
-    // Over the limit: the largest top levels are left out first, till the rest fits.
-    if (total > limit_) {
-        std::priority_queue<std::pair<std::uint32_t, std::uint32_t>> tops; // bytes, texture
-        const auto top = [&](std::uint32_t id) {
-            const auto& groups = pack_.textures()[id].groups;
-            if (const std::uint8_t drop = textures_[id].planned; drop + 1u < groups.size()) {
-                tops.emplace(groups[drop].bytes, id);
-            }
-        };
-        for (const auto& [texture, id] : order) {
-            if (texture) {
-                top(id);
-            }
-        }
-        while (total > limit_ && !tops.empty()) {
-            const auto [bytes, id] = tops.top();
-            tops.pop();
-            total -= bytes;
-            ++textures_[id].planned;
-            top(id);
-        }
-    }
     for (const auto& [texture, id] : order) {
         Asset& a = asset(texture, id);
-        if (a.state == State::Resident && a.dropped != a.planned) {
-            release(a); // (brought in for another map's plan)
-        }
         if (a.state == State::None) {
-            const std::uint64_t bytes = texture ? textureBytes(id, a.planned) : pack_.geometries()[id].bytes;
-            makeRoom(bytes);
-            send(texture, id, a.planned, false);
+            const std::uint8_t drop = texture ? least(id) : std::uint8_t{0};
+            makeRoom(texture ? textureBytes(id, drop) : pack_.geometries()[id].bytes);
+            send(texture, id, drop, false);
         }
     }
     stats_.sentFor = total;
@@ -468,22 +492,15 @@ bool ModelStore::ready(const AssetPack::Mesh* mesh)
         Asset& a = asset(texture, id);
         a.used = frame_;
         if (a.state == State::None) {
-            // Not the map's own: within the limit, or without its top levels.
-            std::uint8_t drop = a.planned;
-            if (texture) {
-                const std::size_t groups = pack_.textures()[id].groups.size();
-                while (!makeRoom(textureBytes(id, drop)) && drop + 1u < groups) {
-                    ++drop;
-                }
-            } else {
-                makeRoom(pack_.geometries()[id].bytes);
-            }
+            const std::uint8_t drop = texture ? least(id) : std::uint8_t{0}; // (not the map's own)
+            makeRoom(texture ? textureBytes(id, drop) : pack_.geometries()[id].bytes);
             send(texture, id, drop, true);
         }
         all = all && a.state == State::Resident;
     };
     if (!mesh) { // (the lava floor's picture)
         check(true, pack_.lava().texture);
+        need(pack_.lava().texture, 0);
         return all;
     }
     check(false, mesh->geometry);
@@ -495,6 +512,159 @@ bool ModelStore::ready(const AssetPack::Mesh* mesh)
         }
     }
     return all;
+}
+
+void ModelStore::need(std::uint32_t texture, std::uint8_t drop)
+{
+    if (texture == AssetPack::kNone) {
+        return;
+    }
+    Asset& a = textures_[texture];
+    if (a.needAt != frame_) {
+        a.needAt = frame_;
+        a.need = drop;
+        noted_.push_back(texture);
+    } else {
+        a.need = std::min(a.need, drop);
+    }
+}
+
+void ModelStore::noteNeed(std::uint32_t mesh, const Matrix& at, float reach)
+{
+    const AssetPack::Mesh& m = pack_.meshes()[mesh];
+    // From the eye to the nearest of the box it stands in; a pixel's part of a unit there.
+    const float size = std::max(std::sqrt(at.m[0] * at.m[0] + at.m[4] * at.m[4] + at.m[8] * at.m[8]), 0.01f);
+    const float foot = at.m[11] + m.lo[1] * size, top = at.m[11] + m.hi[1] * size;
+    const float aside = std::max(std::hypot(at.m[3] - view_.eyeX, at.m[7] - view_.eyeY) - reach, 0.0f);
+    const float over = std::max({foot - view_.eyeZ, view_.eyeZ - top, 0.0f});
+    const float pixels = std::hypot(view_.yDepth, view_.yUp) * view_.high / 2 / std::max(std::hypot(aside, over), 12.0f) * size;
+    for (std::uint32_t i = 0; i < m.submeshes.size(); ++i) {
+        const float fine = fineness_[m.firstSubmesh + i];
+        for (const std::uint32_t t : texturesOf(m.submeshes[i])) {
+            if (t == AssetPack::kNone || t == pack_.lava().texture) {
+                continue;
+            }
+            const auto& texture = pack_.textures()[t];
+            // The level a texel of which is a pixel large, and which groups lie wholly before it.
+            const float texels = fine * static_cast<float>(std::max(texture.width, texture.height));
+            const float level = fine > 0 ? std::log2(std::max(texels / pixels, 1.0f)) : 0.0f;
+            std::uint8_t drop = 0;
+            std::uint32_t levels = 0;
+            while (drop < least(t) && static_cast<float>(levels += texture.groups[drop].levels) <= level) {
+                ++drop;
+            }
+            need(t, drop);
+        }
+    }
+}
+
+void ModelStore::change(std::uint32_t id, std::uint8_t drop)
+{
+    Asset& a = textures_[id];
+    a.changing = true;
+    a.coming = textureBytes(id, drop);
+    bytes_ += a.coming;
+    changing_ += a.coming;
+    const std::scoped_lock lock(mutex_);
+    jobs_.push_back({true, id, drop, true});
+    wake_.notify_one();
+}
+
+void ModelStore::refine()
+{
+    std::erase_if(noted_, [&](std::uint32_t id) {
+        const Asset& a = textures_[id];
+        return a.state != State::Resident || a.changing || a.need >= a.dropped;
+    });
+    // The coarsest for what they're on first.
+    std::ranges::sort(noted_, [&](std::uint32_t l, std::uint32_t r) {
+        const Asset &a = textures_[l], &b = textures_[r];
+        const int by = a.dropped - a.need, than = b.dropped - b.need;
+        return by != than ? by > than : l < r;
+    });
+    bool full = false;
+    for (const std::uint32_t id : noted_) {
+        const Asset& a = textures_[id];
+        std::uint8_t drop = a.need;
+        // (Whole if there's room, else as much finer as there is room for.)
+        while (drop < a.dropped && bytes_ + textureBytes(id, drop) > limit_) {
+            ++drop;
+            full = true;
+        }
+        if (drop < a.dropped && (changing_ == 0 || changing_ + textureBytes(id, drop) <= kChanging)) {
+            change(id, drop);
+        }
+    }
+    noted_.clear();
+    if (!full || frame_ < shortAt_ + 10) {
+        return;
+    }
+    shortAt_ = frame_;
+    // What was finer than it need be now, the largest first; then what no map uses.
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> spare; // bytes, texture
+    for (std::uint32_t id = 0; id < textures_.size(); ++id) {
+        const Asset& a = textures_[id];
+        if (a.state != State::Resident || a.changing) {
+            continue;
+        }
+        const std::uint8_t enough = a.needAt + kStale < frame_ ? least(id) : a.need;
+        if (enough > a.dropped) {
+            spare.emplace_back(a.bytes - textureBytes(id, enough), id);
+        }
+    }
+    std::ranges::sort(spare, std::greater{});
+    std::uint64_t freed = 0;
+    for (const auto& [bytes, id] : spare) {
+        if (freed >= kChanging || changing_ >= kChanging) {
+            break;
+        }
+        const Asset& a = textures_[id];
+        change(id, a.needAt + kStale < frame_ ? least(id) : a.need);
+        freed += bytes;
+    }
+    if (freed == 0) {
+        makeRoom(kChanging);
+    }
+}
+
+void ModelStore::measure(std::uint32_t geometry, const Load& load)
+{
+    const auto& g = pack_.geometries()[geometry];
+    const std::uint32_t stride = g.stride();
+    const auto vertex = [&](std::uint32_t i) {
+        AssetPack::Vertex v;
+        if (const std::size_t from = static_cast<std::size_t>(i) * stride; from + sizeof(v) <= load.parts[0].size()) {
+            std::memcpy(&v, load.parts[0].data() + from, sizeof(v));
+        }
+        return v;
+    };
+    const auto index = [&](std::size_t i) -> std::uint32_t {
+        const std::uint8_t* from = load.parts[1].data() + i * g.indexBytes;
+        return g.indexBytes == 2 ? from[0] | from[1] << 8 : from[0] | from[1] << 8 | from[2] << 16 | static_cast<std::uint32_t>(from[3]) << 24;
+    };
+    for (const std::uint32_t part : partsOf_[geometry]) {
+        const AssetPack::Submesh& s = *submeshes_[part].second;
+        if ((static_cast<std::size_t>(s.first) + s.count) * g.indexBytes > load.parts[1].size()) {
+            continue;
+        }
+        // Over its triangles, by their size (every so many of a large mesh); those with few texels count more, so that
+        // they're fine enough too.
+        double area = 0, sides = 0;
+        const std::uint32_t step = std::max(s.count / 3 / 4000, 1u) * 3;
+        for (std::uint32_t i = 0; i + 2 < s.count; i += step) {
+            const AssetPack::Vertex a = vertex(s.vertex + index(s.first + i)), b = vertex(s.vertex + index(s.first + i + 1)),
+                                    c = vertex(s.vertex + index(s.first + i + 2));
+            const float p[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, q[3] = {c.x - a.x, c.y - a.y, c.z - a.z};
+            const double x = p[1] * q[2] - p[2] * q[1], y = p[2] * q[0] - p[0] * q[2], z = p[0] * q[1] - p[1] * q[0];
+            const double own = std::sqrt(x * x + y * y + z * z) / 2;
+            const double shown = std::abs((b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v)) / 2;
+            if (own > 1e-9 && shown > 1e-14) {
+                area += own;
+                sides += own / std::sqrt(shown / own);
+            }
+        }
+        fineness_[part] = sides > 0 ? static_cast<float>(area / sides) : 0.0f;
+    }
 }
 
 void ModelStore::create(Load& load)
@@ -517,7 +687,7 @@ void ModelStore::create(Load& load)
     }
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = t.format == AssetPack::Format::Bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : t.format == AssetPack::Format::R8 ? SDL_GPU_TEXTUREFORMAT_R8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    info.format = t.format == AssetPack::Format::Bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : load.packed ? SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM : t.format == AssetPack::Format::R8 ? SDL_GPU_TEXTUREFORMAT_R8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
     info.width = std::max(t.width >> skipped, 1u);
     info.height = std::max(t.height >> skipped, 1u);
@@ -542,20 +712,31 @@ void ModelStore::run(std::stop_token stop)
         Load load;
         load.job = job;
         load.ok = true;
-        std::uint64_t bytes = 0;
         const auto read = [&](std::uint32_t blob) {
             load.ok = load.ok && pack_.read(blob, load.parts.emplace_back());
-            bytes += load.parts.back().size();
         };
         if (job.texture) {
             const auto& t = pack_.textures()[job.id];
-            for (std::size_t g = job.drop; g < t.groups.size(); ++g) {
-                read(t.groups[g].blob);
+            std::uint32_t mip = 0;
+            for (std::size_t g = 0; g < t.groups.size(); ++g) {
+                if (g >= job.drop) {
+                    read(t.groups[g].blob);
+                    if (t.format == AssetPack::Format::R8 && load.ok) {
+                        // (All of it or none: its first group says, and one with other bytes later isn't a zone picture.)
+                        const bool packed = (g == job.drop || load.packed) && packZones(t, mip, t.groups[g].levels, load.parts.back());
+                        load.ok = g == job.drop || packed == load.packed;
+                        load.packed = packed;
+                    }
+                }
+                mip += t.groups[g].levels;
             }
         } else {
             const auto& g = pack_.geometries()[job.id];
             read(g.vertexBlob);
             read(g.indexBlob);
+            if (load.ok) {
+                measure(job.id, load);
+            }
             if (load.ok && cuts_) {
                 cuts_->sort(job.id, load.parts[0], load.parts[1]);
             }
@@ -565,7 +746,9 @@ void ModelStore::run(std::stop_token stop)
             create(load);
         }
         const std::scoped_lock lock(mutex_);
-        readAhead_ += bytes;
+        for (const auto& part : load.parts) {
+            readAhead_ += part.size();
+        }
         done_.push_back(std::move(load));
     }
 }
@@ -577,6 +760,7 @@ void ModelStore::begin(const View& view)
     where_ = {};
     keys_.clear();
     list_.clear();
+    noted_.clear();
     fading_ = false;
     // The corner of the light round the eye, which is in its middle, on whole diamonds of the map's.
     lightU_ = std::clamp(static_cast<int>(std::floor((view.aboutX - view.aboutY) / kCell)) - kLightSide / 2, kMapLeft, kMapLeft + kMapSide - kLightSide);
@@ -634,6 +818,7 @@ void ModelStore::add(std::uint32_t mesh, const Matrix& at, std::span<const Asset
     const float look[4] = {alpha, own[0], own[1], own[2]};
     const std::size_t before = keys_.size();
     place(keys_, list_, mesh, at, poses, mirrored, look, shine, dyes);
+    noteNeed(mesh, at, reach);
     const bool fades = where_.fades && alpha < 1;
     fading_ = fading_ || fades;
     if (ordered_ || fades) {
@@ -655,6 +840,8 @@ void ModelStore::addFar(std::uint32_t mesh, const Matrix& at, bool mirrored, boo
 {
     const float own = selfLit ? 1.0f : -1.0f;
     place(keys_, list_, mesh, at, {}, mirrored, {1, own, own, own}, shine, dyes);
+    const AssetPack::Mesh& m = pack_.meshes()[mesh];
+    noteNeed(mesh, at, std::hypot(std::max(-m.lo[0], m.hi[0]), std::max(-m.lo[2], m.hi[2])));
     for (const auto& s : pack_.meshes()[mesh].submeshes) {
         stats_.triangles += s.count / 3;
     }
@@ -710,10 +897,10 @@ bool ModelStore::stage(Load& load, std::uint8_t* staging, std::uint32_t& used)
                 load.at = 0;
                 continue;
             }
-            if (used >= kStaging || copies_.size() >= kCopies) {
+            if (used >= budget_ || copies_.size() >= kCopies) {
                 return false;
             }
-            const std::uint32_t n = static_cast<std::uint32_t>(std::min<std::size_t>(from.size() - load.at, kStaging - used));
+            const std::uint32_t n = static_cast<std::uint32_t>(std::min<std::size_t>(from.size() - load.at, budget_ - used));
             std::memcpy(staging + used, from.data() + load.at, n);
             Copy copy;
             copy.buffer = {load.part == 0 ? a.vertices : a.indices, static_cast<Uint32>(load.at), n};
@@ -736,9 +923,12 @@ bool ModelStore::stage(Load& load, std::uint8_t* staging, std::uint32_t& used)
             load.at = 0;
             continue;
         }
-        const Level l = levelOf(t, skipped + load.mip);
+        Level l = levelOf(t, skipped + load.mip);
+        if (load.packed) {
+            l = {l.width, l.height, (l.height + 3) / 4, (l.width + 3) / 4 * 8, 4};
+        }
         const std::uint32_t pitch = up(l.rowBytes, kRowPitch);
-        const std::uint32_t room = used < kStaging && copies_.size() < kCopies ? (kStaging - used) / pitch : 0;
+        const std::uint32_t room = used < budget_ && copies_.size() < kCopies ? (budget_ - used) / pitch : 0;
         const std::uint32_t rows = std::min(l.rows - load.row, room);
         if (rows == 0) {
             return false;
@@ -750,8 +940,8 @@ bool ModelStore::stage(Load& load, std::uint8_t* staging, std::uint32_t& used)
         const bool blocks = l.rowTexels == 4;
         Copy copy;
         copy.offset = used;
-        copy.texels = blocks ? pitch / 16 * 4 : t.format == AssetPack::Format::R8 ? pitch : pitch / 4;
-        copy.texture.texture = a.texture;
+        copy.texels = load.packed ? pitch / 8 * 4 : blocks ? pitch / 16 * 4 : t.format == AssetPack::Format::R8 ? pitch : pitch / 4;
+        copy.texture.texture = load.job.change ? load.surface : a.texture;
         copy.texture.mip_level = load.mip;
         copy.texture.y = load.row * l.rowTexels;
         copy.texture.w = l.width;
@@ -904,7 +1094,9 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
     const std::uint64_t startNs = SDL_GetTicksNS();
     if (figures_) {
         figures_->upload(cmd);
+        figures_->noteNeeds();
     }
+    refine();
     {
         const std::scoped_lock lock(mutex_);
         std::ranges::move(done_, std::back_inserter(arriving_));
@@ -916,6 +1108,10 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
     // What the thread has read, as much of it as goes in the staging buffer.
     copies_.clear();
     std::uint64_t through = 0;
+    // (As much a second whatever the frame rate, a slow frame's more.)
+    const double since = uploadedNs_ == 0 ? 0 : static_cast<double>(startNs - uploadedNs_) / 1e9;
+    uploadedNs_ = startNs;
+    budget_ = static_cast<std::uint32_t>(std::clamp(since * kStagingASecond, 4.0 * (1 << 20), static_cast<double>(kStaging))) & ~(kStart - 1);
     if (!arriving_.empty()) {
         auto* mapped = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, staging_, true));
         std::uint32_t used = 0;
@@ -923,7 +1119,7 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
         for (; mapped && gone < arriving_.size(); ++gone) {
             Load& load = arriving_[gone];
             Asset& a = asset(load.job.texture, load.job.id);
-            if (load.surface || load.vertices || load.indices) {
+            if (!load.job.change && (load.surface || load.vertices || load.indices)) {
                 a.texture = std::exchange(load.surface, nullptr);
                 a.vertices = std::exchange(load.vertices, nullptr);
                 a.indices = std::exchange(load.indices, nullptr);
@@ -931,8 +1127,25 @@ void ModelStore::upload(SDL_GPUCommandBuffer* cmd)
             if (load.ok && !stage(load, mapped, used)) {
                 break;
             }
-            --waiting_;
-            if (load.ok) {
+            if (load.job.change) {
+                changing_ -= a.coming;
+                if (load.ok) { // (in the place of the one there, which the GPU keeps while it still draws with it)
+                    SDL_ReleaseGPUTexture(device_, a.texture);
+                    a.texture = std::exchange(load.surface, nullptr);
+                    bytes_ -= a.bytes;
+                    a.bytes = a.coming;
+                    a.dropped = load.job.drop;
+                } else {
+                    if (load.surface) {
+                        SDL_ReleaseGPUTexture(device_, load.surface);
+                    }
+                    bytes_ -= a.coming;
+                    a.needAt = frame_;
+                    a.need = a.dropped;
+                }
+                a.coming = 0;
+                a.changing = false;
+            } else if (--waiting_; load.ok) {
                 a.state = State::Resident;
             } else {
                 SDL_Log("view3d: a model's %s (%u) couldn't be read: %s", load.job.texture ? "texture" : "mesh", load.job.id, SDL_GetError());

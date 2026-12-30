@@ -226,6 +226,15 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
     }
 }
 
+bool view3dToggleKey(App& app, std::uint32_t code)
+{
+    if (app.view3d.keys()[static_cast<std::size_t>(view3dkeys::Control::Toggle)][0] != code) {
+        return false;
+    }
+    app.view3d.setEnabled(!app.view3d.enabled());
+    return true;
+}
+
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows)
 {
     const std::array<const std::string*, view3dkeys::kWalks> walks{
@@ -235,8 +244,13 @@ void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows
         modkeys::Row row;
         row.setting = view3dkeys::settingName({i, 0});
         row.section = NOX_TR("input.view3d_section", "3D View");
-        row.title = i < view3dkeys::kWalks ? *walks[i] : pad::actionTitle(view3dkeys::gameControl(i));
         row.key = keys[i][0];
+        if (i == static_cast<std::size_t>(view3dkeys::Control::Toggle)) { // (one key, its own everywhere)
+            row.title = NOX_TR("input.view3d_toggle", "3D View On/Off");
+            rows.push_back(std::move(row));
+            continue;
+        }
+        row.title = i < view3dkeys::kWalks ? *walks[i] : pad::actionTitle(view3dkeys::gameControl(i));
         row.apart = modkeys::Row::Apart{.setting2 = view3dkeys::settingName({i, 1}),
                                         .key2 = keys[i][1],
                                         .usual = view3dkeys::defaults()[i],
