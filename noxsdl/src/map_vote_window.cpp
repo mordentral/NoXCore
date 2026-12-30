@@ -13,6 +13,7 @@ namespace noxsdl {
 namespace {
 
 constexpr std::uint64_t kResultMs = 5000; // the result stays up this long
+constexpr std::uint64_t kSoonMs = 500;    // a match's end is told this soon after its vote
 // In game pixels (the HUD's 800 x 600, times its scale).
 constexpr float kBigCard = 150;
 constexpr float kSmallCard = 80;
@@ -33,12 +34,15 @@ void outline(SDL_Renderer* renderer, SDL_FRect r, float width, SDL_Color c)
 
 } // namespace
 
-void MapVoteWindow::update(const State& vote, std::uint64_t nowMs)
+void MapVoteWindow::update(const State& vote, std::uint64_t nowMs, bool compact, bool soon)
 {
     nowMs_ = nowMs;
     if (vote.open && !wasOpen_) {
         folded_ = false; // (a new vote: unfolded)
+        openedMs_ = nowMs;
     }
+    // (A result stays the size its vote had: the next map takes the page away while it still shows.)
+    compact_ = compact || (vote.open ? soon && nowMs - openedMs_ < kSoonMs : compact_);
     wasOpen_ = vote.open;
     // A new vote state: one that has just closed while shown leaves its result up for kResultMs.
     if (vote.version != version_) {
@@ -63,8 +67,8 @@ MapVoteWindow::Layout MapVoteWindow::layout(const State& vote, int w, int h, flo
         return l;
     }
     // Kind 0, the vote for the next map: big cards two to a row, the panel centred; a called vote's
-    // small cards go in one row at the top.
-    const bool big = vote.kind == 0;
+    // small cards go in one row at the top, and so does the next map's vote beside the Match Stats page.
+    const bool big = vote.kind == 0 && !compact_;
     const int cols = big ? std::min(n, 2) : n;
     const int rows = (n + cols - 1) / cols;
     const float s = scale;
@@ -91,6 +95,16 @@ MapVoteWindow::Layout MapVoteWindow::layout(const State& vote, int w, int h, flo
                            card, card});
     }
     return l;
+}
+
+float MapVoteWindow::takenTo(const State& vote, int w, int h, float scale) const
+{
+    if (!shown_ || !font_) {
+        return 0;
+    }
+    const Layout l = layout(vote, w, h, scale);
+    const bool atTop = folded_ || compact_ || vote.kind != 0;
+    return atTop && l.panel.w > 0 ? l.panel.y + l.panel.h : 0;
 }
 
 void MapVoteWindow::padCards(const State& vote, int w, int h, float scale, std::vector<SDL_FRect>& out) const

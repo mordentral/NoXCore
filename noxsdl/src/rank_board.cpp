@@ -48,51 +48,10 @@ std::string RankBoard::text(std::string_view id) const
     return std::string(colon == std::string_view::npos ? id : id.substr(colon + 1));
 }
 
-void RankBoard::cycle(bool quest, bool online)
-{
-    // Modes: 0 off, 1 the quest list, 2 the full board, 3 the teams, 4 the top three, 5 the WOL
-    // ranks; 1 is skipped out of quests, 5 out of online games.
-    mode_ = (mode_ + 1) % 6;
-    if (!online && mode_ == 5) {
-        mode_ = 0;
-        return;
-    }
-    if (mode_ == 1 && !quest) {
-        mode_ = 2; // the quest list only in quest games
-    }
-}
-
-void RankBoard::open(bool quest, bool online)
-{
-    mode_ = 0;
-    cycle(quest, online);
-}
-
-void RankBoard::gameOver(bool quest, bool online)
-{
-    if (mode_ != 2) {
-        savedMode_ = mode_;
-        mode_ = 0;
-        cycle(quest, online);
-    }
-}
-
-void RankBoard::update(bool over, bool quest, bool online)
-{
-    // no longer over, back to the mode it had (stepping on to it from the one before).
-    if (!over && savedMode_ != 6) {
-        mode_ = savedMode_ - 1;
-        if (mode_ < 0) {
-            mode_ = 5;
-        }
-        cycle(quest, online);
-        savedMode_ = 6;
-    }
-}
-
 void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, std::uint32_t frame, int w, int h)
 {
-    if (mode_ == 0 || !font_) {
+    const int mode = this->mode();
+    if (mode == 0 || matchStats() || !font_) {
         return;
     }
     const auto& game = world.game();
@@ -136,7 +95,7 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
     std::ranges::stable_sort(teams, [&](const auto* a, const auto* b) {
         return elimination ? a->score < b->score : a->score > b->score;
     });
-    if (!teams.empty() && (mode_ == 2 || mode_ == 3)) {
+    if (!teams.empty() && (mode == 2 || mode == 3)) {
         row(0, {Line{text("Guirank.c:team"), kHeader}, Line{"", kHeader}, Line{"", kHeader},
                 Line{text("Guirank.c:score"), kHeader}, Line{"", kHeader}});
         std::uint8_t last = 4;
@@ -178,7 +137,7 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
         std::uint8_t gold = 0;
     };
     std::vector<KeyMarks> keys; // the quest list's rows with a key held
-    if (!players.empty() && mode_ == 1) {
+    if (!players.empty() && mode == 1) {
         // The quest list: the players, their lives ("%d", each player's extra lives: MSG_GAUNTLET
         // 4), health ("%d%%", each player's reported health percentage; ours from our own meter, its value / its most x 100
         // chopped; under 26 colour 6, under 51 colour 0xF, else 4) and class.
@@ -208,14 +167,14 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
                     Line{classNames[std::min<std::size_t>(e.p->playerClass, 2)], color}});
         }
     }
-    if (!players.empty() && (mode_ == 2 || mode_ == 4 || mode_ == 5)) {
+    if (!players.empty() && (mode == 2 || mode == 4 || mode == 5)) {
         const auto header = [&](int p) {
             row(p, {Line{text("Guirank.c:player"), kHeader}, Line{"", kHeader}, Line{text("Guirank.c:class"), kHeader},
                     Line{text("Guirank.c:score"), kHeader}, Line{text("Guirank.c:ping"), kHeader}});
         };
         const int teamRows = static_cast<int>(panels[0][0].size());
         header(0);
-        const std::size_t count = mode_ == 4 ? std::min<std::size_t>(players.size(), 3) : players.size();
+        const std::size_t count = mode == 4 ? std::min<std::size_t>(players.size(), 3) : players.size();
         const auto carrying = [&](const nox::client::PlayerEntry& p) -> std::pair<std::string, std::uint8_t> {
             // the flag carriers in CTF (0x20), the ball's in flagball (0x40), the crown's
             // wearer in King of the Realm (0x10).
@@ -274,7 +233,7 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
             }
             auto [marker, markerColor] = carrying(p);
             std::string score = std::to_string(e.score);
-            if (mode_ == 5) {
+            if (mode == 5) {
                 // The WOL ranks: the account name where the marker goes, "--" for no score.
                 marker = "(" + p.account + ")";
                 markerColor = color;
@@ -307,15 +266,15 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
             font_->draw(t, gx * s, gy * s, size, paletteColor(color));
         }
     };
-    const std::string title = mode_ == 1   ? text("Noxworld.c:Quest")
-                              : mode_ == 2 ? text("guirank.c:TeamPlayerRank")
-                              : mode_ == 3 ? text("guirank.c:Teams")
-                              : mode_ == 4 ? text("guirank.c:Top3")
+    const std::string title = mode == 1   ? text("Noxworld.c:Quest")
+                              : mode == 2 ? text("guirank.c:TeamPlayerRank")
+                              : mode == 3 ? text("guirank.c:Teams")
+                              : mode == 4 ? text("guirank.c:Top3")
                                            : text("guirank.c:WolRank");
     put(title, x0, y0, Green);
     const auto me = world.players().find(us);
     const bool playing = me != world.players().end() && (!(me->second.status & 1) || (me->second.status & 0x20));  // 0x20: eliminated, still in the game
-    if (mode_ == 3) {
+    if (mode == 3) {
         if (me != world.players().end() && me->second.team != 0) {
             int teamRank = 0;
             for (std::size_t i = 0; i < teams.size(); ++i) {
@@ -326,7 +285,7 @@ void RankBoard::draw(SDL_Renderer* renderer, const nox::client::World& world, st
             put(format("%s %d / %d", {text("Guirank.c:yourteamrank"), std::to_string(teamRank), std::to_string(teams.size())}),
                 x0, y0 + fh, Yellow);
         }
-    } else if (playing && mode_ != 1) {
+    } else if (playing && mode != 1) {
         put(format("%s %d / %d", {text("Guirank.c:yourrank"), std::to_string(ourRank), std::to_string(active)}), x0,
             y0 + fh, Yellow);
     }

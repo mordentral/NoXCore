@@ -1395,7 +1395,7 @@ void toxicCloudUpdate(Fight& fight, ServerObject& o, float reach, bool harms)
                 fight.damage(t, from, o.extent, harms ? nox::util::uniform_int_distribution<int>(3, 10)(fight.rng) : 0, 5,
                              o.owner != 0 ? HitCause::Spell : HitCause::Other); // (a caster's cloud a spell's for a mode)
                 if (from && isEnemy(world, *from, t)) {
-                    fight.applyPoison(t, 1, 1);
+                    fight.applyPoison(t, 1, 1, from);
                 }
             }
         });

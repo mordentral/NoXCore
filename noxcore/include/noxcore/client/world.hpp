@@ -9,6 +9,7 @@
 #include "noxcore/client/fade.hpp"
 #include "noxcore/client/sight.hpp"
 #include "noxcore/net/fx.hpp"
+#include "noxcore/net/match_stats.hpp"
 #include "noxcore/net/update_stream.hpp"
 #include "noxcore/strings/string_table.hpp"
 
@@ -637,6 +638,8 @@ public:
     /// The client's own choice of secondary weapon (it tells the server; HeadlessClient).
     void setSecondaryWeapon(std::uint16_t netCode) { self_.secondaryWeapon = netCode; }
     const GameState& game() const noexcept { return game_; }
+    /// (noxcpp) The players' numbers in this match, from a NoX Core server (none sent: not on()).
+    const net::matchstats::Table& matchStats() const noexcept { return matchStats_; }
     const TradeState& trade() const noexcept { return trade_; }
     const DialogState& dialog() const noexcept { return dialog_; }
     /// noxcpp: names and lines come as real Unicode (HeadlessClient::setUnicodeLink); otherwise in
@@ -747,6 +750,7 @@ private:
     LocalPlayer self_;
     std::uint32_t pickups_ = 0; ///< pickup reports so far (InventoryItem::pickupOrder)
     GameState game_;
+    net::matchstats::Table matchStats_;
     std::optional<std::pair<int, int>> camera_;
     std::deque<FxEvent> effects_;
     std::deque<AudioCue> audio_;

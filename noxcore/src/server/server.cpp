@@ -247,6 +247,9 @@ void Server::loadMapKeeping(const map::MapFile& map, World* old, std::string_vie
             }
         }
     }
+    if (old && (world_.gameFlags & (GameFlag::Coop | GameFlag::Solo))) {
+        world_.matchStats = old->matchStats; // (noxcpp: kept as the campaign's lessons are)
+    }
     // soloMapLoaded (every load, under game flag 0x8000000; the calls around it are
     // the host's): a saved copy's SaveGameLocation and its creatures, the host's creatures told it
     // again (solo_save.hpp).
@@ -1256,6 +1259,7 @@ void Server::updateWorld(std::uint32_t now)
     timedEnd.reset();
     {
         Fight f = fight();
+        countHeld(world_); // (noxcpp: the match's numbers, match_stats.hpp)
         checkVictory(f); // (server_checkVictory, the units update's last)
     }
     // Then (the tick's order) the respawns; a quest's (the generators' monsters on

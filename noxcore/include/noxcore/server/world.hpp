@@ -8,6 +8,7 @@
 #include "noxcore/server/boxed.hpp"
 #include "noxcore/server/indexed_map.hpp"
 #include "noxcore/server/map_grid.hpp"
+#include "noxcore/server/match_stats.hpp"
 #include "noxcore/server/name.hpp"
 #include "noxcore/server/object_key.hpp"
 #include "noxcore/map/map_file.hpp"
@@ -1988,6 +1989,8 @@ public:
     /// (CTF, flagball) has no score or end of round while it's edited. Play-test rounds, the
     /// editor's own play-test, stock and every ordinary game: off.
     bool sandboxNoScoring = false;
+    /// noxcpp: what each player did in this match, for NoX Core clients (match_stats.hpp).
+    MatchStats matchStats;
     /// noxcpp (Server::Options::modeOwnsLimits): a mode that plays as a stock one and keeps that
     /// mode's lesson and time limits itself (a script mode's looksLike). lessonLimits and timeLimits
     /// stay the host's and are told to every client as the stock mode's (MSG_GAME_SETTINGS, the

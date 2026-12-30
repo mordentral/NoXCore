@@ -391,7 +391,7 @@ void preDamageEffects(Fight& fight, ServerObject& victim, ServerObject* source, 
             if (heal == 0) {
                 heal = 1;
             }
-            adjustHealth(world, *source, victim.health < heal ? victim.health : heal);
+            countHealed(fight, source, *source, adjustHealth(world, *source, victim.health < heal ? victim.health : heal));
         } else if (fn == Fn::Poison) {
             // (Obj_ModPoisonEffect) Not through a player's raised shield facing the
             // attacker; else poisoned by 1 to at most its number, a player told (INFORM 0x0D: 2).
@@ -399,7 +399,7 @@ void preDamageEffects(Fight& fight, ServerObject& victim, ServerObject* source, 
                 (facingSides(victim.x, victim.y, victim.direction, source->x, source->y) & 1)) {
                 continue;
             }
-            if (creature && fight.applyPoison(victim, 1, m->preDamage.count) && (victim.classes & oc::Player)) {
+            if (creature && fight.applyPoison(victim, 1, m->preDamage.count, source) && (victim.classes & oc::Player)) {
                 informHit(world, victim, 2);
             }
         } else if (fn == Fn::Sympathy) {

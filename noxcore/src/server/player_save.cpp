@@ -1459,8 +1459,10 @@ bool applyFile(Fight& fight, ServerObject& unit, const player::PlayerFile& file,
     // file's (or what it had: unitDamageClear, playerManaSub),
     // its health noted (playerHP), out of transfer.
     levelByExperience(world, unit);
-    fight.takeHealth(unit, static_cast<int>(unit.maxHealth) - static_cast<int>(L.health));
     PlayerControl& p = *unit.player;
+    const MatchStats::Row counted = world.matchStats.raw(p.index); // (noxcpp: no damage in the match)
+    fight.takeHealth(unit, static_cast<int>(unit.maxHealth) - static_cast<int>(L.health));
+    world.matchStats.putBack(p.index, counted);
     if (!world.godMode) {
         const int amount = static_cast<int>(p.maxMana) - static_cast<int>(L.mana);
         p.mana = amount < static_cast<int>(p.mana) ? static_cast<std::uint16_t>(p.mana - amount) : std::uint16_t{0};

@@ -2852,7 +2852,7 @@ bool Monsters::strike(ServerObject& o)
     // Its poison: its chance in 100, then the poison itself.
     const auto poisons = [&](ServerObject& t) {
         return def.poisonChance != 0 && nox::util::uniform_int_distribution<int>(1, 100)(fight.rng) <= def.poisonChance &&
-               fight.applyPoison(t, def.poisonStrength, def.poisonMax);
+               fight.applyPoison(t, def.poisonStrength, def.poisonMax, &o);
     };
     const auto blow = [&](ServerObject& t) {
         fight.damage(t, &o, o.extent, def.meleeDamage, def.meleeDamageType, HitCause::Blow);

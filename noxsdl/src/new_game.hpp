@@ -39,6 +39,7 @@ void freshGameState(App& app)
     app.deaths = {};
     app.gameWasOver = false;
     app.banner.reset();
+    app.matchResult = {};
     app.kills.clear();
     app.flight.reset();
     app.flightFrame = 0;

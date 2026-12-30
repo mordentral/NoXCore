@@ -1180,7 +1180,7 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
             heal = 1;
         }
         heal &= 0xFFFF;
-        adjustHealth(world, *src, heal);
+        countHealed(*this, src, *src, adjustHealth(world, *src, heal));
         const auto i16 = [](float v) { return static_cast<std::uint16_t>(static_cast<int>(v)); };
         const std::uint16_t v[5] = {i16(src->x), i16(src->y), i16(t.x), i16(t.y), static_cast<std::uint16_t>(heal)};
         std::vector<std::uint8_t> fx = {0xA2}; // MSG_FX_VAMPIRISM
@@ -1211,17 +1211,22 @@ int Fight::defaultDamage(ServerObject& t, ServerObject* src, ServerObject* obj3,
             mob->monster->hurtSoundAt = frame;
         }
     }
+    const int doneBy = damageBy(*this, t, src, obj3, type); // (noxcpp: the match's numbers, match_stats.hpp)
     // A shield (the Shield spell's) takes half of it, and all when it fails (unitShieldReduceDamage).
     if (enchanted(t, Enchant::Shield) && type != 5) {
         ServerObject* by = obj3 ? obj3 : src;
+        const int before = t.health;
         if (type != 0xF || src != &t) {
             shieldTakes(t, dmg, type, by);
         }
         if (dmg == 0) {
+            // (Broken: it's left on 2, the rest lost.)
+            countDamageTaken(world, t, before - t.health);
+            countDamageDone(world, doneBy, before - t.health);
             return 0;
         }
     }
-    takeHealth(t, dmg);
+    countDamageDone(world, doneBy, takeHealth(t, dmg));
     return 1;
 }
 
@@ -1345,7 +1350,7 @@ void Fight::setPoison(ServerObject& t, int level)
     t.poisonTimer = level == 0 ? 0 : 1000;
 }
 
-bool Fight::applyPoison(ServerObject& t, int amount, int most)
+bool Fight::applyPoison(ServerObject& t, int amount, int most, ServerObject* by)
 {
     if ((t.flags & ObjFlag::NoUpdate) || enchanted(t, Enchant::Invulnerable)) {
         return false;
@@ -1387,6 +1392,11 @@ bool Fight::applyPoison(ServerObject& t, int amount, int most)
     if (level != before) {
         setPoison(t, level);
         playSound(world, 100, t);
+        if (before < level) {
+            // (noxcpp: whose its bites' damage is, match_stats.hpp)
+            const ServerObject* top = by ? killCredit(by) : nullptr;
+            world.matchStats.poisoned(t.extent, top && top->player && isEnemy(world, t, *top) ? top->player->index : -1);
+        }
     }
     if (before == 0 && 0 < level && t.maxHealth != 0) {
         t.poisonedAt = frame;
@@ -1448,15 +1458,15 @@ void Fight::unitTail(ServerObject& o)
     }
 }
 
-void Fight::takeHealth(ServerObject& t, int amount)
+int Fight::takeHealth(ServerObject& t, int amount)
 {
     // unitDamageClear: its health down, and at 0 dead (DEATH's enchantment
     // off; its DIE function). (A warrior's harpoon breaks: with the harpoon.)
     if (t.maxHealth == 0) {
-        return;
+        return 0;
     }
     if (world.godMode && (t.classes & oc::Player)) {
-        return; // (the engine flags' 0x20: a player in god mode loses none)
+        return 0; // (the engine flags' 0x20: a player in god mode loses none)
     }
     // NoX Core's map-editor play-test sandbox (World::sandboxPlayersCantDie; off in every
     // ordinary game): a player's health stops at 1, the hit still shown.
@@ -1469,6 +1479,8 @@ void Fight::takeHealth(ServerObject& t, int amount)
     if (world.modeHooks && (t.modeEvents & ModeEvent::Damaged)) {
         world.modeHooks->damaged(*this, t, std::min<int>(amount, t.health)); // (noxcpp: told a mode)
     }
+    const int lost = std::clamp<int>(amount, 0, t.health);
+    countDamageTaken(world, t, lost); // (noxcpp: the match's numbers, match_stats.hpp)
     if (amount < t.health) {
         t.health = static_cast<std::uint16_t>(t.health - amount);
         t.touch();
@@ -1480,6 +1492,9 @@ void Fight::takeHealth(ServerObject& t, int amount)
             disenchant(world, t, Enchant::Death);
             // A solo game's kill XP (Obj_AwardSoloKillXP), not for a zombie; then its DIE.
             if (t.kind != NameId::Zombie && t.kind != NameId::VileZombie) {
+                if (t.monster && !t.player) {
+                    countMonsterKill(*this, t);
+                }
                 awardKillXP(*this, t);
             }
             if (!t.player && world.modeHooks && (t.modeEvents & ModeEvent::Death)) {
@@ -1503,6 +1518,7 @@ void Fight::takeHealth(ServerObject& t, int amount)
     if (t.classes & oc::Monster) {
         informOwnerHealth(world, t);
     }
+    return lost;
 }
 
 void Fight::playerDies(ServerObject& u)
@@ -1528,6 +1544,7 @@ void Fight::playerDies(ServerObject& u)
             assist = static_cast<std::uint16_t>(a->extent);
         }
     }
+    countDeath(world, u, k, assist ? world.byExtent(assist) : nullptr); // (noxcpp: match_stats.hpp)
     if (world.network()) {
         const std::uint16_t killer = k && (k->classes & oc::Player) ? static_cast<std::uint16_t>(k->extent) : 0;
         std::uint16_t weapon = p.killType;
@@ -1602,17 +1619,19 @@ void Fight::playerDies(ServerObject& u)
     }
 }
 
-void adjustHealth(World& world, ServerObject& o, int amount)
+int adjustHealth(World& world, ServerObject& o, int amount)
 {
     // No healing in elimination's sudden death.
     if ((world.gameFlags & 0x4000000u) || o.maxHealth == 0 || o.health >= o.maxHealth) {
-        return;
+        return 0;
     }
+    const int before = o.health;
     o.health = static_cast<std::uint16_t>(std::min<int>(o.health + amount, o.maxHealth));
     o.touch();
     if (o.classes & oc::Monster) {
         informOwnerHealth(world, o);
     }
+    return o.health - before;
 }
 
 void informOwnerHealth(World& world, const ServerObject& o)

@@ -306,6 +306,10 @@ enum class Op : std::uint8_t {
     /// modifier.bin and gamedata.bin, before the first map, and those a client asks for. u8 sub,
     /// u16 the rest's length, the rest.
     NoxcppGameData = 0xF9,
+    /// noxcpp's own: what each player did in this match, for the scoreboard's Match Stats page
+    /// (S->C, only to a client of level 21 or above: net/match_stats.hpp). u8 sub, u16 the rest's
+    /// length, the rest.
+    NoxcppMatchStats = 0xFA,
 };
 
 /// MSG_NOXCPP_SUBSTEP's bit in its substeps byte: the records carry fractions.

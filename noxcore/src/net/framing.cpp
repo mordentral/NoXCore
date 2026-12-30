@@ -100,6 +100,7 @@ std::size_t messageSize(std::span<const std::uint8_t> data, Direction dir, const
     case Op::NoxcppCoop:
     case Op::NoxcppModeUi:
     case Op::NoxcppGameData:
+    case Op::NoxcppMatchStats:
         return data.size() >= 4 ? fits(data, 4 + std::size_t{u16At(data, 2)}) : 0;
     case Op::SeqImportant:
         return data.size() >= 4 ? fits(data, 4 + std::size_t{data[3]}) : 0;

@@ -2211,11 +2211,13 @@ void updateGameWindows(App& app)
         const bool quest = (game.gameFlags & 0x1000) != 0;
         if (game.overCount != app.gameOversSeen) {
             app.gameOversSeen = game.overCount;
-            app.rankBoard->gameOver(quest, app.online);
+            app.rankBoard->gameOver(quest, app.online, matchStatsAtEnd(app)); // (noxcpp: Match Stats)
             app.banner = gameOverBanner(app);
+            app.matchResult = matchstats::resultOf(app.live->client().world());
         }
         if (app.gameWasOver && !game.over) {
             app.banner.reset(); // (the next map)
+            app.matchResult = {};
         }
         app.gameWasOver = game.over;
         app.rankBoard->update(game.over, quest, app.online);
@@ -2241,7 +2243,8 @@ void updateGameWindows(App& app)
         app.barDrag.reset();
     }
     if (app.mapVote) {
-        app.mapVote->update(app.live->client().mapVote(), SDL_GetTicks());
+        // (While the Match Stats page is up the vote keeps to its small row over it.)
+        app.mapVote->update(app.live->client().mapVote(), SDL_GetTicks(), matchStatsShown(app), matchStatsAtEnd(app));
     }
     for (auto& [id, ui] : app.modeUis) {
         ui->update(app); // (the modes' own: a mode's map)
@@ -2819,12 +2822,29 @@ void drawGameHud(App& app)
         app.book->draw(app.renderer, bookContext(app), app.camera.viewWidth, app.camera.viewHeight);
         drawFlight(app); // (the award flying to the bars)
     }
-    if (app.renderGui) {
+    if (app.renderGui && !matchStatsShown(app)) { // (noxcpp: its frame would look out from behind that page)
         drawGameOverBanner(app); // (under the windows, the scoreboard among them)
     }
     if (app.rankBoard && app.renderGui) {
         app.rankBoard->draw(app.renderer, client.world(), client.netCode(), gameFrame(app), app.camera.viewWidth,
                              app.camera.viewHeight);
+    }
+    // The Match Stats page: over the weapon panel, which reaches into it on a small screen, but under an open
+    // inventory and a mode's own windows.
+    const auto matchStats = [&] {
+        if (!app.renderGui || !matchStatsShown(app)) {
+            return;
+        }
+        MatchStatsPage::Around around;
+        around.mode = modeTitle(app);
+        around.key = rankKey(app);
+        around.result = app.matchResult;
+        around.top = app.mapVote ? app.mapVote->takenTo(client.mapVote(), hudW, hudH, hudScale) : 0.0f;
+        app.matchStatsPage->draw(app.renderer, *app.sprites, client.world(), client.netCode(), gameFrame(app), hudW, hudH, hudScale, around);
+    };
+    const bool statsUnder = (app.inventory && app.inventory->isOpen()) || playingMode(app);
+    if (statsUnder) {
+        matchStats();
     }
     if (app.mapVote && app.renderGui) {
         // (Over the scoreboard a match's end opens.)
@@ -2848,6 +2868,9 @@ void drawGameHud(App& app)
         }
         app.inventory->draw(app.renderer, client.world(), client.netCode(), app.camera.viewWidth,
                              app.camera.viewHeight, mousePos(app));
+    }
+    if (!statsUnder) {
+        matchStats();
     }
     const bool hudHidden = app.tradeScreens && app.tradeScreens->hidesHud(); // (renderGUI off)
     if (app.summon && app.renderGui && !hudHidden && hudPieces) {

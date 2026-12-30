@@ -2727,3 +2727,27 @@ The engine's logic is the exe's; these are where the output differs.
   (`packQuiver`; pack_export.hpp says how they go in).
 - **Why:** one sees who is out with a bow, and the pictures are the game's own.
 - **Revert:** leave out the two `showsQuiver` parts in `playerLayers` and `quiverMaterials`.
+
+### VD-100: The scoreboard has one page more, Match Stats
+
+- **Stock:** F9 goes through the board's own pages (the full board, the teams, the top three) and off again. They
+  show each player's score, class and ping. In a solo game F9 does nothing.
+- **Ours (`match_stats.cpp`, `match_stats_page.cpp`, `rank_pages.hpp`):** a NoX Core server also counts what each
+  player did in the match: kills, assists, deaths, damage done and taken, health given back, and what the mode is
+  about (flags captured and brought home, goals, monsters, the time with a flag, the ball or the crown). A NoX Core
+  client shows it as one more page, last before off. The end of a match of players against each other opens it by
+  itself, and F9 goes on from it to the full board and round as ever; the next map puts back the page that was up
+  before. It says who won, or that nobody did, in the place of the original's picture of a victory or defeat, which
+  shows on the other pages. At any other end, and on a server that doesn't send the numbers, the board opens as it
+  did. The board's own pages are as they were. In a solo game or the campaign, which have none, F9 shows this one
+  alone. While it is up, a vote for the next map keeps to its small row at the top and the page stays below it.
+- **What counts:** health really lost, so not what armour or a shield kept off, nor more than was left. What a
+  player's creatures, missiles, traps, fires and poison do is the player's. Harm to oneself or a team mate counts
+  as taken, not as done. Assists are those the kill feed names, but for a team mate of the one who died. Healed is
+  what a spell, potion, food or a vampiric blow gave back to oneself or a friend. The numbers start afresh with
+  each map, except in the campaign.
+- **Why:** players wanted to see more of a match than its score, and to see it when it ends.
+- **No change to the game:** nothing in it reads the numbers. The original's players, and NoX Core clients from
+  before it (client level 20 and below), are sent nothing.
+- **Revert:** leave out `statsFrame` and `sendStatsTo` in `GameHost`; without the numbers there is no such page. For the
+  original board at a match's end alone: `RankPages::matchOver` without its `stats`.

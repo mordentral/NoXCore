@@ -80,6 +80,13 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             }
             continue;
         }
+#ifndef NOX_NO_TEST_COMMANDS
+        if (a == "--fake-match-stats") {
+            app.fakeScreen = App::kFakeMatchStats; // PLAYERS TEAMS WHAT: the Match Stats page with made-up players (tests)
+            app.fakeStats = {std::atoi(next()), std::atoi(next()), next()};
+            continue;
+        }
+#endif
         if (a == "--fake-dialog-text") {
             app.fakeScreen = 2; // --fake-dialog with this string id's line (tests)
             app.fakeDialogText = next();

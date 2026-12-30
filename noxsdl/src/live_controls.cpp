@@ -232,11 +232,14 @@ bool liveControl(App& app, std::string_view control)
         // The scoreboard's next mode; quest games have the quest list. Only in a
         // network game (Cli_ProcessControlEvents makes the event under game flag 0x2000: never
         // in a solo game).
-        if (!(world.game().gameFlags & 0x2000)) {
+        // (noxcpp: there the Match Stats page alone, when the server sends its numbers.)
+        const bool network = (world.game().gameFlags & 0x2000) != 0;
+        const bool stats = world.matchStats().on();
+        if (!network && !stats) {
             return true;
         }
         if (app.rankBoard) {
-            app.rankBoard->cycle((world.game().gameFlags & 0x1000) != 0, app.online);
+            app.rankBoard->cycle((world.game().gameFlags & 0x1000) != 0, app.online, stats, network);
         }
         uiSound(app, 0x399); // ShellClick
         return true;

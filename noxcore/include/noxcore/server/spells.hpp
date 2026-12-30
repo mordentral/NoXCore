@@ -233,7 +233,7 @@ private:
     /// A cancelled one gone: its end, its caster idle again.
     void finishLasting(std::list<DurationSpell>::iterator it);
     /// Health up to its most (unitAdjustHP).
-    void addHealth(ServerObject& t, int amount);
+    void addHealth(ServerObject& t, int amount, ServerObject* healer);
     /// MSG_FX at a point (netSendPointFx).
     void pointFx(std::uint8_t op, float x, float y);
     /// Drain Mana's target near (x, y).

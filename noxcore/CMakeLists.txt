@@ -100,6 +100,7 @@ add_library(noxcore
     src/net/framing.cpp
     src/net/fx.cpp
     src/net/game_data_proto.cpp
+    src/net/match_stats.cpp
     src/net/messages.cpp
     src/net/player_input.cpp
     src/net/tcp_socket.cpp
@@ -137,6 +138,7 @@ add_library(noxcore
     src/server/map_cycle.cpp
     src/server/map_send.cpp
     src/server/map_vote.cpp
+    src/server/match_stats.cpp
     src/server/map_state.cpp
     src/server/mode_data.cpp
     src/server/mode_maps.cpp

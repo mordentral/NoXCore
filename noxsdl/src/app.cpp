@@ -6,6 +6,7 @@
 #include "pointer_map.hpp"
 
 #include "noxcore/client/inform_text.hpp"
+#include "noxcore/modes/registry.hpp"
 #include "noxcore/modes/script/script_ui.hpp"
 #include "noxcore/server/solo.hpp"
 #include "noxcore/strings/l10n.hpp"
@@ -31,6 +32,52 @@ bool gameHudShown(const App& app)
     const bool covered = std::ranges::any_of(app.modeUis, [](const auto& m) { return m.second && m.second->coversHud(); });
     const auto& client = app.live->client();
     return hudShownTo(client.world(), client.netCode(), covered);
+}
+
+bool matchStatsShown(const App& app)
+{
+    return app.live && app.rankBoard && app.matchStatsPage && app.rankBoard->matchStats() && app.live->client().world().matchStats().on();
+}
+
+bool matchStatsAtEnd(const App& app)
+{
+    if (!app.live || !app.matchStatsPage) {
+        return false;
+    }
+    const auto& stats = app.live->client().world().matchStats();
+    return stats.on() && (stats.flags() & nox::net::matchstats::kVersus) != 0;
+}
+
+std::string modeTitle(const App& app)
+{
+    if (app.host && !app.host->modeId().empty()) {
+        const nox::modes::Mode* mode = nox::modes::registry().find(app.host->modeId());
+        return mode ? mode->info.name : app.host->modeId();
+    }
+    return app.live && app.live->extended() ? app.live->extended()->modeName : std::string();
+}
+
+std::string rankKey(const App& app)
+{
+    if (app.pads.connected() && app.pads.padInUse()) {
+        const pad::PromptLabels on = padPrompt(app, "ToggleRank", false);
+        if (!on.button) {
+            return {};
+        }
+        return (on.modifier ? pad::labelWords(*on.modifier) + " + " : std::string()) + pad::labelWords(*on.button);
+    }
+    if (app.input) {
+        for (const auto* b : app.input->config().bindingsFor("ToggleRank")) {
+            std::string keys;
+            for (const std::uint32_t code : b->keys) {
+                keys += (keys.empty() ? "" : " + ") + InputBindings::keyLabel(code);
+            }
+            if (!keys.empty()) {
+                return keys;
+            }
+        }
+    }
+    return {};
 }
 
 bool mapsPointer(const App& app)

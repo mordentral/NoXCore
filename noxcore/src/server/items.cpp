@@ -95,6 +95,13 @@ void fireWandUse(Items& items, ServerObject& user, ServerObject& wand)
     }
 }
 
+/// A potion's or food's health (noxcpp: in the match's numbers, match_stats.hpp).
+void drankOrAte(Items& items, ServerObject& who, int amount)
+{
+    Fight fight{items.world, items.rng, items.frame, &items.things, items.modifiers};
+    countHealed(fight, &who, who, adjustHealth(items.world, who, amount));
+}
+
 } // namespace
 
 int readiness(const ServerObject& item, const things::ModifierDb* modifiers)
@@ -336,7 +343,7 @@ bool Items::pickupFunction(ServerObject& player, ServerObject& item, bool everyo
                 amount = util::floatToInt(util::X87::fromDouble(amount) * world.healthMultiplier[static_cast<std::size_t>(cls)]);
             }
             if (amount + player.health < player.maxHealth) {
-                adjustHealth(world, player, amount);
+                drankOrAte(*this, player, amount);
                 playSound(world, 0x2F2, player);
                 drunk = true;
             }
@@ -1129,7 +1136,7 @@ void Items::use(ServerObject& player, ServerObject& item)
                 // (FILD, FMUL the class's multiplier, FSTP, Math_FloatToInt)
                 amount = util::floatToInt(util::X87::fromDouble(amount) * world.healthMultiplier[static_cast<std::size_t>(cls)]);
             }
-            adjustHealth(world, player, amount);
+            drankOrAte(*this, player, amount);
             playSound(world, 0x2F2, player);
             did = true;
         }
@@ -1187,7 +1194,7 @@ void Items::use(ServerObject& player, ServerObject& item)
             }
             return;
         }
-        adjustHealth(world, player, item.useArg);
+        drankOrAte(*this, player, item.useArg);
         // Its eating (useConsume): a player's by the food's kind (subclass 1, 2, 4) in
         // a man's (0x13A-0x13C) or a woman's voice (0x144-0x146); anything else's 0x14E.
         std::uint32_t munch = 0x14E;

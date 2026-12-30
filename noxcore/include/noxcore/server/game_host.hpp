@@ -1180,6 +1180,16 @@ private:
     /// The vote's state to a noxsdl player (open with its time left, then its tally).
     void sendVoteTo(std::uint8_t peer);
     void sendTallies();
+    // The players' numbers in the match, for a NoX Core client's Match Stats page (match_stats.hpp).
+    std::array<MatchStats::Row, MatchStats::kPlayers> statsSent_{}; ///< as last told, by player index
+    std::uint32_t statsOwed_ = 0; ///< the player indexes whose client missed some (its queue full): all of it again
+    bool statsOver_ = false;      ///< the match was over at the last look
+    /// Whether they go to it now: in the game, of client level 21 or above.
+    bool takesStats(std::uint8_t peer);
+    /// All of them as they stand, afresh.
+    void sendStatsTo(std::uint8_t peer);
+    /// Each step: once a second, and at once as the match ends, the numbers that changed.
+    void statsFrame();
     /// The server's line in chat to everyone (MSG_TEXT_MESSAGE from no one): held for one still
     /// loading, none for one not in the game yet.
     void announce(const std::u16string& text);

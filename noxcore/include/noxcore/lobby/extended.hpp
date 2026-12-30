@@ -211,7 +211,11 @@ struct ClientSecret {
 ///  20  places with their fractions (MSG_NOXCPP_SUBSTEP's records with a byte of fractions, marked in
 ///      its substeps byte: net/messages.hpp), sent only to a client of level 20 or above; any other
 ///      gets whole units, as before
-inline constexpr std::uint16_t kClientLevel = 20;
+///  21  each player's numbers in the match (MSG_NOXCPP_MATCHSTATS: net/match_stats.hpp), the scoreboard's
+///      Match Stats page, sent only to a client of level 21 or above; any other is sent nothing
+inline constexpr std::uint16_t kClientLevel = 21;
+/// The client level that reads the players' numbers in the match (kClientLevel's list, 21).
+inline constexpr std::uint16_t kMatchStatsLevel = 21;
 /// The client level that reads places with their fractions (kClientLevel's list, 20).
 inline constexpr std::uint16_t kExactPlacesLevel = 20;
 /// The client level that reads a mod's own sounds and per-language texts with its game data

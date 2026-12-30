@@ -16,8 +16,14 @@
 // grey without a team, green for observers (listed last); a yellow dot marks our row.
 // Players are listed by lessons, most first, or in elimination games (flag 0x400) by deaths,
 // fewest first; teams by score the same way.
+//
+// (noxcpp) After all of these comes one page more, Match Stats, when the server sends its numbers
+// (match_stats_page.hpp draws it, not this). It opens by itself at the end of a match of players
+// against each other, the full board and the rest after it; at any other end it comes right after the
+// page the end opened.
 #pragma once
 
+#include "rank_pages.hpp"
 #include "text.hpp"
 
 #include "noxcore/client/world.hpp"
@@ -36,20 +42,21 @@ class RankBoard {
 public:
     RankBoard(Font* font, const nox::strings::StringTable* strings) : font_(font), strings_(strings) {}
 
-    /// ToggleRank: the next mode. `quest`: a quest game (mode 1); `online`: a WOL game
-    /// (mode 5).
-    void cycle(bool quest, bool online);
-    int mode() const { return mode_; }
-    bool shown() const { return mode_ != 0; }
+    /// ToggleRank: the next mode (rank_pages.hpp's next).
+    void cycle(bool quest, bool online, bool stats = false, bool original = true) { pages_.next(quest, online, stats, original); }
+    int mode() const { return pages_.page(); }
+    bool shown() const { return mode() != 0; }
+    /// (noxcpp) On the Match Stats page.
+    bool matchStats() const { return mode() == RankPages::kMatchStats; }
     /// The quest list and the full board, which the original shows modal.
-    bool modal() const { return mode_ == 1 || mode_ == 2; }
+    bool modal() const { return mode() == 1 || mode() == 2; }
     /// A quest's start, and its exit's countdown (Gui_Rank_Open): on its first page, whatever it showed.
-    void open(bool quest, bool online);
+    void open(bool quest, bool online) { pages_.open(quest, online); }
     /// A game's end (Gui_Rank_ShowOnGameOver): the board opens, keeping the mode it
-    /// was in; already on the full board it stays.
-    void gameOver(bool quest, bool online);
+    /// was in; already on the full board it stays. (noxcpp: `stats`: on Match Stats.)
+    void gameOver(bool quest, bool online, bool stats = false) { pages_.matchOver(quest, online, stats); }
     /// Each frame (the board's draw, at its start): once the game is no longer over, the mode it had before.
-    void update(bool over, bool quest, bool online);
+    void update(bool over, bool quest, bool online) { pages_.update(over, quest, online); }
 
     /// Draws it on a w x h view (the HUD's scale) for the local player `us`, the timer as it stands at `frame`.
     void draw(SDL_Renderer* renderer, const nox::client::World& world, std::uint16_t us, std::uint32_t frame, int w, int h);
@@ -66,8 +73,7 @@ private:
 
     Font* font_;
     const nox::strings::StringTable* strings_;
-    int mode_ = 0;
-    int savedMode_ = 6; ///< g_guiRankSavedMode: 6 when nothing is saved
+    RankPages pages_;
 };
 
 } // namespace noxsdl

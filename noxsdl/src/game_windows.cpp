@@ -404,6 +404,7 @@ void makeGameWindows(App* app, const gui::Resources& res)
             }
         });
     app->rankBoard = std::make_unique<RankBoard>(app->font.get(), app->strings.get());
+    app->matchStatsPage = std::make_unique<MatchStatsPage>(app->font.get(), app->largeFont.get(), app->strings.get(), app->things);
     app->mapPictures = std::make_unique<MapThumbnails>(gameDir, app->mapCache, app->things);
     app->mapVote = std::make_unique<MapVoteWindow>(*app->mapPictures, app->font.get());
     makeModeUis(*app); // (each mode's own windows: mode_ui.hpp)

@@ -193,6 +193,9 @@ add_executable(noxsdl WIN32
     src/minimap.cpp
     src/map_thumbnail.cpp
     src/map_vote_window.cpp
+    src/match_stats_fake.cpp
+    src/match_stats_page.cpp
+    src/match_stats_plan.cpp
     src/motd_window.cpp
     src/discon_window.cpp
     src/movie_player.cpp

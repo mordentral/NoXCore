@@ -103,8 +103,8 @@ struct Fight {
     /// Damage function (a player's PlayerDamage, else DefaultDamage); what that returns (0: it
     /// took none at all). `cause`: what dealt it, for a mode (HitCause).
     int damage(ServerObject& target, ServerObject* source, std::uint32_t weapon, int amount, int type, HitCause cause = HitCause::Other);
-    /// Its health down by `amount`, and at 0 dead (unitDamageClear).
-    void takeHealth(ServerObject& target, int amount);
+    /// Its health down by `amount`, and at 0 dead (unitDamageClear); the health it really lost.
+    int takeHealth(ServerObject& target, int amount);
     /// Brings a dead player back (Plr_Respawn). (noxcpp: `keepItems`, a NoX Core mode's respawn
     /// that keeps what it holds, as a quest's does: no new outfit, MSG_PLAYER_RESPAWN's flag 0.)
     void respawn(ServerObject& player, bool keepItems = false);
@@ -120,7 +120,8 @@ struct Fight {
     /// Poisons it (Obj_ApplyPoison): not the frozen-out, the INVULNERABLE, an
     /// observer or a poison-proof monster; its protection's chance in 100 to resist
     /// ("Health.c:ResistPoison"); else its level up by `amount` to at most `most`.
-    bool applyPoison(ServerObject& t, int amount, int most);
+    /// (noxcpp: `by`: who poisoned it, if known, for the match's numbers alone: match_stats.hpp.)
+    bool applyPoison(ServerObject& t, int amount, int most, ServerObject* by = nullptr);
     /// Its poison level set (setSomePoisonData): a player's status 0x400 with
     /// it; the fall timer at 1000.
     void setPoison(ServerObject& t, int level);
@@ -175,8 +176,9 @@ std::pair<float, float> findPlayerStart(World& world, const ServerObject* unit, 
 bool isEnemy(const World& world, const ServerObject& a, const ServerObject& b);
 
 /// unitAdjustHP: its health up by `amount`, to its most; nothing in
-/// elimination's sudden death (game flag 0x4000000); a monster's owner told (informOwnerHealth).
-void adjustHealth(World& world, ServerObject& o, int amount);
+/// elimination's sudden death (game flag 0x4000000); a monster's owner told (informOwnerHealth). What
+/// it really got.
+int adjustHealth(World& world, ServerObject& o, int amount);
 /// mobInformOwnerHP: a player's creature, its player told its health
 /// (MSG_REPORT_UNIT_HEALTH 0x41: its code, half its health).
 void informOwnerHealth(World& world, const ServerObject& creature);

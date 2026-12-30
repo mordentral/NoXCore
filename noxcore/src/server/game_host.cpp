@@ -513,6 +513,7 @@ void GameHost::tick(std::uint32_t nowMs)
         }
         if (server_.steppedFrame()) {
             voteFrame(); // (noxcpp's map vote: before a finished match's next map is taken)
+            statsFrame();
         }
         if (server_.takeNextMapDue()) {
             nextMap();
@@ -2359,6 +2360,7 @@ void GameHost::onClientReady(std::uint8_t peer)
             sendVoteTo(peer);
         }
     }
+    sendStatsTo(peer); // (noxcpp's: the match's numbers so far)
     if (const auto r = refused_.find(peer); r != refused_.end()) {
         // (noxcpp: Options::stockRefusal) Still held out (heldOut keeps it observing), its hold
         // counted from its first ready, when it's told why: a text line after the informs held for
@@ -3151,6 +3153,8 @@ void GameHost::leave(std::uint8_t peer)
     // kinds (the next player in the slot starts clean). (noxcpp: its map send let go, OB-163.)
     mapSendPeerGone(peer);
     dataSenders_.erase(peer); // (noxcpp: its game data's send let go)
+    statsSent_[it->second.slot & 31u] = {}; // (noxcpp: the slot's next player starts at 0)
+    statsOwed_ &= ~(1u << (it->second.slot & 31u));
     forgetObjects(it->second.slot);
     if (ServerObject* unit = server_.world().byExtent(it->second.extent)) {
         // MSG_OUTGOING_CLIENT {its code} to the others (the first of the two notices: 0xAE here,
@@ -5582,6 +5586,79 @@ void GameHost::voteFrame()
     }
     if (vote_.endsAt() <= frame) {
         closeVote(vote_.winner(mapVoters()));
+    }
+}
+
+bool GameHost::takesStats(std::uint8_t peer)
+{
+    const auto it = players_.find(peer);
+    return it != players_.end() && it->second.ready && transport_.clientLevel(peer) >= lobby::kMatchStatsLevel &&
+           !(server_.world().gameFlags & GameFlag::Chat);
+}
+
+void GameHost::sendStatsTo(std::uint8_t peer)
+{
+    if (!takesStats(peer)) {
+        return;
+    }
+    const World& world = server_.world();
+    const std::uint32_t bit = 1u << (players_[peer].slot & 31u);
+    statsOwed_ &= ~bit;
+    const bool oneSide = (world.gameFlags & (GameFlag::Quest | GameFlag::Solo | GameFlag::Coop)) != 0;
+    // (A mod's mode is players against each other when it plays as a mode of the original's.)
+    const bool versus = !oneSide && world.versus() && (!world.modeHooks || world.modeOwnsLimits);
+    const auto flags = static_cast<std::uint8_t>((oneSide ? net::matchstats::kOneSide : 0) |
+                                                 (oneSide || world.modeHooks ? net::matchstats::kCountsMonsters : 0) |
+                                                 (versus ? net::matchstats::kVersus : 0));
+    bool queued = transport_.sendReliable(peer, net::matchstats::encodeBegin(flags));
+    net::matchstats::RowsWriter rows;
+    for (const auto& [other, p] : players_) {
+        const MatchStats::Row now = world.matchStats.row(p.slot);
+        rows.add(static_cast<std::uint16_t>(p.extent), net::matchstats::changed({}, now), now);
+    }
+    for (auto& m : rows.take()) {
+        queued = transport_.sendReliable(peer, std::move(m)) && queued;
+    }
+    if (!queued) {
+        statsOwed_ |= bit;
+    }
+}
+
+void GameHost::statsFrame()
+{
+    World& world = server_.world();
+    const bool over = (world.gameFlags & GameFlag::GameOver) != 0;
+    if (world.matchStats.takeCleared()) {
+        statsSent_ = {};
+        statsOver_ = over;
+        for (const auto& [peer, p] : players_) {
+            sendStatsTo(peer);
+        }
+        return;
+    }
+    if (server_.clock().frame() % kFrameRate != 0 && over == statsOver_) {
+        return;
+    }
+    statsOver_ = over;
+    net::matchstats::RowsWriter rows;
+    for (const auto& [peer, p] : players_) {
+        const MatchStats::Row now = world.matchStats.row(p.slot);
+        MatchStats::Row& sent = statsSent_[p.slot & 31u];
+        rows.add(static_cast<std::uint16_t>(p.extent), net::matchstats::changed(sent, now), now);
+        sent = now;
+    }
+    const auto messages = rows.take();
+    for (const auto& [peer, p] : players_) {
+        const std::uint32_t bit = 1u << (p.slot & 31u);
+        if (statsOwed_ & bit) {
+            sendStatsTo(peer);
+        } else if (!messages.empty() && takesStats(peer)) {
+            for (const auto& m : messages) {
+                if (!transport_.sendReliable(peer, m)) {
+                    statsOwed_ |= bit;
+                }
+            }
+        }
     }
 }
 

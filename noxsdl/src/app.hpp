@@ -81,6 +81,7 @@
 #include "port_mapper.hpp"
 #include "quest_windows.hpp"
 #include "quit_menu.hpp"
+#include "match_stats_page.hpp"
 #include "rank_board.hpp"
 #include "replay_view.hpp"
 #include "screen_particles.hpp"
@@ -603,6 +604,7 @@ struct App {
     std::unique_ptr<ChatEntry> chat;        ///< typing a chat line (Chat / TeamChat)
     std::unique_ptr<MapDownload> mapDownload; ///< the map download screen (mapdnld.wnd)
     std::unique_ptr<RankBoard> rankBoard;     ///< the scoreboard (ToggleRank, F9)
+    std::unique_ptr<MatchStatsPage> matchStatsPage; ///< noxcpp's last page of it
     std::unique_ptr<MapThumbnails> mapPictures; ///< the map vote's candidates drawn from above
     std::unique_ptr<MapVoteWindow> mapVote;     ///< noxcpp's map vote
     std::unique_ptr<Console> console;      ///< the console (F1)
@@ -958,8 +960,17 @@ struct App {
         std::uint64_t shownMs = 0;
     };
     std::optional<GameOverBanner> banner;
+    matchstats::Result matchResult; ///< (noxcpp) who won, for the Match Stats page, till the next map
     std::uint64_t leavingNoticeTestMs = 0; ///< console "leavenotice test": the leaving notice from then, no leave (tests)
     bool gameWasOver = false; ///< the World's game-over state last frame
+    /// --fake-match-stats: how many players and teams, and what else is up ("vote", "called", "fold", "result", "over", "big").
+    static constexpr int kFakeMatchStats = 40;
+    struct FakeStats {
+        int players = 0;
+        int teams = 0;
+        std::string with;
+    } fakeStats;
+    std::uint64_t fakeVoteEndMs = 0; ///< when its vote closes (0: no)
     int fakeScreen = 0; ///< --fake-shop (1) / --fake-dialog (2) / --fake-sell (3, then 4: an offer) / --fake-quest-keys (7) / --fake-game-over (8) / a mode's own (kFakeModeScreen: fakeModeFlag: its --fake-* flags): shown locally, 2 s in (tests)
     static constexpr int kFakeModeScreen = 100;
     std::string fakeDialogText; ///< --fake-dialog-text ID: the fake dialog's string id (else Con01a:CaptainGreet)
@@ -1008,6 +1019,14 @@ inline bool playing(const nox::client::HeadlessClient& client)
 /// Whether the game's own HUD pieces are drawn and take the mouse this frame (hud_shown.hpp's
 /// hudShownTo: not while we observe, nor while a mode's window covers them); F11 aside.
 bool gameHudShown(const App& app);
+/// (noxcpp) The scoreboard is on its Match Stats page and has the numbers for it.
+bool matchStatsShown(const App& app);
+/// (noxcpp) The match's end opens that page by itself: players against each other, and the numbers for it.
+bool matchStatsAtEnd(const App& app);
+/// (noxcpp) The game's mode by its own name (a NoX Core mode's, a mod's); empty: a game of the original's.
+std::string modeTitle(const App& app);
+/// (noxcpp) What turns the scoreboard's page: the key, or the button while a pad is in use; empty: nothing does.
+std::string rankKey(const App& app);
 /// Whether intoGameArea changes a window point (letterboxed, or the pixel density over 1).
 bool mapsPointer(const App& app);
 void intoGameArea(const App& app, float& x, float& y);
@@ -1311,6 +1330,8 @@ void drawShadowSetup(App& app);
 // test_drive.cpp
 void pickupTest(App& app);
 void fakeScreen(App& app, int which);
+/// (noxcpp) --fake-match-stats: made-up players, teams and numbers in the game under way, its page up.
+void fakeMatchStats(App& app);
 SDL_Event keyEvent(SDL_Keycode key, SDL_Scancode scancode, bool down = true);
 void pushKeyTap(SDL_Keycode key, SDL_Scancode scancode);
 SDL_Event scriptedKey(const App::ScriptedMouse& m);

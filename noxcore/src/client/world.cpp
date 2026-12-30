@@ -674,6 +674,7 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         ++game_.wallsVersion;
         game_.flags.clear();
         game_.over = false; // (CliNet_OnPacket case 0x2B: Game_ClearFlags(8))
+        matchStats_.clear(); // (noxcpp: a server that has them sends them anew)
         // (noxcpp: a new map's players are alive, so a death heard before it is forgotten. A
         // solo game's death loads its save without a MSG_PLAYER_RESPAWN, and noxsdl, which reads
         // this flag for "in play", kept every spell dark and offered no pickup, use or talk hand.
@@ -706,6 +707,7 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
     case Op::PlayerQuit: {
         const std::uint16_t nc = u16At(m, 1);
         players_.erase(nc);
+        matchStats_.forget(nc);
         for (auto& [_, t] : teams_) {
             t.members.erase(nc);
         }
@@ -859,6 +861,9 @@ void World::apply(std::span<const std::uint8_t> m, std::uint32_t frame)
         }
         break;
     }
+    case Op::NoxcppMatchStats:
+        matchStats_.read(m);
+        break;
     case Op::MusicEvent:
         queueAudio({frame, AudioCue::Kind::Music, m[1], m[2], 0});
         break;

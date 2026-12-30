@@ -955,6 +955,9 @@ void nobodyLeftCheck(Fight& fight)
             reportLesson(world, o);
         }
     }
+    if ((world.gameFlags & GameFlag::Versus) && !world.modeHooks) {
+        world.matchStats.clear(); // (noxcpp: with the scores; one left alone in a quest keeps its own)
+    }
     resetTeamScores(world);
     resetSuddenDeath(fight);
 }
@@ -1411,6 +1414,7 @@ void playerRemoved(Fight& fight, ServerObject& unit)
     cancelTrade(fight, unit);
     dropQuestShop(world, unit.player->index);
     questForgetSlot(world, unit.player->index);
+    world.matchStats.forget(unit.player->index);
     unit.player->statusFlags = (unit.player->statusFlags | 1u) & ~0x20u; // (its unit gone: counted by neither)
     if (!anyonePlaying(world)) {
         nobodyLeftCheck(fight);
@@ -1971,6 +1975,7 @@ void pickupFlagCtf(Fight& fight, ServerObject& flag, ServerObject& player)
     // Its own team's flag: away from home, back there.
     if (5.0f < std::abs(flag.x - flag.flag->homeX) || 5.0f < std::abs(flag.y - flag.flag->homeY)) {
         setPosition(world, flag, flag.flag->homeX, flag.flag->homeY, fight.frame);
+        countFor(world, player, MatchStats::Field::Returns);
         informAll(world, 4, {netCodeOf(player)});
         flag.flag->dropped = 0;
         flagStatus(world, player.team, 0, static_cast<std::uint8_t>(color), 0);
@@ -1991,6 +1996,7 @@ void pickupFlagCtf(Fight& fight, ServerObject& flag, ServerObject& player)
         const std::uint16_t limit = world.sandboxNoScoring ? 0 : world.lessonLimits[2]; // (servGamedataGet(0x20): CTF's)
         const int takenColor = flagColor(*taken, fight.modifiers);
         const std::uint8_t takenTeam = taken->team;
+        countFor(world, player, MatchStats::Field::Scored);
         if (!world.sandboxNoScoring) {
             changeLessons(player, 1);
             reportLesson(world, player);
@@ -2307,6 +2313,7 @@ void ballAtFlag(Fight& fight, const ServerObject& flag, ServerObject& other)
     }
     // (NoX Core's map editor session sandbox: the goal counts nothing, no limit; never set elsewhere.)
     const std::uint16_t limit = world.sandboxNoScoring ? 0 : world.lessonLimits[4]; // (servGamedataGet(0x40): flagball's)
+    countFor(world, *scorer, MatchStats::Field::Scored);
     if (!world.sandboxNoScoring) {
         changeLessons(*scorer, 1);
         reportLesson(world, *scorer);
@@ -2337,6 +2344,9 @@ void homeBaseCollide(Fight& fight, ServerObject& base, ServerObject* other)
     ServerObject* toucher = other->ball->toucher ? world.byExtent(other->ball->toucher) : nullptr;
     ServerTeam* toucherTeam = toucher && toucher->team ? teamById(world, toucher->team) : nullptr;
     const bool scores = !world.sandboxNoScoring; // (NoX Core's map editor session sandbox; never set elsewhere)
+    if (team == toucherTeam && toucher) {
+        countFor(world, *toucher, MatchStats::Field::Scored);
+    }
     if (team == toucherTeam && toucher && scores) {
         changeLessons(*toucher, 1);
         reportLesson(world, *toucher);
