@@ -796,7 +796,7 @@ void View3D::castShadows(const Frame& f)
             mix(h, c.left);
         }
     };
-    constexpr float kFarWall = 280, kFarThing = 380; // (view3d_assets.cpp's)
+    constexpr float kFarThing = 380; // (view3d_assets.cpp's)
     const bool built = modelsUp();
     // Where a lamp's light is too weak for a figure's shadow to show.
     const auto weak = [&](const ShadowMaps::Lamp& lamp, float px, float py) {
@@ -837,7 +837,7 @@ void View3D::castShadows(const Frame& f)
             if (near(wx, wy, x, y, reach + 16)) {
                 if (out) {
                     out->others |= out->puts(wx, wy, 24, -10, 200);
-                    castWall(out->models, w, sun && !near(wx, wy, x, y, kFarWall));
+                    castWall(out->models, w);
                 } else {
                     mix(h, (std::uint64_t{w.wall->x} << 40) | (std::uint64_t{w.wall->y} << 32) | (std::uint64_t{w.wall->direction} << 24) | w.wall->variant);
                     mix(h, reinterpret_cast<std::uintptr_t>(w.asset) + (wallHigh(*w.asset) ? 1 : 0));

@@ -23,8 +23,7 @@ constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kDrawDistance = far3d::kNearby;
 constexpr float kNear = 2;
 constexpr float kCell = 23;
-constexpr float kFarWall = 280;        // past this a wall's cheap version, where it has one
-constexpr float kFarThing = 380;       // and a thing's
+constexpr float kFarThing = 380;       // past this a thing's cheap version, where it has one
 constexpr float kOffFace = 0.4f;       // a hung thing stands this far off the wall's face
 
 // A wall cell's arms from its centre to its corners (view3d.cpp's table): 1 NE, 2 NW, 4 SE, 8 SW.
@@ -222,7 +221,6 @@ void View3D::planAssets(const Frame& f)
             const auto both = [&](const Variant* v) {
                 if (v) {
                     want(v->mesh, x, y);
-                    want(v->farMesh, x, y);
                 }
             };
             both(wall->high);
@@ -576,11 +574,24 @@ View3D::StandPlace View3D::placeOf(const Stand& s) const
         SDL_FPoint foot[4];
         footprint(assets_->meshes()[v.mesh], v, out.x, out.y, v.yaw, 0, foot);
         hangOnWall({ownX, ownY}, out.x, out.y, out.z, foot); // (no wall by it: where the 2D view draws it)
+        // Beside higher walls a torch looks hung too low where its picture has it: its cup at about the eyes' height.
+        constexpr float kLampTop = 57;
+        if (s.thing->wallLight && above_ < 1) {
+            out.z += std::max(kLampTop - out.z - assets_->meshes()[v.mesh].hi[1] * v.size, 0.0f) * (1 - above_);
+        }
     }
     if (s.door) {
         out.leaf = doorLeaf(*s.door);
         out.yaw += std::atan2(static_cast<float>(out.leaf.y), static_cast<float>(out.leaf.x)) * 180 / kPi;
         out.tall = 1 + raised(); // (as the walls about it)
+    } else if (s.thing->barrel && above_ < 1) {
+        // Seen from above a barrel's height is what the picture shows of it, which is squat from beside it: there it's a little taller than wide.
+        constexpr float kUpright = 1.1f, kLying = 0.6f;
+        const AssetPack::Mesh& mesh = assets_->meshes()[v.mesh];
+        const float high = mesh.hi[1] - mesh.lo[1], wide = std::max(mesh.hi[0] - mesh.lo[0], mesh.hi[2] - mesh.lo[2]);
+        if (high > kLying * wide && high < kUpright * wide) {
+            out.tall = 1 + (kUpright * wide / high - 1) * (1 - above_);
+        }
     }
     return out;
 }
@@ -771,16 +782,15 @@ void View3D::eachWallPiece(const nox::map::Wall& w, const WallAsset& wall, bool 
     }
 }
 
-void View3D::castWall(ModelStore::Cast& out, const ShadowWall& w, bool far)
+void View3D::castWall(ModelStore::Cast& out, const ShadowWall& w)
 {
     const bool high = wallHigh(*w.asset);
     const float tall = wallScale(*w.asset, high, above_);
     const float x = static_cast<float>(w.wall->x) * kCell + 11.5f;
     const float y = static_cast<float>(w.wall->y) * kCell + 11.5f;
     eachWallPiece(*w.wall, *w.asset, high, [&](const Variant& v) {
-        const std::uint32_t mesh = far && v.farMesh != AssetPack::kNone && store_->ready(v.farMesh) ? v.farMesh : v.mesh;
-        if (store_->ready(mesh)) {
-            store_->cast(out, mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {});
+        if (store_->ready(v.mesh)) {
+            store_->cast(out, v.mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {});
         }
     });
 }
@@ -807,11 +817,9 @@ float View3D::addWallAsset(const nox::map::Wall& w, const WallAsset& wall)
     if (!inSight(x, y, kReach) || hidden(x, y, kReach, height)) {
         return height;
     }
-    const bool far = top_ == 0 && std::hypot(x - eyeX_, y - eyeY_) > kFarWall;
     const auto add = [&](const Variant& v) {
-        const std::uint32_t mesh = far && v.farMesh != AssetPack::kNone && store_->ready(v.farMesh) ? v.farMesh : v.mesh;
-        if (store_->ready(mesh)) {
-            store_->add(mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {}, v.mirror, x, y, kReach);
+        if (store_->ready(v.mesh)) {
+            store_->add(v.mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {}, v.mirror, x, y, kReach);
         }
     };
     eachWallPiece(w, wall, high, add);

@@ -277,6 +277,8 @@ bool AssetPack::parse(std::span<const std::uint8_t> index)
             for (Thing& t : things_) {
                 t.name = r.str();
                 t.flags = r.get<std::uint8_t>();
+                t.wallLight = (t.flags & Hung) && (t.name.find("Torch") != std::string::npos || t.name.find("Sconse") != std::string::npos);
+                t.barrel = t.name.find("Barrel") != std::string::npos && !t.name.starts_with("Large") && !t.name.starts_with("Piled") && t.name.find("Tools") == std::string::npos && t.name.find("Breaking") == std::string::npos;
                 t.variants.resize(r.count<std::uint16_t>(37));
                 for (Variant& v : t.variants) {
                     v.picture = static_cast<Picture>(r.get<std::uint8_t>());
@@ -284,6 +286,9 @@ bool AssetPack::parse(std::span<const std::uint8_t> index)
                     v.frame = r.get<std::int16_t>();
                     v.mesh = r.get<std::uint32_t>();
                     v.farMesh = r.get<std::uint32_t>();
+                    if (t.name.starts_with("Wall_")) {
+                        v.farMesh = kNone; // (packs of before had cheap walls for far off, with holes)
+                    }
                     v.yaw = r.real();
                     v.size = r.real();
                     v.mirror = r.get<std::uint8_t>() != 0;

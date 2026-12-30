@@ -23,7 +23,7 @@ namespace noxsdl {
 
 namespace worn {
 
-enum class Kind : std::uint8_t { Other, Body, Trousers, Leggings, LongLeggings, Boots, StreetShirt, Shirt, Armbands, PlateArms, Tunic, Breastplate, Robe, Helm, Cloak, Quiver };
+enum class Kind : std::uint8_t { Other, Body, Trousers, Leggings, LongLeggings, PlateLeggings, Boots, StreetShirt, Shirt, Armbands, PlateArms, Tunic, Breastplate, Robe, Helm, Cloak, Quiver };
 /// By its layer's name (the sprite layers').
 Kind kindOf(std::string_view layer);
 
@@ -66,12 +66,18 @@ struct Skin {
 };
 using Matrix = std::array<float, 12>; ///< a row each
 
+/// A shirt under the breastplate, whose shoulder plates stand off the arms and whose edges one looks in under: nothing of
+/// its sleeves is left out, what's round the neck only further in, and all of its lower edge.
+struct Plated {
+    std::span<const std::uint8_t> arms; ///< a byte a joint: 1 one of the arms'
+};
+
 /// Which of its triangles lie above `height` at rest.
 std::vector<std::uint8_t> above(const Skin& inner, float height);
 /// The triangles of `inner` (a byte each, 1: covered) that lie under `outer` in most of the poses: each pose the joints'
 /// matrices from rest. `rest`: where the joints are at rest, `parents` what each hangs on; `slope` cutUnder's.
 std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::span<const std::vector<Matrix>> poses,
-                                  std::span<const std::array<float, 3>> rest, std::span<const int> parents, float slope);
+                                  std::span<const std::array<float, 3>> rest, std::span<const int> parents, float slope, const Plated* plated = nullptr);
 
 } // namespace worn
 
@@ -110,6 +116,7 @@ private:
     std::vector<std::vector<worn::Matrix>> poses_;
     std::vector<std::array<float, 3>> rest_;
     std::vector<int> parents_;
+    std::vector<std::uint8_t> arms_; ///< which joints are the arms'
     float shins_ = 0; ///< how high the shins are bare under a robe
 };
 

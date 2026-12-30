@@ -2,36 +2,32 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-29
+build = 2026-12-30
 
 [en]
 title = NoX Core 1.0.3
-- 3D view: you can see much farther, and walls and castles stand at their full height
-- 3D view: spells, explosions, fire, fog and dust fill the space around you instead of being flat pictures, and water has depth
-- 3D view: arms come out of armor and clothes the right way, and metal shines instead of turning black in the shade
-- 3D view: in solo games, creatures and things come into sight much earlier
-- New 3D models and HD animations are on the website: far more detailed gear and creatures, and hundreds of new objects in 3D
+- New 3D models are on the website: armor, clothes, weapons, staves, creatures and statues are far smoother and sharper, with clean enchantment colors
+- 3D view: walls no longer show holes in the distance
+- 3D view: a shirt no longer sticks out from under a breastplate, and boots fit over leggings
+- 3D view: wall torches hang at eye height, and barrels are no longer squat
 
 [ru]
 title = NoX Core 1.0.3
-- 3D-вид: теперь видно гораздо дальше, а стены и замки стоят в полную высоту
-- 3D-вид: заклинания, взрывы, огонь, туман и пыль теперь объёмные, а не плоские картинки, и у воды есть глубина
-- 3D-вид: руки правильно выходят из доспехов и одежды, а металл блестит и не чернеет в тени
-- 3D-вид: в одиночной игре существа и предметы появляются гораздо раньше
-- На сайте есть новые 3D-модели и HD-анимации: снаряжение и существа намного подробнее, и сотни новых предметов в 3D
+- На сайте есть новые 3D-модели: доспехи, одежда, оружие, посохи, существа и статуи стали гораздо глаже и чётче, а цвета зачарований лежат ровно
+- 3D-вид: в стенах вдалеке больше не видно дыр
+- 3D-вид: рубашка больше не торчит из-под нагрудника, а сапоги сидят поверх поножей
+- 3D-вид: настенные факелы висят на уровне глаз, а бочки больше не приплюснутые
 
 [ko]
 title = NoX Core 1.0.3
-- 3D 시점: 훨씬 더 멀리까지 보이고, 벽과 성이 제 높이로 서 있습니다
-- 3D 시점: 주문, 폭발, 불, 안개, 먼지가 납작한 그림이 아니라 공간을 채우고, 물에 깊이가 생겼습니다
-- 3D 시점: 팔이 갑옷과 옷에서 제대로 나오고, 금속이 그늘에서 검게 변하지 않고 빛납니다
-- 3D 시점: 솔로 게임에서 몬스터와 물건이 훨씬 일찍 보입니다
-- 웹사이트에 새 3D 모델과 HD 애니메이션이 있습니다. 장비와 몬스터가 훨씬 세밀해졌고 수백 개의 물건이 새로 3D가 되었습니다
+- 웹사이트에 새 3D 모델이 있습니다. 갑옷, 옷, 무기, 지팡이, 몬스터, 석상이 훨씬 매끄럽고 선명해졌고 마법 부여 색이 깔끔해졌습니다
+- 3D 시점: 멀리 있는 벽에 더 이상 구멍이 보이지 않습니다
+- 3D 시점: 셔츠가 흉갑 아래로 삐져나오지 않고, 부츠가 각반 위로 제대로 맞습니다
+- 3D 시점: 벽 횃불이 눈높이에 걸리고, 통이 더 이상 납작하지 않습니다
 
 [zh]
 title = NoX Core 1.0.3
-- 3D 视角：能看到更远的地方，墙壁和城堡也有了完整的高度
-- 3D 视角：法术、爆炸、火焰、雾和尘土不再是平面图片，而是充满周围的空间，水也有了深度
-- 3D 视角：手臂能正确地从盔甲和衣服里伸出来，金属会反光，在阴影里不再发黑
-- 3D 视角：在单人游戏中，生物和物品会更早进入视野
-- 网站上有新的 3D 模型和高清动画：装备和生物精细得多，还有数百种物品有了 3D 模型
+- 网站上有新的 3D 模型：盔甲、衣服、武器、法杖、生物和雕像更平滑、更清晰，附魔颜色也更干净
+- 3D 视角：远处的墙壁不再出现破洞
+- 3D 视角：衬衫不再从胸甲下面露出来，靴子能正确套在护腿外面
+- 3D 视角：墙上的火把挂在与视线齐平的高度，木桶不再显得矮胖

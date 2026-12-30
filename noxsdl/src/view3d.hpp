@@ -782,7 +782,7 @@ private:
         const nox::map::Wall* wall;
         const WallAsset* asset;
     };
-    void castWall(ModelStore::Cast& out, const ShadowWall& w, bool far);
+    void castWall(ModelStore::Cast& out, const ShadowWall& w);
     /// Everything there is this frame in the maps, those that changed to be drawn.
     void castShadows(const Frame& f);
     void logShadows();

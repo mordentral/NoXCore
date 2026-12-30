@@ -252,14 +252,13 @@ void View3D::addLintels()
     if (!modelsUp() || flat()) {
         return;
     }
-    constexpr float kCheap = 280; // (as the walls')
     for (const Lintel& l : lintels_) {
         const float distance = std::hypot(l.x - eyeX_, l.y - eyeY_);
         const float tall = wallScale(*l.wall, true, above_);
         if (distance > far3d::kSeen || !inSight(l.x, l.y, kWallReach) || hidden(l.x, l.y, kWallReach, assets_->meshes()[l.piece->mesh].hi[1])) {
             continue;
         }
-        const std::uint32_t mesh = distance > kCheap && l.piece->farMesh != AssetPack::kNone && store_->ready(l.piece->farMesh) ? l.piece->farMesh : l.piece->mesh;
+        const std::uint32_t mesh = l.piece->mesh;
         if (!store_->ready(mesh)) {
             continue;
         }

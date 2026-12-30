@@ -160,6 +160,8 @@ public:
     struct Thing {
         std::string name;
         std::uint8_t flags = 0;
+        bool wallLight = false; ///< a torch or sconce on a wall
+        bool barrel = false;    ///< a barrel standing upright
         std::vector<Variant> variants;
         /// The variant for a picture (`Any` for the still), or null: its own, its group's any, the thing's any.
         const Variant* find(Picture picture, std::uint8_t group, std::int16_t frame) const;

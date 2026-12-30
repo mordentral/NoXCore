@@ -31,8 +31,14 @@ constexpr float kFaces = 0.2f;  // the outer one's outside is what counts: it fa
 constexpr float kMostPoses = 0.75f;
 constexpr float kRimIn = 1.5f;  // nothing is left out nearer than this to what isn't covered,
 constexpr float kRimOut = 0.3f; // what comes through sooner
+constexpr float kNeckIn = 3;    // (round the neck of a breastplate)
+constexpr float kHemUp = 2.5f;  // above a breastplate's lower edge the shirt ends (the legwear goes up higher)
+constexpr float kArm = 0.25f;   // what hangs by more than this on the arms is a sleeve
 constexpr float kSpot = 2;      // a bare place with this much round it covered to
 constexpr float kSpotShare = 0.7f; // this share is covered too
+constexpr float kLoose = 1;     // what's under something cut steeper than this shows further down inside it (a boot's wide top)
+constexpr float kHole = 6;      // a hole smaller than this isn't left out,
+constexpr float kShard = 2;     // and a shard smaller than this goes with what's left out round it
 
 /// Things in boxes of one size, by where they are.
 class Boxes {
@@ -239,6 +245,54 @@ private:
     std::uint32_t asked_ = 0;
 };
 
+/// What's left out of a layer (1 a triangle) without its small holes and shards.
+void evenOut(const Skin& skin, std::vector<std::uint8_t>& out)
+{
+    // One place has several points where the picture has a seam.
+    std::vector<std::uint32_t> order(skin.at.size()), place(skin.at.size());
+    std::iota(order.begin(), order.end(), 0u);
+    std::ranges::sort(order, {}, [&](std::uint32_t i) { return skin.at[i]; });
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        place[order[i]] = i > 0 && skin.at[order[i]] == skin.at[order[i - 1]] ? place[order[i - 1]] : order[i];
+    }
+    for (const auto& [what, least] : {std::pair<std::uint8_t, float>{std::uint8_t{1}, kHole}, std::pair<std::uint8_t, float>{std::uint8_t{0}, kShard}}) {
+        std::vector<std::uint32_t> to(place.size());
+        std::iota(to.begin(), to.end(), 0u);
+        const auto root = [&](std::uint32_t i) {
+            while (to[i] != i) {
+                i = to[i] = to[to[i]];
+            }
+            return i;
+        };
+        std::vector<std::uint8_t> beside(place.size()); // (a small piece by itself, a button, is no shard)
+        for (std::size_t t = 0; t < out.size(); ++t) {
+            const std::uint32_t a = place[skin.triangles[t * 3]], b = place[skin.triangles[t * 3 + 1]], c = place[skin.triangles[t * 3 + 2]];
+            if (out[t] == what) {
+                to[root(b)] = root(a);
+                to[root(c)] = root(a);
+            } else {
+                beside[a] = beside[b] = beside[c] = 1;
+            }
+        }
+        std::vector<float> size(place.size());
+        std::vector<std::uint8_t> edged(place.size());
+        for (std::size_t t = 0; t < out.size(); ++t) {
+            if (out[t] == what) {
+                const std::uint32_t a = skin.triangles[t * 3], b = skin.triangles[t * 3 + 1], c = skin.triangles[t * 3 + 2], r = root(place[a]);
+                const Point n = cross(minus(skin.at[b], skin.at[a]), minus(skin.at[c], skin.at[a]));
+                size[r] += std::sqrt(dot(n, n)) / 2;
+                edged[r] |= beside[place[a]] | beside[place[b]] | beside[place[c]];
+            }
+        }
+        for (std::size_t t = 0; t < out.size(); ++t) {
+            const std::uint32_t r = root(place[skin.triangles[t * 3]]);
+            if (out[t] == what && edged[r] && size[r] < least) {
+                out[t] = what ? 0 : 1;
+            }
+        }
+    }
+}
+
 } // namespace
 
 Kind kindOf(std::string_view n)
@@ -251,6 +305,9 @@ Kind kindOf(std::string_view n)
     }
     if (n == "CHAIN_LEGGINGS") {
         return Kind::LongLeggings;
+    }
+    if (n == "PLATE_LEGGINGS") {
+        return Kind::PlateLeggings;
     }
     if (n.ends_with("_LEGGINGS")) {
         return Kind::Leggings;
@@ -301,7 +358,7 @@ float dress(std::span<Item> items)
             i.drawn = i.drawn && i.kind != kind;
         }
     };
-    const bool leggings = any(Kind::Leggings, Kind::LongLeggings), body = any(Kind::Tunic, Kind::Breastplate, Kind::Robe);
+    const bool leggings = any(Kind::Leggings, Kind::LongLeggings, Kind::PlateLeggings), body = any(Kind::Tunic, Kind::Breastplate, Kind::Robe);
     if (leggings && any(Kind::Boots, Kind::LongLeggings)) {
         leave(Kind::Trousers); // (the shins covered too: nothing of them is seen but what comes through)
     }
@@ -323,7 +380,7 @@ float dress(std::span<Item> items)
     float legs = 0, shirt = 0, clothes = 0, skin = 0;
     bool shirted = false, collar = false;
     for (Item& i : items) {
-        if (i.kind == Kind::Leggings || i.kind == Kind::LongLeggings) {
+        if (i.kind == Kind::Leggings || i.kind == Kind::LongLeggings || i.kind == Kind::PlateLeggings) {
             i.pull = i.pull == 0 ? kLeggingsPull : i.pull;
             legs = std::max(legs, i.pull);
         } else if (i.kind == Kind::Trousers && leggings) {
@@ -344,6 +401,12 @@ float dress(std::span<Item> items)
             collar = true;
         }
     }
+    // Boots over leather and chain leggings, as the game has them; the plate ones go over the boots.
+    if (any(Kind::Leggings, Kind::LongLeggings) && !any(Kind::Robe)) {
+        for (Item& i : items) {
+            i.pull = i.kind == Kind::Boots ? std::max(i.pull, legs + kOver) : i.pull;
+        }
+    }
     const float head = collar ? std::max(clothes - skin, 0.0f) : 0;
     const bool forward = collar && clothes >= kLeggingsPull; // (a shirt by itself isn't: the hood lies on it)
     const bool cloaked = any(Kind::Cloak), robed = any(Kind::Robe);
@@ -362,7 +425,7 @@ float dress(std::span<Item> items)
     return head;
 }
 
-bool onLegs(Kind kind) { return kind == Kind::Trousers || kind == Kind::Leggings || kind == Kind::LongLeggings; }
+bool onLegs(Kind kind) { return kind == Kind::Trousers || kind == Kind::Leggings || kind == Kind::LongLeggings || kind == Kind::PlateLeggings; }
 
 bool baresShins(std::string_view clip)
 {
@@ -395,7 +458,7 @@ float limbShare(std::string_view joint, bool breastplate)
 
 float cutUnder(Kind inner, Kind outer)
 {
-    constexpr float kHem = 0.8f, kSleeve = 0.4f;
+    constexpr float kHem = 0.8f, kSleeve = 0.4f, kCuff = 3;
     const bool shirt = outer == Kind::StreetShirt || outer == Kind::Shirt;
     if (outer == Kind::Robe && onLegs(inner)) {
         return kHem;
@@ -404,7 +467,8 @@ float cutUnder(Kind inner, Kind outer)
     case Kind::Trousers: return outer == Kind::Boots || shirt || outer == Kind::Tunic ? kHem : -1;
     // (Not under the breastplate: its lower edge stands off, and the leggings' skirt shows under it. Nor further back: the lining under that edge would show in their place.)
     case Kind::Leggings:
-    case Kind::LongLeggings: return shirt || outer == Kind::Tunic ? kHem : -1;
+    case Kind::LongLeggings: return outer == Kind::Boots ? kCuff : shirt || outer == Kind::Tunic ? kHem : -1;
+    case Kind::PlateLeggings: return shirt || outer == Kind::Tunic ? kHem : -1; // (over the boots)
     // (Nor under armbands: a wide sleeve hangs over them.)
     // (The street shirt isn't drawn under other clothes.)
     case Kind::StreetShirt: return outer == Kind::PlateArms ? kSleeve : -1;
@@ -424,7 +488,7 @@ std::vector<std::uint8_t> above(const Skin& inner, float height)
 }
 
 std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::span<const std::vector<Matrix>> poses, std::span<const Point> rest,
-                                  std::span<const int> parents, float slope)
+                                  std::span<const int> parents, float slope, const Plated* plated)
 {
     const std::size_t count = inner.at.size();
     std::vector<std::uint8_t> out(inner.triangles.size() / 3);
@@ -432,6 +496,19 @@ std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::spa
     const int need = std::max(static_cast<int>(std::ceil(static_cast<float>(poses.size()) * kMostPoses)), 1);
     std::vector<int> under(count), through(count);
     std::vector<float> off(count);
+    std::vector<std::uint8_t> sleeve(count), hem(count);
+    if (plated && !outer.at.empty()) {
+        const float edge = std::ranges::min(outer.at, {}, [](const Point& p) { return p[1]; })[1] + kHemUp;
+        for (std::size_t i = 0; i < count; ++i) {
+            float arm = 0;
+            for (std::size_t k = 0; k < 4; ++k) {
+                const std::size_t j = inner.joints[i][k];
+                arm += j < plated->arms.size() && plated->arms[j] ? inner.weights[i][k] : 0;
+            }
+            sleeve[i] = arm > kArm ? 1 : 0;
+            hem[i] = !sleeve[i] && inner.at[i][1] < edge ? 1 : 0;
+        }
+    }
     for (std::size_t n = 0; n < poses.size(); ++n) {
         Shell shell(outer, poses[n]);
         const int least = need - static_cast<int>(poses.size() - n); // (fewer than that by now: it won't be)
@@ -451,7 +528,7 @@ std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::spa
     std::vector<std::uint8_t> is(count);
     bool any = false;
     for (std::size_t i = 0; i < count; ++i) {
-        is[i] = under[i] >= need ? 1 : 0;
+        is[i] = (under[i] >= need || hem[i]) && !sleeve[i] ? 1 : 0;
         any = any || is[i];
     }
     if (!any) {
@@ -465,7 +542,7 @@ std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::spa
     places.done();
     std::vector<std::uint32_t> spots;
     for (std::uint32_t i = 0; i < count; ++i) {
-        if (is[i]) {
+        if (is[i] || sleeve[i]) {
             continue;
         }
         int all = 0, good = 0;
@@ -491,7 +568,11 @@ std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::spa
         if (!is[i]) {
             continue;
         }
-        const float rim = through[i] * 2 > under[i] ? kRimOut : std::max(kRimIn, off[i] * slope);
+        if (hem[i]) {
+            gone[i] = 1;
+            continue;
+        }
+        const float rim = plated ? kNeckIn : slope <= kLoose && through[i] * 2 > under[i] ? kRimOut : std::max(kRimIn, off[i] * slope);
         bool bare = false;
         places.around(inner.at[i], rim, [&](std::uint32_t k) {
             const Point d = minus(inner.at[k], inner.at[i]);
@@ -502,6 +583,7 @@ std::vector<std::uint8_t> covered(const Skin& inner, const Skin& outer, std::spa
     for (std::size_t t = 0; t < out.size(); ++t) {
         out[t] = gone[inner.triangles[t * 3]] & gone[inner.triangles[t * 3 + 1]] & gone[inner.triangles[t * 3 + 2]];
     }
+    evenOut(inner, out);
     return out;
 }
 
@@ -540,6 +622,7 @@ std::unique_ptr<WornCuts> WornCuts::create(AssetPack& pack)
         const auto& m = j.inverse;
         out->rest_.push_back({-(m[0] * m[3] + m[4] * m[7] + m[8] * m[11]), -(m[1] * m[3] + m[5] * m[7] + m[9] * m[11]), -(m[2] * m[3] + m[6] * m[7] + m[10] * m[11])});
         out->parents_.push_back(j.parent);
+        out->arms_.push_back(worn::limbShare(j.name, false) > 0 ? 1 : 0);
         if (j.name == "shin.L") {
             knee = out->rest_.back()[1];
         } else if (j.name == "foot.L") {
@@ -646,8 +729,11 @@ void WornCuts::sort(std::uint32_t geometry, std::span<const std::uint8_t> vertic
                 continue;
             }
             // (A robe's skirt is over the legs down to the knees, however they stand; under that they're seen in a jump.)
-            const bool robed = worn::kindOf(figure_->layers[layer.outer[o]].name) == worn::Kind::Robe;
-            const auto cut = robed ? worn::above(inner, shins_) : worn::covered(inner, skinOf(other, outerVertices, outerIndices), poses_, rest_, parents_, layer.slopes[o]);
+            const worn::Kind over = worn::kindOf(figure_->layers[layer.outer[o]].name);
+            const bool robed = over == worn::Kind::Robe;
+            const worn::Plated plated{arms_};
+            const auto cut = robed ? worn::above(inner, shins_) : worn::covered(inner, skinOf(other, outerVertices, outerIndices), poses_, rest_, parents_, layer.slopes[o],
+                                                                                      over == worn::Kind::Breastplate ? &plated : nullptr);
             for (std::size_t t = 0; t < triangles; ++t) {
                 under[t] |= cut[t] ? 1u << o : 0;
             }
