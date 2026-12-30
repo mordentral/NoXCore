@@ -352,13 +352,17 @@ struct Skill {
     bool useAbilities = true;
     int abilityChance = 60;      ///< percent: when an ability fits, how likely it's used that moment
     int dodgeChance = 60;        ///< percent: a blow or a charge seen coming is stepped out of
+    /// Percent: a missile coming is turned with the shield or greatsword, and only one that has been in sight for
+    /// guardFrames.
+    int guardChance = 100;
+    int guardFrames = 0;
     int slowdown = 0;            ///< frames added between its blows and casts
     /// Goes easy on someone who's having a hard time against the bots (BotView::struggling):
     /// fights them as gently(). Easy bots only.
     bool gentle = false;
 
-    /// This skill eased off: slower to react and to strike, worse aim, fewer abilities and
-    /// dodges.
+    /// This skill eased off: slower to react and to strike, worse aim, fewer abilities, dodges
+    /// and missiles turned.
     Skill gently() const;
 
     static Skill easy();

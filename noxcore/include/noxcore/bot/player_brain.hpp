@@ -219,6 +219,8 @@ protected:
         float vx = 0; ///< units a frame
         float vy = 0;
         bool measured = false; ///< a velocity has been seen
+        std::uint32_t since = 0; ///< the frame it was first seen in
+        std::optional<bool> guard; ///< a missile's: whether we'll turn it (Skill::guardChance, drawn once)
     };
     static void follow(std::map<std::uint16_t, Track>& tracks, std::uint16_t netCode, float x, float y, std::uint32_t frame);
     /// Where the enemy will be in `frames` frames, if they keep going.

@@ -89,6 +89,17 @@ bool WarriorBrain::block(const BotView& view, BotBody& body)
     if (!m) {
         return false;
     }
+    // One seen too late, or not turned this time: it's fought on through.
+    Track& seen = missiles_.at(m->netCode);
+    if (view.frame - seen.since < static_cast<std::uint32_t>(skill_.guardFrames)) {
+        return false;
+    }
+    if (!seen.guard) {
+        seen.guard = skill_.guardChance >= 100 || chance(skill_.guardChance);
+    }
+    if (!*seen.guard) {
+        return false;
+    }
     // Frames until it reaches us: the block is held until 4 frames past that, at most 20.
     const auto& t = missiles_.at(m->netCode);
     const float speed2 = t.vx * t.vx + t.vy * t.vy;

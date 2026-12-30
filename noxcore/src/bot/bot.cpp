@@ -170,7 +170,7 @@ bool isStrike(std::uint8_t anim)
     return (anim >= 23 && anim <= 29) || anim == 32 || anim == 35 || anim == 37 || anim == 39;
 }
 
-// Easy: slow to react, poor aim, few abilities and dodges; goes easy on strugglers.
+// Easy: slow to react, poor aim, few abilities and dodges, and few missiles turned, none shot from close by; goes easy on strugglers.
 Skill Skill::easy()
 {
     Skill s;
@@ -180,6 +180,8 @@ Skill Skill::easy()
     s.retreatHealth = 0.25f;
     s.abilityChance = 20;
     s.dodgeChance = 15;
+    s.guardChance = 25;
+    s.guardFrames = 15;
     s.gentle = true;
     return s;
 }
@@ -193,14 +195,18 @@ Skill Skill::gently() const
     s.shotError += 4;
     s.abilityChance /= 2;
     s.dodgeChance /= 2;
+    s.guardChance /= 2;
     s.slowdown += 15;
     return s;
 }
 
-// Normal: the Skill defaults.
+// Normal: the Skill defaults, but it misses some of the missiles it could turn.
 Skill Skill::normal()
 {
-    return Skill{};
+    Skill s;
+    s.guardChance = 60;
+    s.guardFrames = 7;
+    return s;
 }
 
 // Hard: quick, accurate, abilities and dodges nearly always.

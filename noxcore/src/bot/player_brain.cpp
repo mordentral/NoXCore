@@ -104,7 +104,7 @@ void PlayerBrain::follow(std::map<std::uint16_t, Track>& tracks, std::uint16_t n
                          std::uint32_t frame)
 {
     // A first sighting starts a track with no velocity yet.
-    auto [it, fresh] = tracks.try_emplace(netCode, Track{x, y, frame, 0, 0, false});
+    auto [it, fresh] = tracks.try_emplace(netCode, Track{x, y, frame, 0, 0, false, frame, std::nullopt});
     Track& t = it->second;
     if (fresh || frame <= t.frame) {
         return;
@@ -114,6 +114,8 @@ void PlayerBrain::follow(std::map<std::uint16_t, Track>& tracks, std::uint16_t n
         t.vx = 0;
         t.vy = 0; // seen again after a while: start over
         t.measured = false;
+        t.since = frame;
+        t.guard.reset();
     } else if (!t.measured) {
         t.vx = (x - t.x) / dt; // the first step as it is
         t.vy = (y - t.y) / dt;
