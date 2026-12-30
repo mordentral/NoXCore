@@ -2751,3 +2751,11 @@ The engine's logic is the exe's; these are where the output differs.
   before it (client level 20 and below), are sent nothing.
 - **Revert:** leave out `statsFrame` and `sendStatsTo` in `GameHost`; without the numbers there is no such page. For the
   original board at a match's end alone: `RankPages::matchOver` without its `stats`.
+
+### VD-101: The copper sword a warrior starts the campaign with is copper at once
+- **What differs:** the sword in hand, in the 2D and 3D views and on the inventory's figure, has its copper blade from
+  the start. In the original it is plain steel there until it is put away and taken out again, while its picture in the
+  inventory is copper all along.
+- **Why:** the original's client loses the sword's material when it dresses the player (OB-171).
+- **No change to the game:** the sword is the same one, and nothing else is told or sent.
+- **Revert:** `client::World::resetOutfit` with `{material1, 0xFF, 0xFF, 0xFF}`.

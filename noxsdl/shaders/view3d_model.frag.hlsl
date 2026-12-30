@@ -16,7 +16,7 @@ cbuffer Params : register(b0, space3)
     float4 u_eye;    // x, y, height; w: the fog's end
     float4 u_light;  // the light texture's corner, its side in texels; w: the fog's length
     float4 u_sides;  // x: 1 seen from both sides (its normals turned to the eye), y: 1 blended over what's behind it, 2 a solid part of what fades; zw: the way the view looks
-    float4 u_sky;    // the sky's colour at the top (the fog's is its horizon); w: 1 lava
+    float4 u_sky;    // the sky's colour at the top (the fog's is its horizon); w: 1 lava; under 0: a stone wall's picture that goes on from wall to wall, less one over how wide it is
     float4 u_drift;  // the lava's layers
     float4 u_more;   // x: its pictures a unit, y: how strongly it shines, zw: the third layer
 };
@@ -67,7 +67,13 @@ struct PSOutput {
 
 PSOutput main(PSInput input)
 {
-    float4 c = u_texture.Sample(u_sampler, input.uv);
+    // (Walls stand along the map's two diagonals: root two times x is how far along one is, either way, round corners too. What
+    // of its stones is turned to x is seen by y instead, and what lies flat, a wall's top, from above.)
+    const float3 turned = abs(input.normal);
+    const float2 sheet = turned.z > 0.8 * length(turned) ? input.world.xy : float2(input.world.x * 1.41421356, -input.world.z);
+    float4 c = u_texture.Sample(u_sampler, u_sky.w < 0.0 ? sheet * -u_sky.w : input.uv);
+    const float4 aside = u_texture.Sample(u_sampler, u_sky.w < 0.0 ? float2(input.world.y * 1.41421356, -input.world.z) * -u_sky.w : input.uv);
+    c = u_sky.w < 0.0 && turned.z <= 0.8 * length(turned) ? lerp(c, aside, smoothstep(0.86, 0.96, turned.x / max(length(turned.xy), 1e-4))) : c;
     if (c.a < u_fog.w || input.world.x < input.columns.x || input.world.x >= input.columns.y) {
         discard;
     }

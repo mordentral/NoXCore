@@ -552,7 +552,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             if (layer < 0) {
                 continue; // (none in the pack)
             }
-            wornNow_.push_back({layer, &w.materials, w.source == LayerSource::Armor && w.bit >= kHeadBit && w.bit <= kHeadEnd});
+            wornNow_.push_back({layer, &w.materials, w.source == LayerSource::Armor && w.bit >= kHeadBit && w.bit <= kHeadEnd, w.source == LayerSource::Weapon});
         }
     }
     // What isn't drawn under something else, and which counts as nearer (view3d_worn.hpp).
@@ -608,6 +608,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         piece.power = l.power;
         piece.tint = l.tint;
         piece.gear = !note.creature;
+        piece.polish = w.weapon ? 1 - above_ : 0;
         piece.dyes = dyesOf(*w.materials);
         if (w.layer == 0) {
             piece.parts = piece.castParts = ~hidden;

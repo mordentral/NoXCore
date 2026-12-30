@@ -34,6 +34,7 @@ public:
         float pull = 0, highlight = 0, power = 1;
         std::array<float, 3> tint{1, 1, 1}; ///< the highlight's own colour
         bool gear = true; ///< a thing worn or lying about (its metal shines less than a creature's)
+        float polish = 0;  ///< how much its metal mirrors what's round it: a weapon's, seen from the ground
         std::array<std::array<std::uint8_t, 3>, 8> dyes{};
         bool seen = true;  ///< in the view (else only in the shadow)
         std::uint64_t castParts = ~std::uint64_t{0};

@@ -1981,7 +1981,7 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
   server's outfit table).
 - **Effect:** a client's picture of a solo warrior's starting sword has its material in its
   quality's place and no material, till an equip report replaces it.
-- **Ours:** client::World::resetOutfit writes the same {Material1, 0xFF, 0xFF, 0xFF}.
+- **Ours:** fixed (VD-101): client::World::resetOutfit writes both, each in its place.
 
 ### OB-172: The Advanced window's weapon and armour boxes: bits counted, not lines
 - **Where:** objlst.wnd's checkboxes: box k shows bit (first line shown + k), stepping past bits

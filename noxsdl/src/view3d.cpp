@@ -42,7 +42,6 @@ constexpr float kWallThickness = 6;
 constexpr float kLayerNudge = 3e-4f;
 constexpr float kOwnHead = 12;         // nearer than this on the way, we're seen as in our own eyes
 constexpr float kFromAbove = 400000;   // the view from above: its eye this far south and up (View3D::top_)
-constexpr float kHalfFov = 0.7853982f; // 90 degrees across
 constexpr float kMouseTurn = 0.0035f;  // radians per mouse unit (noxsdl scales the raw counts to game pixels)
 constexpr float kMaxPitch = 1.1f;
 constexpr float kWalkSpeed = 320;      // the viewer's free flight, units a second
@@ -4063,8 +4062,18 @@ void View3D::draw(const Frame& f)
         }
     }
     // A ride: a teleport with us well above the floor or below it the frame before (Ride).
-    if (f.self && moved >= 50 && std::fabs(lastSelfZ_) >= kRideHeight && top_ == 0) {
-        startRide(f, lastX, lastY, lastZ, lastSelfZ_ > 0);
+    // Our height and our place are told apart, and the height's jump (from above one floor to below the next) can be shown
+    // first: the ride is by the height before it.
+    constexpr float kHeightJump = 30;
+    constexpr double kApart = 10; // (game frames)
+    if (f.self && moved < 50 && std::fabs(selfZ - lastSelfZ_) >= kHeightJump) {
+        early_ = {lastSelfZ_, lastZ, f.time};
+    }
+    const bool early = f.time >= early_.at && f.time - early_.at < kApart;
+    const float leftZ = early ? early_.height : lastSelfZ_;
+    if (f.self && moved >= 50 && std::fabs(leftZ) >= kRideHeight && top_ == 0) {
+        startRide(f, lastX, lastY, early ? early_.eye : lastZ, leftZ > 0);
+        early_.at = -kApart;
     }
     lastSelfZ_ = selfZ;
     if (ride_ && (top_ > 0 || f.time < ride_->start || f.time - ride_->start >= kRideFrames)) {
@@ -4145,7 +4154,7 @@ void View3D::drawEye(const Frame& f)
     sin_ = std::sin(yaw);
     camX_ = camX();
     camY_ = camY();
-    focal_ = swoop::focal(above_, top_, static_cast<float>(viewW_) / 2 / std::tan(kHalfFov),
+    focal_ = swoop::focal(above_, top_, static_cast<float>(viewW_) / 2 / std::tan(static_cast<float>(fieldOfView_) * kPi / 360),
                           static_cast<float>(viewW_) / (seenRight_ - seenLeft_));
     centreX_ = static_cast<float>(viewW_) / 2;
     horizon_ = static_cast<float>(viewH_) / 2 + swoop::look(top_, std::tan(pitch_)) * focal_;

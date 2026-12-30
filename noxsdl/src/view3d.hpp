@@ -124,6 +124,9 @@ public:
         fromAbove_ = on;
     }
     bool fromAbove() const { return fromAbove_; }
+    /// How wide it sees, degrees across (Options' 3D View; noxcore.cfg FieldOfView).
+    void setFieldOfView(int degrees) { fieldOfView_ = degrees; }
+    int fieldOfView() const { return fieldOfView_; }
     /// Which of the two this frame is seen as: 1 from above, 0 in first person.
     float above() const { return above_; }
     /// What's over the world on the screen goes where the 2D view has it (not on the way to first person or back).
@@ -832,6 +835,7 @@ private:
 
     bool enabled_ = false;
     bool fromAbove_ = false; ///< setFromAbove's
+    int fieldOfView_ = 90;   ///< setFieldOfView's
     bool inWorld_ = false;
     bool windowWantsMouse_ = false;
     bool altHeld_ = false;
@@ -1083,6 +1087,7 @@ private:
         int layer;
         const SpriteCache::Materials* materials;
         bool head;
+        bool weapon = false;
     };
     /// One's from frame to frame.
     struct PersonState {
@@ -1226,6 +1231,11 @@ private:
     SDL_Texture* rideTarget_ = nullptr;   ///< the old place's view, the view's size
     std::unique_ptr<LightMap> rideLight_; ///< the old place's light (the map's lights there, the grid's)
     float lastSelfZ_ = 0;                 ///< our height last frame
+    /// A height that jumped with our place still the old one: what it and the eye's were before, and when.
+    struct EarlyHeight {
+        float height = 0, eye = 0;
+        double at = -1e9;
+    } early_;
     /// NOXSDL_VIEW3D_DEBUG: draw()'s time, outside rides and in them (ms, frames), logged.
     double drawMs_ = 0, rideDrawMs_ = 0;
     int drawFrames_ = 0, rideDrawFrames_ = 0;

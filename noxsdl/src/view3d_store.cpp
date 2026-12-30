@@ -1390,7 +1390,7 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
             glow = s->glow;
             const bool none = texture == AssetPack::kNone;
             const SDL_GPUTextureSamplerBinding samplers[4] = {
-                {none ? white_ : textures_[texture].texture, !none && pack_.textures()[texture].nearest ? nearest_ : smooth_},
+                {none ? white_ : textures_[texture].texture, (s->flags & AssetPack::Sheet) ? repeated_ : !none && pack_.textures()[texture].nearest ? nearest_ : smooth_},
                 {lightTexture_, lightSampler_},
                 {glow == AssetPack::kNone ? black_ : textures_[glow].texture, smooth_},
                 {molten, repeated_}};
@@ -1402,7 +1402,7 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
                                   view_.eyeX, view_.eyeY, view_.eyeZ, view_.fogEnd,
                                   static_cast<float>(kMapLeft), 0, static_cast<float>(kMapSide), view_.fogLength,
                                   both ? 1.0f : 0.0f, blended ? 1.0f : fading ? 2.0f : 0.0f, view_.cos, view_.sin,
-                                  sky_.r, sky_.g, sky_.b, (s->flags & AssetPack::Molten) ? 1.0f : 0.0f,
+                                  sky_.r, sky_.g, sky_.b, (s->flags & AssetPack::Molten) ? 1.0f : (s->flags & AssetPack::Sheet) ? -1 / AssetPack::kSheetUnits : 0.0f,
                                   drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3]};
         SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         SDL_DrawGPUIndexedPrimitives(pass, s->count, c.count, s->first, static_cast<Sint32>(s->vertex), c.first);

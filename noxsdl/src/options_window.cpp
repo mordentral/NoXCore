@@ -92,6 +92,8 @@ constexpr std::int32_t kMouseLabel = 2920, kMouseSlider = 2921;
 constexpr std::int32_t kAmbientLabel = 2926, kAmbientSlider = 2927;
 // Shadows: the same (Extras::shadowDarkness, percent)
 constexpr std::int32_t kShadowLabel = 2928, kShadowSlider = 2929;
+// Field of View: the same (Extras::fieldOfView, degrees), for the 3D view
+constexpr std::int32_t kFovLabel = 2946, kFovSlider = 2947;
 constexpr nox::gui::Color kSliderTrack{150, 110, 40};
 // (noxcpp) Interface Size and Text Size (the More page): the same, each its label and slider
 // (Extras::interfaceSize, ::textSize, percent: accessibility.hpp)
@@ -154,7 +156,7 @@ constexpr std::array<LookSwitch, 5> kLooks{{
 /// page: its 14 rows reach the panel's foot, the Weather Effects list opening over the sliders.
 int pageOf(std::int32_t id)
 {
-    if (id == kLightLabel || id == kLightBox || id == kBloom || id == kAutoAmbient || id == kAmbientLabel || id == kShadowLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
+    if (id == kLightLabel || id == kLightBox || id == kBloom || id == kAutoAmbient || id == kAmbientLabel || id == kShadowLabel || id == kFovLabel || std::ranges::find(kLooks, id, &LookSwitch::id) != kLooks.end()) {
         return 2;
     }
     return id == 2012 || id == 2016 || id == kAdvancedTemplate || id == kFrameRate || id == kHdSpellFx || id == kExactMaths ||
@@ -266,6 +268,12 @@ std::string_view extraTooltip(std::int32_t id)
                       "How dark Dynamic Shadows are: from none to nearly black.\n"
                       "Darker: people and things in a shadow are harder to see.\n"
                       "- Greyed without Dynamic Shadows.");
+    case kFovLabel:
+    case kFovSlider:
+        return NOX_TR("options.tip.field_of_view",
+                      "How wide the 3D view sees, in degrees.\n"
+                      "Wider: more of what's beside you, but it all looks smaller.\n"
+                      "- Only with the 3D view on.");
     case kAutoAmbient:
         return NOX_TR("options.tip.auto_ambient",
                       "Darkens bright places, most where there are lamps and\n"
@@ -627,6 +635,18 @@ void OptionsWindow::setLightTexts()
         if (gui::Window* w = advanced_ ? advanced_->find(label) : nullptr) {
             w->text = nox::l10n::format(text, {{"percent", std::to_string(percent)}});
         }
+    }
+}
+
+void OptionsWindow::setFovText()
+{
+    setExtraEnabled(kFovLabel, extras_.view3d);
+    setExtraEnabled(kFovSlider, extras_.view3d);
+    if (gui::Window* w = advanced_ ? advanced_->find(kFovSlider) : nullptr) {
+        w->enabledColor = extras_.view3d ? kSliderTrack : nox::gui::Color{70, 70, 70};
+    }
+    if (gui::Window* w = advanced_ ? advanced_->find(kFovLabel) : nullptr) {
+        w->text = nox::l10n::format(NOX_TR("options.field_of_view", "3D View {degrees}\u00B0"), {{"degrees", std::to_string(extras_.fieldOfView)}});
     }
 }
 
@@ -1088,6 +1108,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             addSwitch(l.id);
         }
         addSwitch(kBloom);
+        placeSlider(kFovLabel, kFovSlider, kFovMin, kFovMax);
         // Lighting, Art, Smoothing and Display: the game has no combo box, so a label, a button showing the
         // choice and the choices as buttons under it while it's open, in the panel's colours.
         // (The choices go first in the panel: its first child is on top, drawn last, so an open
@@ -1160,7 +1181,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // alike, whatever their lengths: none falls to the small font by its length while the one
     // beside it stays large.)
     for (const std::int32_t id :
-         {kLightLabel, kAmbientLabel, kShadowLabel, kArtLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kInterfaceLabel, kTextLabel}) {
+         {kLightLabel, kAmbientLabel, kShadowLabel, kArtLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kFovLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true;
             w->largeFont = false;
@@ -1272,6 +1293,10 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     if (gui::Window* sl = advanced_->find(kShadowSlider)) {
         sl->sliderValue = extras_.shadowDarkness;
     }
+    if (gui::Window* sl = advanced_->find(kFovSlider)) {
+        sl->sliderValue = extras_.fieldOfView;
+    }
+    setFovText();
     setLightTexts();
     setLooksUsable();
     if (gui::Window* sl = advanced_->find(kInterfaceSlider)) {
@@ -1440,6 +1465,18 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
         if (percent != to) {
             to = percent;
             setLightTexts();
+            if (callbacks_.onExtras) {
+                callbacks_.onExtras(extras_);
+            }
+        }
+        return true;
+    }
+    if (message == gui::SliderChanged && from.id == kFovSlider) {
+        const int degrees = a11y::stepped(from.sliderValue, kFovMin, kFovMax, kFovStep);
+        from.sliderValue = degrees;
+        if (degrees != extras_.fieldOfView) {
+            extras_.fieldOfView = degrees;
+            setFovText();
             if (callbacks_.onExtras) {
                 callbacks_.onExtras(extras_);
             }

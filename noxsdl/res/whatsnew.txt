@@ -2,7 +2,7 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-30-2
+build = 2026-12-30-3
 
 [en]
 title = NoX Core 1.1
@@ -10,8 +10,8 @@ title = NoX Core 1.1
 - New 3D models for creatures, people, weapons and armor, with far less clipping
 - The HD animations are redone from the same new models
 - The quiver now shows on your back
-- The 3D view uses much less memory and loads faster
-- You can set a key to switch the 3D view on and off (Options, Input Config)
+- 3D view: new rock on cave, mine and rubble walls, weapons that shine, mana crystals that glow, and it uses much less memory
+- 3D view: choose how wide it sees (Options, Lighting page) and a key to switch it on and off (Input Config)
 
 [ru]
 title = NoX Core 1.1
@@ -19,8 +19,8 @@ title = NoX Core 1.1
 - Новые 3D-модели существ, людей, оружия и доспехов, которые гораздо меньше проходят друг сквозь друга
 - HD-анимации сделаны заново по этим же моделям
 - Колчан теперь виден на спине
-- 3D-вид занимает намного меньше памяти и загружается быстрее
-- Можно назначить клавишу, которая включает и выключает 3D-вид (Параметры, Настройка управления)
+- 3D-вид: новый камень на стенах пещер, шахт и из булыжника, блестящее оружие, светящиеся кристаллы маны, намного меньше памяти
+- 3D-вид: можно выбрать ширину обзора (Параметры, страница «Свет») и клавишу включения (Настройка управления)
 
 [ko]
 title = NoX Core 1.1
@@ -28,8 +28,8 @@ title = NoX Core 1.1
 - 몬스터, 사람, 무기, 갑옷의 새 3D 모델: 서로 뚫고 나오는 부분이 훨씬 줄었습니다
 - HD 애니메이션을 같은 새 모델로 다시 만들었습니다
 - 이제 화살통이 등에 보입니다
-- 3D 시점이 메모리를 훨씬 적게 쓰고 더 빨리 불러옵니다
-- 3D 시점을 켜고 끄는 키를 지정할 수 있습니다 (옵션, 입력 설정)
+- 3D 시점: 동굴, 광산, 돌무더기 벽의 새 바위, 빛나는 무기, 빛을 내는 마나 수정, 훨씬 줄어든 메모리 사용
+- 3D 시점: 시야각(옵션의 조명 페이지)과 켜고 끄는 키(입력 설정)를 정할 수 있습니다
 
 [zh]
 title = NoX Core 1.1
@@ -37,5 +37,5 @@ title = NoX Core 1.1
 - 生物、人物、武器和盔甲的全新 3D 模型，互相穿插的情况大大减少
 - HD 动画用同样的新模型重新制作
 - 箭袋现在会显示在背上
-- 3D 视角占用的内存少了很多，加载也更快
-- 可以设置一个按键来开关 3D 视角（选项，输入设置）
+- 3D 视角：洞穴、矿洞和碎石墙换上了新的岩石，武器会反光，魔力水晶会发光，占用内存少了很多
+- 3D 视角：可以调整视野宽度（选项的光照页），也可以设置开关按键（输入设置）

@@ -19,7 +19,7 @@ cbuffer Worn : register(b2, space3)
     float4 u_dyes[8]; // by the zone picture's byte
     float4 u_look;    // x: alpha, yzw: its light instead of the map's (under 0: the map's)
     float4 u_shine;   // the highlight's strength and power; z: 1 all of it in one colour (the first dye); w: 1 what's under the floor not drawn
-    float4 u_tint;    // the highlight's own colour; w: 1 gear, its metal a little dull
+    float4 u_tint;    // the highlight's own colour; w: 1 gear, its metal a little dull; up to 2 a weapon's, polished
 };
 
 Texture2D u_texture : register(t0, space2);
@@ -103,8 +103,19 @@ PSOutput main(PSInput input)
     const float about = mirrors * lerp(0.68, 1.0, saturate(0.5 - 0.5 * reflect(view, n).z));
     // (Metal that's lit fully, and its highlight, a little dull, as the game's own figures are.)
     const float lit = 0.35 + 0.89 * saturate(dot(n, way) + 0.09);
-    c *= max(lerp(lit, min(lit, 1.0 + (lit - 1.0) * 0.6), mirrors * u_tint.w), about);
-    c += lerp(1.0, 0.78, mirrors * u_tint.w) * u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
+    const float polished = mirrors * saturate(u_tint.w - 1.0), dull = mirrors * saturate(u_tint.w) - polished;
+    float shade = max(lerp(lit, min(lit, 1.0 + (lit - 1.0) * 0.6), dull), about);
+    if (polished > 0.0) {
+        // (A weapon's metal: the ground dark, the horizon bright and a wide light in it, so a flat blade isn't all one
+        // shade: what it mirrors changes along it, and as it moves.)
+        const float3 seen = reflect(-view, n);
+        const float round = lerp(0.4, 1.1, smoothstep(-0.6, 0.35, seen.z)) + 0.8 * exp(-14.0 * seen.z * seen.z);
+        const float wide = pow(saturate(0.5 + 0.5 * dot(seen, normalize(way))), 6.0);
+        const float edge = pow(1.0 - saturate(dot(n, view)), 4.0);
+        shade = lerp(shade, round + 1.9 * wide + 0.5 * edge, polished);
+    }
+    c *= shade;
+    c += lerp(1.0, 0.78, dull) * u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
     c *= bent.b;
 
     const float3 out_ = normalize(input.normal + float3(0.0, 0.0, 1e-6));

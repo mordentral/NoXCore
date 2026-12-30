@@ -236,6 +236,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
         } else if (name == "MouseSpeed") {
             e.mouseSpeed = std::clamp(std::atoi(line.c_str() + eq + 1), OptionsWindow::kMouseSpeedMin,
                                       OptionsWindow::kMouseSpeedMax);
+        } else if (name == "FieldOfView") {
+            e.fieldOfView = a11y::stepped(std::atoi(line.c_str() + eq + 1), OptionsWindow::kFovMin, OptionsWindow::kFovMax, OptionsWindow::kFovStep);
         } else if (name == "MouseSpeed3D") {
             e.mouseSpeed3D = std::clamp(std::atoi(line.c_str() + eq + 1), OptionsWindow::kMouseSpeedMin,
                                         OptionsWindow::kMouseSpeedMax);
@@ -315,7 +317,7 @@ void saveExtras(App& app, const OptionsWindow::Extras& e)
         << "\nLightLooks = " << e.looks.text()
         << "\nSmoothEffects = " << e.smoothEffects << "\nHDSpellFX = " << e.hdSpellFx << "\nSmoothing = " << e.smoothing
         << "\nHDImages = " << e.hdImages << "\nHDAnimations = " << e.hdAnimations << "\nOriginalFonts = " << e.originalFonts << "\nGamma = " << e.gamma << "\nMouseAccel = " << e.mouseAccel
-        << "\nMouseSpeed = " << e.mouseSpeed << "\nMouseSpeed3D = " << e.mouseSpeed3D << "\nKillFeed = " << e.killFeed << "\nDisplay = " << e.display
+        << "\nMouseSpeed = " << e.mouseSpeed << "\nMouseSpeed3D = " << e.mouseSpeed3D << "\nFieldOfView = " << e.fieldOfView << "\nKillFeed = " << e.killFeed << "\nDisplay = " << e.display
         << "\nVSync = " << e.vsync << "\nServerUpdateRate = " << e.serverUpdateRate
         << "\nServerMapVote = " << e.serverMapVote << "\nExactMaths = " << e.exactMaths << "\nUpdateCheck = " << e.updateCheck << "\nRecordGames = " << e.recordGames << "\nPendingChanges = " << e.pendingView
         << "\nWeatherEffects = " << e.weather << "\nCharactersModeOnlyHost = " << e.charactersModeOnlyHost
@@ -404,6 +406,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.mouseAccel = app.mouseAccel;
     e.mouseSpeed = app.mouseSpeed;
     e.mouseSpeed3D = app.mouseSpeed3D;
+    e.fieldOfView = app.view3d.fieldOfView();
     e.view3d = app.view3d.enabled();
     e.killFeed = app.killFeed;
     e.display = app.display;
@@ -685,6 +688,7 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
         app.mouseSpeed = e.mouseSpeed;
         app.mouseMode = MouseMode::Unknown; // (applyMouse, next frame)
     }
+    app.view3d.setFieldOfView(e.fieldOfView);
     app.mouseSpeed3D = e.mouseSpeed3D; // (applyMouse picks it up while the 3D view looks)
     app.interpolator.setSmoothing(app.smoothMotion);
     app.interpolator.setScrolling(app.smoothScrolling);

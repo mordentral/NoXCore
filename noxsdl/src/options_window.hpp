@@ -154,6 +154,7 @@ public:
         int mouseSpeed = 100;      ///< Mouse: the cursor's speed, percent (kMouseSpeedMin-Max)
         int mouseSpeed3D = 100;    ///< the 3D view's mouse look speed, percent (the same range)
         bool view3d = false;       ///< the 3D view is on: the Mouse slider sets mouseSpeed3D
+        int fieldOfView = kFovDefault; ///< the 3D view's: how wide it sees, degrees across (kFovMin-Max, in steps of kFovStep)
         /// The speed the Mouse slider shows and sets.
         int& sliderSpeed() { return view3d ? mouseSpeed3D : mouseSpeed; }
         bool killFeed = true;      ///< Kill Feed: the game's kill feed at the top (off: the console only)
@@ -227,6 +228,7 @@ public:
     static constexpr int kMouseSpeedMin = 25, kMouseSpeedMax = 300;
     static constexpr int kAmbientMin = 20, kAmbientMax = 100, kAmbientStep = 5;
     static constexpr int kShadowStep = 5;
+    static constexpr int kFovMin = 45, kFovMax = 120, kFovStep = 5, kFovDefault = 90;
     /// Sound effects, speech and music on (the checkboxes; not kept in nox.cfg, whose volumes say
     /// whether each starts on).
     using SoundOn = std::array<bool, 3>;
@@ -314,6 +316,7 @@ private:
     /// Ambient Light's label, with how much ("Ambient Light 70%"), it and its slider greyed without dynamic shadows.
     void setLightTexts();
     /// The Lighting page's switches greyed without dynamic shadows.
+    void setFovText();
     void setLooksUsable();
     /// (noxcpp) Interface Size's and Text Size's labels, with their sizes ("Text x1.50").
     void setSizeTexts();

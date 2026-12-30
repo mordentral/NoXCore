@@ -323,7 +323,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
             worn[38] = p.mono ? 1.0f : 0.0f;
             worn[39] = p.sunk ? 1.0f : 0.0f;
             std::ranges::copy(piece.tint, worn + 40);
-            worn[43] = piece.gear ? 1.0f : 0.0f;
+            worn[43] = piece.gear ? 1.0f + piece.polish : 0.0f;
             SDL_PushGPUFragmentUniformData(cmd, 2, worn, sizeof(worn));
             const auto texture = [&](std::uint32_t id) { return store_.textures_[id].texture; };
             const SDL_GPUTextureSamplerBinding samplers[4] = {{texture(s.texture), store_.smooth_},

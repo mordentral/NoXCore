@@ -111,7 +111,8 @@ public:
         int parent = -1;
         float origin[3]{}; ///< from its parent's, in the model's space
     };
-    enum SubmeshFlags : std::uint8_t { CutOut = 1, TwoSided = 2, Blended = 4, Unlit = 8, Molten = 16 }; ///< (the last: lava)
+    enum SubmeshFlags : std::uint8_t { CutOut = 1, TwoSided = 2, Blended = 4, Unlit = 8, Molten = 16, Sheet = 32 }; ///< (Molten: lava; Sheet: a natural stone wall's, its picture going on from wall to wall: kSheetUnits)
+    static constexpr float kSheetUnits = 160; ///< a Sheet's picture is this wide and high in the world, and goes round
     struct Submesh {
         std::uint16_t node = 0;
         std::uint32_t texture = kNone;

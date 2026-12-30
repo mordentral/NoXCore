@@ -1869,10 +1869,8 @@ void World::resetOutfit(PlayerEntry& p, std::uint8_t itemMask)
                 weapon(0x100, none); // Sword (no mask test)
             }
         } else if (itemMask & 0x20) {
-            // Sword: the exe writes ArmorQuality1 and then Material1 into the same first byte
-            // (an original bug); the server's has both.
-            (void)armorQuality1;
-            weapon(0x100, {material1, 0xFF, 0xFF, 0xFF});
+            // Sword, of copper as the server's ((noxcpp) the original's client loses its material: VD-101).
+            weapon(0x100, {armorQuality1, material1, 0xFF, 0xFF});
         }
         break;
     case 2: // conjurer
