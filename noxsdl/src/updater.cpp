@@ -199,9 +199,11 @@ const up::Release* Updater::packOffer(Pack pack) const
         return nullptr; // (one downloaded already, waiting for the next start)
     }
     std::lock_guard lock(mutex_);
-    const up::Release* r = up::findRelease(releases_, pack == Pack::Images ? "hd" : "hdanim");
+    constexpr std::array<std::string_view, kPacks> kKinds{"hd", "hdanim", "models"};
+    const up::Release* r = up::findRelease(releases_, kKinds[static_cast<std::size_t>(pack)]);
     const std::optional<up::Version> have = up::packVersion(file);
-    return r && have && r->version > *have ? r : nullptr;
+    // (One made for a newer program waits till that's in: it's offered at the start after.)
+    return r && have && r->version > *have && !(r->needs.valid() && r->needs > location_.version) ? r : nullptr;
 }
 
 std::string Updater::error() const
@@ -487,9 +489,16 @@ void afterPack(App& app, Updater::Pack pack)
     }
 }
 
+/// The one of three texts that is the pack's.
+std::string ofPack(Updater::Pack pack, std::string images, std::string animations, std::string models)
+{
+    return pack == Updater::Pack::Images ? std::move(images) : pack == Updater::Pack::Animations ? std::move(animations) : std::move(models);
+}
+
 std::string packTitle(Updater::Pack pack)
 {
-    return pack == Updater::Pack::Images ? NOX_TR("update.title_hd", "HD Images") : NOX_TR("update.title_animations", "HD Animations");
+    return ofPack(pack, NOX_TR("update.title_hd", "HD Images"), NOX_TR("update.title_animations", "HD Animations"),
+                  NOX_TR("update.title_models", "3D Models"));
 }
 
 void offerPack(App& app, Updater::Pack pack)
@@ -501,9 +510,9 @@ void offerPack(App& app, Updater::Pack pack)
     }
     app.updateGateState.step = UpdateGateState::Step::Asking;
     const std::string text = nox::l10n::format(
-        pack == Updater::Pack::Images
-            ? NOX_TR("update.hd", "New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.")
-            : NOX_TR("update.animations", "New HD animations are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start."),
+        ofPack(pack, NOX_TR("update.hd", "New HD images are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start."),
+               NOX_TR("update.animations", "New HD animations are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start."),
+               NOX_TR("update.models", "New 3D models are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.")),
         {{"new", up::versionText(r->version)}, {"size", std::to_string((r->size + 512 * 1024) / (1024 * 1024))}});
     const std::string name = r->name;
     app.menus->updaterDialog(packTitle(pack), text, 8 | 0x10,
@@ -600,9 +609,9 @@ void updateFrame(App& app)
             } else {
                 app.menus->updaterDialog(
                     packTitle(*g.pack),
-                    *g.pack == Updater::Pack::Images
-                        ? NOX_TR("update.hd_ready", "The new HD images are ready. They're used from the next start.\n\nStart again now?")
-                        : NOX_TR("update.animations_ready", "The new HD animations are ready. They're used from the next start.\n\nStart again now?"),
+                    ofPack(*g.pack, NOX_TR("update.hd_ready", "The new HD images are ready. They're used from the next start.\n\nStart again now?"),
+                           NOX_TR("update.animations_ready", "The new HD animations are ready. They're used from the next start.\n\nStart again now?"),
+                           NOX_TR("update.models_ready", "The new 3D models are ready. They're used from the next start.\n\nStart again now?")),
                                          8 | 0x10, [&app] { restartNow(app); }, [&app, pack = *g.pack] { afterPack(app, pack); },
                                          NOX_TR("update.restart", "Restart Now"), NOX_TR("update.later", "Later"));
             }
@@ -610,9 +619,9 @@ void updateFrame(App& app)
             g.step = UpdateGateState::Step::Asking;
             const std::optional<Updater::Pack> pack = g.pack;
             const std::string text =
-                pack ? nox::l10n::format(*pack == Updater::Pack::Images
-                                             ? NOX_TR("update.hd_failed", "The HD images didn't download: {why}\n\nThe ones you have are kept.")
-                                             : NOX_TR("update.animations_failed", "The HD animations didn't download: {why}\n\nThe ones you have are kept."),
+                pack ? nox::l10n::format(ofPack(*pack, NOX_TR("update.hd_failed", "The HD images didn't download: {why}\n\nThe ones you have are kept."),
+                                                NOX_TR("update.animations_failed", "The HD animations didn't download: {why}\n\nThe ones you have are kept."),
+                                                NOX_TR("update.models_failed", "The 3D models didn't download: {why}\n\nThe ones you have are kept.")),
                                          {{"why", u->error()}})
                      : nox::l10n::format(NOX_TR("update.failed", "The update didn't go through: {why}\n\nNoX Core is as it was."),
                                        {{"why", u->error()}});

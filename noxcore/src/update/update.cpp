@@ -222,10 +222,18 @@ std::vector<Release> parseLatest(std::string_view text)
             continue;
         }
         const std::vector<std::string_view> w = words(line);
-        if (w.size() != 6) {
+        constexpr std::string_view kNeeds = "needs=";
+        if (w.size() != 6 && !(w.size() == 7 && w[6].starts_with(kNeeds))) {
             continue;
         }
         Release r;
+        if (w.size() == 7) {
+            const std::optional<Version> needs = versionOf(w[6].substr(kNeeds.size()));
+            if (!needs) {
+                continue; // (what it asks for can't be told: not offered)
+            }
+            r.needs = *needs;
+        }
         r.kind = util::lowered(w[0]);
         r.name = w[1];
         const std::optional<Version> v = versionOf(w[2]);

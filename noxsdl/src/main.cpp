@@ -871,7 +871,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             // --stock-effects, --grid-light, --no-bloom and --no-fps turn them off for this run.
             // (noxcpp) An HD pack an update staged put in place before the pack is opened, and the
             // last update's replaced files removed (updater.hpp).
-            const bool packGiven = !app->imagePack.empty(), animationsGiven = !app->animationPack.empty();
+            const bool packGiven = !app->imagePack.empty(), animationsGiven = !app->animationPack.empty(), modelsGiven = !app->view3d.modelPack().empty();
             {
                 const fs::path exeDir = exeFolder();
                 // The HD image pack and the HD animations': beside noxcore.exe, else in the game folder.
@@ -898,6 +898,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
                 // (The 3D models': the same places.)
                 const fs::path exeDir = exeFolder();
                 const fs::path models[] = {exeDir.empty() ? exeDir : exeDir / "models3d.nxm", gameDir / "models3d.nxm"};
+                Updater::beforeStart(exeDir, {std::begin(models), std::end(models)});
                 app->view3d.findModelPack(models);
             }
             noteWhatsNewSettings(*app, backend::settingsDirectory(gameDir)); // ((noxcpp) a new install's: whats_new.hpp)
@@ -982,7 +983,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             std::error_code ec;
             app->updatePackaged = !exeDir.empty() && fs::is_regular_file(exeDir / nox::update::kLocationFile, ec);
             if (app->updatePackaged && extras.updateCheck && !app->noUpdateCheck) {
-                app->updater = Updater::start(exeDir, {packGiven ? fs::path() : app->imagePack, animationsGiven ? fs::path() : app->animationPack},
+                app->updater = Updater::start(exeDir, {packGiven ? fs::path() : app->imagePack, animationsGiven ? fs::path() : app->animationPack,
+                                                       modelsGiven ? fs::path() : app->view3d.modelPack()},
                                               SDL_GetTicks());
             }
         }

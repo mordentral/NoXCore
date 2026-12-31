@@ -6135,6 +6135,9 @@ hd_failed = HD 이미지를 다운로드하지 못했습니다: {why}\n\n지금 
 hd_ready = 새 HD 이미지가 준비되었습니다. 다음 시작부터 사용됩니다.\n\n지금 다시 시작하시겠습니까?
 installing = 새 파일을 설치하는 중...
 later = 나중에
+models = 새 3D 모델이 있습니다: {new} ({size} MB).\n\n지금 다운로드하시겠습니까? 다음 시작부터 사용됩니다.
+models_failed = 3D 모델을 다운로드하지 못했습니다: {why}\n\n지금 있는 모델은 그대로 둡니다.
+models_ready = 새 3D 모델이 준비되었습니다. 다음 시작부터 사용됩니다.\n\n지금 다시 시작하시겠습니까?
 no_space = 디스크 공간이 부족합니다 ({size} MB 필요)
 now = 지금 업데이트
 program = 새 NoX Core가 있습니다: {new} (현재 {old}).\n\n지금 업데이트하시겠습니까? 다운로드하고 확인한 뒤 NoX Core가 다시 시작됩니다. 저장, 설정, HD 이미지와 직접 넣은 모드는 그대로 남습니다.
@@ -6146,6 +6149,7 @@ title = 업데이트
 title_animations = HD 애니메이션
 title_available = 업데이트 있음
 title_hd = HD 이미지
+title_models = 3D 모델
 unpacking = {name} 압축 푸는 중: {done} MB
 
 [whatsnew]

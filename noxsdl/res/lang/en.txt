@@ -6189,6 +6189,9 @@ hd_failed = The HD images didn't download: {why}\n\nThe ones you have are kept.
 hd_ready = The new HD images are ready. They're used from the next start.\n\nStart again now?
 installing = Putting the new files in place...
 later = Later
+models = New 3D models are available: {new} ({size} MB).\n\nDownload them now? They're used from the next start.
+models_failed = The 3D models didn't download: {why}\n\nThe ones you have are kept.
+models_ready = The new 3D models are ready. They're used from the next start.\n\nStart again now?
 no_space = not enough free disk space ({size} MB needed)
 now = Update Now
 program = A newer NoX Core is available: {new} (this one is {old}).\n\nUpdate now? It's downloaded and checked, then NoX Core starts again. Your saves, settings, HD images and your own mods are left as they are.
@@ -6200,6 +6203,7 @@ title = Update
 title_animations = HD Animations
 title_available = Update Available
 title_hd = HD Images
+title_models = 3D Models
 unpacking = Unpacking {name}: {done} MB
 
 [whatsnew]

@@ -63,12 +63,15 @@ std::string locationText(std::string_view package, std::string_view platform, st
 bool urlAllowed(std::string_view url);
 
 struct Release {
-    std::string kind; ///< win, linux, hd
+    std::string kind; ///< win, linux, hd (the HD images), hdanim (the HD animations), models (the 3D models)
     std::string name; ///< the package's name
     Version version;
     std::string url;
     std::uint64_t size = 0;
     std::array<std::uint8_t, 32> sha256{};
+    /// The oldest package that can use it (a pack's line's seventh word, "needs=2027-01-05"; not valid(): any can).
+    /// Packages from before the word was known pass such a line over, so they're never offered what they can't read.
+    Version needs;
 };
 /// latest.txt's lines (each kind's first; lines not of the shape, or with a url urlAllowed
 /// refuses, passed over).

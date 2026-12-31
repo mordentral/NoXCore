@@ -9,7 +9,8 @@
 // player's: update.hpp's protectedPath) to a staging folder, swaps them in (the old ones moved aside,
 // every move undone if one fails) and starts the new program; or Skip. Then, with the HD images pack
 // installed, a newer pack is offered the same way (its size said), and after it the HD animations' pack
-// (latest.txt's "hdanim", as "hd" is the images'), each on its own: downloaded beside the pack in
+// (latest.txt's "hdanim", as "hd" is the images') and the 3D models' ("models"), each on its own, and none that needs a
+// newer program than this one (its line's "needs="; the program's own offer comes first): downloaded beside the pack in
 // use and put in its place at the next start (Restart Now, or Later), and with it the shadow masks made
 // for it (video_hd_shadows.nxs: noxcore/video/shadow_pack.hpp), where its release has them.
 #pragma once
@@ -37,10 +38,10 @@ struct App;
 
 class Updater {
 public:
-    /// The packs updated apart from the program, each only where the player has it: the HD images'
-    /// and the HD animations'. In the order they're offered.
-    enum class Pack : std::uint8_t { Images, Animations };
-    static constexpr std::size_t kPacks = 2;
+    /// The packs updated apart from the program, each only where the player has it: the HD images',
+    /// the HD animations' and the 3D models'. In the order they're offered.
+    enum class Pack : std::uint8_t { Images, Animations, Models };
+    static constexpr std::size_t kPacks = 3;
     using PackFiles = std::array<std::filesystem::path, kPacks>; ///< by Pack; empty: none
 
     /// How long the menus wait for the check at most, from its start.
