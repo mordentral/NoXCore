@@ -225,6 +225,11 @@ bool View3D::addSpell(const Frame& f, const TypeArt& art, float x, float y, floa
     const float own = static_cast<float>(seed % 1009) * 0.6180340f + (look->looped ? 0.0f : x * 0.137f + y * 0.0931f);
     one.own = own - std::floor(own);
     one.much = much;
+    if (above_ <= 0 && !look->looped) {
+        // A blow struck on ourselves bursts at our own eyes: the small ones not there, a blast thinner.
+        const float least = look->name == "FireBoom" ? 0.2f : 0.0f;
+        one.much *= std::max(std::clamp((std::hypot(one.x - eyeX_, one.y - eyeY_) - 24) / 44, 0.0f, 1.0f), least);
+    }
     if (look->lit && f.light) {
         const Rgb l = f.light->sample(x, y);
         one.light = {static_cast<float>(l[0]) / 255, static_cast<float>(l[1]) / 255, static_cast<float>(l[2]) / 255, 0};
