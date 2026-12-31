@@ -1070,6 +1070,14 @@ private:
     // Without dynamic shadows: their fall per unit of height (the art's light: from the upper right, shadows down-left on
     // the screen), and how dark they are.
     static constexpr float kShadowX = -0.55f, kShadowY = 0.55f, kShadowAlpha = 0.42f;
+    // People's from above fall as their pictures' painted ones do, and are as dark (paintShadows has the things' own).
+    static constexpr std::array<float, 2> kPaintedPlayer{-0.474f, -0.355f}, kPaintedCreature{-0.68f, -0.21f};
+    static constexpr float kPaintedAlpha = 0.95f;
+    std::array<float, 2> shadowFall(bool creature) const
+    {
+        const auto& painted = creature ? kPaintedCreature : kPaintedPlayer;
+        return {std::lerp(kShadowX, painted[0], above_), std::lerp(kShadowY, painted[1], above_)};
+    }
 
     // Players as figures (view3d_people.cpp).
     struct PersonNote {

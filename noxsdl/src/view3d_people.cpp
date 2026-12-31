@@ -395,6 +395,7 @@ void View3D::addLying(const MapView::SceneSprite& e, std::uint8_t alpha)
     }
     if (!shadowsOn_ && alpha == 255) {
         person.flat = on.up + 0.3f; // (just over the floor)
+        person.fall = shadowFall(note.creature);
     }
     note.figure = static_cast<std::int32_t>(figures_->add(person, {&piece, 1}));
     note.x = x;
@@ -550,7 +551,8 @@ void View3D::beginPeople()
     }
     if (figures_) {
         figures_->begin();
-        figures_->setFlat(kShadowX, kShadowY, kShadowAlpha);
+        figures_->setFlat(std::lerp(kShadowAlpha, kPaintedAlpha, above_));
+        figures_->setAbove(above_);
     }
     for (PersonNote& p : people_) {
         p.drawn = 0;
@@ -898,6 +900,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     }
     if (!shadowsOn_ && opacity == 255) {
         person.flat = on.up + 0.3f; // (just over the floor)
+        person.fall = shadowFall(note.creature);
     }
     note.figure = static_cast<std::int32_t>(figures_->add(person, pieces_));
     note.x = x;

@@ -134,6 +134,7 @@ public:
         SDL_Texture* rows = nullptr; ///< and the table of the walls in their way
         SDL_Texture* ways = nullptr; ///< where the lights come from (null: `relief` is 0)
         float relief = 0, hot = 0;
+        float above = 0; ///< View3D::above
     };
     void setView(const View& view) { view_ = view; }
 

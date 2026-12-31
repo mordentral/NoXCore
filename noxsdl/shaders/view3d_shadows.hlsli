@@ -13,7 +13,7 @@ cbuffer Shadows : register(b1, space3)
     float4 s_view;   // its cosine and sine; across to clip x; depth to clip y
     float4 s_floor;  // the lights' sum: its corner on the map, 1 over its sides
     float4 s_more;   // x: up to clip y; y: how much a surface's turn to the lights shows (relief); z: how far past the art's
-                     // brightness the lights may go
+                     // brightness the lights may go; w: how far the view is from above
     float4 s_sunX;   // the world to the sun's map (0-1 each way) and its depth
     float4 s_sunY;
     float4 s_sunZ;
@@ -341,6 +341,8 @@ float3 shadowed(float3 p, float3 n, float kind, float2 at, out float3 before)
         factor *= 1.0 + s_more.y * part * (1.0 - abs(n.z)) * (faces ? 0.18 - 0.4 * min(high * high, 1.2) : 0.0);
         lit *= clamp(factor, faces ? 0.55 : 0.78, 1.5);
     }
+    // (From above a thing's top gets as much of the lamps as its picture does in the 2D view.)
+    lit *= 1.0 - 0.16 * s_more.w * (faces ? saturate(n.z) : 0.0);
     return lit;
 }
 

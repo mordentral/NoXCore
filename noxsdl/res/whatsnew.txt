@@ -2,40 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-31-2
+build = 2026-12-31-3
 
 [en]
 title = NoX Core 1.1
+- 3D from above: people are as bright as in the HD art, and their shadows fall the same way
+- The new 3D models pack: far less clipping on the wizard robe and the medieval cloak
 - 3D view: in first person you can read what people say over their heads
-- 3D view: hits on you no longer cover the screen
-- The new 3D models pack: obelisks, mana crystals and about 50 other things look like the ones in the game again
 - Smooth Animations: off, 30 or 60 FPS (Options, under Art), with the new HD animations pack
 - NoX Core now offers new HD animations and 3D models by itself, if you have those packs
 - Also in 1.1: a Match Stats page on the scoreboard (F9)
 
 [ru]
 title = NoX Core 1.1
+- 3D-вид сверху: персонажи такие же по яркости, как в HD-графике, и тени от них падают так же
+- Новый набор 3D-моделей: мантия волшебника и средневековый плащ почти больше не пересекаются с телом
 - 3D-вид: от первого лица теперь видно, что говорят персонажи, — над их головами
-- 3D-вид: попадания по вам больше не закрывают экран
-- Новый набор 3D-моделей: обелиски, кристаллы маны и ещё около 50 предметов снова выглядят как в игре
 - «Плавная анимация»: выкл., 30 или 60 FPS (Параметры, под пунктом «Графика»), с новым набором HD-анимаций
 - NoX Core теперь сам предлагает новые HD-анимации и 3D-модели, если эти наборы у вас есть
 - Новое в версии 1.1: страница «Статистика матча» в таблице счёта (F9)
 
 [ko]
 title = NoX Core 1.1
+- 위에서 보는 3D: 인물의 밝기가 HD 그래픽과 같아지고 그림자도 같은 방향으로 드리워집니다
+- 새 3D 모델 팩: 마법사 로브와 중세 망토가 몸을 뚫고 나오는 일이 크게 줄었습니다
 - 3D 시점: 1인칭에서도 인물이 하는 말이 머리 위에 보입니다
-- 3D 시점: 공격을 맞아도 더 이상 화면이 가려지지 않습니다
-- 새 3D 모델 팩: 오벨리스크, 마나 수정과 그 밖의 약 50가지 물건이 다시 게임 속 모습과 같아졌습니다
 - 부드러운 애니메이션: 끔, 30 또는 60 FPS (옵션의 그래픽 항목 아래), 새 HD 애니메이션 팩 필요
 - HD 애니메이션이나 3D 모델 팩을 쓰고 있으면 이제 NoX Core가 새 버전을 직접 알려 줍니다
 - 1.1의 새 기능: 점수판(F9)의 경기 통계 페이지
 
 [zh]
 title = NoX Core 1.1
+- 俯视 3D：人物的亮度与高清画面一致，影子的方向也相同
+- 新的 3D 模型包：法师长袍和中世纪斗篷的穿模大大减少
 - 3D 视角：第一人称下现在能看到人物头顶上的对话
-- 3D 视角：被击中时特效不再遮住整个画面
-- 新的 3D 模型包：方尖碑、法力水晶和另外约 50 种物件又与游戏中的样子一致了
 - 流畅动画：关闭、30 或 60 FPS（选项中“画面”下方），需要新的高清动画包
 - 如果您装有高清动画或 3D 模型包，NoX Core 现在会自动提示新版本
 - 1.1 新增：记分板（F9）上的比赛统计页面

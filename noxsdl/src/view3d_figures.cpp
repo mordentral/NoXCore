@@ -288,7 +288,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
         }
         const float params[20] = {store_.fog_.r, store_.fog_.g, store_.fog_.b, 0, v.eyeX, v.eyeY, v.eyeZ, v.fogEnd,
                                   static_cast<float>(ModelStore::kMapLeft), 0, static_cast<float>(ModelStore::kMapSide), v.fogLength,
-                                  store_.sky_.r, store_.sky_.g, store_.sky_.b, 0, v.cos, v.sin, p.own ? 1.0f : 0.0f, 0};
+                                  store_.sky_.r, store_.sky_.g, store_.sky_.b, 0, v.cos, v.sin, p.own ? 1.0f : 0.0f, above_};
         SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         // (One that's seen through: the outermost first, which hides the rest of it by its depth.)
         for (std::uint32_t i = 0; i < p.pieces; ++i) {
@@ -386,10 +386,10 @@ void FigurePass::drawFlat(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass)
         std::ranges::copy(p.at.m, figure);
         figure[12] = static_cast<float>(p.castJoints);
         figure[13] = *p.flat;
-        figure[14] = flat_[0];
-        figure[15] = flat_[1];
+        figure[14] = p.fall[0];
+        figure[15] = p.fall[1];
         SDL_PushGPUVertexUniformData(cmd, 1, figure, sizeof(figure));
-        const float params[12] = {v.eyeX, v.eyeY, v.fogEnd, v.fogLength, v.yDepth, v.yUp, v.zDepth, v.zNear, *p.flat - v.eyeZ, v.high, flat_[2], 0};
+        const float params[12] = {v.eyeX, v.eyeY, v.fogEnd, v.fogLength, v.yDepth, v.yUp, v.zDepth, v.zNear, *p.flat - v.eyeZ, v.high, flat_, 0};
         SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         drawParts(pass, p);
     }

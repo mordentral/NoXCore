@@ -51,6 +51,7 @@ public:
         bool drawn = true;                                ///< (else only its shadow)
         bool sunk = false;                                ///< what of it is under the floor isn't drawn
         std::optional<float> flat;                        ///< its shadow laid on the floor this high (without dynamic shadows)
+        std::array<float, 2> fall{};                      ///< and which way it falls, by a unit's height
         std::uint32_t firstPiece = 0, pieces = 0;
     };
     void begin();
@@ -63,9 +64,11 @@ public:
     /// How fine the pictures of what's drawn of them have to be, to the store.
     void noteNeeds() const;
     void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool blended);
-    /// Their flat shadows, once the floor is all drawn; setFlat: which way they fall, by a unit's height, and how dark.
+    /// Their flat shadows, once the floor is all drawn; setFlat: how dark.
     void drawFlat(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass);
-    void setFlat(float x, float y, float dark) { flat_ = {x, y, dark}; }
+    void setFlat(float dark) { flat_ = dark; }
+    /// How far the view is from above (View3D::above): there they're shaded as the 2D view's pictures of them.
+    void setAbove(float share) { above_ = share; }
     /// These people into a shadow map of the format `depth`, whose light is in the vertex uniforms already.
     void drawCast(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, std::span<const std::uint32_t> people, SDL_GPUTextureFormat depth);
 
@@ -90,7 +93,8 @@ private:
     bool castTried_ = false;
     SDL_GPUGraphicsPipeline* flatPipeline_ = nullptr;
     bool flatTried_ = false;
-    std::array<float, 3> flat_{};
+    float flat_ = 0;
+    float above_ = 0;
     std::vector<std::array<float, 4>> rows_;
     std::vector<Person> people_;
     std::vector<Piece> pieces_;

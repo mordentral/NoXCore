@@ -7,7 +7,7 @@ cbuffer Params : register(b0, space3)
     float4 u_eye;   // x, y, height; w: the fog's end
     float4 u_light; // the light texture's corner, its side in texels; w: the fog's length
     float4 u_sky;   // the sky's colour at the top
-    float4 u_way;   // the way the view looks; z: 1 our own body
+    float4 u_way;   // the way the view looks; z: 1 our own body; w: how far it's from above (1), 0 in first person
 };
 
 #ifdef SHADOWS
@@ -57,10 +57,16 @@ struct PSOutput {
     float4 glow : SV_Target1;
 };
 
-float3 dyeAt(float2 uv)
+static const float kHighlight = 130.0 / 255.0; // (the pack export's kDullKnee)
+static const float kDarkest = 18.0 / 255.0;    // of a figure's own: only its shadow is darker
+static const int kFine = 5;
+static const float2 kFineAt[kFine] = {float2(0.0, 0.0), float2(0.38, 0.12), float2(-0.12, 0.38), float2(-0.38, -0.12), float2(0.12, -0.38)};
+
+// `finer`: from a picture so many times as large as the view has room for.
+float3 dyeAt(float2 uv, float finer)
 {
     // The four texels round the place, each its own zone's colour: the zones themselves can't be mixed.
-    const float level = floor(max(u_zones.CalculateLevelOfDetail(u_zone_sampler, uv), 0.0) + 0.5);
+    const float level = floor(max(u_zones.CalculateLevelOfDetail(u_zone_sampler, uv) - finer, 0.0) + 0.5);
     float w, h, levels;
     u_zones.GetDimensions(level, w, h, levels);
     const float2 at = uv * float2(w, h) - 0.5;
@@ -92,7 +98,7 @@ PSOutput main(PSInput input)
     float3 c = togetherColour(u_texture.Sample(u_sampler, input.uv).rgb, u_colour_second.Sample(u_colour_second_sampler, input.uv).rgb);
     float3 bent = u_normals.Sample(u_normal_sampler, input.uv).rgb;
     bent.b = togetherShade(bent, u_shade_second.Sample(u_shade_second_sampler, input.uv).rgb);
-    const float3 dye = dyeAt(input.uv);
+    const float3 dye = dyeAt(input.uv, 0.0);
 
     // The picture's own ways across and up, from how it lies here.
     float3 n = normalize(input.normal + float3(0.0, 0.0, 1e-6));
@@ -105,7 +111,11 @@ PSOutput main(PSInput input)
     const float flip = dot(cross(px, py), n) < 0.0 ? -1.0 : 1.0;
     n = normalize((across * turn.x - down * turn.y) * size * flip + n * sqrt(saturate(1.0 - dot(turn, turn))) + float3(0.0, 0.0, 1e-6));
 
-    const float3 way = u_way.x * float3(0.0, 0.39, 0.0) - u_way.y * float3(0.39, 0.0, 0.0) - float3(u_way.xy, 0.0) * 0.67 + float3(0.0, 0.0, 0.62);
+    // (The light keeps to the view: from above it's turned down with it, as it was when the 2D view's pictures were taken.)
+    float lean, level;
+    sincos(u_way.w * 0.78539816, lean, level);
+    const float3 way = u_way.x * float3(0.0, 0.39, 0.0) - u_way.y * float3(0.39, 0.0, 0.0) + float3(u_way.xy, 0.0) * (0.62 * lean - 0.67 * level) +
+                       float3(0.0, 0.0, 0.62 * level + 0.67 * lean);
     const float3 view = toEye / max(distance, 1e-3);
     if (u_shine.z > 0.5) {
         c = dot(c, float3(0.3, 0.59, 0.11)) * u_dyes[0].rgb;
@@ -131,6 +141,28 @@ PSOutput main(PSInput input)
     c *= shade;
     c += lerp(1.0, 0.78, dull) * u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * dye * u_tint.rgb;
     c *= bent.b;
+    [branch] if (u_way.w > 0.0) {
+        // From above as those pictures are shaded: darker away from the light, no metal's mirror, clothes' and gear's
+        // highlights held back, and never quite black, all before the colours they're worn in.
+        const float shaded = (0.24 + 1.03 * saturate(dot(n, way) + 0.1)) * bent.b;
+        const float3 shines = 0.94 * u_shine.x * pow(saturate(dot(n, normalize(way + view))), u_shine.y) * bent.b * u_tint.rgb;
+        // (So small, a texel of the picture is wider than a sleeve and has the hair's beside it in it: several finer ones instead.)
+        float3 bare = 0.0, worn = 0.0, dyes = 0.0;
+        for (int i = 0; i < kFine; ++i) {
+            const float2 at = input.uv + ux * kFineAt[i].x + uy * kFineAt[i].y;
+            const float3 one = togetherColour(u_texture.SampleGrad(u_sampler, at, ux * 0.25, uy * 0.25).rgb,
+                                              u_colour_second.SampleGrad(u_colour_second_sampler, at, ux * 0.25, uy * 0.25).rgb);
+            const float3 its = dyeAt(at, 2.0);
+            bare += one / kFine;
+            dyes += its / kFine;
+            worn += one * its / kFine;
+        }
+        const float3 p = bare * shaded + shines;
+        const float grey = dot(p, 1.0 / 3.0);
+        const float less = u_tint.w > 0.0 && grey > kHighlight ? (kHighlight + (grey - kHighlight) * 0.78) / grey : 1.0;
+        const float more = max(kDarkest - max(p.r, max(p.g, p.b)), 0.0);
+        c = lerp(c, u_shine.z > 0.5 ? (dot(p, float3(0.3, 0.59, 0.11)) * less + more) * u_dyes[0].rgb : (worn * shaded + shines * dyes) * less + more * dyes, u_way.w);
+    }
 
     const float3 out_ = normalize(input.normal + float3(0.0, 0.0, 1e-6));
     const float2 cell = float2(input.world.x - input.world.y, input.world.x + input.world.y) / 23.0 - u_light.xy;

@@ -599,7 +599,7 @@ void ShadowMaps::bind(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) const
     set(u.eye, view_.eyeX, view_.eyeY, view_.eyeZ, view_.deep);
     set(u.view, view_.cos, view_.sin, view_.across, view_.yDepth);
     set(u.floor, view_.floorX, view_.floorY, 1 / view_.floorWide, 1 / view_.floorHigh);
-    set(u.more, view_.yUp, view_.ways ? view_.relief : 0.0f, view_.hot, 0);
+    set(u.more, view_.yUp, view_.ways ? view_.relief : 0.0f, view_.hot, view_.above);
     // Clip space to the texture's.
     const auto& [x, y, z] = sunRows_;
     set(u.sunX, x[0] / 2, x[1] / 2, x[2] / 2, x[3] / 2 + 0.5f);
@@ -1082,6 +1082,7 @@ void View3D::castShadows(const Frame& f)
     view.ways = f.shadows->relief ? lightWays_ : nullptr;
     view.relief = kRelief;
     view.hot = f.light->hot();
+    view.above = above_;
     maps.setView(view);
     depth_->setShadows(shadowMaps_.get(), built ? store_.get() : nullptr);
     if (store_) {
