@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <utility>
 
 namespace nox::video {
@@ -46,6 +47,39 @@ struct Taken {
     int material = -1; ///< -1: nothing of the kind asked for is there
 };
 
+/// Catmull-Rom's four weights at each 256th between two pixels, of 256: between pixels it keeps a picture crisp, where
+/// the plain mix of the two softens it.
+constexpr std::array<std::array<std::int16_t, 4>, 256> kCrisp = [] {
+    std::array<std::array<std::int16_t, 4>, 256> t{};
+    for (int i = 0; i < 256; ++i) {
+        const double f = i / 256.0;
+        const double w[4] = {-0.5 * f + f * f - 0.5 * f * f * f, 1 - 2.5 * f * f + 1.5 * f * f * f, 0.5 * f + 2 * f * f - 1.5 * f * f * f, 0};
+        int left = 256;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const double v = w[k] * 256;
+            const int n = static_cast<int>(v < 0 ? v - 0.5 : v + 0.5);
+            t[static_cast<std::size_t>(i)][k] = static_cast<std::int16_t>(n);
+            left -= n;
+        }
+        t[static_cast<std::size_t>(i)][3] = static_cast<std::int16_t>(left);
+    }
+    return t;
+}();
+
+/// Whether the 4 x 4 pixels from `at` are all of the kind `k`.
+bool allOf(const std::uint8_t* at, int w, int k)
+{
+    const std::uint32_t four = static_cast<std::uint32_t>(k) * 0x01010101u;
+    for (int y = 0; y < 4; ++y) {
+        std::uint32_t row = 0;
+        std::memcpy(&row, at + static_cast<std::ptrdiff_t>(y) * w, 4);
+        if (row != four) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// What a picture has at a point (between its pixels: mixed), of the painted shadow alone or of all but it.
 inline Taken take(const Side& s, float x, float y, bool shadow)
 {
@@ -72,8 +106,23 @@ inline Taken take(const Side& s, float x, float y, bool shadow)
             if (k >= 3 && (k & 1) && !shadow) {
                 const std::uint8_t* p0 = s.rgba + at * 4;
                 const std::uint8_t* p1 = p0 + static_cast<std::size_t>(s.w) * 4;
-                for (int c = 0; c < 3; ++c) {
-                    t.c[c] = (p0[c] * weight[0] + p0[c + 4] * weight[1] + p1[c] * weight[2] + p1[c + 4] * weight[3] + 32768) >> 16;
+                if (ix >= 1 && iy >= 1 && ix + 2 < s.w && iy + 2 < s.h && allOf(k0 - s.w - 1, s.w, k)) {
+                    const auto& u = kCrisp[static_cast<std::size_t>(ax)];
+                    const auto& v = kCrisp[static_cast<std::size_t>(ay)];
+                    int sum[3] = {32768, 32768, 32768};
+                    const std::uint8_t* row = p0 - static_cast<std::size_t>(s.w) * 4 - 4;
+                    for (std::size_t j = 0; j < 4; ++j, row += static_cast<std::size_t>(s.w) * 4) {
+                        for (int c = 0; c < 3; ++c) {
+                            sum[c] += v[j] * (u[0] * row[c] + u[1] * row[c + 4] + u[2] * row[c + 8] + u[3] * row[c + 12]);
+                        }
+                    }
+                    for (int c = 0; c < 3; ++c) {
+                        t.c[c] = std::clamp(sum[c] >> 16, 0, 255);
+                    }
+                } else {
+                    for (int c = 0; c < 3; ++c) {
+                        t.c[c] = (p0[c] * weight[0] + p0[c + 4] * weight[1] + p1[c] * weight[2] + p1[c + 4] * weight[3] + 32768) >> 16;
+                    }
                 }
                 t.a = 255;
                 t.material = (k - 2) >> 1;
