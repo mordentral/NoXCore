@@ -850,6 +850,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         app->bag = std::make_unique<nox::video::VideoBag>(gameDir / "video.bag", gameDir / "video.idx");
         app->sprites = std::make_unique<SpriteCache>(app->renderer, *app->bag);
         app->sprites->setPlaceholders(app->hdPlaceholders);
+        app->sprites->setSmoothRate(app->smoothAnimations);
         app->shaders = GpuShaders::create(app->renderer); // (only on the GPU renderer)
         if (app->shaders) {
             app->sprites->setMaterialShader(app->shaders->material(), app->shaders->materialSplit());

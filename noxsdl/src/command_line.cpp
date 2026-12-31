@@ -430,8 +430,12 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             }
         } else if (a == "--hd-decode-sync") {
             app.hdDecodeSync = true; // (HD images decoded as they're first drawn: no workers, no map preload)
-        } else if (a == "--hd-placeholders") {
-            app.hdPlaceholders = true; // (the originals drawn till the workers' HD images are in, the map not held)
+        } else if (a == "--hd-placeholders" || a == "--smooth-animations") {
+            if (a == "--smooth-animations") { // (one branch for the two: the compiler nests an else if only so deep)
+                app.smoothAnimations = std::atoi(next());
+            } else {
+                app.hdPlaceholders = true; // (the originals drawn till the workers' HD images are in, the map not held)
+            }
         } else if (a == "--all-spell-sets") {
             app.expandBarsTest = true;
         } else if (a == "--award-test") {

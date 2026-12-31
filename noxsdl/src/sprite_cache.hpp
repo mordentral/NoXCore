@@ -253,8 +253,12 @@ public:
     int hdTileScale(std::int32_t imageIndex) const;
     std::int32_t indexOf(const nox::things::ImageRef& ref);
 
+    /// How many pictures a second the animations play at, from the pack's in-betweens: 60, 30, or 0 (the
+    /// original's own).
+    void setSmoothRate(int rate) { smoothRate_ = rate; }
+    int smoothRate() const { return smoothRate_; }
     /// Whether the pack has in-betweens at all (in_between.hpp).
-    bool hasInBetweens() const { return pack_ && !pack_->inBetweens().empty(); }
+    bool hasInBetweens() const { return smoothRate_ > 0 && pack_ && !pack_->inBetweens().empty(); }
     /// What the pack shows `phase` of the way from an animation's image `from` to its next, `to`
     /// (inBetweenAt); nothing when either is drawn from video.bag though the pack has it (made to go
     /// between the pack's own two).
@@ -599,6 +603,7 @@ private:
     /// The BC7 pages (a pack with kCodecBc7 entries on the GPU renderer with BC7), else null.
     std::unique_ptr<GpuAtlas> atlas_;
     bool placeholders_ = false; ///< --hd-placeholders
+    int smoothRate_ = 60;
     bool deferHd_ = false;      ///< setDeferHd (the map editor's draws)
     /// The originals standing in for HD images (placeholder entries) dropped, unless
     /// --hd-placeholders keeps them (beginMap: a game's view never draws one).

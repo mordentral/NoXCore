@@ -5,6 +5,7 @@
 #include "bc7_cut.hpp"
 
 #include "noxcore/io/file.hpp"
+#include "noxcore/video/bc7_quick.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -19,44 +20,6 @@ namespace {
 
 constexpr int kMaxMips = 4;    // down to 1/16: a 4x image drawn at a quarter of its logical size
 constexpr int kMinMipSide = 8; // no level smaller than this
-
-/// Half the size, each pixel the average of its 2x2 block with alpha weighting (premultiplied),
-/// so transparent pixels don't darken the edges.
-std::vector<std::uint8_t> halve(const std::vector<std::uint8_t>& rgba, int w, int h, int& ow, int& oh)
-{
-    ow = (w + 1) / 2;
-    oh = (h + 1) / 2;
-    std::vector<std::uint8_t> out(static_cast<std::size_t>(ow) * static_cast<std::size_t>(oh) * 4);
-    for (int y = 0; y < oh; ++y) {
-        for (int x = 0; x < ow; ++x) {
-            unsigned sum[3] = {0, 0, 0};
-            unsigned alpha = 0;
-            unsigned count = 0;
-            for (int dy = 0; dy < 2; ++dy) {
-                for (int dx = 0; dx < 2; ++dx) {
-                    const int sx = 2 * x + dx;
-                    const int sy = 2 * y + dy;
-                    if (sx >= w || sy >= h) {
-                        continue;
-                    }
-                    const auto* p = &rgba[(static_cast<std::size_t>(sy) * static_cast<std::size_t>(w) +
-                                           static_cast<std::size_t>(sx)) * 4];
-                    for (int c = 0; c < 3; ++c) {
-                        sum[c] += p[c] * unsigned{p[3]};
-                    }
-                    alpha += p[3];
-                    ++count;
-                }
-            }
-            auto* o = &out[(static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)) * 4];
-            for (int c = 0; c < 3; ++c) {
-                o[c] = alpha ? static_cast<std::uint8_t>((sum[c] + alpha / 2) / alpha) : 0;
-            }
-            o[3] = static_cast<std::uint8_t>((alpha + count / 2) / count);
-        }
-    }
-    return out;
-}
 
 /// Half the size of a material plane: its slots are labels, not intensities, so each block takes
 /// its first pixel's.
@@ -206,7 +169,7 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
                 if (i > 0) {
                     int nw = 0;
                     int nh = 0;
-                    left = halve(left, static_cast<int>(levels[i - 1].width), static_cast<int>(levels[i - 1].height), nw, nh);
+                    left = nox::video::halveRgba(left, static_cast<int>(levels[i - 1].width), static_cast<int>(levels[i - 1].height), nw, nh);
                     cut = halveCut(cut, static_cast<int>(levels[i - 1].width), static_cast<int>(levels[i - 1].height));
                 }
                 cutBc7(p.bc7[i], static_cast<int>(l.width), static_cast<int>(l.height), cut, left);
@@ -264,7 +227,7 @@ DecodeResult buildDecodeResult(const DecodeJob& job, std::optional<nox::video::P
     while (static_cast<int>(r.levels.size()) <= kMaxMips && w / 2 >= kMinMipSide && h / 2 >= kMinMipSide) {
         int nw = 0;
         int nh = 0;
-        rgba = halve(rgba, w, h, nw, nh);
+        rgba = nox::video::halveRgba(rgba, w, h, nw, nh);
         if (material) {
             labels = halveLabels(labels, w, h);
         }

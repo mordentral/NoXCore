@@ -197,7 +197,9 @@ add_library(noxcore
     src/things/spell_ids.cpp
     src/things/thing_db.cpp
     src/video/catalog.cpp
+    src/video/bc7_quick.cpp
     src/video/image_pack.cpp
+    src/video/motion_map.cpp
     src/video/image_source.cpp
     src/video/nxz.cpp
     src/video/shadow_pack.cpp

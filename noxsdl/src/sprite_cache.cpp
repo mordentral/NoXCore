@@ -557,7 +557,7 @@ DecodeJob SpriteCache::jobFor(DecodeKind kind, std::int32_t index) const
     job.index = index;
     index = originalImage(index);
     if (atlas_ && pack_ && index >= 0 && static_cast<std::uint32_t>(index) < pack_->size() &&
-        pack_->entry(static_cast<std::size_t>(index)).codec == nox::video::kCodecBc7) {
+        nox::video::readsAsBc7(pack_->entry(static_cast<std::size_t>(index)).codec)) {
         // The blocks as they are for the BC7 pages: a plain image, or a material one when the
         // material shader can read its material bytes from a page of their own.
         job.blocks = kind == DecodeKind::Plain || (kind == DecodeKind::Material && atlas_->takesLabels());
@@ -1497,7 +1497,7 @@ void SpriteCache::setPack(std::unique_ptr<nox::video::ImagePackReader> pack, boo
         // BC7 images to the GPU as they are, when the renderer's device takes them.
         bool bc7 = false;
         for (std::uint32_t i = 0; i < pack_->size() && !bc7; ++i) {
-            bc7 = pack_->entry(i).present() && pack_->entry(i).codec == nox::video::kCodecBc7;
+            bc7 = pack_->entry(i).present() && nox::video::readsAsBc7(pack_->entry(i).codec);
         }
         if (bc7) {
             atlas_ = GpuAtlas::create(renderer_, materialState_ ? splitShader_ : nullptr);
@@ -2003,7 +2003,7 @@ InBetween SpriteCache::inBetween(std::int32_t from, std::int32_t to, float phase
     if (!hasInBetweens() || from < 0 || to < 0 || from == to || keptOriginal(from) || keptOriginal(to)) {
         return {};
     }
-    return inBetweenAt(*pack_, static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to), phase);
+    return inBetweenAt(*pack_, static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to), phase, smoothRate_);
 }
 
 const Sprite* SpriteCache::inBetweenSprite(std::uint32_t slot, const Materials* materials, bool withoutShadow)

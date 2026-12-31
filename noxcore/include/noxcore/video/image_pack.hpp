@@ -17,8 +17,8 @@
 // File, little endian:
 //   header (64 bytes)
 //     char[8] magic "NOXPACK" 0x1A
-//     u32 version (3; readers take 1 and 2 too: version 2 added kCodecZstdGradient, 3 kCodecBc7;
-//                  the writer stamps 3 only on a pack with kCodecBc7 entries, else 2)
+//     u32 version (4; readers take the earlier ones too: version 2 added kCodecZstdGradient, 3
+//                  kCodecBc7, 4 kCodecGrey and kCodecMotion; the writer stamps what the entries need)
 //     u32 imageCount       slots, one per video.idx image
 //     u64 indexOffset      imageCount entries of 64 bytes
 //     u64 namesOffset      the images' names back to back (entries point into them)
@@ -27,7 +27,8 @@
 //     u32 sourceIdxCrc     CRC-32 of the video.idx it was built from (0 if unknown)
 //     u32 flags            kPackSourceKeys: the entries carry sourceKey; kPackSourceBoxes: the
 //                          source boxes below are there; kPackInBetweens: the in-betweens below
-//                          are there; else 0
+//                          are there; kPackRates: the in-betweens with an odd `at` are only for
+//                          60 pictures a second, those with an even one for 30 too; else 0
 //     u64 boxesOffset      with kPackSourceBoxes or kPackInBetweens: the source boxes, then the
 //                          in-betweens; else 0
 //     u32 boxesCount       with kPackSourceBoxes: how many; else 0
@@ -49,9 +50,10 @@
 //     i32 offsetX, offsetY draw offset, in original pixels
 //     u32 pixelWidth, pixelHeight   stored resolution (width x scale ...)
 //     u8  planes           kPlaneRgba | kPlaneMaterial | kPlaneEdge
-//     u8  codec            kCodecStored, kCodecZstd, kCodecZstdGradient or kCodecBc7
+//     u8  codec            kCodecStored, kCodecZstd, kCodecZstdGradient, kCodecBc7, kCodecGrey or
+//                          kCodecMotion
 //     u16 flags            kEntryPresent
-//     u8  levels           kCodecBc7: the colour mip levels stored (level 0 included); else 0
+//     u8  levels           kCodecBc7 and after: the colour mip levels (level 0 included); else 0
 //     u32 sourceKey        with kPackSourceKeys: the video.idx entry the slot was made from
 //                          (bagSourceKey: its name, type and sizes), 0 if unknown; else 0
 //     u8[3] reserved
@@ -106,6 +108,14 @@
 //   noxsdl's mips). A level's blocks cover it padded to multiples of 4 (the padding clear), in
 //   rows of 4x4 blocks, 16 bytes each: bc7Levels() gives every level's sizes and offset.
 //   Readers decode level 0 to RGBA on the CPU (bcdec) unless asked for the blocks only.
+//
+//   kCodecGrey: a picture with nothing but greys in it (material pixels and the painted shadow: what
+//   the player wears). As kCodecBc7, but each level is its greys as BC4 blocks (8 bytes each), then
+//   its alpha as BC4 blocks: truer than BC7 at little over half the size once compressed. Reading it
+//   gives BC7 levels all the same (bc7_quick.hpp).
+//
+//   kCodecMotion: a picture between two others, kept as how the two move into it (motion_map.hpp);
+//   its raw bytes are the map. Reading it reads the two and gives BC7 levels as any other.
 #pragma once
 
 #include "noxcore/util/text.hpp"
@@ -128,7 +138,7 @@
 
 namespace nox::video {
 
-inline constexpr std::uint32_t kPackVersion = 3;
+inline constexpr std::uint32_t kPackVersion = 4;
 inline constexpr std::uint8_t kPlaneRgba = 1;
 inline constexpr std::uint8_t kPlaneMaterial = 2;
 inline constexpr std::uint8_t kPlaneEdge = 4;
@@ -136,10 +146,15 @@ inline constexpr std::uint8_t kCodecStored = 0;
 inline constexpr std::uint8_t kCodecZstd = 1;
 inline constexpr std::uint8_t kCodecZstdGradient = 2;
 inline constexpr std::uint8_t kCodecBc7 = 3;
+inline constexpr std::uint8_t kCodecGrey = 4;
+inline constexpr std::uint8_t kCodecMotion = 5;
+/// Whether a slot of this codec reads as BC7 levels (ImagePackReader::read's blocksOnly).
+constexpr bool readsAsBc7(std::uint8_t codec) { return codec == kCodecBc7 || codec == kCodecGrey || codec == kCodecMotion; }
 inline constexpr std::uint16_t kEntryPresent = 1;
 inline constexpr std::uint32_t kPackSourceKeys = 1; ///< header flag: the entries carry sourceKey
 inline constexpr std::uint32_t kPackSourceBoxes = 2; ///< header flag: source boxes after the index
 inline constexpr std::uint32_t kPackInBetweens = 4; ///< header flag: in-betweens after the source boxes
+inline constexpr std::uint32_t kPackRates = 8;      ///< header flag: an in-between with an odd `at` is one of the 60 a second alone
 inline constexpr std::uint32_t kNoImage = 0xFFFFFFFFu; ///< PackInBetween::slot: nothing drawn
 
 /// An image's box in original pixels: its draw offset and logical size.
@@ -327,6 +342,8 @@ public:
     /// Whether it keeps source boxes (kPackSourceBoxes): the entries' sourceBox where they have one.
     bool sourceBoxes() const { return (index_->flags & kPackSourceBoxes) != 0; }
     const PackEntry& entry(std::size_t index) const { return index_->entries.at(index); }
+    /// Whether its in-betweens say which of them are for 60 pictures a second alone (kPackRates).
+    bool rates() const { return (index_->flags & kPackRates) != 0; }
     /// Its in-betweens (kPackInBetweens), by from, to and at; and those from one image to another,
     /// in the order they're shown (none for most pairs).
     std::span<const PackInBetween> inBetweens() const { return index_->inBetweens; }
@@ -346,7 +363,13 @@ public:
     long find(std::string_view name) const { return index_->find(name); }
 
 private:
+    /// (kCodecMotion) One of the two pictures an in-between is made of, its level 0 decoded: the last few are kept, as
+    /// the next in-between is most often of the same two.
+    std::shared_ptr<const PackImage> keyImage(std::uint32_t index);
+    PackImage readMotion(std::size_t index, std::span<const std::uint8_t> raw, bool blocksOnly);
+
     std::vector<std::ifstream> files_; ///< the index's, in its order
+    std::vector<std::pair<std::uint32_t, std::shared_ptr<const PackImage>>> keys_; ///< keyImage's, the last used last
     std::shared_ptr<const ImagePackIndex> index_; ///< (never null)
 };
 
@@ -376,6 +399,8 @@ public:
     /// may be kNoImage), its images two different ones, its `at` within the gap, and no other of
     /// the same pair at the same time: throws FormatError. A pack with none is written as before.
     void addInBetween(const PackInBetween& between);
+    /// Its in-betweens' `at` says which of them are for 60 pictures a second alone (kPackRates).
+    void setRates() { rates_ = true; }
 
     /// Writes the names and the index and closes the file. Throws std::system_error.
     void finish();
@@ -390,6 +415,7 @@ private:
     std::uint32_t sourceImages_ = 0;
     std::uint32_t sourceIdxCrc_ = 0;
     bool finished_ = false;
+    bool rates_ = false;
 };
 
 /// What tells a pack from any other: the CRC-32 of its index, which has each image's own CRC, size and place

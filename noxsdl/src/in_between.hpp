@@ -40,33 +40,39 @@ struct InBetween {
 
 /// The in-between shown when the animation is `phase` (0 to 1) of the way from image `from` to
 /// `to`: the latest that has begun by then, of the pack's for the pair, or else of those for the
-/// pair the other way round, played backwards.
-inline InBetween inBetweenAt(const nox::video::ImagePackReader& pack, std::uint32_t from, std::uint32_t to, float phase)
+/// pair the other way round, played backwards. `rate`: how many pictures a second are wanted (60 all
+/// the pack has, 30 those on the game's own steps, 0 none).
+inline InBetween inBetweenAt(const nox::video::ImagePackReader& pack, std::uint32_t from, std::uint32_t to, float phase, int rate = 60)
 {
     using nox::video::PackInBetween;
     InBetween out;
+    if (rate <= 0) {
+        return out;
+    }
+    const bool all = rate >= 60 || !pack.rates();
     const auto now = static_cast<std::uint32_t>(std::clamp(phase, 0.0f, 1.0f) * static_cast<float>(PackInBetween::kWhole));
+    // (A handful a pair at most.)
+    const auto look = [&](std::span<const PackInBetween> pair, bool backwards) {
+        const std::size_t n = pair.size();
+        for (std::size_t i = 0; i < n; ++i) {
+            const PackInBetween& b = pair[backwards ? n - 1 - i : i];
+            if (!all && (b.at & 1) != 0) {
+                continue;
+            }
+            out.any = true;
+            const std::uint32_t at = backwards ? PackInBetween::kWhole - b.at : b.at;
+            if (at > now) {
+                out.coming = b.slot;
+                return;
+            }
+            out.at = at;
+            out.slot = b.slot;
+        }
+    };
     if (const auto forward = pack.inBetweens(from, to); !forward.empty()) {
-        out.any = true;
-        const auto next = std::ranges::upper_bound(forward, now, {}, &PackInBetween::at);
-        if (next != forward.begin()) {
-            out.at = std::prev(next)->at;
-            out.slot = std::prev(next)->slot;
-        }
-        if (next != forward.end()) {
-            out.coming = next->slot;
-        }
-    } else if (const auto back = pack.inBetweens(to, from); !back.empty()) {
-        out.any = true;
-        const auto shown = std::ranges::lower_bound(back, PackInBetween::kWhole - std::min(now, PackInBetween::kWhole), {},
-                                                    &PackInBetween::at);
-        if (shown != back.end()) {
-            out.at = PackInBetween::kWhole - shown->at;
-            out.slot = shown->slot;
-        }
-        if (shown != back.begin()) {
-            out.coming = std::prev(shown)->slot;
-        }
+        look(forward, false);
+    } else {
+        look(pack.inBetweens(to, from), true);
     }
     return out;
 }
