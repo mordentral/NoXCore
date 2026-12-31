@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <iterator>
+#include <vector>
 
 namespace noxsdl::bridges {
 
@@ -64,6 +65,52 @@ float Deck::under(float px, float py) const
     }
     const float half = slope == Slope::Top ? kMiddle : kEnd;
     return std::abs(along) <= half + kSeam && across >= kNear && across <= kFar ? high : 0;
+}
+
+void join(std::span<Piece> pieces)
+{
+    constexpr float kWallAt = 42.6f; // from a piece's own middle across the road to that of the wall on its near side
+    constexpr float kOver = 0.1f;    // (they go into each other this much)
+    constexpr float kOff = 8;        // units: a piece is that one's neighbour if it's no further from its place beside it
+    const auto kind = [](const Piece& p) { return p.name.substr(0, std::string_view("LavaBridge1").size()); };
+    const auto front = [](const Piece& p) { return p.name.ends_with("Front"); };
+    const auto middle = [](const Piece& p) { return p.name.find("Center") != std::string_view::npos; };
+    std::vector<std::size_t> now;
+    std::vector<bool> stands(pieces.size(), false);
+    // From a middle piece on, each by the one it's beside.
+    for (std::size_t first = 0; first < pieces.size(); ++first) {
+        if (stands[first] || !pieces[first].name.starts_with("LavaBridge") || !middle(pieces[first]) || front(pieces[first])) {
+            continue;
+        }
+        stands[first] = true;
+        now.assign(1, first);
+        while (!now.empty()) {
+            const Piece a = pieces[now.back()];
+            now.pop_back();
+            for (std::size_t i = 0; i < pieces.size(); ++i) {
+                Piece& b = pieces[i];
+                if (stands[i] || kind(a) != kind(b)) {
+                    continue;
+                }
+                const float dx = b.x - a.x, dy = b.y - a.y;
+                const float along = dx * a.cos + dy * a.sin, across = dy * a.cos - dx * a.sin;
+                float toAlong = 0, toAcross = 0;
+                if (front(a) != front(b)) {
+                    toAcross = front(b) ? kWallAt : -kWallAt; // (the same part's two sides)
+                } else {
+                    toAlong = std::copysign((middle(a) ? kMiddle : kEnd) + (middle(b) ? kMiddle : kEnd) - kOver, along);
+                }
+                if (middle(a) == middle(b) || front(a) == front(b)) {
+                    if (std::hypot(along - toAlong, across - toAcross) < kOff) {
+                        b.x = a.x + a.cos * toAlong - a.sin * toAcross;
+                        b.y = a.y + a.sin * toAlong + a.cos * toAcross;
+                        stands[i] = true;
+                        now.push_back(i);
+                    }
+                }
+            }
+        }
+    }
 }
 
 } // namespace noxsdl::bridges

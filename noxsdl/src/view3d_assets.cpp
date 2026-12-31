@@ -191,7 +191,10 @@ void View3D::planAssets(const Frame& f)
     assetMap_ = f.view.serial();
     assetOf_.clear();
     bridges_.clear();
+    joined_.clear();
     flameOf_.clear();
+    std::vector<bridges::Piece> pieces;
+    std::vector<const MapView::Object*> pieceOf;
     std::unordered_map<std::uint32_t, float> nearest; // mesh: how far its first is
     const auto want = [&](std::uint32_t mesh, float x, float y) {
         if (mesh != AssetPack::kNone) {
@@ -207,10 +210,22 @@ void View3D::planAssets(const Frame& f)
                 want(v.mesh, o.x, o.y);
                 want(v.farMesh, o.x, o.y);
             }
-            if (const auto slope = o.art->nameShadowOrBridge && !thing->variants.empty() ? bridges::slopeOf(o.art->name) : std::nullopt) {
+            if (o.art->nameShadowOrBridge && !thing->variants.empty()) {
                 const Variant& v = thing->variants.front();
-                bridges_.push_back({{o.x + v.dx, o.y + v.dy, std::cos(v.yaw * kPi / 180), std::sin(v.yaw * kPi / 180), *slope}, v.mesh});
+                pieces.push_back({o.art->name, o.x + v.dx, o.y + v.dy, std::cos(v.yaw * kPi / 180), std::sin(v.yaw * kPi / 180)});
+                pieceOf.push_back(&o);
             }
+        }
+    }
+    const std::vector<bridges::Piece> before = pieces;
+    bridges::join(pieces);
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        const bridges::Piece& p = pieces[i];
+        if (p.x != before[i].x || p.y != before[i].y) {
+            joined_[pieceOf[i]->extent] = {p.x - before[i].x, p.y - before[i].y};
+        }
+        if (const auto slope = bridges::slopeOf(p.name)) {
+            bridges_.push_back({{p.x, p.y, p.cos, p.sin, *slope}, assetOf(*pieceOf[i]->art)->variants.front().mesh});
         }
     }
     for (const auto& w : f.view.walls()) {
@@ -305,6 +320,12 @@ bool View3D::pickStand(Stand& s, const AssetPack::Thing& thing, const nox::thing
     return true;
 }
 
+SDL_FPoint View3D::joinedBy(const MapView::Object& o) const
+{
+    const auto by = !joined_.empty() && o.art && o.art->nameShadowOrBridge ? joined_.find(o.extent) : joined_.end();
+    return by != joined_.end() ? by->second : SDL_FPoint{};
+}
+
 // This frame's things drawn as models, picked before anything's drawn: those that lie in the floor
 // aren't drawn into its texture then, and the server's copies aren't drawn beside the map's.
 void View3D::gatherAssets(const Frame& f)
@@ -345,8 +366,9 @@ void View3D::gatherAssets(const Frame& f)
         Stand s;
         s.art = o.art;
         s.image = image;
-        s.x = o.x;
-        s.y = o.y;
+        const SDL_FPoint by = joinedBy(o);
+        s.x = o.x + by.x;
+        s.y = o.y + by.y;
         s.seed = o.extent;
         s.lit = (o.art->classes & oc::Light) && o.enabled;
         if (o.doorAngle && (thing->flags & AssetPack::Door)) {

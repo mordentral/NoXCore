@@ -4,6 +4,7 @@
 #pragma once
 
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace noxsdl::bridges {
@@ -22,5 +23,15 @@ struct Deck {
     /// How high the road is that the 2D view shows at a place on the map (0: this piece's isn't there).
     float under(float px, float py) const;
 };
+
+/// A piece as its map and its picture have it: its model's place, X along (cos, sin).
+struct Piece {
+    std::string_view name; ///< its thing's
+    float x = 0, y = 0;
+    float cos = 1, sin = 0;
+};
+/// Moves the pieces of each bridge to where they meet exactly: maps have them a unit or two off, which a picture hides and
+/// a model shows as a slit. A middle one stays where it is.
+void join(std::span<Piece> pieces);
 
 } // namespace noxsdl::bridges

@@ -149,8 +149,9 @@ void View3D::fillBlock(const Frame& f, int column, int row)
         Stand s;
         s.art = o.art;
         s.image = image;
-        s.x = o.x;
-        s.y = o.y;
+        const SDL_FPoint by = joinedBy(o);
+        s.x = o.x + by.x;
+        s.y = o.y + by.y;
         if (o.doorAngle && (thing->flags & AssetPack::Door)) {
             s.door = *o.doorAngle;
         }

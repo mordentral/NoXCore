@@ -58,8 +58,9 @@ void View3D::gatherAbove(const Frame& f)
                 continue;
             }
             s.art = o->art;
-            s.x = o->x;
-            s.y = o->y;
+            const SDL_FPoint by = joinedBy(*o);
+            s.x = o->x + by.x;
+            s.y = o->y + by.y;
             s.seed = o->extent;
             s.lit = (o->art->classes & oc::Light) && o->enabled;
             s.alpha = alphaOf(255);

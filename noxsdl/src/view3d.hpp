@@ -149,6 +149,7 @@ public:
     /// only with it (the fallback's back-to-front order can't sort a model's own faces).
     void setModelPack(std::filesystem::path path) { modelPath_ = std::move(path); }
     void findModelPack(std::span<const std::filesystem::path> candidates);
+    const std::filesystem::path& modelPack() const { return modelPath_; } ///< (empty: none)
     /// Things the pack has a model for drawn as their models (the console's view3d models; on).
     void setModels(bool on) { modelsOn_ = on; }
     bool models() const { return modelsOn_; }
@@ -969,6 +970,8 @@ private:
         std::uint32_t mesh = 0;
     };
     std::vector<Bridge> bridges_; ///< the map's bridges with a road that goes up and over
+    SDL_FPoint joinedBy(const MapView::Object& o) const;
+    std::unordered_map<std::uint32_t, SDL_FPoint> joined_; ///< the map's bridge pieces, by their extents: how far they go to meet
     /// The ground where a building's painted front lay: a part of a tile's diamond, drawn with another
     /// tile's picture (planGround, drawGround).
     struct Ground {
