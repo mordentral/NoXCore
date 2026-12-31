@@ -295,6 +295,7 @@ void View3D::planAssets(const Frame& f)
     }
     store_->wantForMap(meshes, !lavaTiles_.empty());
     assetsAskedMs_ = SDL_GetTicks();
+    assetsThereMs_ = 0;
 }
 
 bool View3D::pickVariant(Stand& s, const AssetPack::Thing& thing, const nox::things::ImageRef* image) const
@@ -1176,6 +1177,9 @@ void View3D::beginAssets(const Frame& f)
     } else {
         store_->setLight({});
     }
+    if (assetsAskedMs_ != 0 && assetsThereMs_ == 0 && store_->settled()) {
+        assetsThereMs_ = SDL_GetTicks();
+    }
     store_->setFine(shadowsOn_);
     store_->flow(f.time / 30);
     gatherAssets(f);
@@ -1194,9 +1198,9 @@ void View3D::logAssets(int frames)
     SDL_Log("view3d: models: %u parts, %u draws, %u triangles, %u light samples a frame, %.2f ms to upload (%.1f the longest); %.1f MB held%s",
             s.instances / n, s.draws / n, s.triangles / n, s.lightSamples / n, s.uploadMs / frames, s.longestMs, static_cast<double>(s.bytes) / kMb,
             store_->settled() ? "" : ", more on their way");
-    if (assetsAskedMs_ != 0 && store_->settled()) {
+    if (assetsAskedMs_ != 0 && assetsThereMs_ != 0) {
         SDL_Log("view3d: the map's models were there within %llu ms (%.1f MB asked for, the limit %.0f MB)",
-                static_cast<unsigned long long>(SDL_GetTicks() - assetsAskedMs_), static_cast<double>(s.sentFor) / kMb,
+                static_cast<unsigned long long>(assetsThereMs_ - assetsAskedMs_), static_cast<double>(s.sentFor) / kMb,
                 static_cast<double>(s.limit) / kMb);
         assetsAskedMs_ = 0;
     }

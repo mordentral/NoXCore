@@ -959,6 +959,7 @@ private:
     bool storeTried_ = false;    ///< made (or not to be) on this renderer
     std::optional<std::uint64_t> assetMap_; ///< the map (MapView::serial) that's been planned for
     std::uint64_t assetsAskedMs_ = 0;       ///< when (the debug log's; 0 once said)
+    std::uint64_t assetsThereMs_ = 0;       ///< and when all of it was there
     std::unordered_map<const TypeArt*, const AssetPack::Thing*> assetOf_;
     std::unordered_map<std::uint32_t, WallAsset> wallAssets_; ///< by set, direction, variant
     const void* wallAssetSets_ = nullptr; ///< the wall sets wallAssets_ was found for
