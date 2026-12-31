@@ -5,8 +5,8 @@
 //   frame      from the state's animation; every layer uses the body's frame
 //   order      body; then weapons before armour when facing away (AnimDir 0, 1, 2, 3 or 6, except
 //              in GREAT_SWORD_STRIKE), armour before weapons otherwise
-//   armour     the cloak first when facing south (AnimDir 6-8) outside RUN, AXE_STRIKE,
-//              HAMMER_STRIKE and RAISE_SHIELD, else last; the other pieces in class-bit order,
+//   armour     (noxcpp) the cloak always after the other armour, in every state and direction;
+//              the other pieces before it in class-bit order,
 //              shirts hidden under a wizard robe; a shield in order unless facing away (AnimDir 0,
 //              3, 6, 7), then after everything (the round shield if both are set)
 //   weapons    weapon class bits 2-26 in order (the flag is drawn apart)
@@ -31,7 +31,7 @@
 //              player state; none of the player's swaps (SNEAK) and, if that state has
 //              no frames, nothing at all is drawn (no IDLE in its place)
 //   order      the same armour and weapon functions, which test the drawable's own state (the
-//              monster's) for the cloak and the weapons-first order (PlayerLook::drawableState)
+//              monster's) for the weapons-first order (PlayerLook::drawableState)
 //   colours    the body's slots 1-6 are the record's six colours in order; while its poison
 //              level is exactly 1, each gets 100 more green; frozen and invulnerable as a player
 //   overhead   the skull (enchantment 16) and crown (30); no name, no team dot, no flag
