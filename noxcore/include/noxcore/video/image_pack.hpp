@@ -28,7 +28,8 @@
 //     u32 flags            kPackSourceKeys: the entries carry sourceKey; kPackSourceBoxes: the
 //                          source boxes below are there; kPackInBetweens: the in-betweens below
 //                          are there; kPackRates: the in-betweens with an odd `at` are only for
-//                          60 pictures a second, those with an even one for 30 too; else 0
+//                          60 pictures a second, those with an even one for 30 too; kPackDictionary: the dictionary
+//                          below is there; else 0
 //     u64 boxesOffset      with kPackSourceBoxes or kPackInBetweens: the source boxes, then the
 //                          in-betweens; else 0
 //     u32 boxesCount       with kPackSourceBoxes: how many; else 0
@@ -80,6 +81,9 @@
 //   number a gap, none for most (those play as the game plays them), found by the pair of images,
 //   not by the animation: noxsdl's in_between.hpp. Played backwards they're found by the pair the
 //   other way round. Readers that don't know them never look past the index (version unchanged).
+//
+//   dictionary (after the in-betweens): u32 bytes, then those: a zstd dictionary what's kept as motion maps was
+//   compressed with (they're small, and much alike).
 //
 //   A pack whose sourceIdxCrc isn't the game's video.idx's (a mod's or a translation's changed
 //   images) is refused as a whole, unless it has source keys: then each slot whose key differs
@@ -155,6 +159,7 @@ inline constexpr std::uint32_t kPackSourceKeys = 1; ///< header flag: the entrie
 inline constexpr std::uint32_t kPackSourceBoxes = 2; ///< header flag: source boxes after the index
 inline constexpr std::uint32_t kPackInBetweens = 4; ///< header flag: in-betweens after the source boxes
 inline constexpr std::uint32_t kPackRates = 8;      ///< header flag: an in-between with an odd `at` is one of the 60 a second alone
+inline constexpr std::uint32_t kPackDictionary = 16; ///< header flag: a dictionary after the in-betweens
 inline constexpr std::uint32_t kNoImage = 0xFFFFFFFFu; ///< PackInBetween::slot: nothing drawn
 
 /// An image's box in original pixels: its draw offset and logical size.
@@ -295,6 +300,7 @@ struct ImagePackIndex {
         std::filesystem::path path;
         std::array<std::uint8_t, 64> header{}; ///< as in the file (what tells another reader it's the same one)
         std::uint64_t size = 0; ///< (what its entries' offsets and sizes are checked against)
+        std::vector<std::uint8_t> dictionary; ///< (kPackDictionary)
     };
     std::vector<File> files; ///< one; more from layerPacks, the undermost first
     std::uint32_t sourceImages = 0;
@@ -371,6 +377,8 @@ private:
     PackImage readMotion(std::size_t index, std::span<const std::uint8_t> raw, bool blocksOnly);
 
     std::vector<std::ifstream> files_; ///< the index's, in its order
+    struct Dictionaries; ///< its files', ready for use
+    std::shared_ptr<Dictionaries> dictionaries_;
     std::vector<std::pair<std::uint32_t, std::shared_ptr<const MotionKey>>> keys_; ///< keyImage's, the last used last
     std::shared_ptr<const ImagePackIndex> index_; ///< (never null)
 };

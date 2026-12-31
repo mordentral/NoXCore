@@ -444,7 +444,26 @@ std::uint32_t imagePackId(const std::filesystem::path& pack)
     return std::max(packCrc(index), std::uint32_t{1});
 }
 
+/// Each file's dictionary made ready the first time it's wanted, and the state that decompresses with it.
+struct ImagePackReader::Dictionaries {
+    std::unique_ptr<ZSTD_DCtx, std::size_t (*)(ZSTD_DCtx*)> context{ZSTD_createDCtx(), &ZSTD_freeDCtx};
+    std::vector<std::unique_ptr<ZSTD_DDict, std::size_t (*)(ZSTD_DDict*)>> made;
+
+    std::size_t decompress(const ImagePackIndex& index, std::size_t file, std::span<std::uint8_t> out, std::span<const std::uint8_t> in)
+    {
+        while (made.size() < index.files.size()) {
+            const auto& d = index.files[made.size()].dictionary;
+            made.emplace_back(d.empty() ? nullptr : ZSTD_createDDict(d.data(), d.size()), &ZSTD_freeDDict);
+        }
+        if (!made[file]) {
+            return static_cast<std::size_t>(-1); // (an error's size, as zstd's own)
+        }
+        return ZSTD_decompress_usingDDict(context.get(), out.data(), out.size(), in.data(), in.size(), made[file].get());
+    }
+};
+
 ImagePackReader::ImagePackReader(const std::filesystem::path& path)
+    : dictionaries_(std::make_shared<Dictionaries>())
 {
     std::ifstream& file = files_.emplace_back(path, std::ios::binary);
     auto made = std::make_shared<ImagePackIndex>();
@@ -537,11 +556,27 @@ ImagePackReader::ImagePackReader(const std::filesystem::path& path)
         }
         std::ranges::sort(x.inBetweens, InBetweenOrder{});
     }
+    if (x.flags & kPackDictionary) {
+        const std::uint64_t at = boxesOffset + ((x.flags & kPackSourceBoxes) ? std::uint64_t{boxesCount} * kSourceBoxSize : 0) +
+                                 ((x.flags & kPackInBetweens) ? std::uint64_t{inBetweensCount} * kInBetweenSize : 0);
+        constexpr std::uint32_t kMost = 1u << 20;
+        std::array<std::uint8_t, 4> size{};
+        if (!within(at, size.size())) {
+            throw FormatError("image pack: its dictionary past the end of the file");
+        }
+        readAt(file, at, size);
+        const std::uint32_t bytes = ByteReader(size, "image pack dictionary").u32();
+        if (bytes > kMost || !within(at + size.size(), bytes)) {
+            throw FormatError("image pack: its dictionary past the end of the file");
+        }
+        own.dictionary.resize(bytes);
+        readAt(file, at + size.size(), own.dictionary);
+    }
     index_ = std::move(made);
 }
 
 ImagePackReader::ImagePackReader(std::shared_ptr<const ImagePackIndex> index)
-    : index_(std::move(index))
+    : dictionaries_(std::make_shared<Dictionaries>()), index_(std::move(index))
 {
     for (const ImagePackIndex::File& f : index_->files) {
         std::ifstream& file = files_.emplace_back(f.path, std::ios::binary);
@@ -677,7 +712,9 @@ std::optional<PackImage> ImagePackReader::read(std::size_t index, bool verify, b
             throw FormatError("image pack: slot " + std::to_string(index) + " doesn't decompress");
         }
         raw.resize(e.rawSize);
-        const std::size_t size = ZSTD_decompress(raw.data(), raw.size(), stored.data(), stored.size());
+        const std::size_t size = ZSTD_getDictID_fromFrame(stored.data(), stored.size()) == 0
+                                     ? ZSTD_decompress(raw.data(), raw.size(), stored.data(), stored.size())
+                                     : dictionaries_->decompress(*index_, e.file, raw, stored);
         if (ZSTD_isError(size) || size != raw.size()) {
             throw FormatError("image pack: slot " + std::to_string(index) + " doesn't decompress");
         }
