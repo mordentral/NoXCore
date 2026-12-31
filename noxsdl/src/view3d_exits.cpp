@@ -207,6 +207,7 @@ std::optional<Exit> opening(std::span<const Place> at, std::span<const Dark> dar
         return std::nullopt; // (dark ground and no way through: not one)
     }
     e.high = kHigh;
+    e.door = !e.openBefore && !e.openAfter;
     e.deep = std::clamp(end - mouth + kInWall, kLeast, kDeepest);
     e.x = x + e.outX * mouth;
     e.y = y + e.outY * mouth;
@@ -286,6 +287,17 @@ std::array<float, 3> mistColour(const std::array<float, 3>& near, const std::arr
         // (A lamp's colour less deep than it is on a wall.)
         const float lit = 0.52f * (0.45f * near[i] + 0.55f * light);
         out[i] = std::clamp(0.7f * lit + 0.3f * far[i], kDimmest[i], 0.86f);
+    }
+    return out;
+}
+
+std::array<float, 3> doorColour(const std::array<float, 3>& near)
+{
+    constexpr std::array<float, 3> kLit{0.340f, 0.094f, 0.054f}, kUnlit{0.045f, 0.015f, 0.010f};
+    const float light = std::min(0.3f * near[0] + 0.5f * near[1] + 0.2f * near[2], 1.0f);
+    std::array<float, 3> out{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        out[i] = kUnlit[i] + (kLit[i] - kUnlit[i]) * light;
     }
     return out;
 }

@@ -1,6 +1,6 @@
 // The mist in an exit (view3d_mist.cpp): along each way one looks, from where that enters it to what stands in it or lies
 // behind, by the world's own depth. It's as thick at each place as that is deep, so a passage fades out of sight and who
-// walks into it goes with it; it thins out over the walls' tops and to a side where no wall is, and drifts a little.
+// walks into it goes with it (a doorway's leaves its first part clear, and lets nothing be seen at its end); it thins out over the walls' tops and to a side where no wall is, and drifts a little.
 #include "noise_common.hlsli"
 
 cbuffer Params : register(b0, space3)
@@ -10,7 +10,7 @@ cbuffer Params : register(b0, space3)
     float4 u_size;   // how far it goes across, one way and the other; how deep; how high
     float4 u_colour; // w: 1 open to the first side, 2 to the other, 3 both
     float4 u_fog;    // what the distance fades to; w: where all is that
-    float4 u_more;   // the length of that fade; the noise's own place
+    float4 u_more;   // the length of that fade; the noise's own place; z: 1 a doorway; w: 1 with a roof
 };
 
 Texture2D u_world : register(t0, space2);
@@ -57,7 +57,9 @@ PSOutput main(PSInput input)
     for (int i = 0; i < kSteps; ++i) {
         const float along = from + (to - from) * (float(i) + 0.5) / float(kSteps);
         const float3 p = u_eye.xyz + way * along;
-        float t = p.y * (1.0 - smoothstep(u_size.w * 0.5, u_size.w, p.z));
+        const float in01 = saturate(p.y / u_size.z);
+        float t = p.y * (1.0 - smoothstep(u_size.w * 0.5, u_size.w, p.z) * (1.0 - u_more.w));
+        t *= lerp(1.0, 4.0 * in01 * in01 * in01, u_more.z);
         if (openFirst) {
             t *= smoothstep(0.0, 60.0, p.x + u_size.x);
         }
@@ -76,8 +78,10 @@ PSOutput main(PSInput input)
     }
     const float n = seen / max(thick, 1e-4);
     float3 c = u_colour.rgb * (0.86 + 0.28 * n);
+    // (A doorway is darker the farther in.)
+    c *= lerp(1.0, 1.25 - 0.9 * saturate(share), u_more.z);
     // Over the walls' tops it's before the sky or the dark: there it goes over into that, or it'd look like a glow.
-    c = lerp(c, u_fog.rgb, smoothstep(0.45, 0.8, up / max(thick * u_size.w, 1e-4)));
+    c = lerp(c, u_fog.rgb, smoothstep(0.45, 0.8, up / max(thick * u_size.w, 1e-4)) * (1.0 - u_more.z));
     c = lerp(c, u_fog.rgb, saturate((whole * from - (u_fog.w - u_more.x)) / u_more.x));
     c += (hash(input.pos.xy) - 0.5) / 255.0; // (or its slow steps would show as bands)
     PSOutput o;

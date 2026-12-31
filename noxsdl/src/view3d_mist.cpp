@@ -106,7 +106,7 @@ void MistPass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUT
                                 e.before, e.after, e.deep, e.high,
                                 colour[0], colour[1], colour[2], static_cast<float>((e.openBefore ? 1 : 0) + (e.openAfter ? 2 : 0)),
                                 fog_.r, fog_.g, fog_.b, view_.fogEnd,
-                                view_.fogLength, std::fmod(e.x * 1.7f + e.y, 512.0f), 0, 0};
+                                view_.fogLength, std::fmod(e.x * 1.7f + e.y, 512.0f), e.door ? 1.0f : 0.0f, e.roofed ? 1.0f : 0.0f};
         SDL_PushGPUFragmentUniformData(cmd, 0, look, sizeof(look));
         SDL_DrawGPUPrimitives(pass, 36, 1, 0, 0);
     }
@@ -176,6 +176,7 @@ void View3D::findExits(const Frame& f)
             e.before = e.after = (g.right - g.left) / 2;
             e.deep = g.mouth - g.end;
             e.high = g.high;
+            e.door = e.roofed = true;
             if (std::erase_if(places, [&](const exits::Place& q) { return std::hypot(q.x - e.x, q.y - e.y) < kToGate; }) > 0) {
                 exits_.push_back(e);
             }
@@ -248,7 +249,7 @@ void View3D::addMist(const Frame& f)
         } else {
             near = {1, 1, 1};
         }
-        const std::array<float, 3> now = exits::mistColour(near, {skyHorizon_.r, skyHorizon_.g, skyHorizon_.b});
+        const std::array<float, 3> now = e.door ? exits::doorColour(near) : exits::mistColour(near, {skyHorizon_.r, skyHorizon_.g, skyHorizon_.b});
         // (Eased: a torch's flicker isn't the mist's.)
         auto& kept = mistColours_[i];
         const float by = kept[0] <= 0 || sideEye_ ? 1.0f : 1 - std::exp(-frameDt_ * 2.5f);

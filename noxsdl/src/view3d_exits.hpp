@@ -44,6 +44,8 @@ struct Exit {
     bool openBefore = false, openAfter = false; ///< whether nothing stands there: the mist thins out to that side
     float deep = 0;  ///< how far in all is mist
     float high = 0;  ///< and how high it stands
+    bool door = false; ///< between walls: one sees into it a little way, then it's dark in there
+    bool roofed = false; ///< a building's gate: as dark right up to `high`
     bool operator==(const Exit&) const = default;
 };
 /// The exits of a map: those beside each other as one.
@@ -58,5 +60,7 @@ inline constexpr float kThick = 3.6f;
 /// Its colour, by the light before it (0-1) and what far things fade to there: a pale grey of the two, never quite black
 /// and never brighter than the place.
 std::array<float, 3> mistColour(const std::array<float, 3>& near, const std::array<float, 3>& far);
+/// A doorway's: a dark red-brown by the light before it, as of stone far from any lamp.
+std::array<float, 3> doorColour(const std::array<float, 3>& near);
 
 } // namespace noxsdl::exits
