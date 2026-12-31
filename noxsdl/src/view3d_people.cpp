@@ -9,6 +9,7 @@
 // come up with the view, as much as the action they're in needs (armsUp_), in the view only, never in the shadow.
 #include "view3d.hpp"
 #include "view3d_figures.hpp"
+#include "effects.hpp"
 #include "player_art.hpp"
 
 #include "noxcore/things/draw.hpp"
@@ -57,6 +58,14 @@ constexpr float kArmsMost = 62;     // but no more than this,
 constexpr float kArmsLeast = -22;   // nor less (arms held out at the height of the eye come down),
 constexpr float kArmsOut = 8;       // and they're so far forward,
 constexpr float kArmsDown = 3;      // and down, of where they are: all of it less the further down we look
+
+// A weapon of ours while nothing is done with it: carried at the right, its end up, out of the middle of the view. (The game's
+// walk swings it from side to side before us, and standing it points across.)
+constexpr std::string_view kCarrying[] = {"IDLE", "GREAT_SWORD_IDLE", "WALK", "RUN", "SNEAK", "JUMP"};
+constexpr float kCarrySway = 0.12f;                  // what's left of the walk's swing
+constexpr std::array<float, 3> kCarryAt{-11, -8.5f, 7}; // the hand from the neck (as high as that is standing: the eye stays there): the right is -X
+constexpr float kCarryTurn = 32, kCarryTurnBoth = 16; // degrees to the right: by one hand, by both (a great sword)
+constexpr float kCarryTo = 8, kCarryFrom = 22;       // how fast it comes there and leaves it for a blow, a second
 
 /// `t` of the way from a to b, the shorter way round.
 Local between(const Local& a, const Local& b, float t)
@@ -282,6 +291,21 @@ void View3D::noteCreature(std::vector<MapView::SceneSprite>& out, std::size_t at
     out[at].person = static_cast<std::int32_t>(people_.size() - 1);
 }
 
+void View3D::noteSummons(std::vector<MapView::SceneSprite>& out, const Effects& effects)
+{
+    for (const auto& m : effects.summons_) {
+        const TypeArt* const art = m.ghostAt >= 0 ? effects.art_.get(m.typeId) : nullptr;
+        if (!art) {
+            continue;
+        }
+        Pose pose;
+        pose.direction = m.direction;
+        pose.animState = Effects::kGhostState;
+        // (No net code of its own yet: one that's no creature's.)
+        noteCreature(out, static_cast<std::size_t>(m.ghostAt), static_cast<std::uint16_t>(0x8000 | m.id), m.typeId, m.direction, *art, pose, m.ghostImage, {}, nullptr, {});
+    }
+}
+
 void View3D::noteActor(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, const TypeArt& art,
                        const nox::things::ImageRef* image, const FrameBlend& blend)
 {
@@ -393,6 +417,57 @@ void View3D::addLying(const MapView::SceneSprite& e, std::uint8_t alpha)
     }
 }
 
+// Our weapon at our side (kCarrying): the arm's joints put there, as far as it has got to by now, 0 to 1.
+float View3D::carry(std::string_view action, bool fresh)
+{
+    const Figure& g = assets_->figures()[static_cast<std::size_t>(player_)];
+    bool holds = false, both = false;
+    for (const WornNow& w : wornNow_) {
+        const std::string_view name = g.layers[static_cast<std::size_t>(w.layer)].name;
+        // (What's shot or thrown stays as the game has it.)
+        if (w.weapon && !name.ends_with("BOW") && name != "QUIVER" && name != "CHAKRAM" && name != "SHURIKEN" && !name.ends_with("SHIELD")) {
+            holds = true;
+            both = both || name == "GREAT_SWORD";
+        }
+    }
+    const bool now = holds && std::ranges::find(kCarrying, action) != std::end(kCarrying);
+    carryNow_ = fresh ? (now ? 1.0f : 0.0f) : carryNow_ + ((now ? 1.0f : 0.0f) - carryNow_) * (1 - std::exp(-frameDt_ * (now ? kCarryTo : kCarryFrom)));
+    const int hand = figureHands_[1], neck = figureNeck_;
+    const auto rest = std::ranges::find(g.clips, both ? std::string_view("GREAT_SWORD_IDLE") : std::string_view("IDLE"), &Figure::Clip::name);
+    if (carryNow_ < 0.004f || !holds || hand < 0 || rest == g.clips.end()) {
+        return holds ? carryNow_ : 0.0f;
+    }
+    const float much = carryNow_ * carryNow_ * (3 - 2 * carryNow_);
+    // As it's held standing (the whole body so: a run leans it forward), from the neck; the hand's swing is what's left of the walk.
+    carried_.resize(g.joints.size());
+    for (std::size_t j = 0; j < g.joints.size(); ++j) {
+        const Matrix here = matrixOf(g.samples[rest->track + j]);
+        const int up = g.joints[j].parent;
+        carried_[j] = up >= 0 ? carried_[static_cast<std::size_t>(up)].after(here) : here;
+    }
+    const auto& from = globals_[static_cast<std::size_t>(neck)].m;
+    const auto stood = carried_[static_cast<std::size_t>(neck)].m, held = carried_[static_cast<std::size_t>(hand)].m;
+    const auto& swung = globals_[static_cast<std::size_t>(hand)].m;
+    std::array<float, 3> to{};
+    for (std::size_t k = 0; k < 3; ++k) {
+        const std::size_t at = 4 * k + 3;
+        to[k] = (k == 1 ? stood[at] : from[at]) + kCarryAt[k] + kCarrySway * std::clamp((swung[at] - from[at]) - (held[at] - stood[at]), -10.0f, 10.0f);
+    }
+    const float turn = (both ? kCarryTurnBoth : kCarryTurn) * kPi / 180, c = std::cos(turn), s = std::sin(turn);
+    // (About the hand's upright, forward to the right.)
+    Matrix put;
+    put.m = {c, 0, -s, to[0] - held[3] * c + held[11] * s, 0, 1, 0, to[1] - held[7], s, 0, c, to[2] - held[3] * s - held[11] * c};
+    for (std::size_t j = 0; j < g.joints.size(); ++j) {
+        if (both ? figureArms_[j] > 0 : static_cast<bool>(figureRight_[j])) {
+            const Matrix there = put.after(carried_[j]);
+            for (std::size_t k = 0; k < 12; ++k) {
+                globals_[j].m[k] += (there.m[k] - globals_[j].m[k]) * much;
+            }
+        }
+    }
+    return much;
+}
+
 void View3D::beginPeople()
 {
     ownDrawn_ = false;
@@ -442,6 +517,11 @@ void View3D::beginPeople()
         // How much each action's arms come up: by where its higher hand is, over the whole of it.
         armsUp_.assign(g.clips.size(), 0.0f);
         const auto& hands = figureHands_ = {joint("hand.L"), joint("hand.R")};
+        figureRight_.assign(g.joints.size(), false);
+        for (std::size_t i = 0; i < g.joints.size(); ++i) {
+            const int up = g.joints[i].parent;
+            figureRight_[i] = g.joints[i].name == "clavicle.R" || g.joints[i].name == "item.R" || (up >= 0 && figureRight_[static_cast<std::size_t>(up)]);
+        }
         std::vector<Matrix> at(g.joints.size());
         for (std::size_t c = 0; c < g.clips.size() && figureNeck_ >= 0 && hands[0] >= 0 && hands[1] >= 0; ++c) {
             float sum = 0;
@@ -777,6 +857,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
         const float mx = -neck[3], mz = -neck[11] - kNeckBehind;
         x = eyeX_ + mx * std::cos(a) - mz * std::sin(a);
         y = eyeY_ + mx * std::sin(a) + mz * std::cos(a);
+        const float carried = note.creature ? 0.0f : carry(clip.name, fresh);
         // The arms brought up about the neck, less the further down we look.
         const float usual = armsUp_[static_cast<std::size_t>(clipIndex)];
         // (And more while both hands are down, as a blow ends: it's still seen.)
@@ -785,7 +866,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             const auto& hand = globals_[static_cast<std::size_t>(std::max(h, 0))].m;
             high = std::max(high, std::atan2(hand[7] - neck[7], std::max(hand[11] - neck[11], 1.0f)) * 180 / kPi);
         }
-        const float wanted = std::clamp(usual + std::max((kHandsLow - high) * 0.8f - std::max(usual, 0.0f), 0.0f), kArmsLeast, kArmsMost);
+        const float wanted = std::clamp(usual + std::max((kHandsLow - high) * 0.8f - std::max(usual, 0.0f), 0.0f), kArmsLeast, kArmsMost) * (1 - carried);
         armsNow_ = fresh ? wanted : armsNow_ + (wanted - armsNow_) * (1 - std::exp(-frameDt_ * 9));
         const float look = pitch_ * 180 / kPi, share = std::clamp(1 + look / 55, 0.0f, 1.0f);
         const float degrees = std::min(look >= 0 ? armsNow_ + look : armsNow_ > 0 ? std::max(armsNow_ + look, 0.0f) : armsNow_ * share, kArmsMost + 10);

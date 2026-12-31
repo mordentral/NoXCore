@@ -1231,6 +1231,7 @@ void Effects::sceneSprites(SpriteCache& sprites, std::vector<MapView::SceneSprit
     const TypeArt* effect = summons_.empty() ? nullptr : art_.get(summonArt_, "SummonEffect");
     const auto frame = static_cast<std::uint32_t>(std::max(0.0, time_));
     for (Summon& m : summons_) {
+        m.ghostAt = -1;
         const auto fx = static_cast<float>(m.x);
         const auto fy = static_cast<float>(m.y);
         // All its images are its SummonEffect drawable's (SummonEffectDraw, through the generic
@@ -1278,13 +1279,18 @@ void Effects::sceneSprites(SpriteCache& sprites, std::vector<MapView::SceneSprit
         if (const TypeArt* ghost = art_.get(m.typeId)) {
             Pose pose;
             pose.direction = m.direction;
-            pose.animState = 8;
+            pose.animState = kGhostState;
             pose.netCode = m.seed;
             pose.time = time_;
             pose.animStart = m.start;
             if (const auto image = pickImage(*ghost, pose)) {
                 const double t = std::clamp((time_ - m.start) / std::max(1u, m.duration), 0.0, 1.0);
+                const std::size_t before = out.size();
                 add(*image, fx, fy, *ghost, static_cast<std::uint8_t>(t * 255));
+                if (out.size() > before) {
+                    m.ghostAt = static_cast<std::ptrdiff_t>(before);
+                    m.ghostImage = image;
+                }
             }
         }
     }

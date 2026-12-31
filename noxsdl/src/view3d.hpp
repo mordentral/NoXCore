@@ -253,6 +253,8 @@ public:
     /// in. Its figure in the pack goes by the type's name; one with none, or with no such move, keeps its picture.
     void noteCreature(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, std::uint8_t direction, const TypeArt& art,
                       const Pose& pose, const nox::things::ImageRef* image, const FrameBlend& blend, const SpriteCache::Materials* dyes, PersonIs is);
+    /// The same of the creatures being called, fading in where they come (Effects::sceneSprites' in `out`).
+    void noteSummons(std::vector<MapView::SceneSprite>& out, const Effects& effects);
     /// The same of a thing's picture that shows somebody doing something (Horvath talking).
     void noteActor(std::vector<MapView::SceneSprite>& out, std::size_t at, std::uint16_t netCode, std::uint16_t type, const TypeArt& art, const nox::things::ImageRef* image,
                    const FrameBlend& blend);
@@ -1137,6 +1139,10 @@ private:
     std::vector<float> limbsNow_; ///< by joint: how much nearer this character's arms count, of Person::limbs
     std::vector<float> armsUp_; ///< by clip: degrees our own arms come up in it
     float armsNow_ = 0;
+    std::vector<bool> figureRight_; ///< by joint: the right arm, with what it holds
+    float carryNow_ = 0;            ///< our weapon carried at our side: 0 to 1
+    std::vector<ModelStore::Matrix> carried_;
+    float carry(std::string_view action, bool fresh);
     int figureNeck_ = -1;
     std::array<int, 2> figureHands_{-1, -1};
     int figureChest_ = -1;

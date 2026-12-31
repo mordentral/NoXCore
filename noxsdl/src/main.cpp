@@ -3230,6 +3230,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             // falls on as the game draws (paused_draw.hpp).
             app->effects->drawWhilePaused(SDL_GetTicks(), app->host && (app->host->gameFlags() & nox::server::GameFlag::Paused) != 0);
             app->effects->sceneSprites(*app->sprites, extra);
+            app->view3d.noteSummons(extra, *app->effects);
             // Screen shake moves the view down (Cli_SetCameraCenter adds it to the centre's y).
             app->camera.y += static_cast<float>(app->effects->jiggle());
             // Map objects the server also sends (the same number, where the map has it): ours

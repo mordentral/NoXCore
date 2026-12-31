@@ -244,6 +244,7 @@ private:
         bool sightDestroy = false; ///< the client makes it SIGHT_DESTROY (a toxic cloud's puffs)
         float scale = 1;           ///< a mode's burst scale (setBurstScale): drawn that much larger
     };
+    static constexpr std::uint8_t kGhostState = 8; ///< the state a summoned creature's ghost stands in
     /// A creature being summoned (Cli_StartSummonEffect, SummonEffectDraw):
     /// the SummonEffect animation at the spot and in a ring round it, and the creature's ghost
     /// fading in, until the summon lands or MSG_FX_SUMMON_CANCEL.
@@ -257,6 +258,8 @@ private:
         std::uint16_t seed = 0; ///< stands in for its drawable's net code in the ring's frames
         nox::client::FadeState fade;   ///< its SummonEffect drawable's marks (all its images share them)
         nox::client::DrawnImage drawn; ///< the generic draw's last image of it
+        std::ptrdiff_t ghostAt = -1;   ///< its ghost among this frame's sprites (sceneSprites), -1: none
+        const nox::things::ImageRef* ghostImage = nullptr;
     };
 
     /// A particle of the MSG_FX_PARTICLEFX engine (particleFxNew): a point in

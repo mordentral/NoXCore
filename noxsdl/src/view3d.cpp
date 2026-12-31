@@ -2814,8 +2814,19 @@ void View3D::addEffects(const Frame& f)
             }
         }
     }
-    // Beams, 20 up between their ends: lightning (blue, green) and energy bolts, a jagged path
-    // drawn afresh each game frame, a wide glow under a bright core.
+    // Beams between their ends, from a caster's hands to the middle of what's hit (from above both 20 up, as the 2D view has
+    // them): lightning (blue, green) and energy bolts, a jagged path drawn afresh each game frame, a wide glow under a bright core.
+    constexpr float kRayHeight = 20;
+    const auto heightOf = [&](const Effects::RayEnd& end) {
+        constexpr float kHands = 35;
+        const auto at = end.netCode && fx.anchors_ ? fx.anchors_->find(end.netCode) : Anchors::const_iterator{};
+        if (!end.netCode || !fx.anchors_ || at == fx.anchors_->end()) {
+            return kRayHeight;
+        }
+        const TypeArt* const art = at->second.player ? nullptr : fx.art_.get(at->second.typeId);
+        const float middle = at->second.player ? kHands : art ? std::clamp((art->zSizeMin + art->zSizeMax) / 2, 8.0f, 60.0f) : kRayHeight;
+        return at->second.z + std::lerp(middle, kRayHeight, above_);
+    };
     for (const auto& r : fx.rays_) {
         SDL_Color core{};
         SDL_Color glow{};
@@ -2843,7 +2854,9 @@ void View3D::addEffects(const Frame& f)
         if (!a || !b) {
             continue;
         }
-        constexpr float kRayHeight = 20;
+        const float za = heightOf(r.from), zb = heightOf(r.to);
+        const float whole = std::max(std::hypot(b->x - a->x, b->y - a->y), 1e-3f);
+        const auto up = [&](const SDL_FPoint& p) { return std::lerp(za, zb, std::clamp(((p.x - a->x) * (b->x - a->x) + (p.y - a->y) * (b->y - a->y)) / (whole * whole), 0.0f, 1.0f)); };
         if (r.plasma) {
             PlasmaBeam::Path path;
             for (std::size_t i = 0; i < PlasmaBeam::kStrands; ++i) {
@@ -2851,24 +2864,24 @@ void View3D::addEffects(const Frame& f)
                 path.clear();
                 r.plasma->lay(i, *a, *b, path);
                 for (const auto& [p, q] : path) {
-                    addRibbon(p.x, p.y, kRayHeight, q.x, q.y, kRayHeight, i == 1 ? 4.0f : 3.0f, strand, 0.3f);
-                    addRibbon(p.x, p.y, kRayHeight, q.x, q.y, kRayHeight, i == 1 ? 1.2f : 0.6f, strand, 1);
+                    addRibbon(p.x, p.y, up(p), q.x, q.y, up(q), i == 1 ? 4.0f : 3.0f, strand, 0.3f);
+                    addRibbon(p.x, p.y, up(p), q.x, q.y, up(q), i == 1 ? 1.2f : 0.6f, strand, 1);
                 }
             }
             continue;
         }
-        const float len = std::hypot(b->x - a->x, b->y - a->y);
+        const float len = whole;
         // A piece every 14 units or so (2-24), the inner points jittered up to 6 each way; seeded from
         // the ray, so the path is the same until its seed changes.
         const int pieces = std::clamp(static_cast<int>(len / 14), 2, 24);
         std::minstd_rand rng(r.seed ? r.seed : 1);
         nox::util::uniform_real_distribution<float> jitter(-6, 6);
-        float px = a->x, py = a->y, pz = kRayHeight;
+        float px = a->x, py = a->y, pz = za;
         for (int i = 1; i <= pieces; ++i) {
             const float s = static_cast<float>(i) / static_cast<float>(pieces);
             float qx = a->x + (b->x - a->x) * s;
             float qy = a->y + (b->y - a->y) * s;
-            float qz = kRayHeight;
+            float qz = std::lerp(za, zb, s);
             if (i < pieces) {
                 qx += jitter(rng);
                 qy += jitter(rng);
