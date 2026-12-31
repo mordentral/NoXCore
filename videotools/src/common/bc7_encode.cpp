@@ -148,7 +148,8 @@ std::vector<std::uint8_t> encodeBc4Level(const std::vector<std::uint8_t>& plane,
     if (rdoLambda > 0) {
         ert::reduce_entropy_params params;
         params.m_lambda = rdoLambda;
-        params.m_lookback_window_size = 256; // (a larger one, or two matches a block, finds next to nothing more)
+        params.m_lookback_window_size = 1024; // (this and two matches a block: a sixth smaller than 256 and one, at three times the work)
+        params.m_try_two_matches = true;
         params.m_color_weights[1] = params.m_color_weights[2] = params.m_color_weights[3] = 0;
         std::uint32_t changed = 0;
         ert::reduce_entropy(out.data(), static_cast<std::uint32_t>(blocks), 8, 8, 4, 4, 1, pixels.data(), params, changed, unpackBc4, nullptr);
