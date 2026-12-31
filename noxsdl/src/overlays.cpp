@@ -899,8 +899,17 @@ void drawChatBubbles(App& app, std::uint32_t frame)
         b.h = fh * static_cast<float>(b.lines.size());
         b.x = std::round((wx - cam.left()) * k - b.w / 2);
         b.y = std::round((wy - cam.top()) * k - 64 * k - b.h);  // 64 game pixels above the anchor
+        // In first person: over the speaker's head there, and none of who's behind us.
+        const auto head = app.view3d.flat() ? std::nullopt : app.view3d.onScreen(wx, wy, 54);
+        if (head) {
+            b.x = std::round(head->x - b.w / 2);
+            b.y = std::round(std::max(head->y - b.h - 2 * fh, 2 + 2 * fh)); // (close up, a head can be over the edge)
+        }
         // Solo: an off-screen bubble is hidden. Else it's pulled onto the screen (and off the HUD), losing its tail.
-        if (soloGame(app) && (b.x < 0 || b.x > static_cast<float>(screenW) || b.y - 64 < 0 ||
+        if (!head && !app.view3d.flat()) {
+            b.shown = false;
+            b.tail = false;
+        } else if (soloGame(app) && (b.x < 0 || b.x > static_cast<float>(screenW) || (b.y - 64 < 0 && !head) ||
                                                      b.y - 64 > static_cast<float>(screenH))) {
             b.shown = false;
             b.tail = false;

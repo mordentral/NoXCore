@@ -3310,15 +3310,15 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         drawHealthBars(*app, healthBars);
         drawMinionDots(*app);
         drawDamageNumbers(*app);
-        if (app->renderBubbles) {
-            if (!(app->replay && app->replay->chatHidden)) { // ((noxcpp) a replay's chat hidden: its bubbles too)
-                drawChatBubbles(*app, gameFrame(*app));
-            }
-        }
-        if (app->live) {
-            for (auto& [id, ui] : app->modeUis) {
-                ui->drawWorld(*app, app->renderer); // (a mode's labels over things, under the HUD)
-            }
+    }
+    // (In first person too, over the speaker's head; not on the way there or back.)
+    if (!whiteFlash && worldShown && app->renderBubbles && (app->view3d.flat() || app->view3d.above() <= 0) &&
+        !(app->replay && app->replay->chatHidden)) { // ((noxcpp) a replay's chat hidden: its bubbles too)
+        drawChatBubbles(*app, gameFrame(*app));
+    }
+    if (!whiteFlash && worldShown && app->view3d.flat() && app->live) {
+        for (auto& [id, ui] : app->modeUis) {
+            ui->drawWorld(*app, app->renderer); // (a mode's labels over things, under the HUD)
         }
     }
     if (app->live && app->cinematics) {

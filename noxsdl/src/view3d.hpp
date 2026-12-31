@@ -131,6 +131,9 @@ public:
     float above() const { return above_; }
     /// What's over the world on the screen goes where the 2D view has it (not on the way to first person or back).
     bool flat() const { return !drawsWorld() || above_ >= 1; }
+    /// In first person: where on the screen a place on the map is, `up` units over who stands there. None when it's
+    /// behind us or further off than anything is drawn.
+    std::optional<SDL_FPoint> onScreen(float x, float y, float up) const;
     /// How far upright pictures lean back (degrees, 0-60): the art is drawn from above, so a
     /// sprite's rows go back by their height above its bottom times tan(tilt), its tops (a
     /// barrel's lid, a sign's edge, a head) receding as seen from above. The console's view3d tilt.

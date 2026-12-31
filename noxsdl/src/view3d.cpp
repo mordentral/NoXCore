@@ -520,6 +520,16 @@ SDL_FPoint View3D::project(const Cam& p) const
     return {centreX_ + p.x * k, horizon_ - p.up * k};
 }
 
+std::optional<SDL_FPoint> View3D::onScreen(float x, float y, float up) const
+{
+    const Over o = over(x, y);
+    const Cam p = toCam(x + o.x, y + o.y, o.up + up);
+    if (!drawsWorld() || above_ > 0 || p.depth < 8 || p.depth > seen()) {
+        return std::nullopt;
+    }
+    return project(p);
+}
+
 // 1 out to fadeFrom(), falling to 0 at seen().
 float View3D::fog(float distance) const
 {
