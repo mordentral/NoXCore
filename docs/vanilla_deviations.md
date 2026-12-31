@@ -1135,7 +1135,8 @@ The decisions are in `noxsdl/src/menu_rules.hpp`.
 - **Ours (`playerLayers`, noxsdl/src/player_art.cpp):** for players and NPCs, the cloak is always drawn
   after the other armour, in every animation and direction. Shields keep their usual place: facing
   AnimDirs 0, 3, 6 or 7 a shield is drawn after the cloak. Weapons keep their order too.
-- **Why:** under the other armour, a tunic, breastplate or robe hid the cloak's collar.
+- **Why:** an original bug (original_bugs.md, OB-453): under the other armour, a tunic, breastplate or
+  robe hid the cloak's collar.
 - **Revert:** in `playerLayers`, draw the cloak before the armour loop when facing AnimDirs 6-8 and
   `order` isn't RUN (6), AXE_STRIKE (35), HAMMER_STRIKE (39) or RAISE_SHIELD (40), and skip the
   later drawing of the cloak in that case.

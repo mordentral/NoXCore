@@ -3014,3 +3014,12 @@ differences from the original are in [vanilla_deviations.md](vanilla_deviations.
 - **Effect:** the item lies half in the wall or behind it. Mostly seen with crypt chests: they have no facing, so
   their spots turn with the opener and can end anywhere (War04b, the crypt with two chests in a nook).
 - **Ours:** fixed (vanilla_deviations.md, VD-98): such a spot counts as cut off.
+
+### OB-453: A cloak's collar hides under a tunic, breastplate or robe facing south
+- **Where:** PlayerDraw and NPCDraw, facing AnimDirs 6-8, draw the cloak first, under the other
+  armour, in every state but RUN, AXE_STRIKE, HAMMER_STRIKE and RAISE_SHIELD (for an NPC the test
+  reads its creature state, not the player state it is drawn in).
+- **Effect:** a player or NPC wearing a cloak with a tunic, breastplate or robe loses the cloak's
+  collar facing down, down-left or down-right while standing, walking, attacking and most else; it
+  shows only while running and in those three strikes, so it flickers on and off.
+- **Ours:** fixed (vanilla_deviations.md, VD-102): the cloak is always drawn over the other armour.
