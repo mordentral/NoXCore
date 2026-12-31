@@ -4,7 +4,13 @@
 //
 //   T  <picture>  <out>  <longest side>  <flags>  <rdo lambda>
 //        flags: o the picture is opaque (its alpha ignored), c its smaller levels keep as much of it over the alpha
-//        cut-off as the full one has (leaves don't thin out far away), - neither
+//        cut-off as the full one has (leaves don't thin out far away), - neither; and for a picture kept in two, which
+//        part of it, for the 3D view to put together (a picture of its own each, not BC7):
+//          y  how bright it is, (red + twice green + blue) / 4: BC4
+//          k  its colour, half as large: red - blue and green - (red + blue) / 2, each halved about 128: BC5
+//          b  its first two channels (a normal picture's across and up): BC5
+//          a  its third, half as large (the soft shade): BC4
+//        (BC5 here: a level's first channel's BC4 blocks and the second's by turns, as the GPU has them.)
 //   Z  <file>  <out>
 //
 // A picture's <out>: u32 width, height (of level 0, a multiple of 64: padded, the edge pixels repeated), u32 picture
@@ -144,6 +150,31 @@ void save(const std::string& path, const Bytes& bytes)
     }
 }
 
+// A level of a picture kept in two (the flags y, k, b and a above).
+Bytes partLevel(const Picture& p, char part, float lambda)
+{
+    const std::size_t n = p.rgba.size() / 4;
+    std::vector<std::uint8_t> one(n), two(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const int r = p.rgba[i * 4], g = p.rgba[i * 4 + 1], b = p.rgba[i * 4 + 2];
+        const auto half8 = [](float v) { return static_cast<std::uint8_t>(std::clamp(v / 2 + 128.5f, 0.0f, 255.0f)); };
+        one[i] = part == 'y' ? static_cast<std::uint8_t>((r + 2 * g + b + 2) / 4) : part == 'k' ? half8(static_cast<float>(r - b))
+               : part == 'b' ? static_cast<std::uint8_t>(r) : static_cast<std::uint8_t>(b);
+        two[i] = part == 'k' ? half8(static_cast<float>(g) - static_cast<float>(r + b) / 2) : static_cast<std::uint8_t>(g);
+    }
+    Bytes first = videotools::encodeBc4Level(one, p.w, p.h, lambda);
+    if (part == 'y' || part == 'a') {
+        return first;
+    }
+    const Bytes second = videotools::encodeBc4Level(two, p.w, p.h, lambda);
+    Bytes out(first.size() * 2);
+    for (std::size_t i = 0; i < first.size(); i += 8) {
+        std::memcpy(&out[i * 2], &first[i], 8);
+        std::memcpy(&out[i * 2 + 8], &second[i], 8);
+    }
+    return out;
+}
+
 void texture(const std::string& in, const std::string& path, int longest, const std::string& flags, float lambda)
 {
     int w = 0, h = 0, channels = 0;
@@ -180,10 +211,15 @@ void texture(const std::string& in, const std::string& path, int longest, const 
             keepCoverage(full, wanted);
         }
     }
+    const std::size_t which = flags.find_first_of("ykba");
+    const char part = which == std::string::npos ? '\0' : flags[which];
+    if (part == 'k' || part == 'a') {
+        full = half(full);
+    }
     const std::uint32_t width = static_cast<std::uint32_t>(full.w), height = static_cast<std::uint32_t>(full.h);
     std::vector<Bytes> levels;
     for (;;) {
-        levels.push_back(videotools::encodeBc7Level(full.rgba, full.w, full.h, lambda));
+        levels.push_back(part ? partLevel(full, part, lambda) : videotools::encodeBc7Level(full.rgba, full.w, full.h, lambda));
         // (Whole blocks at every level: what a GPU copies.)
         if (full.w / 2 < 4 || full.h / 2 < 4 || full.w / 2 % 4 || full.h / 2 % 4) {
             break;

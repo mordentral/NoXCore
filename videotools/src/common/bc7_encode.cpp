@@ -1,6 +1,8 @@
 #include "common/bc7_encode.hpp"
 
+#include <ert.h>
 #include <rdo_bc_encoder.h>
+#include <rgbcx.h>
 
 #include <cstring>
 #include <mutex>
@@ -102,6 +104,56 @@ std::vector<std::vector<std::uint8_t>> encodeBc7Chain(const std::vector<std::uin
         levels.push_back(encodeBc7Level(m.rgba, m.width, m.height, rdoLambda));
     }
     return levels;
+}
+
+namespace {
+
+bool unpackBc4(const void* block, ert::color_rgba* pixels, std::uint32_t, void*)
+{
+    std::uint8_t values[16];
+    rgbcx::unpack_bc4(block, values, 1);
+    for (int i = 0; i < 16; ++i) {
+        pixels[i].m_c[0] = pixels[i].m_c[1] = pixels[i].m_c[2] = values[i];
+        pixels[i].m_c[3] = 255;
+    }
+    return true;
+}
+
+} // namespace
+
+std::vector<std::uint8_t> encodeBc4Level(const std::vector<std::uint8_t>& plane, int width, int height, float rdoLambda)
+{
+    static std::once_flag once;
+    std::call_once(once, [] { rgbcx::init(); });
+    const int across = (width + 3) / 4;
+    const int down = (height + 3) / 4;
+    const std::size_t blocks = static_cast<std::size_t>(across) * static_cast<std::size_t>(down);
+    std::vector<std::uint8_t> out(blocks * 8);
+    std::vector<ert::color_rgba> pixels(rdoLambda > 0 ? blocks * 16 : 0);
+    for (std::size_t b = 0; b < blocks; ++b) {
+        std::uint8_t values[16];
+        for (int i = 0; i < 16; ++i) {
+            const int x = std::min(static_cast<int>(b % static_cast<std::size_t>(across)) * 4 + i % 4, width - 1);
+            const int y = std::min(static_cast<int>(b / static_cast<std::size_t>(across)) * 4 + i / 4, height - 1);
+            values[i] = plane[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
+            if (rdoLambda > 0) {
+                ert::color_rgba& c = pixels[b * 16 + static_cast<std::size_t>(i)];
+                c.m_c[0] = values[i];
+                c.m_c[1] = c.m_c[2] = 0;
+                c.m_c[3] = 255;
+            }
+        }
+        rgbcx::encode_bc4_hq(&out[b * 8], values, 1);
+    }
+    if (rdoLambda > 0) {
+        ert::reduce_entropy_params params;
+        params.m_lambda = rdoLambda;
+        params.m_lookback_window_size = 256; // (a larger one, or two matches a block, finds next to nothing more)
+        params.m_color_weights[1] = params.m_color_weights[2] = params.m_color_weights[3] = 0;
+        std::uint32_t changed = 0;
+        ert::reduce_entropy(out.data(), static_cast<std::uint32_t>(blocks), 8, 8, 4, 4, 1, pixels.data(), params, changed, unpackBc4, nullptr);
+    }
+    return out;
 }
 
 } // namespace videotools

@@ -286,6 +286,8 @@ struct EncodedImage {
 /// Throws FormatError if its planes or levels don't match its size.
 EncodedImage encodePackImage(const PackImage& image, int level = 19, bool gradient = true);
 
+struct MotionKey; // (motion_map.hpp)
+
 /// What a pack says of its images: the index, the names, the source boxes and the in-betweens, read
 /// once and never changed after, so any number of readers on any threads share one (ImagePackReader).
 struct ImagePackIndex {
@@ -365,11 +367,11 @@ public:
 private:
     /// (kCodecMotion) One of the two pictures an in-between is made of, its level 0 decoded: the last few are kept, as
     /// the next in-between is most often of the same two.
-    std::shared_ptr<const PackImage> keyImage(std::uint32_t index);
+    std::shared_ptr<const MotionKey> keyImage(std::uint32_t index, const std::array<std::uint8_t, 3>& shadow);
     PackImage readMotion(std::size_t index, std::span<const std::uint8_t> raw, bool blocksOnly);
 
     std::vector<std::ifstream> files_; ///< the index's, in its order
-    std::vector<std::pair<std::uint32_t, std::shared_ptr<const PackImage>>> keys_; ///< keyImage's, the last used last
+    std::vector<std::pair<std::uint32_t, std::shared_ptr<const MotionKey>>> keys_; ///< keyImage's, the last used last
     std::shared_ptr<const ImagePackIndex> index_; ///< (never null)
 };
 

@@ -88,7 +88,10 @@ private:
 
 std::uint32_t levelBytes(AssetPack::Format format, std::uint32_t w, std::uint32_t h)
 {
-    return format == AssetPack::Format::Bc7 ? (w + 3) / 4 * ((h + 3) / 4) * 16 : w * h * (format == AssetPack::Format::R8 ? 1 : 4);
+    if (const std::uint32_t block = AssetPack::blockBytes(format)) {
+        return (w + 3) / 4 * ((h + 3) / 4) * block;
+    }
+    return w * h * (format == AssetPack::Format::R8 ? 1 : 4);
 }
 
 std::vector<SDL_FPoint> points(Reader& r)
@@ -221,7 +224,7 @@ bool AssetPack::parse(std::span<const std::uint8_t> index)
                     g.levels = r.get<std::uint8_t>();
                 }
                 t.format = static_cast<Format>(format);
-                if (format != 0 && format != 2) {
+                if (format != 0 && (format < 2 || format > 4)) {
                     r.fail();
                 }
             }
@@ -557,7 +560,8 @@ bool AssetPack::check() const
     }
     for (const Texture& t : textures_) {
         if (t.width == 0 || t.height == 0 || t.width > kMostSide || t.height > kMostSide || t.groups.empty() ||
-            (t.format == Format::Bc7 && (t.width % 4 != 0 || t.height % 4 != 0))) {
+            (blockBytes(t.format) != 0 && (t.width % 4 != 0 || t.height % 4 != 0)) ||
+            (t.role == Texture::kInTwo && (&t == &textures_.back() || (&t + 1)->role != Texture::kSecond))) {
             return false;
         }
         std::uint32_t w = t.width, h = t.height;

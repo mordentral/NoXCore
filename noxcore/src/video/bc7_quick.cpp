@@ -9,23 +9,11 @@ namespace nox::video {
 
 namespace {
 
-/// The 128 bits of a block, filled from the lowest.
-struct Bits {
-    std::uint64_t word[2] = {0, 0};
-    unsigned at = 0;
-    void put(std::uint32_t value, unsigned count)
-    {
-        const std::uint64_t v = value;
-        const unsigned w = at >> 6;
-        const unsigned s = at & 63;
-        word[w] |= v << s;
-        if (s + count > 64) {
-            word[1] |= v >> (64 - s);
-        }
-        at += count;
-    }
-    void write(std::uint8_t* out) const { std::memcpy(out, word, 16); }
-};
+void writeWords(std::uint64_t low, std::uint64_t high, std::uint8_t* out)
+{
+    std::memcpy(out, &low, 8);
+    std::memcpy(out + 8, &high, 8);
+}
 
 /// Mode 6: one line through RGBA, ends of 7 bits and one shared, 16 steps.
 void writeMode6(const std::array<int, 4>& e0, const std::array<int, 4>& e1, std::array<std::uint8_t, 16>& index, std::uint8_t* out)
@@ -38,19 +26,17 @@ void writeMode6(const std::array<int, 4>& e0, const std::array<int, 4>& e1, std:
             i = static_cast<std::uint8_t>(15 - i);
         }
     }
-    Bits bits;
-    bits.put(1u << 6, 7);
+    // The mode's 7 bits, the ends' 7 each by channel, and the shared bits; the indexes, the first without its top bit.
+    std::uint64_t low = 1u << 6;
     for (std::size_t c = 0; c < 4; ++c) {
-        bits.put(static_cast<std::uint32_t>(a[c] >> 1), 7);
-        bits.put(static_cast<std::uint32_t>(b[c] >> 1), 7);
+        low |= static_cast<std::uint64_t>(a[c] >> 1) << (7 + 14 * c) | static_cast<std::uint64_t>(b[c] >> 1) << (14 + 14 * c);
     }
-    bits.put(static_cast<std::uint32_t>(a[3] & 1), 1);
-    bits.put(static_cast<std::uint32_t>(b[3] & 1), 1);
-    bits.put(index[0], 3);
+    low |= static_cast<std::uint64_t>(a[3] & 1) << 63;
+    std::uint64_t high = static_cast<std::uint64_t>(b[3] & 1) | static_cast<std::uint64_t>(index[0]) << 1;
     for (std::size_t i = 1; i < 16; ++i) {
-        bits.put(index[i], 4);
+        high |= static_cast<std::uint64_t>(index[i]) << (4 * i);
     }
-    bits.write(out);
+    writeWords(low, high, out);
 }
 
 /// The two ends of the colours of the pixels `use` marks: along the way they spread the most.
@@ -122,6 +108,27 @@ void colourEnds(const std::uint8_t* rgba, unsigned use, std::array<float, 3>& lo
     }
 }
 
+/// A solid block of greys: from its darkest to its brightest.
+void encodeGrey(const std::uint8_t* rgba, std::uint8_t* out)
+{
+    int lo = 255;
+    int hi = 0;
+    for (std::size_t i = 0; i < 16; ++i) {
+        lo = std::min<int>(lo, rgba[i * 4]);
+        hi = std::max<int>(hi, rgba[i * 4]);
+    }
+    lo |= 1; // (alpha 255 has the shared bit set: odd values only)
+    hi |= 1;
+    std::array<std::uint8_t, 16> index{};
+    if (hi > lo) {
+        const int scale = (15 << 16) / (hi - lo);
+        for (std::size_t i = 0; i < 16; ++i) {
+            index[i] = static_cast<std::uint8_t>(std::clamp(((rgba[i * 4] - lo) * scale + 32768) >> 16, 0, 15));
+        }
+    }
+    writeMode6({lo, lo, lo, 255}, {hi, hi, hi, 255}, index, out);
+}
+
 void encodeOpaque(const std::uint8_t* rgba, std::uint8_t* out)
 {
     std::array<float, 3> lo{};
@@ -155,11 +162,24 @@ int step2(int a, int b, int i)
 }
 
 /// Mode 5: colour and alpha each a line of its own, 4 steps.
-void encodeMixed(const std::uint8_t* rgba, unsigned seen, std::uint8_t* out)
+void encodeMixed(const std::uint8_t* rgba, unsigned seen, bool grey, std::uint8_t* out)
 {
     std::array<float, 3> lo{};
     std::array<float, 3> hi{};
-    colourEnds(rgba, seen, lo, hi);
+    if (grey) {
+        int l = 255;
+        int m = 0;
+        for (unsigned i = 0; i < 16; ++i) {
+            if (seen >> i & 1) {
+                l = std::min<int>(l, rgba[i * 4]);
+                m = std::max<int>(m, rgba[i * 4]);
+            }
+        }
+        lo.fill(static_cast<float>(l));
+        hi.fill(static_cast<float>(m));
+    } else {
+        colourEnds(rgba, seen, lo, hi);
+    }
     int a[3];
     int b[3];
     int ea[3];
@@ -209,24 +229,18 @@ void encodeMixed(const std::uint8_t* rgba, unsigned seen, std::uint8_t* out)
             i = 3 - i;
         }
     }
-    Bits bits;
-    bits.put(1u << 5, 6);
-    bits.put(0, 2);
+    // The mode's 6 bits and 2 of rotation (none), the colour's ends, the alpha's; then both lots of indexes, the first
+    // of each without its top bit.
+    std::uint64_t low = 1u << 5;
     for (std::size_t c = 0; c < 3; ++c) {
-        bits.put(static_cast<std::uint32_t>(a[c]), 7);
-        bits.put(static_cast<std::uint32_t>(b[c]), 7);
+        low |= static_cast<std::uint64_t>(a[c]) << (8 + 14 * c) | static_cast<std::uint64_t>(b[c]) << (15 + 14 * c);
     }
-    bits.put(static_cast<std::uint32_t>(a0), 8);
-    bits.put(static_cast<std::uint32_t>(a1), 8);
-    bits.put(colour[0], 1);
+    low |= static_cast<std::uint64_t>(a0) << 50 | static_cast<std::uint64_t>(a1) << 58;
+    std::uint64_t high = static_cast<std::uint64_t>(a1) >> 6 | static_cast<std::uint64_t>(colour[0]) << 2 | static_cast<std::uint64_t>(alpha[0]) << 33;
     for (std::size_t i = 1; i < 16; ++i) {
-        bits.put(colour[i], 2);
+        high |= static_cast<std::uint64_t>(colour[i]) << (1 + 2 * i) | static_cast<std::uint64_t>(alpha[i]) << (32 + 2 * i);
     }
-    bits.put(alpha[0], 1);
-    for (std::size_t i = 1; i < 16; ++i) {
-        bits.put(alpha[i], 2);
-    }
-    bits.write(out);
+    writeWords(low, high, out);
 }
 
 /// A BC4 block's 8 values and its 16 indexes.
@@ -258,18 +272,25 @@ void bc4Values(const std::uint8_t* block, std::array<std::uint8_t, 8>& value, st
 void encodeBc7Block(const std::uint8_t* rgba, std::uint8_t* out)
 {
     unsigned seen = 0;
-    unsigned solid = 0;
+    unsigned solid = 255;
+    unsigned coloured = 0;
     for (unsigned i = 0; i < 16; ++i) {
-        seen |= (rgba[i * 4 + 3] != 0 ? 1u : 0u) << i;
-        solid |= (rgba[i * 4 + 3] == 255 ? 1u : 0u) << i;
+        const std::uint8_t* c = rgba + i * 4;
+        solid &= c[3];
+        if (c[3] != 0) {
+            seen |= 1u << i;
+            coloured |= static_cast<unsigned>((c[0] ^ c[1]) | (c[1] ^ c[2]));
+        }
     }
-    if (solid == 0xFFFF) {
-        encodeOpaque(rgba, out);
-    } else if (seen == 0) {
+    if (seen == 0) {
         std::memset(out, 0, 16);
         out[0] = 1 << 6; // (mode 6, both ends clear)
+    } else if (solid != 255) {
+        encodeMixed(rgba, seen, coloured == 0, out);
+    } else if (coloured == 0) {
+        encodeGrey(rgba, out);
     } else {
-        encodeMixed(rgba, seen, out);
+        encodeOpaque(rgba, out);
     }
 }
 
@@ -302,6 +323,21 @@ std::vector<std::uint8_t> halveRgba(std::span<const std::uint8_t> rgba, int w, i
     std::vector<std::uint8_t> out(static_cast<std::size_t>(ow) * static_cast<std::size_t>(oh) * 4);
     for (int y = 0; y < oh; ++y) {
         for (int x = 0; x < ow; ++x) {
+            if (2 * x + 1 < w && 2 * y + 1 < h) { // (four pixels, all solid or all clear: most are)
+                const std::uint8_t* p = &rgba[(static_cast<std::size_t>(2 * y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(2 * x)) * 4];
+                const std::uint8_t* q = p + static_cast<std::size_t>(w) * 4;
+                if ((p[3] | p[7] | q[3] | q[7]) == 0) {
+                    continue;
+                }
+                if ((p[3] & p[7] & q[3] & q[7]) == 255) {
+                    std::uint8_t* o = &out[(static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)) * 4];
+                    for (int c = 0; c < 3; ++c) {
+                        o[c] = static_cast<std::uint8_t>((p[c] + p[c + 4] + q[c] + q[c + 4] + 2) >> 2);
+                    }
+                    o[3] = 255;
+                    continue;
+                }
+            }
             unsigned sum[3] = {0, 0, 0};
             unsigned alpha = 0;
             unsigned count = 0;
@@ -333,10 +369,17 @@ std::vector<std::uint8_t> halveRgba(std::span<const std::uint8_t> rgba, int w, i
 
 void greyToBc7Block(const std::uint8_t* grey, const std::uint8_t* alpha, std::uint8_t* out)
 {
+    // Nothing there at all: a good part of most pictures.
+    std::uint64_t whole = 0;
+    std::memcpy(&whole, alpha, 8);
+    if (whole == 0) {
+        std::memset(out, 0, 16);
+        out[0] = 1 << 6;
+        return;
+    }
     // Solid all over (its alpha both ends 255), and eight even steps of grey: the same line in mode 6, each step's
     // nearest of the sixteen.
-    if (alpha[0] == 255 && alpha[1] == 255 && grey[0] > grey[1] &&
-        std::all_of(alpha + 2, alpha + 8, [](std::uint8_t v) { return v == 0; })) {
+    if (whole == 0xFFFF && grey[0] > grey[1]) {
         constexpr std::array<std::uint8_t, 8> kStep{0, 15, 2, 4, 6, 9, 11, 13};
         std::uint64_t index = 0;
         for (std::size_t i = 0; i < 6; ++i) {

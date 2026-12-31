@@ -778,20 +778,20 @@ std::optional<PackImage> ImagePackReader::read(std::size_t index, bool verify, b
 }
 
 // Each normalised name's first filled slot, the uppermost file's, indexed once from the names as read.
-std::shared_ptr<const PackImage> ImagePackReader::keyImage(std::uint32_t index)
+std::shared_ptr<const MotionKey> ImagePackReader::keyImage(std::uint32_t index, const std::array<std::uint8_t, 3>& shadow)
 {
     // (A dressed player's in-betweens go through two pictures a layer: enough for a few figures at once.)
     constexpr std::size_t kKeys = 48;
-    const auto it = std::ranges::find(keys_, index, &std::pair<std::uint32_t, std::shared_ptr<const PackImage>>::first);
+    const auto it = std::ranges::find(keys_, index, &std::pair<std::uint32_t, std::shared_ptr<const MotionKey>>::first);
     if (it != keys_.end()) {
         std::rotate(it, it + 1, keys_.end());
         return keys_.back().second;
     }
-    std::shared_ptr<const PackImage> image;
+    std::shared_ptr<const MotionKey> image;
     if (index < size() && entry(index).codec != kCodecMotion) {
         if (auto read = this->read(index)) {
             read->bc7.clear();
-            image = std::make_shared<const PackImage>(std::move(*read));
+            image = std::make_shared<const MotionKey>(motionKey(std::move(*read), shadow));
         }
     }
     if (keys_.size() >= kKeys) {
@@ -817,9 +817,9 @@ PackImage ImagePackReader::readMotion(std::size_t index, std::span<const std::ui
     p.pixelHeight = static_cast<std::int32_t>(e.pixelHeight);
     p.original = e.sourceBox;
     // (One of the two may be empty: an item hidden behind the figure then.)
-    static const PackImage kNothing;
-    const auto from = keyImage(map.from);
-    const auto to = keyImage(map.to);
+    static const MotionKey kNothing;
+    const auto from = keyImage(map.from, map.shadow);
+    const auto to = keyImage(map.to, map.shadow);
     composeBetween(from ? *from : kNothing, to ? *to : kNothing, map, p);
     if (!(e.planes & kPlaneMaterial)) {
         p.material.clear();

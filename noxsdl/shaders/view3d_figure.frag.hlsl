@@ -31,6 +31,19 @@ SamplerState u_light_sampler : register(s1, space2);
 SamplerState u_normal_sampler : register(s2, space2);
 SamplerState u_zone_sampler : register(s3, space2);
 
+#ifdef SHADOWS // (after view3d_shadows.hlsli's)
+Texture2D u_colour_second : register(t12, space2);
+Texture2D u_shade_second : register(t13, space2);
+SamplerState u_colour_second_sampler : register(s12, space2);
+SamplerState u_shade_second_sampler : register(s13, space2);
+#else
+Texture2D u_colour_second : register(t4, space2);
+Texture2D u_shade_second : register(t5, space2);
+SamplerState u_colour_second_sampler : register(s4, space2);
+SamplerState u_shade_second_sampler : register(s5, space2);
+#endif
+#include "view3d_in_two.hlsli"
+
 struct PSInput {
     float2 uv : TEXCOORD0;
     float3 world : TEXCOORD1;
@@ -76,8 +89,9 @@ PSOutput main(PSInput input)
             discard;
         }
     }
-    float3 c = u_texture.Sample(u_sampler, input.uv).rgb;
-    const float3 bent = u_normals.Sample(u_normal_sampler, input.uv).rgb;
+    float3 c = togetherColour(u_texture.Sample(u_sampler, input.uv).rgb, u_colour_second.Sample(u_colour_second_sampler, input.uv).rgb);
+    float3 bent = u_normals.Sample(u_normal_sampler, input.uv).rgb;
+    bent.b = togetherShade(bent, u_shade_second.Sample(u_shade_second_sampler, input.uv).rgb);
     const float3 dye = dyeAt(input.uv);
 
     // The picture's own ways across and up, from how it lies here.

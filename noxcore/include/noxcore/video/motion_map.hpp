@@ -42,8 +42,16 @@ struct MotionMap {
 /// Throws FormatError on bad data.
 MotionMap parseMotionMap(std::span<const std::uint8_t> raw);
 
-/// The picture between `a` and `b` (their `rgba` and material planes) into `out`, whose box, sizes and planes to fill
-/// are set: its `rgba`, and its material plane if either has one.
-void composeBetween(const PackImage& a, const PackImage& b, const MotionMap& map, PackImage& out);
+/// One of the two pictures made ready for it: what each pixel is, looked up once.
+struct MotionKey {
+    PackImage image; ///< its `rgba` (level 0) and material plane
+    /// A byte a pixel: 0 clear, 1 the painted shadow, else 2 + twice its material, + 1 if it's solid.
+    std::vector<std::uint8_t> kind;
+};
+MotionKey motionKey(PackImage image, const std::array<std::uint8_t, 3>& shadow);
+
+/// The picture between `a` and `b` into `out`, whose box, sizes and planes to fill are set: its `rgba`, and its
+/// material plane if either has one.
+void composeBetween(const MotionKey& a, const MotionKey& b, const MotionMap& map, PackImage& out);
 
 } // namespace nox::video

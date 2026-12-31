@@ -9,7 +9,8 @@
 //   a later pack (skins, clips, zone images) is still read by this build, without them
 //     INFO  str built
 //     BLOB  u32 n, {u64 offset, u32 stored, u32 raw, u8 codec (0 as it is, 1 zstd)}
-//     TEXS  u32 n, {u32 width, height, u8 format (0 BC7), u8 role (0 colour), u8 mip levels,
+//     TEXS  u32 n, {u32 width, height, u8 format (0 BC7, 2 a byte a texel, 3 BC4, 4 BC5), u8 role (0 colour; 3 one
+//           kept in two, the second the next one, whose role is 4: Texture::Role), u8 mip levels,
 //                   u8 groups, {u32 blob, u8 levels}}: the largest levels first, a group's
 //           together, so the top ones can be left out where memory is short
 //     GEOM  u32 n, {u32 vertices, u32 indices, u8 bytes an index (2 or 4), u32 vertex blob, u32
@@ -84,7 +85,9 @@ public:
     };
     static_assert(sizeof(Vertex) == 24);
 
-    enum class Format : std::uint8_t { Bc7 = 0, Rgba8 = 1, R8 = 2 };
+    enum class Format : std::uint8_t { Bc7 = 0, Rgba8 = 1, R8 = 2, Bc4 = 3, Bc5 = 4 };
+    /// A 4 x 4 block's bytes, 0 for a format that has none.
+    static constexpr std::uint32_t blockBytes(Format f) { return f == Format::Bc4 ? 8 : f == Format::Bc7 || f == Format::Bc5 ? 16 : 0; }
     struct MipGroup {
         std::uint32_t blob = 0;
         std::uint8_t levels = 0;
@@ -93,11 +96,21 @@ public:
     struct Texture {
         std::uint32_t width = 0, height = 0;
         Format format = Format::Bc7;
+        /// (Role) A picture kept in two packs far smaller than as one of BC7 and takes less of the GPU's memory: a solid
+        /// colour picture as how bright it is, (red + twice green + blue) / 4, and half as large its colour, red - blue
+        /// and green - (red + blue) / 2, each halved about 128; a normal picture as its two channels and half as large
+        /// its soft shade. The shaders put them together (view3d_in_two.hlsli).
+        static constexpr std::uint8_t kInTwo = 3, kSecond = 4;
         std::uint8_t role = 0;
         std::uint8_t levels = 0;
         bool nearest = false; ///< (a version 1 pack's broad surfaces)
         std::vector<MipGroup> groups;
     };
+    /// A kept-in-two picture's second, the next one (kNone: it's whole).
+    std::uint32_t secondOf(std::uint32_t texture) const
+    {
+        return texture != kNone && textures_[texture].role == Texture::kInTwo ? texture + 1 : kNone;
+    }
     struct Geometry {
         std::uint32_t vertices = 0, indices = 0;
         std::uint8_t indexBytes = 2;

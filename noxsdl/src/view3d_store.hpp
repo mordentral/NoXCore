@@ -263,7 +263,7 @@ private:
     bool makePipelines(SDL_GPUShader* fragment, SDL_GPUGraphicsPipeline* (&out)[2][3]) const;
 
     /// A part's textures: its own, what shines of it, the lava's, a figure's two (kNone where it has none).
-    std::array<std::uint32_t, 5> texturesOf(const AssetPack::Submesh& s) const;
+    std::array<std::uint32_t, 7> texturesOf(const AssetPack::Submesh& s) const;
     bool ready(const AssetPack::Mesh* mesh); ///< (null: the lava's picture)
     Asset& asset(bool texture, std::uint32_t id) { return (texture ? textures_ : geometries_)[id]; }
     void send(bool texture, std::uint32_t id, std::uint8_t drop, bool first);

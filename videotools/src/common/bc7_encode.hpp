@@ -28,4 +28,8 @@ std::vector<std::vector<std::uint8_t>> encodeBc7Chain(const std::vector<std::uin
 /// One picture's blocks (encodeBc7Chain's work a level), any size: rounded up to whole blocks.
 std::vector<std::uint8_t> encodeBc7Level(const std::vector<std::uint8_t>& rgba, int width, int height, float rdoLambda);
 
+/// One plane (width x height bytes) as BC4 blocks of 8 bytes, padded as encodeBc7Level's are. `rdoLambda`: how far
+/// they're made to pack smaller (0: not).
+std::vector<std::uint8_t> encodeBc4Level(const std::vector<std::uint8_t>& plane, int width, int height, float rdoLambda);
+
 } // namespace videotools

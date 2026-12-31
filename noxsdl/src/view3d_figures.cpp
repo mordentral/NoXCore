@@ -102,7 +102,7 @@ std::unique_ptr<FigurePass> FigurePass::create(ModelStore& store)
 {
     std::unique_ptr<FigurePass> out(new FigurePass(store));
     out->vertex_ = out->shader(static_cast<int>(ShaderId::view3d_figure_vert), true, 0, 2, 1);
-    SDL_GPUShader* const fragment = out->shader(static_cast<int>(ShaderId::view3d_figure), false, 4, 3, 0);
+    SDL_GPUShader* const fragment = out->shader(static_cast<int>(ShaderId::view3d_figure), false, 6, 3, 0);
     const bool made = out->vertex_ && fragment && out->makePipelines(fragment, out->pipelines_);
     if (fragment) {
         SDL_ReleaseGPUShader(store.device_, fragment);
@@ -268,7 +268,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
     const ShadowMaps* const shadows = store_.shadows_;
     if (shadows && !shadowedTried_) {
         shadowedTried_ = true;
-        if (SDL_GPUShader* const f = shader(static_cast<int>(ShaderId::view3d_figure_shadowed), false, ShadowMaps::kSlots, 3, 0)) {
+        if (SDL_GPUShader* const f = shader(static_cast<int>(ShaderId::view3d_figure_shadowed), false, ShadowMaps::kSlots + 2, 3, 0)) {
             makePipelines(f, shadowed_);
             SDL_ReleaseGPUShader(store_.device_, f);
         }
@@ -331,6 +331,12 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
                                                               {texture(s.normals), store_.smooth_},
                                                               {texture(s.zones), store_.nearest_}};
             SDL_BindGPUFragmentSamplers(pass, 0, samplers, 4);
+            const auto second = [&](std::uint32_t id) { // (white: it's whole)
+                const std::uint32_t other = store_.pack_.secondOf(id);
+                return SDL_GPUTextureSamplerBinding{other == AssetPack::kNone ? store_.white_ : texture(other), store_.smooth_};
+            };
+            const SDL_GPUTextureSamplerBinding seconds[2] = {second(s.texture), second(s.normals)};
+            SDL_BindGPUFragmentSamplers(pass, shadowed ? ShadowMaps::kSlots : 4, seconds, 2);
             bindMesh(pass, piece.mesh);
             eachRun(piece, piece.parts, [&](std::uint32_t first, std::uint32_t count) { SDL_DrawGPUIndexedPrimitives(pass, count, 1, first, 0, 0); });
         }

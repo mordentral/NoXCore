@@ -30,6 +30,15 @@ SamplerState u_light_sampler : register(s1, space2);
 SamplerState u_glow_sampler : register(s2, space2);
 SamplerState u_lava_sampler : register(s3, space2);
 
+#ifdef SHADOWS
+Texture2D u_second : register(t12, space2); // (after view3d_shadows.hlsli's)
+SamplerState u_second_sampler : register(s12, space2);
+#else
+Texture2D u_second : register(t4, space2);
+SamplerState u_second_sampler : register(s4, space2);
+#endif
+
+#include "view3d_in_two.hlsli"
 #include "view3d_lava_common.hlsli"
 
 #ifdef SHADOWS
@@ -73,6 +82,9 @@ PSOutput main(PSInput input)
     const float2 sheet = turned.z > 0.8 * length(turned) ? input.world.xy : float2(input.world.x * 1.41421356, -input.world.z);
     float4 c = u_texture.Sample(u_sampler, u_sky.w < 0.0 ? sheet * -u_sky.w : input.uv);
     const float4 aside = u_texture.Sample(u_sampler, u_sky.w < 0.0 ? float2(input.world.y * 1.41421356, -input.world.z) * -u_sky.w : input.uv);
+    if (u_sky.w >= 0.0) {
+        c.rgb = togetherColour(c.rgb, u_second.Sample(u_second_sampler, input.uv).rgb);
+    }
     c = u_sky.w < 0.0 && turned.z <= 0.8 * length(turned) ? lerp(c, aside, smoothstep(0.86, 0.96, turned.x / max(length(turned.xy), 1e-4))) : c;
     if (c.a < u_fog.w || input.world.x < input.columns.x || input.world.x >= input.columns.y) {
         discard;

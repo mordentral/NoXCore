@@ -47,8 +47,8 @@ Level levelOf(const AssetPack::Texture& t, std::uint32_t mip)
 {
     const std::uint32_t w = std::max(t.width >> mip, 1u);
     const std::uint32_t h = std::max(t.height >> mip, 1u);
-    if (t.format == AssetPack::Format::Bc7) {
-        return {w, h, (h + 3) / 4, (w + 3) / 4 * 16, 4};
+    if (const std::uint32_t block = AssetPack::blockBytes(t.format)) {
+        return {w, h, (h + 3) / 4, (w + 3) / 4 * block, 4};
     }
     return {w, h, h, w * (t.format == AssetPack::Format::R8 ? 1 : 4), 1};
 }
@@ -232,7 +232,7 @@ std::unique_ptr<ModelStore> ModelStore::create(const DepthPass& pass, AssetPack&
         return SDL_CreateGPUShader(device, &info);
     };
     out->vertexShader_ = shader(ShaderId::view3d_model_vert, SDL_GPU_SHADERSTAGE_VERTEX, 0);
-    out->fragmentShader_ = shader(ShaderId::view3d_model, SDL_GPU_SHADERSTAGE_FRAGMENT, 4);
+    out->fragmentShader_ = shader(ShaderId::view3d_model, SDL_GPU_SHADERSTAGE_FRAGMENT, 5);
     if (!out->vertexShader_ || !out->fragmentShader_) {
         SDL_Log("view3d: model shaders: %s", SDL_GetError());
         return nullptr;
@@ -475,9 +475,10 @@ void ModelStore::wantForMap(std::span<const std::uint32_t> meshes, bool lava)
     stats_.sentFor = total;
 }
 
-std::array<std::uint32_t, 5> ModelStore::texturesOf(const AssetPack::Submesh& s) const
+std::array<std::uint32_t, 7> ModelStore::texturesOf(const AssetPack::Submesh& s) const
 {
-    return {s.texture, s.glow, (s.flags & AssetPack::Molten) ? pack_.lava().texture : AssetPack::kNone, s.normals, s.zones};
+    return {s.texture, s.glow, (s.flags & AssetPack::Molten) ? pack_.lava().texture : AssetPack::kNone, s.normals, s.zones,
+            pack_.secondOf(s.texture), pack_.secondOf(s.normals)};
 }
 
 bool ModelStore::ready(std::uint32_t mesh)
@@ -687,7 +688,7 @@ void ModelStore::create(Load& load)
     }
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = t.format == AssetPack::Format::Bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : load.packed ? SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM : t.format == AssetPack::Format::R8 ? SDL_GPU_TEXTUREFORMAT_R8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    info.format = t.format == AssetPack::Format::Bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : t.format == AssetPack::Format::Bc5 ? SDL_GPU_TEXTUREFORMAT_BC5_RG_UNORM : load.packed || t.format == AssetPack::Format::Bc4 ? SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM : t.format == AssetPack::Format::R8 ? SDL_GPU_TEXTUREFORMAT_R8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
     info.width = std::max(t.width >> skipped, 1u);
     info.height = std::max(t.height >> skipped, 1u);
@@ -940,7 +941,7 @@ bool ModelStore::stage(Load& load, std::uint8_t* staging, std::uint32_t& used)
         const bool blocks = l.rowTexels == 4;
         Copy copy;
         copy.offset = used;
-        copy.texels = load.packed ? pitch / 8 * 4 : blocks ? pitch / 16 * 4 : t.format == AssetPack::Format::R8 ? pitch : pitch / 4;
+        copy.texels = load.packed ? pitch / 8 * 4 : blocks ? pitch / AssetPack::blockBytes(t.format) * 4 : t.format == AssetPack::Format::R8 ? pitch : pitch / 4;
         copy.texture.texture = load.job.change ? load.surface : a.texture;
         copy.texture.mip_level = load.mip;
         copy.texture.y = load.row * l.rowTexels;
@@ -1344,7 +1345,7 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
                             view_.yDepth, view_.yUp, view_.zDepth, view_.zNear};
     if (shadows_ && !shadowedTried_) {
         shadowedTried_ = true;
-        if (SDL_GPUShader* fragment = shadowShader(device_, ShaderId::view3d_model_shadowed, SDL_GPU_SHADERSTAGE_FRAGMENT, ShadowMaps::kSlots, 2)) {
+        if (SDL_GPUShader* fragment = shadowShader(device_, ShaderId::view3d_model_shadowed, SDL_GPU_SHADERSTAGE_FRAGMENT, ShadowMaps::kSlots + 1, 2)) {
             if (!makePipelines(fragment, shadowed_)) {
                 SDL_Log("view3d: the models have no shadows on them");
             }
@@ -1395,6 +1396,10 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
                 {glow == AssetPack::kNone ? black_ : textures_[glow].texture, smooth_},
                 {molten, repeated_}};
             SDL_BindGPUFragmentSamplers(pass, 0, samplers, 4);
+            // (A picture kept in two: white, which its colour never is, says it's whole.)
+            const std::uint32_t second = pack_.secondOf(texture);
+            const SDL_GPUTextureSamplerBinding colour{second == AssetPack::kNone ? white_ : textures_[second].texture, smooth_};
+            SDL_BindGPUFragmentSamplers(pass, shadowed ? ShadowMaps::kSlots : 4, &colour, 1);
         }
         const float cut = blended ? 0.004f : (s->flags & AssetPack::CutOut) ? s->cutoff : 0.0f;
         const float params[32] = {fog_.r, fog_.g, fog_.b, cut,
