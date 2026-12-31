@@ -785,4 +785,24 @@ std::optional<Version> packVersion(const fs::path& pack)
     return Version{tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, 1000};
 }
 
+void dateAsReleased(const fs::path& pack, const Version& release)
+{
+    const std::optional<Version> now = packVersion(pack);
+    if (!now || !release.valid() || !(release > *now)) {
+        return;
+    }
+    std::tm noon{};
+    noon.tm_year = release.year - 1900;
+    noon.tm_mon = release.month - 1;
+    noon.tm_mday = release.day;
+    noon.tm_hour = 12;
+    noon.tm_isdst = -1;
+    const std::time_t t = std::mktime(&noon);
+    if (t == -1) {
+        return;
+    }
+    std::error_code ec;
+    fs::last_write_time(pack, fs::file_time_type::clock::now() + std::chrono::duration_cast<fs::file_time_type::duration>(std::chrono::system_clock::from_time_t(t) - std::chrono::system_clock::now()), ec);
+}
+
 } // namespace nox::update

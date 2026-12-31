@@ -357,6 +357,7 @@ void Updater::runPack(Pack pack)
         fail(unpacked ? "cancelled" : why);
         return;
     }
+    up::dateAsReleased(part, release.version);
     // (A file unpacked as `from` waits for the next start as `to`, by the mark beside it.)
     const auto waits = [&release](const fs::path& from, const fs::path& to) {
         std::error_code e;

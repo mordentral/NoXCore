@@ -76,5 +76,8 @@ std::uint64_t cleanPackDownload(const std::filesystem::path& pack);
 /// The release `pack` is (its file's date; none when there's no file): an HD release is newer when
 /// its version's date is after it.
 std::optional<Version> packVersion(const std::filesystem::path& pack);
+/// A pack just unpacked gets its release's day where that's later than today (a second one of a day carries the next
+/// day's), or packVersion would take it for an older one and it would be offered again.
+void dateAsReleased(const std::filesystem::path& pack, const Version& release);
 
 } // namespace nox::update
