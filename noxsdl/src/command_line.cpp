@@ -432,7 +432,7 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
             app.hdDecodeSync = true; // (HD images decoded as they're first drawn: no workers, no map preload)
         } else if (a == "--hd-placeholders" || a == "--smooth-animations") {
             if (a == "--smooth-animations") { // (one branch for the two: the compiler nests an else if only so deep)
-                app.smoothAnimations = std::atoi(next());
+                opts.smoothAnimations = std::atoi(next());
             } else {
                 app.hdPlaceholders = true; // (the originals drawn till the workers' HD images are in, the map not held)
             }

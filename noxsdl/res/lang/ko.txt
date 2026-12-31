@@ -5877,6 +5877,11 @@ mouse_speed_3d = 3D 마우스 x{speed}
 shadow_darkness = 그림자 {percent}%
 text_size = 글자 x{size}
 
+[options.animations]
+fps30 = 30 FPS
+fps60 = 60 FPS
+off = 끔
+
 [options.art]
 animations_only = HD 애니메이션만
 everything = 모두 고화질
@@ -5890,6 +5895,7 @@ fullscreen_windowed = 전체 화면 창 모드
 windowed = 창 모드
 
 [options.label]
+animations = 부드러운 애니메이션
 art = 그래픽
 display = 화면
 lighting = 조명
@@ -5935,6 +5941,10 @@ more = 기타
 
 [options.tip]
 ambient_light = 동적 그림자에서 등불과 불에서 떨어진 곳을 밝히는\n맵 자체의 빛: 20%부터 전부까지.\n+ 어둡게 하면: 빛, 주문, 그림자가 더 돋보입니다.\n- 어둡게 하면: 빛에서 먼 곳이 잘 보이지 않습니다.\n- 자동 주변광을 켜거나 동적 그림자가 아니면 비활성화됩니다.
+animations = HD 애니메이션 사이에 중간 그림을 넣습니다. 모두가\n같은 속도로 더 부드럽게 움직입니다.\n- HD 애니메이션이 필요합니다.
+animations_fps30 = 30 FPS: 동작을 초당 30장으로 그립니다.
+animations_fps60 = 60 FPS: 동작을 초당 60장으로 그립니다. 검 공격도\n포함됩니다.\n- CPU를 조금 더 사용합니다.
+animations_off = 끔: 동작마다 원작 게임과 같은 수의 그림을 씁니다.
 art = 게임을 그리는 그래픽: 원작의 것, 또는 noxcore.exe 옆이나\n게임 폴더에 설치된 팩의 것.\n- HD 이미지 팩(video_hd.nxp)이나 HD 애니메이션 팩\n  (video_hd_animations.nxp)이 없으면 비활성화됩니다.
 art_everything = 모두 고화질: 캐릭터도 HD 애니메이션 팩의 것을 사용합니다.\n- 그래픽 카드 메모리를 더 사용합니다.
 art_images = 고화질 이미지: 세계, 아이템, 메뉴를 HD 이미지 팩으로 표시합니다.\n캐릭터의 움직임은 원작과 같습니다.

@@ -200,6 +200,9 @@ public:
         /// Not shown here: a map editor session's pending edits in the game (0 Shaded, 1 As final,
         /// 2 Hidden: nox::mapedit::PendingView; the console's noxsdl pending).
         int pendingView = 0;
+        /// Smooth Animations (under Art): the HD animations' in-between pictures: 0 Off, 1 at 30 a second, 2 at 60.
+        int smoothAnimations = 1;
+        int smoothRate() const { return smoothAnimations * 30; }
         /// Weather Effects (the More page): a mod's rain, snow, storm and wind drawn (0 On), with
         /// fewer particles and softer flashes (1 Reduced), or not at all (2 Off). Needs the GPU
         /// renderer's shaders.
@@ -292,8 +295,8 @@ private:
         std::span<const nox::l10n::Key> names; ///< (the Art box's: every row it can have)
         int Extras::*value;
     };
-    /// The drop-downs: Lighting, Art, Smoothing, Display, then Weather Effects (on the More page).
-    static const std::array<DropDown, 5>& drops();
+    /// The drop-downs: Lighting, Art, Smooth Animations, Smoothing, Display, then Weather Effects (on the More page).
+    static const std::array<DropDown, 6>& drops();
     /// How many choices it has now (the Art box's: by the packs there are), and choice `i`'s name (-1: what's
     /// set though it isn't offered).
     int choices(const DropDown& d) const;

@@ -467,7 +467,7 @@ struct App {
     std::string liveMap; ///< the map `view` shows in a live game
     std::string viewMap; ///< the map `view` shows, by file name (the HD preload's log)
     bool hdDecodeSync = false; ///< --hd-decode-sync: the pack's images decoded on the drawing thread (for comparison)
-    int smoothAnimations = 60;   ///< --smooth-animations: how many pictures a second (60, 30, 0 the original's own)
+    int smoothAnimations = 30;   ///< Options' Smooth Animations: how many pictures a second (60, 30, 0 the original's own)
     bool hdPlaceholders = false; ///< --hd-placeholders: the originals drawn till the HD images are in (for comparison)
     /// When the live map was loaded while it's held back for its HD images (0: not held).
     std::uint64_t mapHeldSinceMs = 0;

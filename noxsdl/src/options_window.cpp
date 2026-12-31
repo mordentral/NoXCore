@@ -124,6 +124,10 @@ constexpr std::int32_t kWeatherLabel = 2950, kWeatherBox = 2951, kWeatherItem = 
 constexpr std::array<nox::l10n::Key, 3> kWeatherNames{NOX_TRK("options.weather.on", "On"),
                                                       NOX_TRK("options.weather.reduced", "Reduced"),
                                                       NOX_TRK("options.weather.off", "Off")};
+// Smooth Animations: the same (Extras::smoothAnimations), under Art
+constexpr std::int32_t kAnimLabel = 2955, kAnimBox = 2956, kAnimItem = 2957;
+constexpr std::array<nox::l10n::Key, 3> kAnimNames{NOX_TRK("options.animations.off", "Off"), NOX_TRK("options.animations.fps30", "30 FPS"),
+                                                   NOX_TRK("options.animations.fps60", "60 FPS")};
 // The panel's tabs (noxsdl's), and the Server Settings' Game tab whose look they copy
 // (servopts.wnd: a radio button drawn with UITabs3, lit UITabs1; the one right of it: UITabs2)
 constexpr std::int32_t kTabGeneral = 2940, kTabMore = 2941, kTabLighting = 2942;
@@ -461,6 +465,21 @@ std::string_view extraTooltip(std::int32_t id)
                       "messages in the middle, the kill feed, the console,\n"
                       "tooltips and subtitles. The windows' own text grows\n"
                       "with Interface Size.");
+    case kAnimLabel:
+    case kAnimBox:
+        return NOX_TR("options.tip.animations",
+                      "Pictures between those of the HD animations: everyone moves\n"
+                      "more smoothly, just as fast as before.\n"
+                      "- Needs the HD animations.");
+    case kAnimItem:
+        return NOX_TR("options.tip.animations_off", "Off: as many pictures per move as the original game.");
+    case kAnimItem + 1:
+        return NOX_TR("options.tip.animations_fps30", "30 FPS: moves drawn at 30 pictures a second.");
+    case kAnimItem + 2:
+        return NOX_TR("options.tip.animations_fps60",
+                      "60 FPS: moves drawn at 60 pictures a second, sword strikes\n"
+                      "too.\n"
+                      "- A little more work for the processor.");
     case kWeatherLabel:
     case kWeatherBox:
         return NOX_TR("options.tip.weather",
@@ -568,7 +587,7 @@ nox::l10n::Key OptionsWindow::choiceName(const DropDown& d, int i) const
 
 bool OptionsWindow::dropGreyed(const DropDown& d) const
 {
-    return (!extras_.gpu && (d.box == kLightBox || d.box == kWeatherBox)) || choices(d) < 2;
+    return (!extras_.gpu && (d.box == kLightBox || d.box == kWeatherBox)) || (d.box == kAnimBox && !extras_.artPacks.animations) || choices(d) < 2;
 }
 
 // The mouse label: the speed as a multiple (the 3D mouse look's while the 3D view is on).
@@ -673,12 +692,13 @@ void OptionsWindow::setSizeTexts()
 }
 
 // The drop-downs: their label, button and first choice's ids, their names, and the Extras field.
-const std::array<OptionsWindow::DropDown, 5>& OptionsWindow::drops()
+const std::array<OptionsWindow::DropDown, 6>& OptionsWindow::drops()
 {
     // (In the order they're stacked. Lighting first: a list closed under it never gives it back its button.)
-    static const std::array<DropDown, 5> kDrops{{
+    static const std::array<DropDown, 6> kDrops{{
         {kLightLabel, kLightBox, kLightItem, kLightNames, &Extras::lighting},
         {kArtLabel, kArtBox, kArtItem, kArtNames, &Extras::artRow},
+        {kAnimLabel, kAnimBox, kAnimItem, kAnimNames, &Extras::smoothAnimations},
         {kSmoothLabel, kSmoothBox, kSmoothItem, kSmoothNames, &Extras::smoothing},
         {kDisplayLabel, kDisplayBox, kDisplayItem, kDisplayNames, &Extras::display},
         {kWeatherLabel, kWeatherBox, kWeatherItem, kWeatherNames, &Extras::weather},
@@ -1120,7 +1140,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
             paged_.emplace_back(d.box, pageOf(d.box)); // (its choices: shown only while it's open, showDrop)
             // (Display's and Art's labels are short and their choices long: their buttons start further
             // left; Weather Effects' the other way round.)
-            const int labelWidth = d.box == kDisplayBox ? 46 : d.box == kArtBox ? 34 : d.box == kWeatherBox ? 108 : 64;
+            const int labelWidth = d.box == kDisplayBox ? 46 : d.box == kArtBox ? 34 : d.box == kWeatherBox || d.box == kAnimBox ? 108 : 64;
             nox::gui::WindowDef dropLabel = label;
             dropLabel.id = d.label;
             dropLabel.y = y;
@@ -1172,6 +1192,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
                                     std::pair{kArtLabel, NOX_TRC("options.label.art", "Art")},
                                     std::pair{kSmoothLabel, NOX_TRC("options.label.smoothing", "Smoothing")},
                                     std::pair{kDisplayLabel, NOX_TRC("options.label.display", "Display")},
+                                    std::pair{kAnimLabel, NOX_TRC("options.label.animations", "Smooth Animations")},
                                     std::pair{kWeatherLabel, NOX_TRC("options.label.weather", "Weather Effects")}}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->text = label;
@@ -1181,7 +1202,7 @@ void OptionsWindow::open(const nox::config::Config& config, bool inGame, const E
     // alike, whatever their lengths: none falls to the small font by its length while the one
     // beside it stays large.)
     for (const std::int32_t id :
-         {kLightLabel, kAmbientLabel, kShadowLabel, kArtLabel, kSmoothLabel, kDisplayLabel, kWeatherLabel, kMouseLabel, kFovLabel, kInterfaceLabel, kTextLabel}) {
+         {kLightLabel, kAmbientLabel, kShadowLabel, kArtLabel, kSmoothLabel, kDisplayLabel, kAnimLabel, kWeatherLabel, kMouseLabel, kFovLabel, kInterfaceLabel, kTextLabel}) {
         if (gui::Window* w = advanced_->find(id)) {
             w->oneLine = true;
             w->largeFont = false;

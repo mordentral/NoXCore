@@ -909,6 +909,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             extras.hdImages = extras.hdImages || (opts.hdImages && !app->imagePack.empty());
             extras.hdAnimations = extras.hdAnimations || (opts.hdAnimations && !app->animationPack.empty());
             extras.models3d = extras.models3d || opts.models3d;
+            if (opts.smoothAnimations) {
+                extras.smoothAnimations = std::clamp(*opts.smoothAnimations / 30, 0, 2);
+            }
             if (opts.originalFonts) {
                 extras.originalFonts = *opts.originalFonts;
             }

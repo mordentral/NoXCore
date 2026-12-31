@@ -5931,6 +5931,11 @@ mouse_speed_3d = 3D Mouse x{speed}
 shadow_darkness = Shadows {percent}%
 text_size = Text x{size}
 
+[options.animations]
+fps30 = 30 FPS
+fps60 = 60 FPS
+off = Off
+
 [options.art]
 animations_only = HD Animations Only
 everything = Upscaled Everything
@@ -5944,6 +5949,7 @@ fullscreen_windowed = Fullscreen Windowed
 windowed = Windowed
 
 [options.label]
+animations = Smooth Animations
 art = Art
 display = Display
 lighting = Lighting
@@ -5989,6 +5995,10 @@ more = More
 
 [options.tip]
 ambient_light = The map's own light, away from its lamps and fires, with\nDynamic Shadows: from 20% of it to all of it.\n+ Darker: lights, spells and shadows stand out more.\n- Darker: harder to see what's away from a light.\n- Greyed with Auto Ambient on, and without Dynamic Shadows.
+animations = Pictures between those of the HD animations: everyone moves\nmore smoothly, just as fast as before.\n- Needs the HD animations.
+animations_fps30 = 30 FPS: moves drawn at 30 pictures a second.
+animations_fps60 = 60 FPS: moves drawn at 60 pictures a second, sword strikes\ntoo.\n- A little more work for the processor.
+animations_off = Off: as many pictures per move as the original game.
 art = The art the game is drawn with: the original's, or that of the\npacks installed, beside noxcore.exe or in the game folder.\n- Greyed without the HD image pack (video_hd.nxp) or the\n  HD animation pack (video_hd_animations.nxp).
 art_everything = Upscaled Everything: the characters from the HD animation pack too.\n- More memory for the graphics card.
 art_images = Upscaled Images: the world, items and menus from the HD image pack.\nCharacters move as in the original.

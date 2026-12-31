@@ -63,6 +63,7 @@ struct StartOptions {
     bool hdImages = false;       ///< --hd-images: the HD images for this run
     bool models3d = false;       ///< --3d-everything: the 3D models from above for this run (tests)
     bool hdAnimations = false;   ///< --hd-animations: the HD animations for this run
+    std::optional<int> smoothAnimations; ///< --smooth-animations 60, 30 or 0: Options' Smooth Animations for this run
     std::optional<bool> originalFonts; ///< --original-fonts / --no-original-fonts: Original Style Fonts for this run
     bool noAudio = false;        ///< --no-audio: no sound at all
     std::string audioCapture;    ///< --audio-capture FILE: what's played, recorded

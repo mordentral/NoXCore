@@ -5877,6 +5877,11 @@ mouse_speed_3d = 3D 鼠标 x{speed}
 shadow_darkness = 阴影 {percent}%
 text_size = 文字 x{size}
 
+[options.animations]
+fps30 = 30 FPS
+fps60 = 60 FPS
+off = 关闭
+
 [options.art]
 animations_only = 仅高清动画
 everything = 全部高清
@@ -5890,6 +5895,7 @@ fullscreen_windowed = 全屏窗口
 windowed = 窗口化
 
 [options.label]
+animations = 流畅动画
 art = 画面
 display = 显示
 lighting = 光照
@@ -5935,6 +5941,10 @@ more = 更多
 
 [options.tip]
 ambient_light = 使用动态阴影时，远离灯火处地图自身的光：\n从 20% 到全部。\n+ 调暗：光源、法术和阴影更突出。\n- 调暗：远离光源的东西更难看清。\n- 开启自动环境光或未使用动态阴影时为灰色不可用。
+animations = 在高清动画的画面之间补上中间帧：所有角色的动作\n更流畅，速度不变。\n- 需要高清动画。
+animations_fps30 = 30 FPS：动作以每秒 30 张画面绘制。
+animations_fps60 = 60 FPS：动作以每秒 60 张画面绘制，挥剑也一样。\n- 处理器的负担略有增加。
+animations_off = 关闭：每个动作的画面数与原版游戏相同。
 art = 游戏所用的画面：原版的，或已安装的包中的\n（放在 noxcore.exe 旁或游戏文件夹中）。\n- 没有高清图像包（video_hd.nxp）或高清动画包\n  （video_hd_animations.nxp）时为灰色不可用。
 art_everything = 全部高清：角色也使用高清动画包。\n- 占用更多显存。
 art_images = 高清图像：世界、物品和菜单使用高清图像包。\n角色动作与原版相同。

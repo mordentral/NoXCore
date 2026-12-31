@@ -504,7 +504,7 @@ Options switch unless noted.
 - **Options' advanced panel has three tabs** (2026-10-14; Lighting with dynamic shadows): General, More
   and Lighting along its top, drawn as the Server Settings' tabs (servopts.wnd's UITabs art); More holds
   the rarely changed switches (Soft Shadow Edge, Fade Objects, Render GUI, Frame Rate), Lighting what
-  goes with dynamic shadows, General the rest. The game's panel (AdVidOpt.wnd) is one list. It opens on
+  goes with dynamic shadows, General the rest (Smooth Animations under Art, since 2026-12-31). The game's panel (AdVidOpt.wnd) is one list. It opens on
   General every time.
 - **HD images are loaded ahead, and the map waits for them** (2026-10-13; only with the HD
   image pack): an image the pack holds in HD is never drawn as its

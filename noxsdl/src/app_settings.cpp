@@ -249,6 +249,8 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
             e.charactersModeOnlyJoin = on;
         } else if (name == "CharactersModeOnlyLocal") {
             e.charactersModeOnlyLocal = on;
+        } else if (name == "SmoothAnimations") {
+            e.smoothAnimations = std::clamp(std::atoi(line.c_str() + eq + 1) / 30, 0, 2);
         } else if (name == "WeatherEffects") {
             e.weather = std::clamp(std::atoi(line.c_str() + eq + 1), 0, 2);
         } else if (name.starts_with("ModHotkey.")) {
@@ -320,7 +322,7 @@ void saveExtras(App& app, const OptionsWindow::Extras& e)
         << "\nMouseSpeed = " << e.mouseSpeed << "\nMouseSpeed3D = " << e.mouseSpeed3D << "\nFieldOfView = " << e.fieldOfView << "\nKillFeed = " << e.killFeed << "\nDisplay = " << e.display
         << "\nVSync = " << e.vsync << "\nServerUpdateRate = " << e.serverUpdateRate
         << "\nServerMapVote = " << e.serverMapVote << "\nExactMaths = " << e.exactMaths << "\nUpdateCheck = " << e.updateCheck << "\nRecordGames = " << e.recordGames << "\nPendingChanges = " << e.pendingView
-        << "\nWeatherEffects = " << e.weather << "\nCharactersModeOnlyHost = " << e.charactersModeOnlyHost
+        << "\nSmoothAnimations = " << e.smoothRate() << "\nWeatherEffects = " << e.weather << "\nCharactersModeOnlyHost = " << e.charactersModeOnlyHost
         << "\nCharactersModeOnlyJoin = " << e.charactersModeOnlyJoin << "\nCharactersModeOnlyLocal = " << e.charactersModeOnlyLocal << "\nCsfText = "
         << (e.csfText == OptionsWindow::Extras::kCsfTextCp1251   ? (e.csfShift >= 0 ? "cp1251:" + std::to_string(e.csfShift) : std::string("cp1251"))
             : e.csfText == OptionsWindow::Extras::kCsfTextLatin1 ? std::string("latin1")
@@ -421,6 +423,7 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.recordGames = app.recordGames;
     e.setAccessibility(a11y::current());
     e.pendingView = static_cast<int>(app.pendingView);
+    e.smoothAnimations = app.smoothAnimations / 30;
     e.weather = app.weatherEffects;
     e.modAbilityKeys = app.modAbilityKeyNames;
     e.modHotkeys = app.modHotkeys;
@@ -659,6 +662,10 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     // ((noxcpp) The accessibility options, at once: read as the HUD, the text and the colours are drawn.)
     a11y::current() = {a11y::interfacePercent(e.interfaceSize), a11y::textPercent(e.textSize), e.colourBlind, e.subtitles};
     app.pendingView = static_cast<nox::mapedit::PendingView>(std::clamp(e.pendingView, 0, 2));
+    app.smoothAnimations = e.smoothRate();
+    if (app.sprites) {
+        app.sprites->setSmoothRate(app.smoothAnimations);
+    }
     app.weatherEffects = std::clamp(e.weather, 0, 2);
     app.modAbilityKeyNames = e.modAbilityKeys;
     app.modHotkeys = e.modHotkeys;
