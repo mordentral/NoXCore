@@ -351,6 +351,24 @@ void drawKillFeed(App& app)
     }
 }
 
+namespace {
+
+/// In first and third person a name stands before anything there is (leaves, a wall in the sun): a dark plate behind it. In
+/// the 2D view none, as the game has it.
+void plateBehind(App& app, float x, float top, float width, float height)
+{
+    if (app.view3d.flat()) {
+        return;
+    }
+    const float side = std::round(height * 0.35f), edge = std::max(1.0f, std::round(height / 14));
+    const SDL_FRect plate{std::floor(x) - side, std::floor(top) - edge, std::ceil(width) + 2 * side, std::ceil(height) + 2 * edge};
+    SDL_SetRenderDrawBlendMode(app.renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 150);
+    SDL_RenderFillRect(app.renderer, &plate);
+}
+
+} // namespace
+
 /// A player's name over its head, drawn in the scene with the player (out of sight, the scene
 /// leaves it out with the player).
 void drawNamePlate(App& app, const NamePlate& plate)
@@ -369,6 +387,7 @@ void drawNamePlate(App& app, const NamePlate& plate)
     if (name) {
         const float shadow = std::max(1.0f, std::round(cam.zoom));
         const float sy = (plate.y - kBaselineAbove - cam.top()) * cam.zoom - app.font->ascent(size);
+        plateBehind(app, sx, sy, width, app.font->lineHeight(size));
         drawShadowed(*app.font, plate.name, sx, sy, size, plate.color, shadow);
     }
     if (plate.pencil) {
@@ -432,6 +451,7 @@ void drawFlagLabels(App& app)
         const std::string& name = team->second.name;
         const float sx = (p.x - cam.left()) * cam.zoom - app.font->measure(name, size) / 2;
         const float sy = (p.y - p.z - std::trunc(a->zSizeMax) - cam.top()) * cam.zoom;
+        plateBehind(app, sx, sy, app.font->measure(name, size), app.font->lineHeight(size));
         app.font->draw(name, sx, sy, size, {0, 255, 0, 255});
     }
 }
