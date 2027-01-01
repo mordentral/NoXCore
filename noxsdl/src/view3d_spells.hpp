@@ -44,7 +44,8 @@ public:
     std::size_t count() const { return ones_.size(); }
     /// Before the passes: the list to the GPU.
     void upload(SDL_GPUCommandBuffer* cmd);
-    void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUTexture* depth) const;
+    /// `range`: where the things' depths lie in the depth texture (DepthPass::depthRange).
+    void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUTexture* depth, const std::array<float, 2>& range) const;
 
 private:
     SpellPass() = default;

@@ -148,7 +148,7 @@ void View3D::releaseGpu()
     fog_.reset();
     fogTried_ = false;
     spells_.reset();
-    spellsTried_ = spellsOn_ = false;
+    spellsTried_ = spellsOn_ = fieldsOn_ = false;
     depth_.reset(); // (its pipelines, shaders, buffers and textures, on the renderer's GPU device)
     depthTried_ = false;
     if (assets_ && assets_->first()) {

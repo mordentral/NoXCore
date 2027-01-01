@@ -143,14 +143,15 @@ void SpellPass::upload(SDL_GPUCommandBuffer* cmd)
     SDL_EndGPUCopyPass(copy);
 }
 
-void SpellPass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUTexture* depth) const
+void SpellPass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, SDL_GPUTexture* depth, const std::array<float, 2>& range) const
 {
     SDL_BindGPUGraphicsPipeline(pass, pipeline_);
     const SDL_GPUBufferBinding binding{buffer_, 0};
     SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
     const SDL_GPUTextureSamplerBinding world{depth, nearest_};
     SDL_BindGPUFragmentSamplers(pass, 0, &world, 1);
-    const float numbers[4] = {view_.zDepth, view_.zNear, clock_, 0};
+    const float span = range[1] - range[0];
+    const float numbers[4] = {range[0] + view_.zDepth * span, view_.zNear * span, clock_, 0};
     SDL_PushGPUFragmentUniformData(cmd, 0, numbers, sizeof(numbers));
     struct {
         float view[16];
@@ -373,7 +374,7 @@ void View3D::addField(const Stand& stand, const ModelStore::Matrix& at)
 {
     constexpr float kMiddle = 40.5f; // (the opening's: from 3 to 78 up)
     const std::string_view name = stand.art->name;
-    if (!spellsOn_ || !name.starts_with("Gauntlet")) {
+    if (!fieldsOn_ || !name.starts_with("Gauntlet")) {
         return;
     }
     // (None while it's shut: it shows its other animation's pictures then.)
@@ -451,8 +452,8 @@ void View3D::beginSpells(const Frame& f)
         return;
     }
     depth_->setSpells(nullptr);
-    spellsOn_ = false;
-    if (flat() || !modelsUp()) {
+    spellsOn_ = fieldsOn_ = false;
+    if (!modelsUp()) {
         return;
     }
     if (!spellsTried_) {
@@ -462,7 +463,8 @@ void View3D::beginSpells(const Frame& f)
     if (spells_) {
         spells_->begin(viewNumbers(f), f.time / 30, fog::hides(f.air.haze, above()));
         depth_->setSpells(spells_.get());
-        spellsOn_ = true;
+        spellsOn_ = !flat(); // (from above the spells are the 2D view's pictures)
+        fieldsOn_ = true;
     }
 }
 

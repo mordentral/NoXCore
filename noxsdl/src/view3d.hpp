@@ -1186,6 +1186,7 @@ private:
     bool fogTried_ = false;
     std::unique_ptr<SpellPass> spells_;
     bool spellsTried_ = false, spellsOn_ = false;
+    bool fieldsOn_ = false; ///< what fills an exit's arch: from above too (addField)
     std::unordered_map<const TypeArt*, const looks::Look*> spellLooks_;
     std::vector<exits::Exit> exits_;                 ///< the map's (findExits),
     std::vector<std::array<float, 3>> mistColours_;  ///< the colour each one's mist has come to,

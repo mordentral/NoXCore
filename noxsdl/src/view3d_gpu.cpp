@@ -830,7 +830,7 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
                 fires_->draw(cmd, over, depth_, ordered_ ? depthRange(Place::Things) : std::array<float, 2>{0, 1});
             }
             if (cast) {
-                spells_->draw(cmd, over, depth_);
+                spells_->draw(cmd, over, depth_, ordered_ ? depthRange(Place::Things) : std::array<float, 2>{0, 1});
             }
             if (falling) {
                 falls_->draw(cmd, over, depth_);
