@@ -500,6 +500,8 @@ Options switch unless noted.
   the area of 1024 x 768. 1280 x 720, 1600 x 900, 1920 x 1080, 2144 x 1206, 2560 x 1440, 3200 x 1800
   and 3840 x 2160 show more of the world than any of the original's, in every kind of game. A
   VideoMode of another size is held to 1024 x 768, or 1376 x 576 when wider than 1024 (viewSizeOf).
+  For 2560 x 1080 screens (2027-01-01, #139): 1366 x 576, which fills them at 1376 x 576's scale (that one leaves bars
+  of 4 pixels), and 2560 x 1080 itself, a unit a pixel.
   Revert: those rows out of kResolutions.
 - **Options' advanced panel has three tabs** (2026-10-14; Lighting with dynamic shadows): General, More
   and Lighting along its top, drawn as the Server Settings' tabs (servopts.wnd's UITabs art); More holds

@@ -2,40 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2027-01-01-2
+build = 2027-01-01-3
 
 [en]
 title = NoX Core 1.1
+- 2560 x 1080 ultrawide screens: two new sizes in Screen Resolution
 - First person: your arms and weapon now look right at any view width
-- Third person: play from over your character's shoulder (needs the 3D models pack)
-- First Person and Third Person are now in Options, in the Art list
+- Third person, over your character's shoulder: in Options' Art list, with First Person (needs the 3D models pack)
 - First person: names, health and damage numbers over heads, and a new crosshair
 - Co-op campaign: if a door shuts between you and the party, you're brought along
 - Co-op campaign: stuck anywhere else? Press Unstuck in the menu, or type ?unstuck
 
 [ru]
 title = NoX Core 1.1
+- Для экранов 2560 x 1080: два новых размера в «Разрешении экрана»
 - От первого лица: руки и оружие теперь выглядят правильно при любой ширине обзора
-- Вид от третьего лица: играйте из-за плеча своего персонажа (нужен набор 3D-моделей)
-- Виды от первого и от третьего лица теперь в параметрах, в списке «Графика»
+- Вид от третьего лица, из-за плеча: в параметрах, в списке «Графика», рядом с видом от первого лица (нужен набор 3D-моделей)
 - От первого лица: имена, здоровье и числа урона над головами и новый прицел
 - Совместная кампания: если между вами и группой закрылась дверь, вас перенесёт к своим
 - Совместная кампания: застряли где-то ещё? Нажмите «Я застрял» в меню или напишите ?unstuck
 
 [ko]
 title = NoX Core 1.1
+- 2560 x 1080 울트라와이드 화면: 화면 해상도에 새 크기 두 가지가 있습니다
 - 1인칭: 시야각을 바꿔도 이제 팔과 무기가 제대로 보입니다
-- 3인칭: 캐릭터의 어깨 너머에서 플레이할 수 있습니다 (3D 모델 팩 필요)
-- 1인칭과 3인칭이 이제 옵션의 그래픽 목록에 있습니다
+- 3인칭(어깨 너머 시점): 1인칭과 함께 옵션의 그래픽 목록에 있습니다 (3D 모델 팩 필요)
 - 1인칭: 머리 위에 이름, 체력, 피해 수치가 보이고 조준점이 새로워졌습니다
 - 협동 캠페인: 일행과의 사이에 문이 닫히면 일행 곁으로 옮겨집니다
 - 협동 캠페인: 다른 곳에 끼었나요? 메뉴의 "끼임 탈출"을 누르거나 ?unstuck을 입력하세요
 
 [zh]
 title = NoX Core 1.1
+- 2560 x 1080 超宽屏：屏幕分辨率中新增两种尺寸
 - 第一人称：无论视野多宽，手臂和武器现在都能正常显示
-- 第三人称：从角色的肩后游玩（需要 3D 模型包）
-- 第一人称和第三人称现在可以在选项的“画面”列表中选择
+- 第三人称（从肩后观看）：与第一人称一起在选项的“画面”列表中选择（需要 3D 模型包）
 - 第一人称：头顶会显示名字、生命和伤害数字，准星也是新的
 - 合作战役：如果门在您和队伍之间关上，您会被带到队友身边
 - 合作战役：卡在别处了？按菜单中的“脱离卡死”，或输入 ?unstuck
