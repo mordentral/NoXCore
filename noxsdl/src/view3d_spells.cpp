@@ -226,7 +226,7 @@ bool View3D::addSpell(const Frame& f, const TypeArt& art, float x, float y, floa
     const float own = static_cast<float>(seed % 1009) * 0.6180340f + (look->looped ? 0.0f : x * 0.137f + y * 0.0931f);
     one.own = own - std::floor(own);
     one.much = much;
-    if (above_ <= 0 && !look->looped) {
+    if (above_ <= 0 && !outside_ && !look->looped) {
         // A blow struck on ourselves bursts at our own eyes: the small ones not there, a blast thinner.
         const float least = look->name == "FireBoom" ? 0.2f : 0.0f;
         one.much *= std::max(std::clamp((std::hypot(one.x - eyeX_, one.y - eyeY_) - 24) / 44, 0.0f, 1.0f), least);
@@ -265,7 +265,7 @@ void View3D::addSpells(const Frame& f)
             float x = a.x, y = a.y, z = a.z;
             if (a.follow != 0 && fx.anchors_) {
                 if (const auto on = fx.anchors_->find(a.follow); on != fx.anchors_->end()) {
-                    if (std::hypot(on->second.x - mapX_, on->second.y - mapY_) < 12) {
+                    if (!outside_ && std::hypot(on->second.x - mapX_, on->second.y - mapY_) < 12) {
                         continue; // (on ourselves: we're the eye)
                     }
                     x = on->second.x;

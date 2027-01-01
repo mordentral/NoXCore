@@ -249,6 +249,8 @@ add_executable(noxsdl WIN32
     src/view3d_spell_looks.cpp
     src/view3d_weather.cpp
     src/view3d_sky.cpp
+    src/view3d_third.cpp
+    src/crosshair.cpp
     src/view3d_sky_pass.cpp
     src/view3d_figures.cpp
     src/view3d_people.cpp

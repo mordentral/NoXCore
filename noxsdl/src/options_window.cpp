@@ -105,10 +105,12 @@ constexpr std::array<nox::l10n::Key, 3> kLightNames{NOX_TRK("options.lighting.gr
                                                     NOX_TRK("options.lighting.shadows", "Dynamic Shadows")};
 // Art: the same (Extras::artRow), its choices by the packs there are: every one it can have, as artchoice::Art has them
 constexpr std::int32_t kArtLabel = 2990, kArtBox = 2991, kArtItem = 2992;
-constexpr std::array<nox::l10n::Key, 4> kArtNames{NOX_TRK("options.art.original", "Original Art"),
+constexpr std::array<nox::l10n::Key, 6> kArtNames{NOX_TRK("options.art.original", "Original Art"),
                                                   NOX_TRK("options.art.images", "Upscaled Images"),
                                                   NOX_TRK("options.art.everything", "Upscaled Everything"),
-                                                  NOX_TRK("options.art.models", "3D Everything")};
+                                                  NOX_TRK("options.art.models", "3D Everything"),
+                                                  NOX_TRK("options.art.first_person", "First Person"),
+                                                  NOX_TRK("options.art.third_person", "Third Person")};
 // Smoothing: the same (Extras::smoothing)
 constexpr std::int32_t kSmoothLabel = 2910, kSmoothBox = 2911, kSmoothItem = 2912;
 constexpr std::array<nox::l10n::Key, 4> kSmoothNames{
@@ -222,6 +224,15 @@ std::string_view artTooltip(artchoice::Art row)
                       "3D Everything: the world and everyone in it as 3D models, seen from\n"
                       "above as always. What has no model keeps the best pictures there are.\n"
                       "- More work for the graphics card.");
+    case artchoice::Art::FirstPerson:
+        return NOX_TR("options.tip.art_first_person",
+                      "First Person: 3D Everything, seen through your own eyes. The mouse turns\n"
+                      "you, W A S D or the arrows walk, 1 to 5 cast.\n"
+                      "- The keys are in Input Config.");
+    case artchoice::Art::ThirdPerson:
+        return NOX_TR("options.tip.art_third_person",
+                      "Third Person: 3D Everything, seen from over your shoulder. The mouse and\n"
+                      "the keys are First Person's; you turn the way you walk.");
     default:
         return NOX_TR("options.tip.art_original", "Original Art: every picture as the original has it.");
     }
@@ -1594,6 +1605,10 @@ bool OptionsWindow::onMessage(int message, gui::Window& from)
             showDrop(d, false);
             gui_.padFocus(advanced_->find(d.box));
             setDropText(d);
+            if (d.box == kArtBox) {
+                setFovText(); // (first and third person's: the slider, and which speed the mouse's sets)
+                setMouseText();
+            }
             setLightTexts(); // (Lighting's: there with dynamic shadows alone)
             setLooksUsable();
             if (callbacks_.onExtras) {

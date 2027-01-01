@@ -489,6 +489,7 @@ void View3D::addPlaced()
         if (inSight(p->x, p->y, reach) && store_->ready(p->mesh) && !hidden(p->x, p->y, reach, m.hi[1])) {
             const bool far = p->farMesh != AssetPack::kNone && top_ == 0 && std::hypot(p->x - eyeX_, p->y - eyeY_) - reach > kDrawDistance &&
                              store_->ready(p->farMesh);
+            store_->keepWhole(p->mesh);
             store_->add(far ? p->farMesh : p->mesh, ModelStore::Matrix::stood(p->x, p->y, 0, p->yaw), {}, false, p->x, p->y, reach);
         }
     }
@@ -667,7 +668,7 @@ void View3D::addStand(const Frame& f, Stand& on)
         if (const auto hit = crosshairCross(x, y, bx, by)) {
             const auto [t, u] = *hit;
             const float z = eyeZ_ + t * std::tan(pitch_);
-            if (t > kNear && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= mesh.hi[1] * tall) {
+            if (t > std::max(kNear, pickFrom_) && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= mesh.hi[1] * tall) {
                 pickDepth_ = t;
                 pick_ = SDL_FPoint{x + (bx - x) * u, y + (by - y) * u};
                 pickThing_ = false;
@@ -709,10 +710,13 @@ void View3D::addStand(const Frame& f, Stand& on)
         c[2] = {x + trunk, y + trunk};
         c[3] = {x - trunk, y + trunk};
     }
+    if (solidType(*s.art)) {
+        keepOff(*s.art, x, y, height, height + mesh.hi[1] * v.size);
+    }
     const float z0 = height + mesh.lo[1] * v.size;
     const float z1 = std::max(height + mesh.hi[1] * v.size, z0 + (itemType(*s.art) ? 12.0f : 2.0f));
     // (Not what we stand on or in: it's all round the eye, and what's looked at is past it.)
-    if (const auto t = rayPrism(c, 4, z0, z1); t && *t > kNear && *t < pickDepth_) {
+    if (const auto t = rayPrism(c, 4, z0, z1); t && *t > std::max(kNear, pickFrom_) && *t < pickDepth_) {
         pickDepth_ = *t;
         pick_ = SDL_FPoint{on.x, on.y};
         pickThing_ = true;
@@ -842,6 +846,7 @@ float View3D::addWallAsset(const nox::map::Wall& w, const WallAsset& wall)
     }
     const auto add = [&](const Variant& v) {
         if (store_->ready(v.mesh)) {
+            store_->keepWhole(v.mesh);
             store_->add(v.mesh, ModelStore::Matrix::stood(x, y, 0, v.yaw, v.size, tall, v.mirror), {}, v.mirror, x, y, kReach);
         }
     };
@@ -900,7 +905,7 @@ std::optional<float> View3D::stairsAhead() const
     }
     const float tanPitch = std::tan(pitch_);
     for (float t = 4; t < kDrawDistance; t += 4) {
-        const float x = mapX_ + std::cos(yaw_) * t, y = mapY_ + std::sin(yaw_) * t;
+        const float x = (pickFrom_ > 0 ? eyeX_ : mapX_) + std::cos(yaw_) * t, y = (pickFrom_ > 0 ? eyeY_ : mapY_) + std::sin(yaw_) * t;
         const Over o = over(x, y);
         if (eyeZ_ - top_ + tanPitch * std::hypot(x + o.x - eyeX_, y + o.y - eyeY_) <= o.up) {
             return t;
@@ -1146,6 +1151,11 @@ ModelStore::View View3D::viewNumbers(const Frame& f) const
     view.fogEnd = above_ >= 1 ? 1e9f : seen() + clearer() + top_;
     view.fogLength = seen() - fadeFrom();
     view.clock = static_cast<float>(std::fmod(f.time / 30, static_cast<double>(FirePass::kRound)));
+    view.through = seeThrough(view.zDepth, view.zNear);
+    if (view.through[7] > 0) {
+        constexpr float kGone = 0.45f, kThere = 0.7f; // (of the way from the camera to us)
+        view.close = {std::max(view.zDepth + view.zNear / (boom_ * kGone), 0.0f), std::max(view.zDepth + view.zNear / (boom_ * kThere), 0.0f)};
+    }
     return view;
 }
 

@@ -2,11 +2,13 @@
 // kept here so the frame's own code stays lean.
 #pragma once
 
+#include "camera.hpp"
 #include "map_view.hpp"
 #include "mod_hotkeys.hpp"
 #include "view3d_keys.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <span>
 #include <vector>
@@ -16,7 +18,6 @@ namespace noxsdl {
 struct App;
 class LightMap;
 class SightMap;
-struct Camera;
 
 /// The world in first person (or with models from above), in the 2D view's place: the frame for app.view3d made from the
 /// app (our player's height and animation, the ring, the light for a ride's old place) and drawn.
@@ -38,5 +39,13 @@ bool view3dToggleKey(App& app, std::uint32_t code);
 
 /// Input Config's "3D View" section: first person's own keys, a row each.
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows);
+
+/// The names, health and marks the 2D scene has over its things are drawn: in the 2D view, and in 3D (not on
+/// the way from above to first or third person or back).
+bool labelsShown(const App& app);
+/// The camera by which a label of what stands at (x, y), `z` over the floor, goes where that's seen, as it goes by the
+/// 2D view's: in first and third person one that has the place `up` over its feet there, smaller further off. None: behind us.
+/// `over`: and that much higher yet.
+std::optional<Camera> labelCamera(const App& app, float x, float y, float z, float up, float over = 0);
 
 } // namespace noxsdl

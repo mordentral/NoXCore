@@ -591,7 +591,15 @@ void View3D::expectPerson(const MapView::SceneSprite& e)
 bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
 {
     PersonNote& note = people_[static_cast<std::size_t>(e.person)];
-    const std::uint8_t opacity = alpha >= 0 ? static_cast<std::uint8_t>(alpha) : alphaOf(e);
+    std::uint8_t opacity = alpha >= 0 ? static_cast<std::uint8_t>(alpha) : alphaOf(e);
+    if (note.is.own && pickFrom_ > 0 && outside_) {
+        // (Third person, with a wall at our back: the camera's all but in our own head.)
+        opacity = static_cast<std::uint8_t>(static_cast<float>(opacity) * third::seen(reach_.back));
+        if (opacity == 0) {
+            note.drawn = 1;
+            return true;
+        }
+    }
     if (note.drawn != 0) {
         return note.drawn == 1;
     }
@@ -770,7 +778,8 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     state.last = locals_;
 
     // Which way it's turned.
-    const float want = own && !dead ? yaw_ * 180 / kPi : angleOf(note.direction) + (note.is.own ? outsideTurn_ : 0.0f);
+    const bool turns = note.is.own && turned_ && pickFrom_ > 0 && !dead; // (third person: as we turn, not in the server's eighths)
+    const float want = own && !dead ? yaw_ * 180 / kPi : turns ? bodyYaw_ * 180 / kPi : angleOf(note.direction) + (note.is.own ? outsideTurn_ : 0.0f);
     if (fresh || own) {
         state.yaw = want;
     } else {
@@ -826,9 +835,9 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
             seen[7] -= g.under;
             const float more = kFrom / (kFrom - std::min(seen[11], kFrom / 2)), steep = more * more / kFrom;
             for (std::size_t k = 0; k < 4; ++k) {
-                const float turns = k == 3 ? 0.0f : 1.0f;
-                const float across = seen[k] * more + turns * seen[3] * steep * seen[8 + k];
-                const float up = seen[4 + k] * more + turns * seen[7] * steep * seen[8 + k] + (g.under - turns * g.under);
+                const float turning = k == 3 ? 0.0f : 1.0f;
+                const float across = seen[k] * more + turning * seen[3] * steep * seen[8 + k];
+                const float up = seen[4 + k] * more + turning * seen[7] * steep * seen[8 + k] + (g.under - turning * g.under);
                 const float toward = seen[8 + k];
                 joint.m[k] = across;
                 joint.m[4 + k] = (toward + up) * kHalf * shorter;
@@ -848,6 +857,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
 
     FigurePass::Person person;
     person.own = own && !dead;
+    person.ours = note.is.own;
     person.limbs = limbs;
     person.castJoints = person.joints = place(skin_);
     const Over on = over(e.lightX, e.lightY);
@@ -913,7 +923,7 @@ bool View3D::addPerson(const Frame& f, const MapView::SceneSprite& e, int alpha)
     ownDrawn_ = ownDrawn_ || own;
 
     // Its size here, for the crosshair (not our own), and for the plain shadow on the floor.
-    if (!own && opacity >= 128) {
+    if (!note.is.own && opacity >= 128) {
         float low = 1e9f, high = -1e9f, left = 1e9f, right = -1e9f;
         for (std::size_t j = 0; j < joints; ++j) {
             const auto& m = globals_[j].m;

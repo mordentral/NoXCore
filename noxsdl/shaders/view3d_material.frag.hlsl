@@ -17,10 +17,11 @@ cbuffer Materials : register(b0, space3)
     float4 u_labels;    // x, y: the image's corner in the material texture
     float4 u_fog;       // rgb: the distance's fog colour (added by the vertex's share); w: 1 smoothed up close
     float4 u_mask;      // the mask's place on the atlas (w 0: none), over the image's own texels
-#ifdef SHADOWS
     float4 u_foot;      // view3d_scene.frag's
-#endif
+    float4 u_body;   // view3d_through.hlsli
+    float4 u_room;
 };
+#include "view3d_through.hlsli"
 #ifdef SHADOWS
 #include "view3d_shadows.hlsli"
 #endif
@@ -38,6 +39,7 @@ struct PSInput {
 #ifdef SHADOWS
     float4 v_clip : TEXCOORD2;
 #endif
+    float4 pos : SV_Position;
 };
 
 // The image's texel p (its own coordinates, clamped to it), its material coloured in; clear where masked.
@@ -69,6 +71,9 @@ struct PSOutput {
 
 PSOutput main(PSInput input)
 {
+    if (seenThrough(input.pos, u_body, u_room, 0.0)) {
+        discard;
+    }
     const float2 pos = input.v_uv.xy * u_place.zw - u_place.xy; // in the image's own texels
     const float2 across = fwidth(pos);
     float4 c;

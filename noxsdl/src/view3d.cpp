@@ -127,6 +127,7 @@ View3D::~View3D()
 
 void View3D::releaseGpu()
 {
+    crosshair_.forget();
     endRide(); // (its target and light map's textures)
     letShadowsGo();
     shadowsTried_ = false;
@@ -328,7 +329,7 @@ std::optional<std::uint8_t> View3D::facing() const
     if (!active()) {
         return std::nullopt;
     }
-    return toFacing(yaw_);
+    return toFacing(aimYaw());
 }
 
 bool View3D::aiming() const
@@ -354,7 +355,7 @@ std::uint8_t View3D::walkFacing(std::uint8_t fallback, bool attacking) const
         return fallback;
     }
     if (attacking || aiming()) {
-        return toFacing(yaw_);
+        return toFacing(aimYaw());
     }
     const auto [forward, side] = walkInput();
     return toFacing(yaw_ + std::atan2(side, forward));
@@ -443,30 +444,30 @@ void View3D::drawCrosshair(SDL_Renderer* renderer, Reticle reticle) const
     }
     int w = 0, h = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &w, &h);
-    SDL_Color c{235, 235, 235, 230};
+    crosshair::Colour c;
     switch (reticle) {
     case Reticle::Plain:
         break;
     case Reticle::Enemy:
-        c = {255, 60, 40, 255};
+        c = SDL_Color{235, 40, 26, 255};
         break;
     case Reticle::Friend:
-        c = {60, 170, 255, 255};
+        c = SDL_Color{70, 160, 255, 255};
         break;
     case Reticle::Pickup:
-        c = {255, 210, 60, 255};
+        c = SDL_Color{255, 205, 60, 255};
         break;
     case Reticle::Use:
-        c = {80, 255, 110, 255};
+        c = SDL_Color{80, 235, 110, 255};
         break;
     case Reticle::Talk:
-        c = {90, 240, 240, 255};
+        c = SDL_Color{90, 240, 240, 255};
         break;
     case Reticle::Caution:
-        c = {255, 140, 30, 255};
+        c = SDL_Color{255, 140, 30, 255};
         break;
     case Reticle::Target:
-        c = {230, 90, 255, 255};
+        c = SDL_Color{230, 90, 255, 255};
         break;
     }
     if (debugLog()) {
@@ -476,31 +477,12 @@ void View3D::drawCrosshair(SDL_Renderer* renderer, Reticle reticle) const
             SDL_Log("view3d: crosshair %d at %dx%d, target %s", static_cast<int>(reticle), w, h, targetThing_ ? "thing" : "ground");
         }
     }
-    // Sized to the output (1 at 600 high): four arms `len` long, `gap` from the centre, `t` thick,
-    // each over a dark outline.
+    // Sized to the output (1 at 600 high).
     const float s = std::max(1.0f, static_cast<float>(h) / 600.0f);
-    const float cx = std::floor(static_cast<float>(w) / 2);
-    const float cy = std::floor(static_cast<float>(h) / 2);
-    const float gap = std::round(4 * s);
-    const float len = std::round(7 * s);
-    const float t = std::max(2.0f, std::round(2 * s));
-    const SDL_FRect arms[4] = {{cx - gap - len, cy - t / 2, len, t},
-                               {cx + gap, cy - t / 2, len, t},
-                               {cx - t / 2, cy - gap - len, t, len},
-                               {cx - t / 2, cy + gap, t, len}};
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
-    for (const auto& a : arms) {
-        const SDL_FRect o{a.x - 1, a.y - 1, a.w + 2, a.h + 2};
-        SDL_RenderFillRect(renderer, &o);
+    if (const auto at = blocked_ ? onScreen(blocked_->x, blocked_->y, 30) : std::nullopt) {
+        crosshair_.drawBlocked(renderer, at->x, at->y, s); // (third person: a wall's in our own way there)
     }
-    SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, c.a);
-    SDL_RenderFillRects(renderer, arms, 4);
-    if (reticle != Reticle::Plain) {
-        // Something to do there: a dot in the middle too.
-        const SDL_FRect dot{cx - t / 2, cy - t / 2, t, t};
-        SDL_RenderFillRect(renderer, &dot);
-    }
+    crosshair_.draw(renderer, static_cast<float>(w) / 2, static_cast<float>(h) / 2, s, c);
 }
 
 // World to camera space: depth along the view's flat forward (cos_, sin_), x along its right
@@ -1506,7 +1488,7 @@ void View3D::addWalls(const Frame& f)
                 const auto [t, u] = *hit;
                 const float z = eyeZ_ + t * tanPitch;
                 // A hit: in front, nearer than any so far, within the wall's length and its height.
-                if (t > kNear && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= height) {
+                if (t > std::max(kNear, pickFrom_) && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= height) {
                     pickDepth_ = t;
                     pick_ = SDL_FPoint{ax + (bx - ax) * u, ay + (by - ay) * u}; // the wall's foot there
                     pickThing_ = false;
@@ -1581,7 +1563,7 @@ bool View3D::addOnWall(const Frame& f, const Sprite& s, float sx, float sy, cons
     // The crosshair on its picture: its foot (a lever's use, as the 2D cursor on it).
     if (const auto hit = crosshairCross(px, py, qx, qy)) {
         const auto [t, u] = *hit;
-        if (t > kNear && t < pickDepth_ && u >= 0 && u <= 1) {
+        if (t > std::max(kNear, pickFrom_) && t < pickDepth_ && u >= 0 && u <= 1) {
             const float hx = px + (qx - px) * u;
             const float hy = py + (qy - py) * u;
             const float z = eyeZ_ + t * std::tan(pitch_);
@@ -1984,9 +1966,10 @@ const TypeArt* View3D::oppositeVariant(const Frame& f, const TypeArt& art)
 std::optional<float> View3D::rayPrism(const SDL_FPoint* poly, int n, float z0, float z1) const
 {
     // The ray: (eye + forward t) across the ground, at height eyeZ + t tan(pitch); t from the near
-    // plane on. Clipped by each side's half-plane (inside: away from its outward normal) and by
+    // plane (or from us: pickFrom_) on. Clipped by each side's half-plane (inside: away from its outward normal) and by
     // the heights.
-    float tMin = kNear;
+    const float first = std::max(kNear, pickFrom_);
+    float tMin = first;
     float tMax = kDrawDistance;
     float cx = 0, cy = 0;
     for (int i = 0; i < n; ++i) {
@@ -2460,7 +2443,7 @@ void View3D::addSolid(const Frame& f, const Sprite& s, std::int32_t image, float
         }
         const auto [t, u] = *hit;
         const float z = eyeZ_ + t * std::tan(pitch_);
-        if (t > kNear && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= tall) {
+        if (t > std::max(kNear, pickFrom_) && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= tall) {
             pickDepth_ = t;
             pick_ = SDL_FPoint{ox, oy};
             pickThing_ = true;
@@ -3029,7 +3012,7 @@ void View3D::addThings(const Frame& f)
         }
         const Over o = over(bx, by);
         const float depth = item ? focal_ / b.scale : toCam(bx + o.x, by + o.y, 0).depth;
-        if (depth >= pickDepth_) {
+        if (depth >= pickDepth_ || depth < pickFrom_) {
             return;
         }
         if (interactive || item) {
@@ -3192,7 +3175,7 @@ void View3D::addThings(const Frame& f)
                 if (const auto hit = crosshairCross(o.x, o.y, bx, by)) {
                     const auto [t, u] = *hit;
                     const float z = eyeZ_ + t * tanPitch;
-                    if (t > kNear && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= height) {
+                    if (t > std::max(kNear, pickFrom_) && t < pickDepth_ && u >= 0 && u <= 1 && z >= 0 && z <= height) {
                         pickDepth_ = t;
                         pick_ = SDL_FPoint{o.x + (bx - o.x) * u, o.y + (by - o.y) * u};
                         pickThing_ = false;
@@ -3366,7 +3349,8 @@ void View3D::addThings(const Frame& f)
             continue; // (Frame::sight: the 2D view hides it)
         }
         const std::uint8_t alpha = alphaOf(e);
-        if (f.client && std::hypot(e.lightX - mapX_, e.lightY - mapY_) < 12) {
+        const bool onUs = f.client && std::hypot(e.lightX - mapX_, e.lightY - mapY_) < 12;
+        if (onUs && !outside_) {
             continue; // ourselves (and what's drawn on us): we're the eye
         }
         if (std::ranges::any_of(solidSpots_, [&](const SDL_FPoint& p) {
@@ -3375,7 +3359,7 @@ void View3D::addThings(const Frame& f)
             continue; // the server's copy of a solid drawn as a box
         }
         if (e.sightArt && addLiveSpell(f, e)) {
-            if (e.sightArt->classes & oc::Monster) {
+            if ((e.sightArt->classes & oc::Monster) && !onUs) {
                 const float middle = e.sightZ + e.sightArt->z;
                 pickBounds(e.lightX, e.lightY, 0, 16, std::max(middle - 16, 0.0f), middle + 16);
             }
@@ -3410,7 +3394,7 @@ void View3D::addThings(const Frame& f)
         if (picture >= 0 && !e.bloom && alpha == 255 && !(e.sightArt && (e.sightArt->classes & oc::Light))) {
             castCard(*e.sprite, picture, e.x + e.sprite->offsetX + on.x, base + on.y, sy + on.y, on.up, e.lightX + on.x, false);
         }
-        if (boards_.size() > before && (!e.bloom || itemImage >= 0)) {
+        if (boards_.size() > before && (!e.bloom || itemImage >= 0) && !onUs) {
             // (Not missiles and other lights; but glowing items: a potion, a staff.)
             pickBoard(before, e.lightX, e.lightY, e.x + e.sprite->offsetX, sy, base, itemImage,
                       e.sightArt && interactiveType(*e.sightArt), itemImage >= 0);
@@ -3737,6 +3721,7 @@ bool View3D::drawDepth(const Frame& f)
         gpuDraws_.back().place = DepthPass::Place::Floor;
     }
     depth_->setOrdered(flat());
+    depth_->setThrough(seeThrough(za, zb));
     laps().lap("vertices");
     SDL_Texture* scene = depth_->render(f.renderer, viewW_, viewH_, gpuVerts_, gpuDraws_, modelsUp() ? store_.get() : nullptr);
     if (!scene) {
@@ -4075,6 +4060,8 @@ void View3D::draw(const Frame& f)
         eyeZ_ += outside->y - kEyeHeight;
     }
 #endif
+    moveBoom(f, dt);
+    outside_ = outside_ || boom_ > kOwnHead;
     eyeZ_ = top_ + eyeZ_ * (1 - above_);
     playerX_ = mapX_;
     playerY_ = mapY_;
@@ -4130,7 +4117,9 @@ void View3D::draw(const Frame& f)
         pick_.reset(); // (the view's middle isn't our own look yet)
     }
     targetThing_ = pick_ && pickThing_;
-    if (!targetThing_) {
+    if (pickFrom_ > 0) {
+        aimFromBehind();
+    } else if (!targetThing_) {
         float t = 300;
         if (pick_) {
             t = std::hypot(pick_->x - mapX_, pick_->y - mapY_);

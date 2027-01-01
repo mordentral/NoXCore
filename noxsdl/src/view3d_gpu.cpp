@@ -641,8 +641,10 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
                 float fog[4];
                 float mask[4];
                 float foot[4]; ///< (the shadowed one's)
+                float through[8];
             } u{};
             std::ranges::copy(d.foot, u.foot);
+            std::ranges::copy(through_, u.through);
             std::memcpy(u.mask, maskRect, sizeof(maskRect));
             u.fog[0] = fog_.r;
             u.fog[1] = fog_.g;
@@ -679,9 +681,11 @@ SDL_Texture* DepthPass::render(SDL_Renderer* renderer, int width, int height, st
                     place[3] = d.sprite->rect.h / th;
                 }
             }
-            const float params[20] = {cut,         fog_.r,      fog_.g,      fog_.b,      d.linear ? 0.0f : 1.0f, d.glows ? 1.0f : 0.0f, 0, 0,
+            const auto& h = through_; // (not through the ground, which has no sprite)
+            const float params[28] = {cut,         fog_.r,      fog_.g,      fog_.b,      d.linear ? 0.0f : 1.0f, d.glows ? 1.0f : 0.0f, 0, 0,
                                       maskRect[0], maskRect[1], maskRect[2], maskRect[3], place[0], place[1], place[2],
-                                      place[3],    d.foot[0],   d.foot[1],   d.foot[2],   d.foot[3]};
+                                      place[3],    d.foot[0],   d.foot[1],   d.foot[2],   d.foot[3],
+                                      h[0],        h[1],        h[2],        h[3],        h[4],     h[5],     h[6],     d.sprite ? h[7] : 0.0f};
             SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         }
         SDL_DrawGPUPrimitives(pass, static_cast<Uint32>(d.count), 1, static_cast<Uint32>(d.first), 0);

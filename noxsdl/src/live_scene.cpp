@@ -165,6 +165,7 @@ void pushCreatureBar(const nox::client::HeadlessClient& client, const TypeArt& a
     out.back().draw = [b = *bar, x, fy = y - z, poisoned = it->second.poison != 0](SDL_Renderer* r, const Camera& cam) {
         drawCreatureBar(r, cam, b, x, fy, poisoned);
     };
+    out.back().overhead = true;
 }
 
 } // namespace
@@ -849,6 +850,7 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
                     const HealthBar bar{p.x, p.y, p.z, std::round(2 * a->extentRadius), player->healthPct,
                                         (player->status & 0x400) != 0};  // status 0x400: poisoned
                     overlay(netCode, d, *a, p.x, p.y, p.z, [&bars, bar](SDL_Renderer*, const Camera&) { bars.push_back(bar); });
+                    out.back().overhead = true;
                 }
             }
             PlayerLook drawn = look;
@@ -1130,8 +1132,9 @@ std::vector<MapView::SceneSprite> liveSprites(App& app, std::vector<SDL_FPoint>&
             if (const std::uint32_t team = friendDotTeam(client.world(), netCode, a->classes, a->subclasses, me ? me->team : 0,
                                                          app.partyDots, app.partyCreatures)) {
                 if (const auto c = teamColor(client.world(), team)) {
-                    const MinionDot dot{p.x, p.y - p.z - 2 * a->zSizeMax, *c};
+                    const MinionDot dot{p.x, p.y - p.z - 2 * a->zSizeMax, *c, p.z + 2 * a->zSizeMax};
                     overlay(netCode, d, *a, p.x, p.y, p.z, [&app, dot](SDL_Renderer*, const Camera&) { app.minionDots.push_back(dot); });
+                    out.back().overhead = true;
                 }
             }
         }

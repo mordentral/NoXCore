@@ -46,6 +46,7 @@ public:
         std::optional<std::array<std::uint8_t, 3>> light; ///< instead of the map's
         std::optional<std::array<std::uint8_t, 3>> mono;  ///< all of it in this
         bool own = false;                                 ///< our own body, about the eye
+        bool ours = false;                                ///< our own, seen from outside or not
         float limbs = 0;                                  ///< how much nearer its arms and what they hold count (another's)
         float raised = 0;                                 ///< our own arms brought up in the view (0-1): the body they leave isn't drawn
         bool drawn = true;                                ///< (else only its shadow)

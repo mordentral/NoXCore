@@ -286,9 +286,11 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
         if (!p.drawn || (p.alpha < 1) != blended) {
             continue;
         }
-        const float params[20] = {store_.fog_.r, store_.fog_.g, store_.fog_.b, 0, v.eyeX, v.eyeY, v.eyeZ, v.fogEnd,
+        const auto& h = v.through;
+        const float params[32] = {store_.fog_.r, store_.fog_.g, store_.fog_.b, 0, v.eyeX, v.eyeY, v.eyeZ, v.fogEnd,
                                   static_cast<float>(ModelStore::kMapLeft), 0, static_cast<float>(ModelStore::kMapSide), v.fogLength,
-                                  store_.sky_.r, store_.sky_.g, store_.sky_.b, 0, v.cos, v.sin, p.own ? 1.0f : 0.0f, above_};
+                                  store_.sky_.r, store_.sky_.g, store_.sky_.b, 0, v.cos, v.sin, p.own ? 1.0f : 0.0f, above_,
+                                  h[0], h[1], h[2], h[3], h[4], h[5], h[6], p.ours ? 0.0f : h[7], v.close[0], v.close[1], 0, 0};
         SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         // (One that's seen through: the outermost first, which hides the rest of it by its depth.)
         for (std::uint32_t i = 0; i < p.pieces; ++i) {

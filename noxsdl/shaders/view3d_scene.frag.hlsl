@@ -16,10 +16,11 @@ cbuffer Params : register(b0, space3)
     float4 u_extra;  // x: 1 smoothed up close; y: 1 a light of its own (a flame, a missile)
     float4 u_mask;   // the mask's place on the atlas (w 0: none)
     float4 u_place;  // the sprite's place in its texture, 0-1
-#ifdef SHADOWS
     float4 u_foot;   // w: how the shadows fall on it (shadowed()'s `kind`; 0: not at all); a picture's place
-#endif
+    float4 u_body;   // view3d_through.hlsli
+    float4 u_room;
 };
+#include "view3d_through.hlsli"
 #ifdef SHADOWS
 #include "view3d_shadows.hlsli"
 #endif
@@ -37,6 +38,7 @@ struct PSInput {
 #ifdef SHADOWS
     float4 v_clip : TEXCOORD2;
 #endif
+    float4 pos : SV_Position;
 };
 
 struct PSOutput {
@@ -57,6 +59,9 @@ bool masked(float2 uv)
 
 PSOutput main(PSInput input)
 {
+    if (seenThrough(input.pos, u_body, u_room, 0.0)) {
+        discard;
+    }
     float4 t;
     float w, h;
     u_texture.GetDimensions(w, h);

@@ -10,6 +10,7 @@
 #include "minimap.hpp"
 #include "noxcore/modes/script/script_ui.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -223,7 +224,42 @@ void drawWorld3D(App& app, LightMap* light, std::span<const MapView::SceneSprite
             }
         }
         drawAir(app, light, sight, app.weather.get());
+    } else if (app.live && labelsShown(app)) {
+        // In first and third person: the names and marks over the others, each where its thing's seen. (Not our own name.)
+        constexpr float kHead = 53, kOverIt = 3; // (the 2D view's names are as low as a head seen from above lets them be)
+        for (const auto& e : extra) {
+            if (!e.draw || !(e.words || e.overhead) || !app.view3d.shows(e) || (e.words && e.fadeSelf)) {
+                continue;
+            }
+            if (const auto camera = labelCamera(app, e.lightX, e.lightY, e.sightZ, e.sightArt && !e.words ? e.sightArt->zSizeMax : kHead, e.words ? kOverIt : 0.0f)) {
+                const Camera own = std::exchange(app.camera, *camera); // (they draw by the app's)
+                e.draw(app.renderer, app.camera);
+                app.camera = own;
+            }
+        }
     }
+}
+
+bool labelsShown(const App& app)
+{
+    return app.view3d.flat() || (app.view3d.active() && app.view3d.above() <= 0);
+}
+
+std::optional<Camera> labelCamera(const App& app, float x, float y, float z, float up, float over)
+{
+    if (app.view3d.flat()) {
+        return app.camera;
+    }
+    const auto at = app.view3d.onScreen(x, y, z + up + over);
+    if (!at) {
+        return std::nullopt;
+    }
+    Camera camera = app.camera;
+    camera.zoom = std::clamp(app.view3d.pixelsAUnit(x, y), app.camera.zoom * 0.5f, app.camera.zoom);
+    const float halfWide = static_cast<float>(camera.viewWidth) / 2, halfHigh = static_cast<float>(camera.viewHeight) / 2;
+    camera.x = x + (halfWide - at->x) / camera.zoom;
+    camera.y = y - z - up + (halfHigh - at->y) / camera.zoom;
+    return camera;
 }
 
 bool view3dToggleKey(App& app, std::uint32_t code)
@@ -232,6 +268,8 @@ bool view3dToggleKey(App& app, std::uint32_t code)
         return false;
     }
     app.view3d.setEnabled(!app.view3d.enabled());
+    app.extrasToWrite = currentExtras(app); // (kept, as Options' Art box keeps it)
+    app.extrasChangedMs = SDL_GetTicks();
     return true;
 }
 

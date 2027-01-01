@@ -23,6 +23,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <condition_variable>
 #include <cstdint>
@@ -84,6 +85,8 @@ public:
         float high = 1;                           ///< in pixels
         float fogEnd = 3000, fogLength = 1200;    ///< the distance all is fog at, and the fade's length
         float clock = 0;                          ///< seconds, round again every FirePass::kRound: cloth waves by it
+        std::array<float, 2> close{};    ///< and what the camera's all but in (close)
+    std::array<float, 8> through{}; ///< what hides us from the camera (view3d_through.hlsli: body, room)
     };
     void begin(const View& view);
     /// What far things fade to: the sky's colours at the horizon and at the top.
@@ -148,6 +151,12 @@ private:
     static constexpr std::uint8_t kFading = DepthPass::kPlaces;
 
 public:
+    /// A wall's or a building's: there whole however near the camera is (View::close).
+    void keepWhole(std::uint32_t mesh)
+    {
+        whole_.resize(std::max<std::size_t>(whole_.size(), mesh + std::size_t{1}));
+        whole_[mesh] = 1;
+    }
     /// What's drawn into a shadow map (view3d_shadows.hpp): models put in it, kept till it's emptied.
     class Cast {
     public:
@@ -323,6 +332,7 @@ private:
 
     std::vector<Asset> geometries_, textures_;
     std::vector<std::pair<const AssetPack::Mesh*, const AssetPack::Submesh*>> submeshes_; ///< by their number
+    std::vector<std::uint8_t> whole_; ///< by mesh: keepWhole's
     std::uint64_t bytes_ = 0;     ///< on the GPU, or on its way there
     std::uint64_t limit_ = 0;
     std::uint64_t frame_ = 0;

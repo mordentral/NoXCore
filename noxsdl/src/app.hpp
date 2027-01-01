@@ -181,6 +181,7 @@ struct MinionDot {
     float x = 0; ///< where it's drawn, in world units: twice its height over its feet
     float y = 0;
     SDL_Color color{};
+    float height = 0; ///< and how far over the floor there
 };
 
 struct App {

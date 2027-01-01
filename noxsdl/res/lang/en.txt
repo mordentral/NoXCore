@@ -5940,9 +5940,11 @@ off = Off
 [options.art]
 animations_only = HD Animations Only
 everything = Upscaled Everything
+first_person = First Person
 images = Upscaled Images
 models = 3D Everything
 original = Original Art
+third_person = Third Person
 
 [options.display]
 fullscreen = Fullscreen
@@ -6002,9 +6004,11 @@ animations_fps60 = 60 FPS: moves drawn at 60 pictures a second, sword strikes\nt
 animations_off = Off: as many pictures per move as the original game.
 art = The art the game is drawn with: the original's, or that of the\npacks installed, beside noxcore.exe or in the game folder.\n- Greyed without the HD image pack (video_hd.nxp) or the\n  HD animation pack (video_hd_animations.nxp).
 art_everything = Upscaled Everything: the characters from the HD animation pack too.\n- More memory for the graphics card.
+art_first_person = First Person: 3D Everything, seen through your own eyes. The mouse turns\nyou, W A S D or the arrows walk, 1 to 5 cast.\n- The keys are in Input Config.
 art_images = Upscaled Images: the world, items and menus from the HD image pack.\nCharacters move as in the original.
 art_models = 3D Everything: the world and everyone in it as 3D models, seen from\nabove as always. What has no model keeps the best pictures there are.\n- More work for the graphics card.
 art_original = Original Art: every picture as the original has it.
+art_third_person = Third Person: 3D Everything, seen from over your shoulder. The mouse and\nthe keys are First Person's; you turn the way you walk.
 auto_ambient = Darkens bright places, most where there are lamps and\nfires to see by, and leaves dark ones as they are.\nUsed instead of the Ambient Light slider.\n+ Lights, spells and shadows stand out on every map.\n- Harder to see what's away from a light.\n- Greyed without Dynamic Shadows.
 bloom = A soft glow round bright effects and lights.\n+ Spells and fire look brighter.\n- A little more work for the graphics card.
 bounced_light = Light goes on from the floor it falls on, round corners,\nin that floor's colours.\n- Greyed without Dynamic Shadows.

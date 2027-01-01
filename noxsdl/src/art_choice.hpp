@@ -14,6 +14,8 @@ enum class Art : std::uint8_t {
     Images,         ///< the HD images
     Everything,     ///< the HD images and the HD animations
     Models,         ///< the 3D models, and the best pictures there are for the rest
+    FirstPerson,    ///< the same, seen from our own eyes
+    ThirdPerson,    ///< and from over our shoulder
     AnimationsOnly, ///< the HD animations over video.bag's images: from the two switches there were, not offered
 };
 
@@ -25,9 +27,12 @@ struct Packs {
     bool operator==(const Packs&) const = default;
 };
 
+/// Where the 3D world is seen from.
+enum class From : std::uint8_t { Above, Eyes, Shoulder };
+
 /// The rows there are packs for, the plainest first.
 struct Rows {
-    std::array<Art, 4> art{};
+    std::array<Art, 6> art{};
     int count = 0;
     void add(Art a) { art[static_cast<std::size_t>(count++)] = a; }
     /// Its row, -1 where it has none.
@@ -50,13 +55,18 @@ inline Rows rows(const Packs& there)
     }
     if (there.models) {
         r.add(Art::Models);
+        r.add(Art::FirstPerson);
+        r.add(Art::ThirdPerson);
     }
     return r;
 }
 
 /// What the switches come to with the packs there are.
-inline Art shown(const Packs& on, const Packs& there)
+inline Art shown(const Packs& on, const Packs& there, From from = From::Above)
 {
+    if (there.models && from != From::Above) {
+        return from == From::Eyes ? Art::FirstPerson : Art::ThirdPerson; // (the models are in it whatever's above)
+    }
     if (on.models && there.models) {
         return Art::Models;
     }
@@ -78,11 +88,16 @@ inline Packs switches(Art row)
     case Art::Everything:
         return {.images = true, .animations = true};
     case Art::Models:
+    case Art::FirstPerson:
+    case Art::ThirdPerson:
         return {.images = true, .animations = true, .models = true};
     case Art::AnimationsOnly:
         return {.animations = true};
     }
     return {};
 }
+
+/// And where from.
+inline From from(Art row) { return row == Art::FirstPerson ? From::Eyes : row == Art::ThirdPerson ? From::Shoulder : From::Above; }
 
 } // namespace noxsdl::artchoice

@@ -113,11 +113,17 @@ public:
         artchoice::Packs artPacks;
         int artRow = 0; ///< the row of theirs shown (worked out from those: showArt)
         artchoice::Packs artSwitches() const { return {hdImages, hdAnimations, models3d}; }
-        void showArt() { artRow = artchoice::rows(artPacks).of(artchoice::shown(artSwitches(), artPacks)); }
+        void showArt() { artRow = artchoice::rows(artPacks).of(artchoice::shown(artSwitches(), artPacks, seenFrom())); }
+        artchoice::From seenFrom() const { return !view3d ? artchoice::From::Above : thirdPerson ? artchoice::From::Shoulder : artchoice::From::Eyes; }
         /// Row `row` picked: its switches.
         void pickArt(int row)
         {
-            const auto on = artchoice::switches(artchoice::rows(artPacks).art[static_cast<std::size_t>(row)]);
+            const artchoice::Art art = artchoice::rows(artPacks).art[static_cast<std::size_t>(row)];
+            const auto on = artchoice::switches(art);
+            view3d = artchoice::from(art) != artchoice::From::Above;
+            if (view3d) {
+                thirdPerson = artchoice::from(art) == artchoice::From::Shoulder; // (else as it was, for the key)
+            }
             hdImages = on.images;
             hdAnimations = on.animations;
             models3d = on.models;
@@ -154,6 +160,7 @@ public:
         int mouseSpeed = 100;      ///< Mouse: the cursor's speed, percent (kMouseSpeedMin-Max)
         int mouseSpeed3D = 100;    ///< the 3D view's mouse look speed, percent (the same range)
         bool view3d = false;       ///< the 3D view is on: the Mouse slider sets mouseSpeed3D
+        bool thirdPerson = false;  ///< and it's from over our shoulder (the last it was, when it's off)
         int fieldOfView = kFovDefault; ///< the 3D view's: how wide it sees, degrees across (kFovMin-Max, in steps of kFovStep)
         /// The speed the Mouse slider shows and sets.
         int& sliderSpeed() { return view3d ? mouseSpeed3D : mouseSpeed; }

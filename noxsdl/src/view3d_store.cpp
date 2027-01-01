@@ -1402,13 +1402,17 @@ void ModelStore::drawCalls(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, s
             SDL_BindGPUFragmentSamplers(pass, shadowed ? ShadowMaps::kSlots : 4, &colour, 1);
         }
         const float cut = blended ? 0.004f : (s->flags & AssetPack::CutOut) ? s->cutoff : 0.0f;
-        const float params[32] = {fog_.r, fog_.g, fog_.b, cut,
+        const auto& h = view_.through;
+        const auto index = static_cast<std::size_t>(mesh - pack_.meshes().data());
+        const bool wall = index < whole_.size() && whole_[index] != 0;
+        const float params[44] = {fog_.r, fog_.g, fog_.b, cut,
                                   s->colour[0], s->colour[1], s->colour[2], (s->flags & AssetPack::Unlit) ? 1.0f : 0.0f,
                                   view_.eyeX, view_.eyeY, view_.eyeZ, view_.fogEnd,
                                   static_cast<float>(kMapLeft), 0, static_cast<float>(kMapSide), view_.fogLength,
                                   both ? 1.0f : 0.0f, blended ? 1.0f : fading ? 2.0f : 0.0f, view_.cos, view_.sin,
                                   sky_.r, sky_.g, sky_.b, (s->flags & AssetPack::Molten) ? 1.0f : (s->flags & AssetPack::Sheet) ? -1 / AssetPack::kSheetUnits : 0.0f,
-                                  drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3]};
+                                  drift_[0], drift_[1], drift_[2], drift_[3], more_[0], more_[1], more_[2], more_[3],
+                                  h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], wall ? 0.0f : view_.close[0], wall ? 0.0f : view_.close[1], 0, 0};
         SDL_PushGPUFragmentUniformData(cmd, 0, params, sizeof(params));
         SDL_DrawGPUIndexedPrimitives(pass, s->count, c.count, s->first, static_cast<Sint32>(s->vertex), c.first);
     }

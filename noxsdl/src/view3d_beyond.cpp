@@ -410,6 +410,9 @@ void View3D::addBehind(const Frame& f)
     // (The doors' leaves too, those one doesn't see through. The skyline's made afresh whenever the eye moves.)
     for (const std::size_t index : f.view.doorObjects_) {
         const auto& o = f.view.objects_[index];
+        if (pickFrom_ > 0 && std::hypot(o.x - eyeX_, o.y - eyeY_) < boom_ + 46) {
+            continue; // (third person: one beside the camera isn't drawn, and hides nothing)
+        }
         if (o.doorAngle && o.art && !(o.art->subclasses & nox::things::ObjectSubclass::DoorGate) && std::hypot(o.x - eyeX_, o.y - eyeY_) < kHides) {
             const SDL_Point leaf = doorLeaf(*o.doorAngle);
             beyond_.skyline.door(o.x, o.y, o.x + static_cast<float>(leaf.x), o.y + static_cast<float>(leaf.y));

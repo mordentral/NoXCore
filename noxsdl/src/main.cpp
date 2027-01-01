@@ -909,6 +909,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
             extras.hdImages = extras.hdImages || (opts.hdImages && !app->imagePack.empty());
             extras.hdAnimations = extras.hdAnimations || (opts.hdAnimations && !app->animationPack.empty());
             extras.models3d = extras.models3d || opts.models3d;
+            extras.view3d = extras.view3d || app->view3d.enabled(); // (--3d)
+            extras.thirdPerson = extras.thirdPerson || app->view3d.thirdPerson(); // (--3d-third)
             if (opts.smoothAnimations) {
                 extras.smoothAnimations = std::clamp(*opts.smoothAnimations / 30, 0, 2);
             }
@@ -3305,7 +3307,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             SDL_RenderFillRect(app->renderer, &r);
         }
     }
-    if (!whiteFlash && worldShown && app->view3d.flat()) { // (2D only)
+    if (!whiteFlash && worldShown && labelsShown(*app)) {
         drawFlagLabels(*app);
         drawHealthBars(*app, healthBars);
         drawMinionDots(*app);

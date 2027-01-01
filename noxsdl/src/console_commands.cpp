@@ -779,7 +779,7 @@ std::vector<Console::Command> consoleCommands(App& app)
     };
     c.push_back(noxsdl);
     // The world in first person (view3d.hpp); not listed by help.
-    c.push_back({"view3d", Console::kNoxsdl, "[on|off] | tilt [DEGREES] | walls [PERCENT] | models [on|off] | above [on|off]: the world in first person",
+    c.push_back({"view3d", Console::kNoxsdl, "[on|off|first|third] | tilt [DEGREES] | walls [PERCENT] | models [on|off] | above [on|off]: the world in first person",
                  [&app, &con, onOff, says, extras](const Args& a) {
                      if (!a.empty() && a[0] == "above") {
                          // Options' 3D Everything.
@@ -817,8 +817,17 @@ std::vector<Console::Command> consoleCommands(App& app)
                          return;
                      }
 #endif
+                     if (!a.empty() && (a[0] == "first" || a[0] == "third")) {
+                         const bool third = a[0] == "third";
+                         extras([third](OptionsWindow::Extras& e) {
+                             e.view3d = true;
+                             e.thirdPerson = third;
+                         });
+                         con.print("view3d: " + a[0] + " person", Yellow);
+                         return;
+                     }
                      const bool on = onOff(a, app.view3d.enabled());
-                     app.view3d.setEnabled(on);
+                     extras([on](OptionsWindow::Extras& e) { e.view3d = on; });
                      says("view3d", on);
                  }});
 

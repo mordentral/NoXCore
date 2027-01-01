@@ -2,6 +2,7 @@
 // feed, names and flag labels, the game-over banner, health bars, friend dots, damage numbers,
 // chat bubbles and tooltips.
 #include "app.hpp"
+#include "view3d_app.hpp"
 #include "pad/pad_panels.hpp"
 #include "pad/pad_play.hpp"
 #include "player_art.hpp"
@@ -397,8 +398,6 @@ void drawFlagLabels(App& app)
     if (!(world.game().gameFlags & kFlagLabels)) {
         return;
     }
-    const Camera& cam = app.camera;
-    const int size = worldFontSize(app.font.get(), cam);
     for (const std::uint16_t netCode : app.flagLabels) {
         const auto found = world.drawables().find(netCode);
         if (found == world.drawables().end()) {
@@ -424,6 +423,12 @@ void drawFlagLabels(App& app)
             continue;
         }
         const auto p = app.interpolator.position(netCode, d);
+        const auto there = labelCamera(app, p.x, p.y, p.z, std::trunc(a->zSizeMax));
+        if (!there) {
+            continue;
+        }
+        const Camera& cam = *there;
+        const int size = worldFontSize(app.font.get(), cam);
         const std::string& name = team->second.name;
         const float sx = (p.x - cam.left()) * cam.zoom - app.font->measure(name, size) / 2;
         const float sy = (p.y - p.z - std::trunc(a->zSizeMax) - cam.top()) * cam.zoom;
@@ -599,9 +604,8 @@ SDL_FRect snappedRect(const Camera& cam, float x, float y, float w, float h)
 /// players the scene's sort drew this frame (PlayerDraw draws them), as liveSprites' overlays noted them.
 void drawHealthBars(App& app, const std::vector<HealthBar>& bars)
 {
-    const Camera& cam = app.camera;
-    const float k = cam.zoom;
-    const auto rect = [&](float x, float y, float w, float h, SDL_Color c, bool fill) {
+    const auto rect = [&](const Camera& cam, float x, float y, float w, float h, SDL_Color c, bool fill) {
+        const float k = cam.zoom;
         const SDL_FRect r = snappedRect(cam, x, y, w, h);
         SDL_SetRenderDrawColor(app.renderer, c.r, c.g, c.b, 255);
         if (fill) {
@@ -615,12 +619,17 @@ void drawHealthBars(App& app, const std::vector<HealthBar>& bars)
         }
     };
     for (const auto& bar : bars) {
+        const auto there = labelCamera(app, bar.x, bar.y, bar.z, 24);
+        if (!there) {
+            continue;
+        }
+        const Camera& cam = *there;
         const float x = bar.x + bar.side;
         const float bottom = bar.y - bar.z;
         const float filled = static_cast<float>(std::min(48, bar.percent * 48 / 100));
-        rect(x, bottom - 48, 2, 48, {0, 0, 0, 255}, true);
-        rect(x, bottom - filled, 2, filled, bar.poisoned ? SDL_Color{0, 255, 0, 255} : SDL_Color{255, 0, 0, 255}, true);
-        rect(x - 1, bottom - 49, 4, 50, bar.poisoned ? SDL_Color{0, 100, 0, 255} : SDL_Color{100, 0, 0, 255}, false);
+        rect(cam, x, bottom - 48, 2, 48, {0, 0, 0, 255}, true);
+        rect(cam, x, bottom - filled, 2, filled, bar.poisoned ? SDL_Color{0, 255, 0, 255} : SDL_Color{255, 0, 0, 255}, true);
+        rect(cam, x - 1, bottom - 49, 4, 50, bar.poisoned ? SDL_Color{0, 100, 0, 255} : SDL_Color{100, 0, 0, 255}, false);
     }
 }
 
@@ -644,8 +653,12 @@ void drawCreatureBar(SDL_Renderer* r, const Camera& cam, const CreatureBar& bar,
 /// radius 3 game pixels; over the creatures the scene's sort drew this frame (App::minionDots).
 void drawMinionDots(App& app)
 {
-    const Camera& cam = app.camera;
     for (const auto& dot : app.minionDots) {
+        const auto there = labelCamera(app, dot.x, dot.y + dot.height, 0, dot.height);
+        if (!there) {
+            continue;
+        }
+        const Camera& cam = *there;
         const float cx = (dot.x - cam.left()) * cam.zoom;
         const float cy = (dot.y - cam.top()) * cam.zoom;
         SDL_SetRenderDrawColor(app.renderer, dot.color.r, dot.color.g, dot.color.b, 255);
@@ -673,11 +686,7 @@ void drawDamageNumbers(App& app)
     }
     const auto& client = app.live->client();
     const auto& world = client.world();
-    const Camera& cam = app.camera;
-    const float k = cam.zoom;
     const double now = app.interpolator.gameTime();
-    const int size = std::clamp(static_cast<int>(std::lround(10 * k)), 8, 48);
-    const float edge = std::max(1.0f, std::round(k));
     for (const auto& f : world.healthFloaters()) {
         const double age = now - static_cast<double>(f.frame);
         if (age < 0 || age >= 31) {
@@ -693,6 +702,14 @@ void drawDamageNumbers(App& app)
         const auto p = app.interpolator.position(f.netCode, d->second);
         const TypeArt* art = app.art->get(d->second.typeId);
         const float top = art ? art->zSizeMax : 0;
+        const auto there = labelCamera(app, p.x, p.y, p.z, top);
+        if (!there) {
+            continue;
+        }
+        const Camera& cam = *there;
+        const float k = cam.zoom;
+        const int size = std::clamp(static_cast<int>(std::lround(10 * k)), 8, 48);
+        const float edge = std::max(1.0f, std::round(k));
         const std::string text = std::to_string(std::abs(static_cast<int>(f.delta)));
         const float w = app.font->measure(text, size);
         const float x = std::round((p.x - cam.left()) * k - w / 2);

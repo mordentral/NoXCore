@@ -406,8 +406,9 @@ StartOptions parseCommandLine(App& app, int argc, char* argv[])
                     app.mouseScript.push_back(m);
                 }
             }
-        } else if (a == "--3d") {
-            app.view3d.setEnabled(true); // the 3D view from the start (tests)
+        } else if (a == "--3d" || a == "--3d-third") {
+            app.view3d.setEnabled(true); // the 3D view from the start (tests), in first or third person
+            app.view3d.setThirdPerson(a == "--3d-third");
         } else if (a == "--3d-look") {
             const float yaw = std::strtof(next(), nullptr); // its look (tests): degrees, 0 east, 90 south
             app.view3d.setLook(yaw, std::strtof(next(), nullptr));

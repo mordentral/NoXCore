@@ -135,6 +135,7 @@ public:
         /// lines round a drawable); `sprite` is then unused.
         std::function<void(SDL_Renderer*, const Camera&)> draw;
         bool words = false; ///< `draw` writes over the thing (its name, its damage): over the 3D view from above too
+        bool overhead = false; ///< `draw` is a mark on the thing that first and third person have too (its health, a friend's dot)
         bool bloom = false; ///< a light source's sprite (CLASS LIGHT): its bright parts bloom
         /// Its light instead of the map's (the drawable draw's colour multiplier): white for a sprite drawn
         /// unlit, blue / white for an invulnerable creature, grey for an afraid one.

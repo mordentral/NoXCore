@@ -8,7 +8,11 @@ cbuffer Params : register(b0, space3)
     float4 u_light; // the light texture's corner, its side in texels; w: the fog's length
     float4 u_sky;   // the sky's colour at the top
     float4 u_way;   // the way the view looks; z: 1 our own body; w: how far it's from above (1), 0 in first person
+    float4 u_body;  // view3d_through.hlsli (not our own)
+    float4 u_room;
+    float4 u_close;
 };
+#include "view3d_through.hlsli"
 
 #ifdef SHADOWS
 #include "view3d_shadows.hlsli"
@@ -83,6 +87,9 @@ float3 dyeAt(float2 uv, float finer)
 
 PSOutput main(PSInput input)
 {
+    if (seenThrough(input.pos, u_body, u_room, u_close.xy)) {
+        discard;
+    }
     const float3 toEye = u_eye.xyz - input.world;
     const float distance = length(toEye);
     if (u_shine.w > 0.5 && input.world.z < 0.0) {

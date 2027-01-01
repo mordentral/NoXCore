@@ -163,6 +163,8 @@ public:
     SDL_GPUTextureFormat depthFormat() const { return depthFormat_; }
     /// The colour the distance fades to (each vertex's `fog` of it added), and where nothing is.
     void setFogColour(SDL_FColor colour) { fog_ = colour; }
+    /// What hides us from third person's camera (view3d_through.hlsli: body, room).
+    void setThrough(const std::array<float, 8>& through) { through_ = through; }
     /// Where image `key`'s mask (w x h, nonzero: not drawn; at the sprite's own size, laid over
     /// its whole picture whatever its texture's size) is on the mask atlas, put there (uploaded
     /// at the next render) the first time; none when it's full (then emptied for the next ones).
@@ -229,6 +231,7 @@ private:
     SDL_GPUTransferBuffer* transfer_ = nullptr;
     std::uint32_t bufferBytes_ = 0;
     SDL_FColor fog_{0, 0, 0, 1};
+    std::array<float, 8> through_{};
     // The mask atlas (kMaskSide square, one byte a texel): shelves filled left to right, top to
     // bottom; the masks put since the last render waiting for its copy pass.
     static constexpr int kMaskSide = 2048;

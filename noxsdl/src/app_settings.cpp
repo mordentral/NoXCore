@@ -238,6 +238,10 @@ OptionsWindow::Extras loadExtras(const fs::path& gameDir)
                                       OptionsWindow::kMouseSpeedMax);
         } else if (name == "FieldOfView") {
             e.fieldOfView = a11y::stepped(std::atoi(line.c_str() + eq + 1), OptionsWindow::kFovMin, OptionsWindow::kFovMax, OptionsWindow::kFovStep);
+        } else if (name == "View3D") {
+            e.view3d = on;
+        } else if (name == "View3DThirdPerson") {
+            e.thirdPerson = on;
         } else if (name == "MouseSpeed3D") {
             e.mouseSpeed3D = std::clamp(std::atoi(line.c_str() + eq + 1), OptionsWindow::kMouseSpeedMin,
                                         OptionsWindow::kMouseSpeedMax);
@@ -332,6 +336,12 @@ void saveExtras(App& app, const OptionsWindow::Extras& e)
     if (e.models3d) {
         out << "Models3D = " << e.models3d << "\n"; // (only when on)
     }
+    if (e.view3d) {
+        out << "View3D = " << e.view3d << "\n"; // (the same)
+    }
+    if (e.thirdPerson) {
+        out << "View3DThirdPerson = " << e.thirdPerson << "\n";
+    }
     if (!e.language.empty()) {
         out << "Language = " << e.language << "\n"; // (only when set: an unset one stays chosen at start)
     }
@@ -396,6 +406,8 @@ OptionsWindow::Extras currentExtras(const App& app)
     // (The models: with the shaders, by the GPU renderer.)
     e.artPacks = {.images = !app.imagePack.empty(), .animations = !app.animationPack.empty(),
                   .models = app.view3d.hasModelFile() && app.shaders && app.white};
+    e.view3d = app.view3d.enabled();
+    e.thirdPerson = app.view3d.thirdPerson();
     e.showArt();
     e.originalFonts = app.originalFonts;
     e.csfText = app.csfText;
@@ -409,7 +421,6 @@ OptionsWindow::Extras currentExtras(const App& app)
     e.mouseSpeed = app.mouseSpeed;
     e.mouseSpeed3D = app.mouseSpeed3D;
     e.fieldOfView = app.view3d.fieldOfView();
-    e.view3d = app.view3d.enabled();
     e.killFeed = app.killFeed;
     e.display = app.display;
     e.vsync = app.vsync;
@@ -723,6 +734,8 @@ void applyExtras(App& app, const OptionsWindow::Extras& e)
     }
     // The Art box: the packs' images (upscaled ones and the originals), or video.bag's.
     app.artWished = e.artSwitches();
+    app.view3d.setEnabled(e.view3d);
+    app.view3d.setThirdPerson(e.thirdPerson);
     app.view3d.setFromAbove(e.models3d && app.view3d.hasModelFile() && app.shaders && app.white);
     const artchoice::Packs pictures{.images = e.hdImages && !app.imagePack.empty(), .animations = e.hdAnimations && !app.animationPack.empty()};
     if (app.sprites && pictures != app.artTried) {

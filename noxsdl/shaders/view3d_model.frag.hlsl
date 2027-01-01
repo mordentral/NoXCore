@@ -19,7 +19,11 @@ cbuffer Params : register(b0, space3)
     float4 u_sky;    // the sky's colour at the top (the fog's is its horizon); w: 1 lava; under 0: a stone wall's picture that goes on from wall to wall, less one over how wide it is
     float4 u_drift;  // the lava's layers
     float4 u_more;   // x: its pictures a unit, y: how strongly it shines, zw: the third layer
+    float4 u_body;   // view3d_through.hlsli
+    float4 u_room;
+    float4 u_close;
 };
+#include "view3d_through.hlsli"
 
 Texture2D u_texture : register(t0, space2);
 Texture2D u_map_light : register(t1, space2);
@@ -53,6 +57,7 @@ struct PSInput {
     nointerpolation float shine : TEXCOORD4;
     nointerpolation float3 dye : TEXCOORD5;
     nointerpolation float2 columns : TEXCOORD6;
+    float4 pos : SV_Position;
 };
 
 // The sky behind a point `up` for each unit away (view3d_sky.frag.hlsl's rise): what's far off fades to it.
@@ -76,6 +81,9 @@ struct PSOutput {
 
 PSOutput main(PSInput input)
 {
+    if (seenThrough(input.pos, u_body, u_room, u_close.xy)) {
+        discard;
+    }
     // (Walls stand along the map's two diagonals: root two times x is how far along one is, either way, round corners too. What
     // of its stones is turned to x is seen by y instead, and what lies flat, a wall's top, from above.)
     const float3 turned = abs(input.normal);

@@ -66,7 +66,9 @@
 #include "view3d_weather.hpp"
 #include "view3d_points.hpp"
 #include "view3d_shadows.hpp"
+#include "crosshair.hpp"
 #include "view3d_eye.hpp"
+#include "view3d_third.hpp"
 #include "view3d_sky_pass.hpp"
 #include "view3d_store.hpp"
 #include "view3d_figures.hpp"
@@ -116,6 +118,10 @@ public:
         enabled_ = on;
     }
     bool enabled() const { return enabled_; }
+    /// While it's on: seen from over our shoulder (view3d_third.hpp), not from our own eyes. All else is first person's:
+    /// the keys, the mouse, the crosshair.
+    void setThirdPerson(bool on) { third_ = on; }
+    bool thirdPerson() const { return third_; }
     /// The world drawn with the models from above, as the 2D view sees it, wherever first person isn't on
     /// (Options' 3D Everything). The mouse, the keys and all that's drawn over the world stay the 2D view's.
     void setFromAbove(bool on)
@@ -134,6 +140,8 @@ public:
     /// In first person: where on the screen a place on the map is, `up` units over who stands there. None when it's
     /// behind us or further off than anything is drawn.
     std::optional<SDL_FPoint> onScreen(float x, float y, float up) const;
+    /// Screen pixels a unit there.
+    float pixelsAUnit(float x, float y) const { return focal_ / std::max(toCam(x, y, 0).depth, 8.0f); }
     /// How far upright pictures lean back (degrees, 0-60): the art is drawn from above, so a
     /// sprite's rows go back by their height above its bottom times tan(tilt), its tops (a
     /// barrel's lid, a sign's edge, a head) receding as seen from above. The console's view3d tilt.
@@ -868,6 +876,27 @@ private:
     float playerX_ = 0, playerY_ = 0;
     float mapX_ = 0, mapY_ = 0; ///< where the eye is on the map (eyeX_, eyeY_: drawn, on a building's stairs)
     bool aiming() const;
+    // Third person (view3d_third.cpp).
+    bool third_ = false;
+    float thirdWay_ = 0;            ///< from our eyes (0) to over the shoulder (1), by time
+    third::Reach reach_;            ///< how far the camera is from them now
+    float boom_ = 0;                ///< and how far behind us
+    float pickFrom_ = 0;            ///< the crosshair looks from this far before the eye on: past ourselves (0: from the eye)
+    std::uint64_t boomMap_ = 0;
+    std::vector<third::Block> standing_; ///< what stands about us, to keep the camera off
+    std::vector<third::Face> aboutUs_;   ///< and the walls and doors
+    float bodyYaw_ = 0;             ///< the way we're turned, as drawn
+    bool turned_ = false;           ///< that's known
+    void moveBoom(const Frame& f, float dt);
+    void keepOff(const TypeArt& art, float x, float y, float low, float high);
+    void aimFromBehind();
+    void findBlock();
+    mutable crosshair::Cache crosshair_;
+    std::optional<SDL_FPoint> blocked_; ///< where a wall is in our way to what the crosshair's on
+    /// What's between the camera and us, for the shaders (view3d_through.hlsli: body, room), by how the depth goes.
+    std::array<float, 8> seeThrough(float zDepth, float zNear) const;
+    float ownZ_ = 0; ///< our feet's height
+    float aimYaw() const; ///< the way from us to what the crosshair's on; in first person the view's own
     float pitch_ = 0;         ///< radians, up positive
     float tiltTan_ = 0;       ///< setTilt's (off)
     float wallRaise_ = 0.25f;     ///< setWallRaise's

@@ -5886,9 +5886,11 @@ off = 关闭
 [options.art]
 animations_only = 仅高清动画
 everything = 全部高清
+first_person = 第一人称
 images = 高清图像
 models = 全部 3D
 original = 原版画面
+third_person = 第三人称
 
 [options.display]
 fullscreen = 全屏
@@ -5948,9 +5950,11 @@ animations_fps60 = 60 FPS：动作以每秒 60 张画面绘制，挥剑也一样
 animations_off = 关闭：每个动作的画面数与原版游戏相同。
 art = 游戏所用的画面：原版的，或已安装的包中的\n（放在 noxcore.exe 旁或游戏文件夹中）。\n- 没有高清图像包（video_hd.nxp）或高清动画包\n  （video_hd_animations.nxp）时为灰色不可用。
 art_everything = 全部高清：角色也使用高清动画包。\n- 占用更多显存。
+art_first_person = 第一人称：全部 3D，用自己的眼睛看。鼠标转动视角，\nW A S D 或方向键行走，1 到 5 施法。\n- 按键可在输入设置中更改。
 art_images = 高清图像：世界、物品和菜单使用高清图像包。\n角色动作与原版相同。
 art_models = 全部 3D：世界和其中的一切以 3D 模型显示，\n仍从上方观看。没有模型的使用现有最好的图像。\n- 显卡负担更重。
 art_original = 原版画面：所有图像与原版相同。
+art_third_person = 第三人称：全部 3D，从肩后观看。鼠标和按键与第一人称相同；\n你会转向行走的方向。
 auto_ambient = 把明亮的地方调暗，有灯火照明之处调得更多，\n昏暗的地方保持不变。代替环境光滑块生效。\n+ 在每张地图上，光、法术和阴影都更醒目。\n- 远离光源的地方更难看清。\n- 未使用动态阴影时为灰色不可用。
 bloom = 明亮的特效和光源周围出现柔和的光晕。\n+ 法术和火焰看起来更明亮。\n- 显卡负担略有增加。
 bounced_light = 光从照到的地面继续散开，绕过拐角，\n并带上地面的颜色。\n- 未使用动态阴影时为灰色不可用。

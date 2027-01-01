@@ -2,40 +2,40 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2026-12-31-3
+build = 2027-01-01
 
 [en]
 title = NoX Core 1.1
-- 3D from above: people are as bright as in the HD art, and their shadows fall the same way
-- The new 3D models pack: far less clipping on the wizard robe and the medieval cloak
-- 3D view: in first person you can read what people say over their heads
-- Smooth Animations: off, 30 or 60 FPS (Options, under Art), with the new HD animations pack
-- NoX Core now offers new HD animations and 3D models by itself, if you have those packs
-- Also in 1.1: a Match Stats page on the scoreboard (F9)
+- Third person: play from over your character's shoulder (needs the 3D models pack)
+- First Person and Third Person are now in Options, in the Art list
+- First person: names, health and damage numbers over heads, and a new crosshair
+- Co-op campaign: if a door shuts between you and the party, you're brought along
+- Co-op campaign: stuck anywhere else? Press Unstuck in the menu, or type ?unstuck
+- 3D from above: the fiery portals burn there too
 
 [ru]
 title = NoX Core 1.1
-- 3D-вид сверху: персонажи такие же по яркости, как в HD-графике, и тени от них падают так же
-- Новый набор 3D-моделей: мантия волшебника и средневековый плащ почти больше не пересекаются с телом
-- 3D-вид: от первого лица теперь видно, что говорят персонажи, — над их головами
-- «Плавная анимация»: выкл., 30 или 60 FPS (Параметры, под пунктом «Графика»), с новым набором HD-анимаций
-- NoX Core теперь сам предлагает новые HD-анимации и 3D-модели, если эти наборы у вас есть
-- Новое в версии 1.1: страница «Статистика матча» в таблице счёта (F9)
+- Вид от третьего лица: играйте из-за плеча своего персонажа (нужен набор 3D-моделей)
+- Виды от первого и от третьего лица теперь в параметрах, в списке «Графика»
+- От первого лица: имена, здоровье и числа урона над головами и новый прицел
+- Совместная кампания: если между вами и группой закрылась дверь, вас перенесёт к своим
+- Совместная кампания: застряли где-то ещё? Нажмите «Я застрял» в меню или напишите ?unstuck
+- 3D-вид сверху: огненные порталы теперь тоже горят
 
 [ko]
 title = NoX Core 1.1
-- 위에서 보는 3D: 인물의 밝기가 HD 그래픽과 같아지고 그림자도 같은 방향으로 드리워집니다
-- 새 3D 모델 팩: 마법사 로브와 중세 망토가 몸을 뚫고 나오는 일이 크게 줄었습니다
-- 3D 시점: 1인칭에서도 인물이 하는 말이 머리 위에 보입니다
-- 부드러운 애니메이션: 끔, 30 또는 60 FPS (옵션의 그래픽 항목 아래), 새 HD 애니메이션 팩 필요
-- HD 애니메이션이나 3D 모델 팩을 쓰고 있으면 이제 NoX Core가 새 버전을 직접 알려 줍니다
-- 1.1의 새 기능: 점수판(F9)의 경기 통계 페이지
+- 3인칭: 캐릭터의 어깨 너머에서 플레이할 수 있습니다 (3D 모델 팩 필요)
+- 1인칭과 3인칭이 이제 옵션의 그래픽 목록에 있습니다
+- 1인칭: 머리 위에 이름, 체력, 피해 수치가 보이고 조준점이 새로워졌습니다
+- 협동 캠페인: 일행과의 사이에 문이 닫히면 일행 곁으로 옮겨집니다
+- 협동 캠페인: 다른 곳에 끼었나요? 메뉴의 "끼임 탈출"을 누르거나 ?unstuck을 입력하세요
+- 위에서 보는 3D: 이제 불의 포털도 타오릅니다
 
 [zh]
 title = NoX Core 1.1
-- 俯视 3D：人物的亮度与高清画面一致，影子的方向也相同
-- 新的 3D 模型包：法师长袍和中世纪斗篷的穿模大大减少
-- 3D 视角：第一人称下现在能看到人物头顶上的对话
-- 流畅动画：关闭、30 或 60 FPS（选项中“画面”下方），需要新的高清动画包
-- 如果您装有高清动画或 3D 模型包，NoX Core 现在会自动提示新版本
-- 1.1 新增：记分板（F9）上的比赛统计页面
+- 第三人称：从角色的肩后游玩（需要 3D 模型包）
+- 第一人称和第三人称现在可以在选项的“画面”列表中选择
+- 第一人称：头顶会显示名字、生命和伤害数字，准星也是新的
+- 合作战役：如果门在您和队伍之间关上，您会被带到队友身边
+- 合作战役：卡在别处了？按菜单中的“脱离卡死”，或输入 ?unstuck
+- 俯视 3D：火焰传送门现在也会燃烧
