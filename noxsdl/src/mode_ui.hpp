@@ -255,6 +255,9 @@ public:
     }
     /// The quest's game over in the mode's words (none: the game's own).
     virtual std::optional<GameOverWords> gameOver() const { return std::nullopt; }
+    /// The in-game menu's Unstuck (quit_menu.hpp): offered in this game, and asked for.
+    virtual bool offersUnstuck() const { return false; }
+    virtual void unstuck() {}
     /// A --fake-* test screen of its own (`flag` as typed): shown, true; not its, false.
     virtual bool fakeScreen(App& app, std::string_view flag)
     {

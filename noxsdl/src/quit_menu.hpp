@@ -23,6 +23,8 @@
 // (noxcpp) A campaign mode's game we host for guests (the co-op campaign: a solo game) keeps the
 // solo layout with Gameplay Controls added in Vote's place and Quit below it (the box 220 x 330):
 // the host's Server Settings there take the game's name and its Access settings.
+// (noxcpp) In a co-op campaign with someone else in it, host or guest: Unstuck above Quit (the box
+// 45 more): asks the host to bring us to the party.
 #pragma once
 
 #include "gui.hpp"
@@ -65,6 +67,9 @@ public:
         /// Vote calls it.
         std::function<bool()> canVoteMap;
         std::function<void()> voteMap; ///< Vote on a noxcpp server (this has closed)
+        /// (noxcpp) Unstuck is offered here (ModeUi::offersUnstuck), and asks it (this has closed).
+        std::function<bool()> canUnstuck;
+        std::function<void()> unstuck;
     };
 
     QuitMenu(gui::Resources res, std::filesystem::path windowDir, Callbacks callbacks);
@@ -100,6 +105,7 @@ private:
     std::string voteText_; ///< GUIQuit.c:Vote
     bool open_ = false;
     bool solo_ = false;
+    bool unstuck_ = false; ///< laid out with Unstuck
     std::vector<std::function<void()>> deferred_;
 };
 

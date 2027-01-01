@@ -5589,6 +5589,7 @@ trade = Торговать
 use = Использовать
 
 [game.quit_menu]
+unstuck = Я застрял
 vote_map = Голосование за карту
 
 [game.save]

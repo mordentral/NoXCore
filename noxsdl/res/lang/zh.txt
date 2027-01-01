@@ -5485,6 +5485,7 @@ trade = 交易
 use = 使用
 
 [game.quit_menu]
+unstuck = 脱离卡死
 vote_map = 投票换图
 
 [game.save]

@@ -43,6 +43,20 @@ std::optional<int> CoopDirector::builtin(server::ScriptHost& script, std::uint32
     if (!host_ || party_.size() < 2) {
         return std::nullopt; // (alone: the game's own)
     }
+    // (Whose trigger runs the script: a door shut by one of its timers, which names nobody, is that
+    // player's still.)
+    if (vm.caller() != 0) {
+        if (vm.caller() == scriptBy_) {
+            scriptByAt_ = world().ticks;
+        } else if (const server::ServerObject* caller = world().byExtent(vm.caller()); caller && caller->player) {
+            scriptBy_ = caller->extent;
+            scriptByAt_ = world().ticks;
+        }
+    }
+    if (id == ids_.lockDoor || id == ids_.wallClose || id == ids_.wallGroupClose || id == ids_.wallToggle || id == ids_.wallGroupToggle) {
+        wayShuts(vm);
+        return std::nullopt; // (the game's own)
+    }
     if (id == ids_.startupScreen || id == ids_.deathScreen) {
         // The game's chapter screen (the host's), then the guests': each NoX Core guest waited for.
         const std::uint32_t arg = vm.pop();

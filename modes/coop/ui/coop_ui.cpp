@@ -346,6 +346,15 @@ public:
         return NOX_TR("modes.coop.join.class_refused", "This co-op campaign doesn't take characters of your class.");
     }
 
+    /// The in-game menu's Unstuck: brought to the party (the host's "?unstuck").
+    bool offersUnstuck() const override { return coop_ && coop_->canUnstuck(); }
+    void unstuck() override
+    {
+        if (coop_) {
+            coop_->unstuck();
+        }
+    }
+
 private:
     /// A guest's minimap, kept by the campaign (coop.hpp: a guest loads the map's own file, which
     /// remembers nothing): what the host kept of the map we're on put on our view once it's up (the

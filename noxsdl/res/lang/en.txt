@@ -5536,6 +5536,7 @@ trade = Trade
 use = Use
 
 [game.quit_menu]
+unstuck = Unstuck
 vote_map = Vote Map
 
 [game.save]

@@ -110,6 +110,11 @@ CoopDirector::CoopDirector(Options options)
     ids_.unBlind = builtinId("UnBlind");
     ids_.immediateBlind = builtinId("ImmediateBlind");
     ids_.immediateUnBlind = builtinId("ImmediateUnBlind");
+    ids_.lockDoor = builtinId("LockDoor");
+    ids_.wallClose = builtinId("WallClose");
+    ids_.wallGroupClose = builtinId("WallGroupClose");
+    ids_.wallToggle = builtinId("WallToggle");
+    ids_.wallGroupToggle = builtinId("WallGroupToggle");
 }
 
 std::filesystem::path CoopDirector::configure(server::GameHost::Options& o)
@@ -144,11 +149,15 @@ std::filesystem::path CoopDirector::configure(server::GameHost::Options& o)
 bool CoopDirector::onChat(server::GameHost& host, std::uint8_t peer, std::u16string_view text)
 {
     // The host's "?skip" (a chapter screen's wait over for everyone) and "?go" (the party on through
-    // the exit it's gathering at). Taken, not relayed.
+    // the exit it's gathering at); anyone's "?unstuck" (brought to the party). Taken, not relayed.
     host_ = &host;
     std::string lower;
     for (const char16_t c : text) {
         lower += (c >= u'A' && c <= u'Z') ? static_cast<char>(c + 32) : c < 0x80 ? static_cast<char>(c) : '?';
+    }
+    if (lower == "?unstuck") {
+        askUnstuck(peer);
+        return true;
     }
     if (lower != "?skip" && lower != "?go") {
         return false;
@@ -316,6 +325,8 @@ void CoopDirector::leaving(server::GameHost& host, std::uint8_t peer, server::Se
     std::erase_if(party_, [&](const Member& x) { return x.peer == peer; });
     std::erase_if(toldAt_, [&](const auto& t) { return t.first.first == unit.extent; });
     downs_.erase(peer);
+    asked_.erase(peer);
+    unstuckAt_.erase(peer);
     fileNumbered_.erase(peer);
     seenOut_.erase(peer);
     if (gather_) {
@@ -355,6 +366,8 @@ void CoopDirector::onMessage(server::GameHost& host, std::uint8_t peer, std::spa
         if (const auto it = std::ranges::find_if(party_, [&](const Member& x) { return x.peer == peer; }); it != party_.end()) {
             seenReport(*it, rest);
         }
+    } else if (sub == coopmsg::kUnstuck) {
+        askUnstuck(peer);
     }
 }
 
@@ -392,6 +405,9 @@ void CoopDirector::mapLoaded(server::Server& server)
     scriptedExit_ = 0;
     blind_ = false;
     blindBy_ = 0;
+    splits_.clear();
+    scriptBy_ = 0;
+    asked_.clear();
     readPristine(server);
     readScriptTrap();
     // The new map's monsters by the party's size.
@@ -480,6 +496,7 @@ void CoopDirector::tick(server::GameHost& host, std::uint32_t nowMs)
         respawnDue();
     }
     gatherTick();
+    togetherTick();
     rescale(false); // (the party's size changed: at once; else the monsters not seen yet, each 5 s)
     tellRoster(host);
     tellCreatures(host);
@@ -509,6 +526,7 @@ void CoopDirector::tellHello(server::GameHost& host, const Member& m)
     h.maxPlayers = static_cast<std::uint8_t>(options_.maxPlayers);
     h.youAreHost = m.host;
     h.characterKept = m.restored;
+    h.unstuck = true;
     h.campaignId = options_.campaignId; // (the game's own: none, the message as it always was)
     h.campaignTitle = options_.campaignTitle;
     if (const server::ServerObject* u = server::hostPlayer(world())) {

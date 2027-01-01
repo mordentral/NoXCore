@@ -78,7 +78,7 @@ struct Reader {
 std::vector<std::uint8_t> helloMessage(const Hello& h)
 {
     std::vector<std::uint8_t> r{h.campaignClass, h.maxPlayers,
-                                static_cast<std::uint8_t>((h.youAreHost ? 1u : 0u) | (h.characterKept ? 2u : 0u))};
+                                static_cast<std::uint8_t>((h.youAreHost ? 1u : 0u) | (h.characterKept ? 2u : 0u) | (h.unstuck ? 4u : 0u))};
     put16(r, h.hostNetCode);
     if (!h.campaignId.empty()) {
         // (A mod's campaign alone: the game's own's Hello stays its five bytes.)
@@ -174,6 +174,11 @@ std::optional<std::vector<std::uint16_t>> parseCreatures(std::span<const std::ui
 std::vector<std::uint8_t> chapterReadyMessage()
 {
     return framed(kChapterReady, {});
+}
+
+std::vector<std::uint8_t> unstuckMessage()
+{
+    return framed(kUnstuck, {});
 }
 
 std::vector<std::uint8_t> hostCmdMessage(HostCmd cmd)
@@ -395,6 +400,7 @@ std::optional<Hello> parseHello(std::span<const std::uint8_t> rest)
     const std::uint8_t flags = in.u8();
     h.youAreHost = (flags & 1u) != 0;
     h.characterKept = (flags & 2u) != 0;
+    h.unstuck = (flags & 4u) != 0;
     h.hostNetCode = in.u16();
     if (!in.ok || h.campaignClass > 2) {
         return std::nullopt;

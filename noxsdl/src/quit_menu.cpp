@@ -13,6 +13,7 @@ namespace {
 // QuitMenu.wnd
 constexpr std::int32_t kAutoLoad = 9001, kAutoSave = 9002, kSave = 9003, kQuit = 9004, kOptions = 9005,
                        kResume = 9006, kObserve = 9007, kGameplay = 9008, kVote = 9009;
+constexpr std::int32_t kUnstuck = 9050; // ((noxcpp) ours, made from Vote's)
 // dlg.wnd
 constexpr std::int32_t kDlgText = 4004, kDlgTitle = 4005, kDlgNo = 4006, kDlgYes = 4007, kDlgOk = 4001,
                        kDlgCancel = 4002;
@@ -23,7 +24,14 @@ QuitMenu::QuitMenu(gui::Resources res, std::filesystem::path windowDir, Callback
     : gui_(std::move(res)), windowDir_(std::move(windowDir)), callbacks_(std::move(callbacks))
 {
     // wndLoadQuitMenu: loaded once, centred across; hidden until Escape.
-    menu_ = gui_.load(windowDir_ / "QuitMenu.wnd", [this](gui::Window&, int message, gui::Window& from) {
+    // ((noxcpp) Unstuck, a button like its others, added to them.)
+    nox::gui::WindowDef def = nox::gui::loadWindowFile(windowDir_ / "QuitMenu.wnd");
+    if (const nox::gui::WindowDef* vote = def.find(kVote)) {
+        nox::gui::WindowDef ours = *vote;
+        ours.id = kUnstuck;
+        def.children.push_back(std::move(ours));
+    }
+    menu_ = gui_.load(def, [this](gui::Window&, int message, gui::Window& from) {
         if (message != gui::Clicked) {
             return false;
         }
@@ -106,13 +114,23 @@ void QuitMenu::layout(bool solo)
             vote->status &= ~nox::gui::status::Enabled;
         }
     }
-    const bool below = !solo || campaign; // (Quit below Vote's place)
+    // (Quit in Vote's place, or a row below it; (noxcpp) Unstuck takes Quit's place, and Quit the
+    // next row.)
+    int last = voteRect_.y + (!solo || campaign ? 45 : 0);
+    const bool unstuck = unstuck_ = callbacks_.canUnstuck && callbacks_.canUnstuck();
+    show(kUnstuck, unstuck);
+    if (gui::Window* w = menu_->find(kUnstuck); w && unstuck) {
+        w->text = NOX_TR("game.quit_menu.unstuck", "Unstuck");
+        w->status |= nox::gui::status::Enabled;
+        w->rect.y = last;
+        last += 45;
+    }
     if (gui::Window* quit = menu_->find(kQuit)) {
         quit->rect.x = voteRect_.x;
-        quit->rect.y = voteRect_.y + (below ? 45 : 0);
+        quit->rect.y = last;
     }
     menu_->rect.w = 220;
-    menu_->rect.h = below ? 330 : 285;
+    menu_->rect.h = last + 41;
 }
 
 void QuitMenu::newGame()
@@ -215,6 +233,8 @@ bool QuitMenu::onButton(gui::Window& from)
         return closeThen(&Callbacks::gameplay);
     case kVote:
         return closeThen(&Callbacks::voteMap);
+    case kUnstuck:
+        return closeThen(&Callbacks::unstuck);
     // Quit asks first (Yes / No), over the menu.
     case kQuit:
         ask(gui_.text("GUIQuit.c:ReallyQuitTitle"), gui_.text("GUIQuit.c:ReallyQuitMessage"), [this] {
@@ -275,6 +295,10 @@ void QuitMenu::ask(const std::string& title, const std::string& text, std::funct
 
 void QuitMenu::update(std::uint64_t nowMs)
 {
+    // ((noxcpp) Someone came into the party, or the last left, with the menu up.)
+    if (open_ && callbacks_.canUnstuck && callbacks_.canUnstuck() != unstuck_) {
+        layout(solo_);
+    }
     gui_.update(nowMs);
     // The buttons' queued work, run after the GUI's update: it may close or destroy windows.
     gui::runQueued(deferred_);

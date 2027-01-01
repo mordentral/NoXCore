@@ -437,6 +437,8 @@ bool CoopDirector::playerDeath(server::Fight& fight, server::ServerObject& playe
 void CoopDirector::respawnPlayer(server::ServerObject& unit)
 {
     server::World& w = world();
+    const float fellX = unit.x;
+    const float fellY = unit.y;
     server::Fight f = host_->server().fight();
     f.respawn(unit, true); // (the game's respawn, keeping what it holds)
     // Its weapon and armour drawn on it again: every client's MSG_PLAYER_DIED took them off it
@@ -453,6 +455,20 @@ void CoopDirector::respawnPlayer(server::ServerObject& unit)
     std::optional<std::pair<float, float>> at = checkpoint_;
     if (const server::ServerObject* h = server::hostPlayer(w); !at && h && h != &unit) {
         at = std::pair{h->x, h->y};
+    }
+    // (The way from there shut behind the party, as War02A's doors are: by the living player
+    // nearest where it fell.)
+    if (at && !walkToParty(at->first, at->second, unit)) {
+        const server::ServerObject* by = nullptr;
+        for (const server::ServerObject* u : livingUnits()) {
+            if (u != &unit && !(u->player && u->player->observing) &&
+                (!by || std::hypot(u->x - fellX, u->y - fellY) < std::hypot(by->x - fellX, by->y - fellY))) {
+                by = u;
+            }
+        }
+        if (by) {
+            at = std::pair{by->x, by->y};
+        }
     }
     if (at) {
         const auto [x, y] = server::clearPointNear(w, rng_, at->first, at->second, 50.0f);

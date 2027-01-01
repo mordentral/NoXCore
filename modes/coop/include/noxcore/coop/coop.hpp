@@ -20,6 +20,8 @@
 //     every player's (they're of its class).
 //   - XP and gold: kill XP to the killer and gold to whoever takes it, as the game; the scripts'
 //     rewards to the host (GiveXp, ChangeGold's gains) are every player's, a charge the host's.
+//   - The party is kept together (coop_together.cpp): a player a script's shut door or wall cuts
+//     off is brought to the one who went ahead, and anyone asks for it with "?unstuck".
 //   - Guests are team 1 ("COOP") with the host, placed by it as they come.
 // Each event a player sees goes through the presentation layer: a NoX Core client
 // (GameHost::identified) gets MSG_NOXCPP_COOP (coop_proto.hpp), a stock one the stock equivalent.
@@ -38,6 +40,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <random>
 #include <set>
@@ -47,11 +50,15 @@
 #include <utility>
 #include <vector>
 
+namespace nox::server {
+class WalkMap; // (walk_map.hpp)
+}
+
 namespace nox::coop {
 
 /// The lines the rules tell players (English; a stock client gets them as the server's lines: in
 /// the middle of its screen for a few seconds, and in its console).
-inline constexpr std::string_view kRulesLine = "Co-op campaign: only the host can start story scenes.";
+inline constexpr std::string_view kRulesLine = "Co-op campaign: only the host can start story scenes. Cut off from the party? Type ?unstuck in the chat.";
 inline constexpr std::string_view kHostOnlyLine = "Only the host can set this off.";
 inline constexpr std::string_view kTalkRefusedLine = "Only the host can start this talk: it can play a story scene.";
 /// A click on an NPC another player is talking to ("<name>" and this).
@@ -243,6 +250,18 @@ public:
     /// file put right (the things the client draws from it that the world no longer has hidden:
     /// MSG_DESTROY_OBJECT with the map number's high bit), and its minimap of it given back (kSeen).
     void clientReady(server::GameHost& host, std::uint8_t peer);
+    /// A player asks to be brought to the party ("?unstuck", kUnstuck): told to stand still, and
+    /// brought after kUnstuckStill (togetherTick); why not, when it can't be.
+    void askUnstuck(std::uint8_t peer);
+    /// (In the world's ticks, 30 a second.) A shut door's or wall's look at who it cut off, once it
+    /// has slid shut; from their being told till they're brought; an asker's standing still, and
+    /// from one Unstuck to the next.
+    static constexpr std::uint64_t kShutLook = 45;
+    static constexpr std::uint64_t kBroughtAfter = 5 * 30;
+    static constexpr std::uint64_t kUnstuckStill = 5 * 30;
+    static constexpr std::uint64_t kUnstuckAgain = 30 * 30;
+    /// An asker who moves farther than this from where it asked isn't standing still.
+    static constexpr float kUnstuckMoved = 12.0f;
     /// Whether the party lost (every one dead at once), till the next map's load.
     bool wiped() const noexcept { return wipe_; }
     /// The players down, waiting for their respawn (by peer).
@@ -374,6 +393,11 @@ private:
         std::uint32_t unBlind = 0;
         std::uint32_t immediateBlind = 0;
         std::uint32_t immediateUnBlind = 0;
+        std::uint32_t lockDoor = 0;
+        std::uint32_t wallClose = 0;
+        std::uint32_t wallGroupClose = 0;
+        std::uint32_t wallToggle = 0;
+        std::uint32_t wallGroupToggle = 0;
     };
 
     server::World& world();
@@ -480,7 +504,45 @@ private:
     /// Those of them the world no longer has (a visited map's saved copy, or gone before a guest
     /// came): hidden_.
     void findHiddenStatics();
-    /// A player back on its feet by the checkpoint (the game's respawn, keeping what it holds).
+    // ---- keeping the party together (coop_together.cpp)
+    /// A script's builtin about to shut a door or a wall (LockDoor, WallClose...): where the one
+    /// whose trigger shuts it can walk now is kept (Split), for the look at who it cut off.
+    void wayShuts(const script::Vm& vm);
+    /// Each tick: those a shut way cut off told, then brought to the one ahead; the askers of
+    /// Unstuck brought once they've stood still.
+    void togetherTick();
+    /// `unit` put by (x, y), and its creatures that were by it or can't walk there.
+    void bringTo(server::ServerObject& unit, float x, float y);
+    /// The living player `unit` is brought to as it asks: the nearest it can't walk to; else the
+    /// nearest not beside it (a rolled boulder shuts no wall: who is stuck with it is no help);
+    /// else the nearest.
+    server::ServerObject* unstuckTo(const server::ServerObject& unit);
+    /// Whether any living player but `unit` can be walked to from (x, y) as the map's ways are now.
+    bool walkToParty(float x, float y, const server::ServerObject& unit);
+    /// A scene, a chapter's screen or a pause: nobody is moved about meanwhile.
+    bool heldStill();
+    /// A way a script shut: who went ahead, and where it could walk just before.
+    struct Split {
+        server::ObjectRef ahead;             ///< the player whose trigger shut it (else the host)
+        float x = 0;                         ///< where it is (where it last was alive)
+        float y = 0;
+        std::uint64_t shutAt = 0;            ///< the last door or wall shut, in the world's ticks
+        std::uint64_t bringAt = 0;           ///< (0: not looked at yet)
+        server::RefSet cut;                  ///< who was told
+        std::shared_ptr<server::WalkMap> before;
+    };
+    std::vector<Split> splits_;
+    server::ObjectRef scriptBy_;             ///< the player whose trigger last ran a script
+    std::uint64_t scriptByAt_ = 0;
+    struct Asked {
+        float x = 0;
+        float y = 0;
+        std::uint64_t at = 0;
+    };
+    std::map<std::uint8_t, Asked> asked_;            ///< Unstuck asked (by peer)
+    std::map<std::uint8_t, std::uint64_t> unstuckAt_; ///< by peer: the tick of its last
+    /// A player back on its feet by the checkpoint (the game's respawn, keeping what it holds), or
+    /// by the nearest living player when none can be walked to from there any more.
     void respawnPlayer(server::ServerObject& unit);
     std::string nameOf(const server::ServerObject& unit) const;
 

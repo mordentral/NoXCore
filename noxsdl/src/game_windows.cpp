@@ -384,6 +384,16 @@ void makeGameWindows(App* app, const gui::Resources& res)
             app->live->client().callMapVote();
         }
     };
+    quitCallbacks.canUnstuck = [app] {
+        return app->live && std::ranges::any_of(app->modeUis, [](const auto& ui) { return ui.second && ui.second->offersUnstuck(); });
+    };
+    quitCallbacks.unstuck = [app] {
+        for (const auto& [id, ui] : app->modeUis) {
+            if (ui && ui->offersUnstuck()) {
+                ui->unstuck();
+            }
+        }
+    };
     app->quitMenu = std::make_unique<QuitMenu>(res, gameDir / "window", std::move(quitCallbacks));
 
     // The host's Server Settings (servopts.wnd) on the game we host: each at once with the

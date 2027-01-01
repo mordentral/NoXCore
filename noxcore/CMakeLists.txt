@@ -167,6 +167,7 @@ add_library(noxcore
     src/server/sight.cpp
     src/server/edit_session.cpp
     src/server/play_from_here.cpp
+    src/server/walk_map.cpp
     src/server/solo.cpp
     src/server/solo_save.cpp
     src/server/teleport.cpp

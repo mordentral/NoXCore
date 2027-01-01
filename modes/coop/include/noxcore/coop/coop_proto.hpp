@@ -20,7 +20,7 @@ inline constexpr std::uint8_t kOp = 0xF7;
 // ---- server to client
 /// The campaign as the player joins it: {u8 the campaign's class (0 warrior, 1 wizard, 2 conjurer),
 /// u8 the most players, u8 flags (1: you are the host, 2: the campaign kept your character: don't
-/// send yours), u16 the host's net code}, then for a mod's campaign alone {u8 length, its mode id
+/// send yours, 4: this host takes kUnstuck), u16 the host's net code}, then for a mod's campaign alone {u8 length, its mode id
 /// (1-24 of a-z, 0-9 and _), u8 length, its title's UTF-8 (1-32 bytes)} (the game's own: nothing
 /// more, as before; an older client reads the first five bytes and lets the rest go).
 inline constexpr std::uint8_t kHello = 1;
@@ -66,6 +66,9 @@ inline constexpr std::uint8_t kHostCmd = 9;
 /// A guest's minimap: the walls it drew and the obelisks it marked for the first time since its
 /// last report, about once a second, a SeenCells body each (seenParts). An older host lets it go.
 inline constexpr std::uint8_t kSeenReport = 12;
+/// A player asks to be brought to the party (the in-game menu's Unstuck, as "?unstuck" in the chat
+/// asks it): {}. Only sent to a host whose Hello says it takes it.
+inline constexpr std::uint8_t kUnstuck = 14;
 
 enum class HostCmd : std::uint8_t {
     SkipBriefing = 1, ///< the chapter screen's wait over for everyone
@@ -117,6 +120,7 @@ struct Hello {
     std::uint8_t maxPlayers = 4;
     bool youAreHost = false;
     bool characterKept = false; ///< the campaign has the player's character (a returning one's)
+    bool unstuck = false;       ///< the host takes kUnstuck (an older one doesn't)
     std::uint16_t hostNetCode = 0;
     /// A mod's campaign (mode.json's "campaign"): its mode id and title; empty for the game's own.
     std::string campaignId;
@@ -190,6 +194,7 @@ std::vector<std::uint8_t> dialogMessage(const DialogMirror& d);
 std::vector<std::uint8_t> creaturesMessage(std::span<const std::uint16_t> netCodes);
 std::optional<std::vector<std::uint16_t>> parseCreatures(std::span<const std::uint8_t> rest);
 std::vector<std::uint8_t> chapterReadyMessage();
+std::vector<std::uint8_t> unstuckMessage();
 std::vector<std::uint8_t> hostCmdMessage(HostCmd cmd);
 /// The file's parts (none when it's empty or too big: kCharacterMost).
 std::vector<std::vector<std::uint8_t>> characterMessages(std::span<const std::uint8_t> plr);

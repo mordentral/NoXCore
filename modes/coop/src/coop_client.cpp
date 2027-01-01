@@ -128,6 +128,13 @@ void CoopClient::skipBriefing()
     client_.sendNoxcpp(coopmsg::hostCmdMessage(coopmsg::HostCmd::SkipBriefing));
 }
 
+void CoopClient::unstuck()
+{
+    if (canUnstuck()) {
+        client_.sendNoxcpp(coopmsg::unstuckMessage());
+    }
+}
+
 void CoopClient::reportSeen(std::string_view map, std::span<const std::uint16_t> walls, std::span<const std::uint16_t> obelisks)
 {
     if (map.empty()) {

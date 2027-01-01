@@ -28,6 +28,14 @@ struct Links<coop::CoopDirector::Gather> {
 };
 
 template <>
+struct Links<coop::CoopDirector::Split> {
+    using S = coop::CoopDirector::Split;
+    static constexpr std::string_view name = "CoopDirector::Split";
+    // (The old map's ways: mapLoaded lets them go.)
+    static constexpr auto fields = std::tuple{NOX_LINK(S, ahead, Clear), NOX_LINK(S, cut, Clear)};
+};
+
+template <>
 struct Links<coop::CoopDirector::PartyCreature> {
     using S = coop::CoopDirector::PartyCreature;
     static constexpr std::string_view name = "CoopDirector::PartyCreature";
@@ -56,13 +64,15 @@ struct Links<coop::CoopDirector> {
         NOX_LINK(S, gather_, Keep),       // (mapLoaded: none)
         NOX_LINK(S, scriptedExit_, Keep), // (mapLoaded: none)
         NOX_LINK(S, blindBy_, Keep),      // (mapLoaded: none)
+        NOX_LINK(S, splits_, Keep),       // (mapLoaded: none)
+        NOX_LINK(S, scriptBy_, Keep),     // (mapLoaded: none)
         NOX_LINK(S, trapExit_, Keep),     // (mapLoaded: the new map's, readScriptTrap)
         NOX_LINK(S, mirrorNpc_, Keep),    // (the mirrored talk's: watchDialog closes it as the talk ends)
         NOX_LINK(S, mirrorTalker_, Keep),
         NOX_LINK(S, partyCreatures_, Keep),
     };
     /// Every struct of the co-op's with a table (the test walks them).
-    using structs = LinkStructs<coop::CoopDirector::Member, coop::CoopDirector::Gather, coop::CoopDirector::PartyCreature, coop::CoopDirector,
+    using structs = LinkStructs<coop::CoopDirector::Member, coop::CoopDirector::Gather, coop::CoopDirector::Split, coop::CoopDirector::PartyCreature, coop::CoopDirector,
                                 coop::CoopCampaign>;
 };
 

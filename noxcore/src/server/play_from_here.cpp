@@ -5,7 +5,7 @@
 #include "noxcore/server/modes.hpp"
 #include "noxcore/server/solo.hpp"
 #include "noxcore/server/teleport.hpp"
-#include "noxcore/server/wall_shapes.hpp"
+#include "noxcore/server/walk_map.hpp"
 #include "noxcore/server/world.hpp"
 #include "noxcore/things/object_class.hpp"
 #include "noxcore/util/text.hpp"
@@ -38,113 +38,6 @@ bool standableCell(const World& w, int cx, int cy, float x, float y)
 {
     return cx >= 1 && cy >= 1 && cx < 255 && cy < 255 && !walled(w, cx, cy) && (!w.hasFloor() || w.floorAt(x, y) >= 0);
 }
-
-/// Where a player can walk, by the walls' lines: each cell split by its two diagonals into four
-/// triangles (0 its top, 1 right, 2 bottom, 3 left); two triangles of a cell meet unless a wall's
-/// half diagonal lies between them, and a triangle meets the one across its cell side always (the
-/// game's walls lie only on the diagonals). Labels: 0 not reached, 1 the point's side, 2 a side
-/// reached from a start.
-class WalkMap {
-public:
-    explicit WalkMap(const World& w)
-        : arms_(kGrid * kGrid, 0)
-        , label_(static_cast<std::size_t>(kGrid) * kGrid * 4, 0)
-    {
-        using namespace wall_shapes;
-        for (const auto& [at, c] : w.walls()) {
-            if (at.first < 0 || at.first >= kGrid || at.second < 0 || at.second >= kGrid || c.broken || c.door != 0) {
-                continue; // (a door opens: walked through)
-            }
-            if (c.secret && c.secretOpen >= 12) {
-                continue; // (a secret wall half open or more: wallShape's none)
-            }
-            if (c.direction > 10) {
-                continue;
-            }
-            const auto& [back, slash] = kShapes[c.direction];
-            std::uint8_t a = 0;
-            if (back.present && back.from < 11.5f) a |= kTopLeft;
-            if (back.present && back.to > 11.5f) a |= kBottomRight;
-            if (slash.present && slash.from < 11.5f) a |= kBottomLeft;
-            if (slash.present && slash.to > 11.5f) a |= kTopRight;
-            arms_[static_cast<std::size_t>(at.second) * kGrid + static_cast<std::size_t>(at.first)] = a;
-        }
-    }
-
-    /// The triangle (x, y) is in; -1 off the grid.
-    static int triangleAt(float x, float y)
-    {
-        const int cx = cellOf(x);
-        const int cy = cellOf(y);
-        if (cx < 0 || cy < 0 || cx >= kGrid || cy >= kGrid) {
-            return -1;
-        }
-        const float lx = x - static_cast<float>(cx) * kCell;
-        const float ly = y - static_cast<float>(cy) * kCell;
-        const bool ne = ly < lx;         // (above the \ diagonal)
-        const bool nw = ly < kCell - lx; // (above the / one)
-        const int k = ne ? (nw ? 0 : 1) : (nw ? 3 : 2);
-        return (cy * kGrid + cx) * 4 + k;
-    }
-
-    /// Floods from `start` what isn't labelled yet with `label`.
-    void flood(int start, std::uint8_t label)
-    {
-        if (start < 0 || label_[static_cast<std::size_t>(start)] != 0) {
-            return;
-        }
-        std::vector<int> todo{start};
-        label_[static_cast<std::size_t>(start)] = label;
-        while (!todo.empty()) {
-            const int t = todo.back();
-            todo.pop_back();
-            const int cell = t / 4;
-            const int k = t % 4;
-            const int cx = cell % kGrid;
-            const int cy = cell / kGrid;
-            const std::uint8_t a = arms_[static_cast<std::size_t>(cell)];
-            const auto visit = [&](int n) {
-                if (label_[static_cast<std::size_t>(n)] == 0) {
-                    label_[static_cast<std::size_t>(n)] = label;
-                    todo.push_back(n);
-                }
-            };
-            // Within the cell: across the half diagonals that aren't there.
-            const int base = cell * 4;
-            switch (k) {
-            case 0:
-                if (!(a & kTopRight)) visit(base + 1);
-                if (!(a & kTopLeft)) visit(base + 3);
-                if (cy > 0) visit(((cy - 1) * kGrid + cx) * 4 + 2);
-                break;
-            case 1:
-                if (!(a & kTopRight)) visit(base + 0);
-                if (!(a & kBottomRight)) visit(base + 2);
-                if (cx + 1 < kGrid) visit((cy * kGrid + cx + 1) * 4 + 3);
-                break;
-            case 2:
-                if (!(a & kBottomRight)) visit(base + 1);
-                if (!(a & kBottomLeft)) visit(base + 3);
-                if (cy + 1 < kGrid) visit(((cy + 1) * kGrid + cx) * 4 + 0);
-                break;
-            default:
-                if (!(a & kBottomLeft)) visit(base + 2);
-                if (!(a & kTopLeft)) visit(base + 0);
-                if (cx > 0) visit((cy * kGrid + cx - 1) * 4 + 1);
-                break;
-            }
-        }
-    }
-
-    std::uint8_t label(int triangle) const { return triangle < 0 ? 0 : label_[static_cast<std::size_t>(triangle)]; }
-    /// A wall-free cell's label (its four triangles meet).
-    std::uint8_t cellLabel(int cx, int cy) const { return label_[static_cast<std::size_t>((cy * kGrid + cx) * 4)]; }
-
-private:
-    static constexpr std::uint8_t kTopLeft = 1, kTopRight = 2, kBottomRight = 4, kBottomLeft = 8;
-    std::vector<std::uint8_t> arms_;  ///< by cell: its half diagonals
-    std::vector<std::uint8_t> label_; ///< by triangle
-};
 
 } // namespace
 

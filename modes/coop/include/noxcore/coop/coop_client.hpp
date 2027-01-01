@@ -69,6 +69,10 @@ public:
     std::pair<std::uint8_t, std::uint8_t> readyState() const noexcept { return ready_; }
     /// The host's: the chapter screen's wait over for everyone (kHostCmd).
     void skipBriefing();
+    /// Whether Unstuck can be asked of this host: it takes it, and someone else is in the party.
+    bool canUnstuck() const noexcept { return hello_ && hello_->unstuck && roster_.members.size() >= 2; }
+    /// Asks to be brought to the party (kUnstuck).
+    void unstuck();
     /// The host's talk as last told (open or closed), and a count of those told.
     const coopmsg::DialogMirror& dialog() const noexcept { return dialog_; }
     std::uint32_t dialogVersion() const noexcept { return dialogVersion_; }

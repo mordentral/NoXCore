@@ -325,7 +325,8 @@ bool hasKey(World& w, const ServerObject& mover, const ServerObject& door)
     return false;
 }
 
-/// A shut door's leaf as a wall shape (0 or 1), -1 neither.
+} // namespace
+
 int doorShape(const ServerObject& door)
 {
     const auto [lx, ly] = doorLeaf(door.doorClosed);
@@ -337,6 +338,8 @@ int doorShape(const ServerObject& door)
     }
     return -1;
 }
+
+namespace {
 
 /// A wall for the diagonal steps (with the mover's flags, a3): a window not to
 /// flyers, an open secret wall not; a door: an unlocked or keyed one not (the key counted once a

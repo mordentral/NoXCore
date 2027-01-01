@@ -8,6 +8,7 @@ target_sources(noxmodes PRIVATE
     "${NOX_MODE_DIR}/src/coop_client.cpp"
     "${NOX_MODE_DIR}/src/coop_proto.cpp"
     "${NOX_MODE_DIR}/src/coop_party.cpp"
+    "${NOX_MODE_DIR}/src/coop_together.cpp"
     "${NOX_MODE_DIR}/src/coop_saves.cpp"
     "${NOX_MODE_DIR}/src/coop_script.cpp"
     "${NOX_MODE_DIR}/coop_mode.cpp"

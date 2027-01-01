@@ -46,6 +46,9 @@ struct PathSearch {
 /// The tile a position lies in (x / 23, chopped).
 int tileOf(float v);
 
+/// A shut door's leaf as a wall shape (0 or 1: wall_shapes.hpp's), -1 neither.
+int doorShape(const ServerObject& door);
+
 /// A wall in the way of `mover` at (tx, ty): its shape, -1 none.
 int wallBlocking(World& world, const ServerObject& mover, int tx, int ty, std::minstd_rand& rng);
 

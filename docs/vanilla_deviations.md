@@ -1783,7 +1783,7 @@ The engine's logic is the exe's; these are where the output differs.
     NoX Core guest doesn't know that guest's team, as before).
   - Chat is the game's: a line from any player (TEXT_MESSAGE) reaches every player of the party,
     stock guests too, with its bubble and console line; team chat reaches them all (team 1). The
-    director takes only the host's "?skip" and "?go". (noxsdl opens its chat box in every game, the
+    director takes only the host's "?skip" and "?go", and anyone's "?unstuck". (noxsdl opens its chat box in every game, the
     solo game's too, where the game's client doesn't; left open by decision.)
   - Only a party wipe loses. A player who falls while another lives keeps what it holds (nothing
     dropped), the pending save stands, the map's PlayerDeath functions don't run, and it's back on
@@ -1793,7 +1793,21 @@ The engine's logic is the exe's; these are where the output differs.
     functions once: DeathScreen and the host's load menu, even if that player leaves in its dying
     second) but nothing is dropped; the guests are told to wait for the host's load, and nobody
     comes back meanwhile. Players down as the party leaves a map are back at the next one's
-    checkpoint.
+    checkpoint. When no living player can be walked to from the checkpoint any more (a door or
+    wall shut behind the party, a lift switched off), it's back by the living player nearest where
+    it fell instead.
+  - The party is kept together. The campaign's scripts shut doors and walls behind the player who
+    walks on, often for good (War02A's gauntlet entrance and arena doors), with one player in mind.
+    A player a script's LockDoor, WallClose, WallGroupClose or a toggle cuts off from the one whose
+    trigger shut it (a timer's: the last player whose trigger ran a script; else the host) is told
+    so, and is brought to that one 5 s later if it's still cut off; the host too. Cut off means it
+    could walk there just before and can't now: doors no key opens and shut secret walls stand in
+    the way, lifts, pits and teleporters lead on, solid things aren't looked at. Nobody is moved in
+    a scene, a chapter's screen or a pause. Its summoned and charmed creatures come along.
+  - "?unstuck" in the chat (any player, stock guests too), or Unstuck in a NoX Core client's in-game
+    menu: after 5 s of standing still the player is brought to the nearest living player it can't
+    walk to, else to the nearest not beside it, else the nearest; once in 30 s. For what shuts no
+    door or wall: a rolled boulder, a stopped lift.
   - A guest loads each map from its own copy of the map's file (never a visited map's saved copy,
     which is the host's); what that file draws and the world no longer holds is hidden on the
     guest's screen as it comes in (MSG_DESTROY_OBJECT with the map number's high bit), the file's
