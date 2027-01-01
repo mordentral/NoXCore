@@ -530,7 +530,7 @@ void ModelStore::need(std::uint32_t texture, std::uint8_t drop)
     }
 }
 
-void ModelStore::noteNeed(std::uint32_t mesh, const Matrix& at, float reach)
+void ModelStore::noteNeed(std::uint32_t mesh, const Matrix& at, float reach, float lens)
 {
     const AssetPack::Mesh& m = pack_.meshes()[mesh];
     // From the eye to the nearest of the box it stands in; a pixel's part of a unit there.
@@ -538,7 +538,7 @@ void ModelStore::noteNeed(std::uint32_t mesh, const Matrix& at, float reach)
     const float foot = at.m[11] + m.lo[1] * size, top = at.m[11] + m.hi[1] * size;
     const float aside = std::max(std::hypot(at.m[3] - view_.eyeX, at.m[7] - view_.eyeY) - reach, 0.0f);
     const float over = std::max({foot - view_.eyeZ, view_.eyeZ - top, 0.0f});
-    const float pixels = std::hypot(view_.yDepth, view_.yUp) * view_.high / 2 / std::max(std::hypot(aside, over), 12.0f) * size;
+    const float pixels = lens * std::hypot(view_.yDepth, view_.yUp) * view_.high / 2 / std::max(std::hypot(aside, over), 12.0f) * size;
     for (std::uint32_t i = 0; i < m.submeshes.size(); ++i) {
         const float fine = fineness_[m.firstSubmesh + i];
         for (const std::uint32_t t : texturesOf(m.submeshes[i])) {

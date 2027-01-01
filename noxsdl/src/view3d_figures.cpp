@@ -210,7 +210,7 @@ void FigurePass::noteNeeds() const
     for (const Person& p : people_) {
         for (std::uint32_t i = 0; p.drawn && i < p.pieces; ++i) {
             if (const Piece& piece = pieces_[p.firstPiece + i]; piece.seen) {
-                store_.noteNeed(piece.mesh, p.at, 20); // (an arm or a weapon held out nearer than its place)
+                store_.noteNeed(piece.mesh, p.at, 20, p.own ? store_.view_.ownLens : 1.0f); // (an arm or a weapon held out nearer than its place)
             }
         }
     }
@@ -280,7 +280,7 @@ void FigurePass::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, bool b
     SDL_BindGPUGraphicsPipeline(pass, (shadowed ? shadowed_ : pipelines_)[blended ? 1 : 0]);
     SDL_BindGPUVertexStorageBuffers(pass, 0, &buffer_, 1);
     const auto& v = store_.view_;
-    const float view[12] = {v.eyeX, v.eyeY, v.eyeZ, 0, v.cos, v.sin, v.across, 0, v.yDepth, v.yUp, v.zDepth, v.zNear};
+    const float view[12] = {v.eyeX, v.eyeY, v.eyeZ, 0, v.cos, v.sin, v.across, v.ownLens, v.yDepth, v.yUp, v.zDepth, v.zNear};
     SDL_PushGPUVertexUniformData(cmd, 0, view, sizeof(view));
     for (const Person& p : people_) {
         if (!p.drawn || (p.alpha < 1) != blended) {

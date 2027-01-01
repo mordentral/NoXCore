@@ -1143,6 +1143,7 @@ ModelStore::View View3D::viewNumbers(const Frame& f) const
     view.cos = cos_;
     view.sin = sin_;
     view.across = focal_ / (static_cast<float>(viewW_) / 2);
+    view.ownLens = ownFocal() / focal_;
     view.yDepth = 1 - 2 * horizon_ / static_cast<float>(viewH_);
     view.yUp = 2 * focal_ / static_cast<float>(viewH_);
     view.zDepth = kFar / (kFar - nearest);

@@ -3528,8 +3528,8 @@ bool View3D::drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float 
     constexpr float kDepth = 40;
     const float cx = static_cast<float>(viewW_) / 2;
     const float cy = static_cast<float>(viewH_) / 2;
-    const float gx = (gripX - cx) * kDepth / focal_;
-    const float gy = -(gripY - cy) * kDepth / focal_;
+    const float gx = (gripX - cx) * kDepth / ownFocal();
+    const float gy = -(gripY - cy) * kDepth / ownFocal();
     // Its turn from its grip frame (Equipment's: +Y the tip, +Z the blade's broad face; a shield +Z
     // outward; a bow +X its shot, a crossbow +Y its shot and +Z up), row-major, v' = M v.
     using M = std::array<float, 9>;
@@ -3572,7 +3572,7 @@ bool View3D::drawHeldModel(const Frame& f, const TypeArt& a, bool shield, float 
             const float vz = std::max(z + kDepth, 1.0f);
             const auto [nx, ny, nz] = turn(v.nx, v.ny, v.nz);
             const float shade = (0.55f + 0.45f * std::abs(nx * kLx + ny * kLy + nz * kLz)) / 255;
-            heldVerts_.push_back({{cx + focal_ * (x + gx) / vz, cy - focal_ * (y + gy) / vz},
+            heldVerts_.push_back({{cx + ownFocal() * (x + gx) / vz, cy - ownFocal() * (y + gy) / vz},
                                   {light[0] * shade, light[1] * shade, light[2] * shade, 1},
                                   {v.u, v.v}});
         }

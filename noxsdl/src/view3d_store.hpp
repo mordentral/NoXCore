@@ -80,6 +80,7 @@ public:
         float aboutX = 0, aboutY = 0; ///< what it looks at from above, else the eye (View3D::top_)
         float cos = 1, sin = 0;
         float across = 1;                         ///< across to clip x
+        float ownLens = 1;                        ///< our own body's lens to the world's (View3D::ownFocal)
         float yDepth = 0, yUp = 1;                ///< depth and up to clip y
         float zDepth = 1, zNear = 0;              ///< depth to clip z: times, plus
         float high = 1;                           ///< in pixels
@@ -279,7 +280,7 @@ private:
     /// The texture without all the levels it can do without.
     std::uint8_t least(std::uint32_t id) const { return static_cast<std::uint8_t>(pack_.textures()[id].groups.size() - 1); }
     /// A mesh drawn there this frame: how fine its textures have to be. `reach`: how far on the map it gets from its place.
-    void noteNeed(std::uint32_t mesh, const Matrix& at, float reach);
+    void noteNeed(std::uint32_t mesh, const Matrix& at, float reach, float lens = 1);
     void need(std::uint32_t texture, std::uint8_t drop);
     /// The textures drawn this frame that are too coarse sent for, those that are finer than they need be given up for them.
     void refine();

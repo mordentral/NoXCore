@@ -924,6 +924,8 @@ private:
     float camY() const { return eyeY_ - std::sin(seenYaw()) * top_; }
     float cos_ = 1, sin_ = 0;
     float focal_ = 1;
+    /// Our own arms' lens, whatever the field of view: a wide one would show where they end, a narrow one nothing of them.
+    float ownFocal() const { return static_cast<float>(viewW_) / 2; } // (90 degrees)
     float centreX_ = 0;
     float horizon_ = 0;
     int viewW_ = 1024;

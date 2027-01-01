@@ -9,7 +9,8 @@
 cbuffer View : register(b0, space1)
 {
     float4 u_eye;  // x, y, height
-    float4 u_turn; // the view's cosine and sine; z: across to clip space
+    float4 u_turn; // the view's cosine and sine; z: across to clip space; w: our own body's lens to
+                   // the view's (it's seen as wide as ever, however wide the world is: View3D::ownFocal)
     float4 u_clip; // depth and up to clip y; depth to clip z (times x, plus y)
 };
 
@@ -49,6 +50,7 @@ VSOutput main(VSInput input)
         const float body = max(u_clip.z + u_clip.w / max(depth - u_figure.y, 0.01), 0.01 + 0.0002 * depth);
         const float arm = 0.004 * saturate((depth - u_figure.y) / 80.0) + 0.001;
         o.pos.z = lerp(body, arm, saturate(m.arm)) * depth;
+        o.pos.xy *= u_turn.w;
     }
     return o;
 }
