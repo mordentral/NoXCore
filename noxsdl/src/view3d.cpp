@@ -211,17 +211,36 @@ bool View3D::keyEvent(std::uint32_t code, bool down, bool repeat, std::string& c
         return active();
     }
     if (!active() || windowWantsMouse_) {
-        return false; // (typing, or the 2D view's own keys)
+        return false; // (typing, a window's own, or keyPastWindows)
     }
     if (walk) {
         walkHeld_[place->control][place->cell] = true;
     } else if (down && !repeat) {
-        control = view3dkeys::gameControl(place->control);
-        if (place->control >= view3dkeys::kFirstSlot && place->control < view3dkeys::kFirstSlot + view3dkeys::kSlots) {
-            aimUntilMs_ = SDL_GetTicks() + kAimMs; // (facing the crosshair while it's cast)
-        }
+        control = pressed(*place);
     }
     return true;
+}
+
+bool View3D::keyPastWindows(std::uint32_t code, std::string& control)
+{
+    const auto place = active() ? view3dkeys::find(keys_, code) : std::nullopt;
+    const bool walk = place && place->control < view3dkeys::kWalks;
+    if (!place || (walk && (code == nox::config::kWheelUp || code == nox::config::kWheelDown))) { // (a step has no release)
+        return false;
+    }
+    if (walk) {
+        walkHeld_[place->control][place->cell] = true;
+    }
+    control = pressed(*place);
+    return true;
+}
+
+std::string_view View3D::pressed(view3dkeys::Place place)
+{
+    if (place.control >= view3dkeys::kFirstSlot && place.control < view3dkeys::kFirstSlot + view3dkeys::kSlots) {
+        aimUntilMs_ = SDL_GetTicks() + kAimMs; // (facing the crosshair while it's cast)
+    }
+    return view3dkeys::gameControl(place.control);
 }
 
 bool View3D::walkKey(view3dkeys::Control control) const
@@ -281,6 +300,8 @@ bool View3D::handleEvent(SDL_Event& event, std::string& control)
                     buttonsTaken_ |= bit;
                     return true;
                 }
+            } else if (button && !down) {
+                keyEvent(*button, false, false, control); // (a walk pressed past a window: let go)
             }
         }
         if (looking() && event.button.which != pad::GamepadManager::kPadMouse) { // (the pad's clicks are on a window it has)
@@ -308,7 +329,12 @@ bool View3D::handleEvent(SDL_Event& event, std::string& control)
 
 std::optional<SDL_FPoint> View3D::cursorMouse(const Camera& camera, bool running) const
 {
-    if (!looking() || !target_) {
+    return looking() ? aimMouse(camera, running) : std::nullopt;
+}
+
+std::optional<SDL_FPoint> View3D::aimMouse(const Camera& camera, bool running) const
+{
+    if (!active() || !target_) {
         return std::nullopt;
     }
     SDL_FPoint p = *target_;
@@ -339,7 +365,7 @@ bool View3D::aiming() const
 
 bool View3D::walking(bool attacking) const
 {
-    if (!active() || windowWantsMouse_) {
+    if (!active() || windowWantsKeys_) {
         return false;
     }
     const auto [forward, side] = walkInput();
@@ -372,7 +398,7 @@ std::pair<float, float> View3D::walkInput() const
 
 bool View3D::padWalks() const
 {
-    return walkHeld_ == decltype(walkHeld_){} && (padForward_ != 0 || padRight_ != 0);
+    return !windowWantsMouse_ && walkHeld_ == decltype(walkHeld_){} && (padForward_ != 0 || padRight_ != 0);
 }
 
 void View3D::padLook(float yaw, float pitch)

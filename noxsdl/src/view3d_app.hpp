@@ -37,6 +37,10 @@ Camera sightCamera(App& app);
 /// player gave it one), as the console's view3d does. False: not that.
 bool view3dToggleKey(App& app, std::uint32_t code);
 
+/// A key, button or wheel step that no window took, before the bindings: one of first and third person's own
+/// runs what it does there, with the inventory or another window up too (View3D::keyPastWindows). False: not theirs.
+bool view3dOwnKey(App& app, std::uint32_t code);
+
 /// Input Config's "3D View" section: first person's own keys, a row each.
 void view3dKeyRows(const view3dkeys::Keys& keys, std::vector<modkeys::Row>& rows);
 

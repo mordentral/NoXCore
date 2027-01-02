@@ -1,6 +1,6 @@
 // (noxcpp) The 3D view's own keys in first person: walking, the spell bar's five slots and the spell
-// sets. They come before the game's bindings while first person has the mouse, and those keep
-// their keys everywhere else, so one key may do one thing here and another there. The one that turns the
+// sets. They come before the game's bindings in first and third person, with the inventory or another window
+// up too, and those keep their keys everywhere else, so one key may do one thing here and another there. The one that turns the
 // view on and off is the other way: it has one key everywhere, which nothing else may have. No SDL here.
 //
 //   where kept   noxcore.cfg ("View3DForwardKey = W", "View3DForwardKey2 = UP_ARROW"; None: no

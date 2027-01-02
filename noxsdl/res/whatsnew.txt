@@ -2,12 +2,12 @@
 # UTF-8. "build = " the package these points are for. Then a section per language ([en], [ru], [ko],
 # [zh]...), each with an optional "title = " line and its points, a line each starting "- " (the big
 # features and new additions first, up to 6). A language without a section is shown English's.
-build = 2027-01-01-3
+build = 2027-01-02
 
 [en]
 title = NoX Core 1.1
+- First and third person: your spell keys work with the inventory open, and you can keep walking
 - 2560 x 1080 ultrawide screens: two new sizes in Screen Resolution
-- First person: your arms and weapon now look right at any view width
 - Third person, over your character's shoulder: in Options' Art list, with First Person (needs the 3D models pack)
 - First person: names, health and damage numbers over heads, and a new crosshair
 - Co-op campaign: if a door shuts between you and the party, you're brought along
@@ -15,8 +15,8 @@ title = NoX Core 1.1
 
 [ru]
 title = NoX Core 1.1
+- От первого и третьего лица: при открытом инвентаре работают клавиши заклинаний и можно идти дальше
 - Для экранов 2560 x 1080: два новых размера в «Разрешении экрана»
-- От первого лица: руки и оружие теперь выглядят правильно при любой ширине обзора
 - Вид от третьего лица, из-за плеча: в параметрах, в списке «Графика», рядом с видом от первого лица (нужен набор 3D-моделей)
 - От первого лица: имена, здоровье и числа урона над головами и новый прицел
 - Совместная кампания: если между вами и группой закрылась дверь, вас перенесёт к своим
@@ -24,8 +24,8 @@ title = NoX Core 1.1
 
 [ko]
 title = NoX Core 1.1
+- 1인칭과 3인칭: 인벤토리를 열어도 주문 키가 작동하고 계속 걸을 수 있습니다
 - 2560 x 1080 울트라와이드 화면: 화면 해상도에 새 크기 두 가지가 있습니다
-- 1인칭: 시야각을 바꿔도 이제 팔과 무기가 제대로 보입니다
 - 3인칭(어깨 너머 시점): 1인칭과 함께 옵션의 그래픽 목록에 있습니다 (3D 모델 팩 필요)
 - 1인칭: 머리 위에 이름, 체력, 피해 수치가 보이고 조준점이 새로워졌습니다
 - 협동 캠페인: 일행과의 사이에 문이 닫히면 일행 곁으로 옮겨집니다
@@ -33,8 +33,8 @@ title = NoX Core 1.1
 
 [zh]
 title = NoX Core 1.1
+- 第一人称和第三人称：打开物品栏时法术键照常可用，也可以继续行走
 - 2560 x 1080 超宽屏：屏幕分辨率中新增两种尺寸
-- 第一人称：无论视野多宽，手臂和武器现在都能正常显示
 - 第三人称（从肩后观看）：与第一人称一起在选项的“画面”列表中选择（需要 3D 模型包）
 - 第一人称：头顶会显示名字、生命和伤害数字，准星也是新的
 - 合作战役：如果门在您和队伍之间关上，您会被带到队友身边

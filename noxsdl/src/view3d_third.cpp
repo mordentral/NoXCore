@@ -93,7 +93,7 @@ void View3D::moveBoom(const Frame& f, float dt)
     boom_ = (eye[0] - at[0]) * std::cos(yaw_) + (eye[1] - at[1]) * std::sin(yaw_);
     pickFrom_ = std::max(boom_, 0.0f) + 6;
     // Which way we're turned: the way we walk, else to what the crosshair is on. (The server has it in eighths.)
-    if (!windowWantsMouse_ || !turned_) {
+    if (!windowWantsMouse_ || !turned_ || walking(f.attacking) || aiming()) {
         const auto [forward, side] = walkInput();
         const bool walks = walking(f.attacking) && !f.attacking && !aiming();
         const float want = walks ? yaw_ + std::atan2(side, forward) : aimYaw();

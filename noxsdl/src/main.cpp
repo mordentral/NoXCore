@@ -1720,6 +1720,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
         // In a game, the bindings (nox.cfg); a bound key goes no further.
         if (live && app->input && !event->key.repeat) {
             if (const auto code = InputBindings::keyCode(event->key.scancode)) {
+                if (view3dOwnKey(*app, *code)) {
+                    break;
+                }
                 app->controlKey = event->key.scancode; // (a mod ability's slot held with it: quickbar.cpp)
                 const bool did = liveControls(*app, app->input->press(*code));
                 app->controlKey.reset();
@@ -1830,6 +1833,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
             }
             if (app->input) {
                 const std::uint32_t code = event->wheel.y > 0 ? nox::config::kWheelUp : nox::config::kWheelDown;
+                if (view3dOwnKey(*app, code)) {
+                    break;
+                }
                 const auto controls = app->input->press(code);
                 app->input->release(code);
                 if (controls.empty() && (spellSetKey(*app, code) || view3dToggleKey(*app, code))) {
@@ -1901,6 +1907,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
             tryPickup(*app, *app->cursorHovered);
             break;
         }
+        if (view3dOwnKey(*app, *code)) {
+            break;
+        }
         // Its bindings: MoveForward and Action act while held (SDL_AppIterate), others now.
         const auto controls = app->input->press(*code);
         if (controls.empty() && (spellSetKey(*app, *code) || view3dToggleKey(*app, *code))) {
@@ -1929,15 +1938,20 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
 
 namespace {
 
+/// A window or menu is up that has the keyboard too, or may be typed in (no walking in the 3D view).
+bool windowHasKeys(const App& app)
+{
+    return menuWindowUp(app) || (app.console && app.console->isOpen()) || (app.chat && app.chat->isOpen()) ||
+           (app.serverOptions && app.serverOptions->isOpen()) || (app.motdWindow && app.motdWindow->isOpen()) ||
+           (app.cinematics && app.cinematics->screenUp());
+}
+
 /// A window or menu is up that has the mouse (so the 3D view gives the cursor back).
 bool windowHasMouse(const App& app)
 {
-    return menuWindowUp(app) || (app.inventory && app.inventory->isOpen()) || (app.book && app.book->isOpen()) ||
-           (app.console && app.console->isOpen()) || (app.chat && app.chat->isOpen()) ||
-           (app.serverOptions && app.serverOptions->isOpen()) || (app.motdWindow && app.motdWindow->isOpen()) ||
+    return windowHasKeys(app) || (app.inventory && app.inventory->isOpen()) || (app.book && app.book->isOpen()) ||
            (app.mapVote && app.mapVote->shown()) ||
-           (app.tradeScreens && (app.tradeScreens->shopOpen() || app.tradeScreens->dialogOpen() || app.tradeScreens->tradeOpen())) ||
-           (app.cinematics && app.cinematics->screenUp());
+           (app.tradeScreens && (app.tradeScreens->shopOpen() || app.tradeScreens->dialogOpen() || app.tradeScreens->tradeOpen()));
 }
 
 /// The view's size this frame: the editor's Map panel's game area, else the window, a game's
@@ -2574,13 +2588,16 @@ void sendGameInput(App& app)
         }
     }
     if (steer == PadSteer::None && mouseAims) { // (the pad's cursor point is padSteer's)
-        const SDL_FPoint m = mousePos(app);
+        // (The 3D view's crosshair, with a window up and the pointer free too: what that is on is the window's.)
+        const auto aim = app.view3d.aimMouse(app.camera, app.running);
+        const bool pointed = !aim || app.view3d.looking();
+        const SDL_FPoint m = aim ? *aim : mousePos(app);
         // The drawable the cursor's on (the frame's hover pick, clientOnCursorHover): its y goes as the
         // cursor's, so an attack or spell aims where it stands (CliNet_QueuePlayerInput). A useable
         // thing of the map (a lever, a switch) isn't in the client's world: its y is put here.
         client.setCursor(static_cast<int>(app.camera.left() + m.x / app.camera.zoom),
-                         static_cast<int>(app.hoveredUseable ? app.hoveredUseable->y : app.camera.top() + m.y / app.camera.zoom));
-        client.setCursorSprite(app.hovered);
+                         static_cast<int>(pointed && app.hoveredUseable ? app.hoveredUseable->y : app.camera.top() + m.y / app.camera.zoom));
+        client.setCursorSprite(pointed ? app.hovered : std::nullopt);
     }
 }
 
@@ -2981,7 +2998,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         applyMouse(*app); // (a raw count is a game pixel, whose size this frame may have changed)
     }
     // The 3D view has the world, unless a window or menu has the mouse (its cursor back).
-    app->view3d.beginFrame(inWorld(*app), windowHasMouse(*app));
+    app->view3d.beginFrame(inWorld(*app), windowHasMouse(*app), windowHasKeys(*app));
 
     if (app->audio) {
         app->audio->update();

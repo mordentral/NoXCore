@@ -262,6 +262,18 @@ std::optional<Camera> labelCamera(const App& app, float x, float y, float z, flo
     return camera;
 }
 
+bool view3dOwnKey(App& app, std::uint32_t code)
+{
+    std::string control;
+    if (!app.view3d.keyPastWindows(code, control)) {
+        return false;
+    }
+    if (!control.empty()) {
+        liveControls(app, {control});
+    }
+    return true;
+}
+
 bool view3dToggleKey(App& app, std::uint32_t code)
 {
     if (app.view3d.keys()[static_cast<std::size_t>(view3dkeys::Control::Toggle)][0] != code) {

@@ -172,12 +172,14 @@ public:
     bool hasModelFile() const { return !modelPath_.empty(); }
 
     /// Each frame before anything else: whether the world is up (a game, or the map viewer), and
-    /// whether a window or menu wants the mouse (the cursor is back while one is).
-    void beginFrame(bool inWorld, bool windowWantsMouse)
+    /// whether a window or menu wants the mouse (the cursor is back while one is), and one that has the
+    /// keyboard too (no walking).
+    void beginFrame(bool inWorld, bool windowWantsMouse, bool windowWantsKeys)
     {
         people_.clear();
         inWorld_ = inWorld;
         windowWantsMouse_ = windowWantsMouse;
+        windowWantsKeys_ = windowWantsKeys;
         if (std::exchange(letGo_, false) && !enabled_ && !fromAbove_) {
             releaseGpu(); // (switched off: near 100 MB of targets, made again if it comes back)
         }
@@ -205,6 +207,9 @@ public:
     /// slots, previous / next spell set). In mouse look, button and wheel events are moved off
     /// every window (the crosshair is on the world).
     bool handleEvent(SDL_Event& event, std::string& control);
+    /// The same keys while a window is up (the inventory, the book) or Left Alt is held: a press nothing else
+    /// took, before the game's bindings have it. True when it's one of ours: `control` as above, a walk held.
+    bool keyPastWindows(std::uint32_t code, std::string& control);
 
     /// First person's own keys (view3d_keys.hpp), which handleEvent goes by.
     const view3dkeys::Keys& keys() const { return keys_; }
@@ -218,13 +223,16 @@ public:
     /// `running`: the ground ahead (not a thing) at least a run's distance out along the same
     /// line, so the game runs us there rather than walks (it walks to a cursor within 100).
     std::optional<SDL_FPoint> cursorMouse(const Camera& camera, bool running = false) const;
+    /// The same point whatever has the mouse (the crosshair's place stays the view's middle): where we aim, and
+    /// how far off it is says whether we run.
+    std::optional<SDL_FPoint> aimMouse(const Camera& camera, bool running) const;
     /// In mouse look with the crosshair on a thing (cursorMouse is its foot), not the ground.
     bool onThing() const { return looking() && target_ && targetThing_; }
     /// Tests (NOXSDL_VIEW3D_NAMES): the type of what's nearest on the crosshair, whether it can be used or not.
     const std::string& named() const { return named_; }
     /// While the 3D view is up: the camera's flat forward as a Nox facing (0 east, 64 south).
     std::optional<std::uint8_t> facing() const;
-    /// A movement key held (with no window having the keys). The game moves a player only the
+    /// A movement key held (with no window having the keys; the inventory and the like leave them). The game moves a player only the
     /// way it faces, so while we aim (`attacking`: Action held, or just after a cast from 1-5)
     /// only forward counts: we face the crosshair's way, as the 2D view faces the cursor.
     bool walking(bool attacking) const;
@@ -852,6 +860,7 @@ private:
     int fieldOfView_ = 90;   ///< setFieldOfView's
     bool inWorld_ = false;
     bool windowWantsMouse_ = false;
+    bool windowWantsKeys_ = false;
     bool altHeld_ = false;
     view3dkeys::Keys keys_ = view3dkeys::defaults();
     std::array<std::string, view3dkeys::kSlots> slotLabels_{"1", "2", "3", "4", "5"};
@@ -859,6 +868,8 @@ private:
     std::uint32_t buttonsTaken_ = 0; ///< the mouse buttons whose press was one of our keys, by bit
     /// A key or button of ours pressed or let go: whether it's used up (handleEvent's answer).
     bool keyEvent(std::uint32_t code, bool down, bool repeat, std::string& control);
+    /// The control a place's press runs (empty for a walk); a slot's turns us to the crosshair a moment.
+    std::string_view pressed(view3dkeys::Place place);
     bool walkKey(view3dkeys::Control control) const;
     /// {forward, side} from the keys held, each -1, 0 or 1.
     std::pair<float, float> walkKeys() const;

@@ -1322,7 +1322,7 @@ bool leftMouse(App& app, bool down, float x, float y)
                                (app.book && app.book->contains(x, y, w, h)) ||
                                (a.trap && hit && hit->kind == HudHit::Kind::TrapBuild);
             if (!onGui) {
-                if (const auto v = app.view3d.cursorMouse(app.camera)) {
+                if (const auto v = app.view3d.aimMouse(app.camera, false)) {
                     x = v->x; // (the 3D view: the crosshair's point)
                     y = v->y;
                 }
